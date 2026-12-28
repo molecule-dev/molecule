@@ -10,9 +10,10 @@ describe('the playwright bond', () => {
     const browser = 'edge' as PlaywrightBrowserName
     const options: PlaywrightConnectOptions = { browser }
     await expect(provider.connect(options)).rejects.toThrow(/unknown browser "edge"/)
-    await expect(
-      provider.connect({ browser: 'toString' as PlaywrightBrowserName }),
-    ).rejects.toThrow(/unknown browser "toString"/)
+    const protoOptions: PlaywrightConnectOptions = {
+      browser: 'toString' as PlaywrightBrowserName,
+    }
+    await expect(provider.connect(protoOptions)).rejects.toThrow(/unknown browser "toString"/)
   })
 
   it('opens a real page when a browser is installed, closing browser + context with the page', async ({

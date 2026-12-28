@@ -1,8 +1,8 @@
 /**
- * AI summarization for molecule.dev — concise summaries over any bonded LLM.
+ * AI summarization for molecule.dev: concise summaries over any bonded LLM.
  *
  * A *core* package: it defines the `AISummarizationProvider` contract and the
- * bond accessor only — zero concrete implementation. The batteries-included
+ * bond accessor only, with zero concrete implementation. The batteries-included
  * default lives in the bond package `@molecule/api-ai-summarization-llm`, which
  * composes the swappable `ai` chat bond (`@molecule/api-ai`). Apps may bond that
  * default or any custom `AISummarizationProvider`.
@@ -20,15 +20,25 @@
  *
  * // Use anywhere after startup.
  * const text = 'Long article text to summarize.'
- * const { summary } = await requireProvider().summarize({ text, format: 'tldr', maxWords: 25 })
+ * const { summary } = await requireProvider().summarize({
+ *   text,
+ *   format: 'tldr',
+ *   maxWords: 25,
+ *   maxCharacters: 160,
+ * })
  * ```
  *
  * @remarks
  * This core imports `@molecule/api-ai` only as a *type* (the shared `TokenUsage`
- * interface on `SummarizeResult`) — never for runtime use. A provider must be
+ * interface on `SummarizeResult`), never for runtime use. A provider must be
  * bonded before `requireProvider()` resolves (it throws otherwise). Swap in a
  * custom `AISummarizationProvider` via `bond('ai-summarization', myProvider)`
  * without changing any call site.
+ *
+ * Length controls: `maxLength` is a soft word target hinted to the model (not
+ * enforced in code), while `maxWords`, `maxCharacters` (trimmed Unicode code
+ * points), and `sentences` are hard ceilings enforced in code without slicing
+ * sentences mid-phrase. Effective limits are echoed back on `SummarizeResult.constraints`.
  *
  * @e2e
  * Integration checklist — drive the real UI (live preview, no mocks), adapt

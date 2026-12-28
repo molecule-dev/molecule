@@ -10,7 +10,7 @@ import type {
 } from './types.js'
 
 /**
- * Escapes text for use in HTML text and attribute values.
+ * Escapes plain text for HTML text and attribute values; pass sanitized HTML to `block.html` and `note.html`.
  *
  * @param s - Plain text.
  * @returns The escaped text.
@@ -39,9 +39,7 @@ export interface MarginNotesTargetAttrsOptions {
 }
 
 /**
- * Formats the `data-mn-*` HTML attributes for an interactive child element inside a
- * block that sets `targetsInHtml: true` (for example, one `<p>` or `<li>` inside a
- * composite `<blockquote>` or `<ul>`).
+ * Formats `data-mn-target`, `data-mn-notes`, `tabindex="0"`, `data-mn-marked`, and `aria-description` attrs for inner elements inside `targetsInHtml` blocks.
  *
  * @param options - Note links and optional margin-mark metadata.
  * @returns An HTML attribute string suitable for embedding in an opening tag.
@@ -148,7 +146,7 @@ function renderNote(
 }
 
 /**
- * Renders a long-form text with notes beside each paragraph, as HTML.
+ * Renders single-node HTML with `data-mn-root`/`row`/`block`/`target`/`note`/`switch`/`panel` attrs, `align` (`'row'|'first-target'`), and no-JS fallback.
  *
  * Every canonical referenced note renders once in the HTML (no duplicate panel
  * copy). Desktop: the prose column and, beside it, a narrower notes column;
@@ -163,7 +161,15 @@ function renderNote(
  * @returns The layout, the desktop switches to place, and whether it has notes.
  */
 export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMarginNotes {
-  const { blocks, notes = [], kinds = [], markLabel, id = 'margin-notes', align = 'row' } = options
+  const {
+    blocks,
+    notes = [],
+    kinds = [],
+    markLabel,
+    id = 'margin-notes',
+    align = 'row',
+    collision = 'space-targets',
+  } = options
   const rows = buildRows(blocks, notes, kinds)
   const placedIds = new Set(rows.flatMap((r) => r.notes.map((n) => n.id)))
   const hasNotes = placedIds.size > 0
@@ -226,8 +232,10 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
   }
 
   const alignAttr = align === 'first-target' ? ' data-mn-align="first-target"' : ''
+  const collisionAttr =
+    align === 'first-target' && collision === 'stack' ? ' data-mn-collision="stack"' : ''
   const html =
-    `<div data-mn-root id="${rootId}"${hasNotes ? ' data-mn-has-notes' : ''}${alignAttr}` +
+    `<div data-mn-root id="${rootId}"${hasNotes ? ' data-mn-has-notes' : ''}${alignAttr}${collisionAttr}` +
     ` data-mn-kinds="${escapeHtml(kinds.map((k) => k.id).join(' '))}"` +
     ` data-mn-tap-kinds="${escapeHtml([...tapOnly].join(' '))}" data-mol-id="margin-notes">` +
     `<div data-mn-rows>${rows.map(renderRow).join('')}</div>${bar}</div>`

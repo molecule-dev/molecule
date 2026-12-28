@@ -10,11 +10,13 @@ import { configure, reset } from '@molecule/api-bond'
 
 import {
   cleanSummary,
+  countCharacters,
   countWords,
   createProvider,
   firstSentences,
   meetsCap,
   provider,
+  resolveEffectiveConstraints,
 } from '../provider.js'
 
 // ---------------------------------------------------------------------------
@@ -262,6 +264,7 @@ describe('ai-summarization-llm provider', () => {
         summary: '',
         withinCap: false,
         attempts: 2,
+        constraints: { maxWords: 25, sentences: 1, maxAttempts: 2 },
         model: 'actual-model-v2',
         usage: { inputTokens: 2, outputTokens: 2 },
       })
@@ -357,6 +360,163 @@ describe('ai-summarization-llm provider', () => {
       expect(meetsCap(`Alert${fullwidthBang}`, 10)).toBe(true)
       expect(meetsCap(`Line${devanagariDanda}`, 10)).toBe(true)
       expect(meetsCap(`Query${arabicQuestion}`, 10)).toBe(true)
+    })
+
+    it('enforces hard maxCharacters on long single sentences without slicing mid-sentence', async () => {
+      // Only 8 words, so maxWords would pass, yet 104 characters exceeds maxCharacters: 65.
+      const verboseSentence =
+        'Supercalifragilistic architectural documentation describes asynchronous configuration pipelines thoroughly.'
+      const conciseSentence = 'Docs cover async config pipelines cleanly.'
+      const { ai, calls } = scripted([verboseSentence, conciseSentence], {
+        model: 'docs-summarizer-v1',
+      })
+      setAIProvider(ai)
+
+      const res = await provider.summarize({
+        text: 'Long technical reference section explaining asynchronous configuration pipelines.',
+        maxCharacters: 65,
+      })
+      expect(res).toMatchObject({
+        summary: conciseSentence,
+        withinCap: true,
+        attempts: 2,
+        model: 'docs-summarizer-v1',
+        constraints: { maxCharacters: 65, sentences: 1, maxAttempts: 3 },
+      })
+      expect(countCharacters(res.summary)).toBeLessThanOrEqual(65)
+      expect(calls[0].system).toContain('never more than 65 characters')
+      expect(calls[1].messages.at(-1)?.content).toContain(
+        `${countCharacters(verboseSentence)} characters`,
+      )
+      expect(calls[1].messages.at(-1)?.content).toContain('at most 65 characters')
+
+      // When every attempt exceeds maxCharacters, retries stop at attempts and return
+      // the shortest complete sentence with withinCap: false (never sliced mid-sentence).
+      const shorterOver =
+        'Documentation explains asynchronous configuration pipeline setup in full detail.'
+      const { ai: overAI, calls: overCalls } = scripted([verboseSentence, shorterOver], {
+        model: 'docs-summarizer-v1',
+      })
+      setAIProvider(overAI)
+      const over = await provider.summarize({
+        text: 'Long technical reference section.',
+        maxCharacters: 40,
+        attempts: 2,
+      })
+      expect(overCalls).toHaveLength(2)
+      expect(over).toMatchObject({
+        summary: shorterOver,
+        withinCap: false,
+        attempts: 2,
+        constraints: { maxCharacters: 40, sentences: 1, maxAttempts: 2 },
+        usage: { inputTokens: 2, outputTokens: 2 },
+      })
+    })
+
+    it('counts multibyte UTF-8 text and emoji as Unicode code points rather than bytes or UTF-16 units', async () => {
+      // Built from code points for encoding safety:
+      // accented Latin ("Cafe resume.") + emoji (rocket U+1F680) + CJK stop (U+3002).
+      const eAcute = String.fromCodePoint(0x00e9)
+      const rocket = String.fromCodePoint(0x1f680)
+      const cjkStop = String.fromCodePoint(0x3002)
+      const cjkSummary = String.fromCodePoint(0x88fd, 0x54c1, 0x306e, 0x6982, 0x8981) + cjkStop // 6 chars, 18 UTF-8 bytes
+      const emojiSentence = `Caf${eAcute} ships ${rocket} fast.` // 18 code points, 19 UTF-16 code units, 22 UTF-8 bytes
+
+      expect(countCharacters(cjkSummary)).toBe(6)
+      expect(Buffer.byteLength(cjkSummary, 'utf8')).toBe(18)
+      expect(meetsCap(cjkSummary, undefined, 6)).toBe(true)
+      expect(meetsCap(cjkSummary, undefined, 5)).toBe(false)
+
+      expect(countCharacters(emojiSentence)).toBe(18)
+      expect(emojiSentence.length).toBe(19)
+      expect(Buffer.byteLength(emojiSentence, 'utf8')).toBe(22)
+      expect(meetsCap(emojiSentence, 5, 18)).toBe(true)
+      expect(meetsCap(emojiSentence, 5, 17)).toBe(false)
+
+      const { ai } = scripted([emojiSentence])
+      setAIProvider(ai)
+      const res = await provider.summarize({
+        text: 'Multilingual product launch note.',
+        maxCharacters: 18,
+      })
+      expect(res).toMatchObject({
+        summary: emojiSentence,
+        withinCap: true,
+        attempts: 1,
+      })
+    })
+
+    it('enforces combined maxWords, maxCharacters, and sentences caps with prefix fallback', async () => {
+      // Two sentences: together 9 words / 57 chars (exceeds maxCharacters: 40),
+      // while the first complete sentence alone is 4 words / 26 chars (fits both caps).
+      const twoSentences = 'Fast ceramic burr grinder. Quiet motor suits morning use.'
+      const { ai, calls } = scripted([twoSentences, twoSentences], {
+        model: 'catalog-v1',
+      })
+      setAIProvider(ai)
+
+      const res = await provider.summarize({
+        text: 'Product specs for a compact electric coffee grinder with ceramic burrs.',
+        maxWords: 12,
+        maxCharacters: 40,
+        sentences: 2,
+        attempts: 2,
+      })
+      expect(calls).toHaveLength(2)
+      expect(calls[0].system).toContain('never more than 12')
+      expect(calls[0].system).toContain('never more than 40 characters')
+      expect(calls[1].messages.at(-1)?.content).toMatch(/9 words and 57 characters/)
+      expect(res).toMatchObject({
+        summary: 'Fast ceramic burr grinder.',
+        withinCap: true,
+        attempts: 2,
+        constraints: { maxWords: 12, maxCharacters: 40, sentences: 2, maxAttempts: 2 },
+      })
+
+      expect(
+        resolveEffectiveConstraints({
+          maxLength: 50,
+          maxWords: 20,
+          maxCharacters: 120,
+          attempts: 4,
+        }),
+      ).toEqual({
+        maxLength: 50,
+        maxWords: 20,
+        maxCharacters: 120,
+        sentences: 1,
+        maxAttempts: 4,
+      })
+    })
+
+    it('propagates provider errors cleanly during capped maxCharacters retries', async () => {
+      let attempt = 0
+      const flakyAI: AIProvider = {
+        name: 'flaky',
+        async *chat() {
+          attempt += 1
+          if (attempt === 1) {
+            yield {
+              type: 'text' as const,
+              content:
+                'An overly verbose first attempt that definitely exceeds the character ceiling.',
+            }
+            yield { type: 'done' as const, usage: { inputTokens: 4, outputTokens: 6 } }
+            return
+          }
+          yield { type: 'error' as const, message: 'upstream timeout' }
+        },
+      }
+      setAIProvider(flakyAI)
+
+      await expect(
+        provider.summarize({
+          text: 'Documentation section.',
+          maxCharacters: 40,
+          attempts: 3,
+        }),
+      ).rejects.toThrow(/upstream timeout/)
+      expect(attempt).toBe(2)
     })
   })
 

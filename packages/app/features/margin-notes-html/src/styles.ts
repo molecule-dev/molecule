@@ -1,7 +1,9 @@
 /**
- * The layout's stylesheet. It selects only on the `data-mn-*` attributes the
- * renderer writes (no class names), and every size and colour is a custom
- * property you can override on `:root` or on the layout:
+ * Plain CSS string (include BEFORE site CSS, 768px breakpoint) selecting `data-mn-*` with `--mn-measure`/`gutter`/`gap`/`prose-size`/`line-height`/`note-scale`/`sticky-top`.
+ *
+ * It selects only on the `data-mn-*` attributes the renderer writes (no class
+ * names), and every size and colour is a custom property you can override on
+ * `:root` or on `[data-mn-root]`:
  *
  * | property | default | what |
  * |---|---|---|
@@ -10,13 +12,14 @@
  * | `--mn-gap` | `2.5rem` | space between the columns |
  * | `--mn-prose-size` / `--mn-prose-size-phone` | `1.25rem` / `1.125rem` | prose font size |
  * | `--mn-line-height` | `1.6` | prose line height |
- * | `--mn-note-scale` | `0.75` | note size ÷ prose size (desktop) |
- * | `--mn-panel-scale` | `0.8` | note size ÷ prose size (phone panel) |
- * | `--mn-accent-1`, `--mn-accent-2`, … | blue, amber | each kind's colour, by position |
+ * | `--mn-note-scale` | `0.75` | note size / prose size (desktop) |
+ * | `--mn-panel-scale` | `0.8` | note size / prose size (phone panel) |
+ * | `--mn-accent-1`, `--mn-accent-2`, `--mn-accent-3` | blue, amber, emerald | each kind's colour, by position |
  * | `--mn-sticky-top` | `1rem` | how far below the viewport top a note sticks (your header's height) |
  * | `--mn-surface` | `Canvas` | the phone bar's background |
  * | `--mn-offset` | `0px` | runtime top offset set on `[data-mn-sticky]` by `attachMarginNotes` |
  * | `--mn-note-offset` | `0px` | runtime per-note extra vertical offset set in `align: 'first-target'` mode |
+ * | `--mn-target-offset` | unset | runtime top spacing set on `[data-mn-target-spaced]` blocks in `collision: 'space-targets'` mode |
  * | `--mn-breakpoint` | `768px` | fixed at 768px (media queries cannot read custom properties) |
  */
 export const marginNotesCss = `
@@ -181,6 +184,9 @@ export const marginNotesCss = `
   [data-mn-root][data-mn-align="first-target"] [data-mn-sticky] [data-mn-note] {
     margin-top: var(--mn-note-offset, 0px);
   }
+  [data-mn-root][data-mn-align="first-target"] [data-mn-target-spaced] {
+    margin-top: var(--mn-target-offset);
+  }
   [data-mn-mark] { display: block; }
   [data-mn-target][data-mn-marked]::before {
     content: '';
@@ -197,9 +203,9 @@ export const marginNotesCss = `
 `
 
 /**
- * The stylesheet as a `<style>` element, for pages that inline it.
+ * Returns `<style data-mn-style>` wrapping {@link marginNotesCss}; include on every layout page BEFORE site CSS so annotated and plain pages share one scale.
  *
- * @returns `<style>…</style>`.
+ * @returns `<style data-mn-style>...</style>`.
  */
 export function marginNotesStyleTag(): string {
   return `<style data-mn-style>${marginNotesCss}</style>`

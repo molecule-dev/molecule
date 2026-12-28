@@ -35,6 +35,20 @@ export interface CheckBrowserReadyOptions {
    * Defaults to `false`.
    */
   requireFfmpeg?: boolean
+  /**
+   * Reuse a matching, unexpired, on-disk-verified readiness marker from
+   * `process.env.MOL_E2E_BROWSER_READY` (set earlier in the same invocation,
+   * such as by CLI `check` or `global-setup`) to avoid duplicate browser launch
+   * probes. Defaults to `true`; pass `false` to force a fresh launch probe.
+   */
+  useSharedReadiness?: boolean
+  /**
+   * When `true` and the browser is verified ready, record a bounded marker in
+   * `process.env.MOL_E2E_BROWSER_READY` so child processes in the same
+   * invocation (such as Playwright global-setup or workers) skip duplicate
+   * launch probes. Defaults to `false`.
+   */
+  shareReadiness?: boolean
 }
 
 /** Options for {@link ensureBrowserReady}. */
@@ -74,4 +88,6 @@ export interface BrowserReadinessResult {
   summary: string
   /** Set by {@link ensureBrowserReady} to indicate whether an installation ran. */
   installed?: boolean
+  /** `true` when readiness was reused from `MOL_E2E_BROWSER_READY` without relaunching the browser. */
+  reused?: boolean
 }

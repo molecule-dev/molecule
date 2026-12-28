@@ -109,16 +109,33 @@ export interface RenderMarginNotesOptions {
    */
   id?: string
   /**
-   * Vertical alignment strategy for desktop margin notes.
+   * Vertical alignment strategy for desktop margin notes (`'row'` or `'first-target'`).
    *
    * - `'row'` (default): aligns each row's sticky note stack with the first
    *   content element of the row (`--mn-offset`).
    * - `'first-target'`: emits `data-mn-align="first-target"` on the root and
    *   aligns each visible note beside the first target element in its row that
-   *   references its id (`[data-mn-target]` or `[data-mn-block]`), using
-   *   collision-aware downward stacking so consecutive notes never overlap.
+   *   references its id (`[data-mn-target]` or `[data-mn-block]`). Use
+   *   {@link collision} to control how dense colliding notes are resolved.
    */
   align?: 'row' | 'first-target'
+  /**
+   * Dense-annotation collision mode for desktop `align: 'first-target'` (`'space-targets'` default, or `'stack'`).
+   *
+   * - `'space-targets'` (default): keeps notes readable at full size with zero
+   *   overlap and tight target alignment by applying temporary
+   *   `--mn-target-offset` top spacing on a distinct colliding target element so
+   *   it starts level with its note (preventing downward drift across dense
+   *   adjacent notes). Notes sharing the exact same target element stack cleanly
+   *   with the gutter gap. All target offsets clear automatically when kinds are
+   *   toggled off or on mobile viewports (`< 768px`).
+   * - `'stack'`: leaves prose spacing untouched and pushes colliding notes
+   *   downward in the gutter with at least the sticky container's gap (notes may
+   *   sit below their target line when adjacent blocks are shorter than their notes).
+   *
+   * Ignored when `align` is `'row'`.
+   */
+  collision?: 'space-targets' | 'stack'
 }
 
 /** What {@link renderMarginNotes} returns. */

@@ -222,6 +222,21 @@ describe('renderMarginNotes', () => {
     expect(firstTargetDoc.querySelector('[data-mn-root]')?.getAttribute('data-mn-align')).toBe(
       'first-target',
     )
+    expect(firstTargetDoc.querySelector('[data-mn-root]')?.hasAttribute('data-mn-collision')).toBe(
+      false,
+    )
+
+    const stackDoc = parse(
+      renderMarginNotes({ ...post, align: 'first-target', collision: 'stack' }).html,
+    )
+    expect(stackDoc.querySelector('[data-mn-root]')?.getAttribute('data-mn-collision')).toBe(
+      'stack',
+    )
+
+    const rowStackDoc = parse(renderMarginNotes({ ...post, align: 'row', collision: 'stack' }).html)
+    expect(rowStackDoc.querySelector('[data-mn-root]')?.hasAttribute('data-mn-collision')).toBe(
+      false,
+    )
   })
 })
 

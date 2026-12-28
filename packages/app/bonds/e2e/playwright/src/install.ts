@@ -25,7 +25,18 @@ import type {
 } from './types.js'
 
 const BROWSER_TYPES: Record<PlaywrightBrowserName, BrowserType> = { chromium, firefox, webkit }
+const BROWSER_DISPLAY_NAMES: Record<PlaywrightBrowserName, string> = {
+  chromium: 'Chromium',
+  firefox: 'Firefox',
+  webkit: 'WebKit',
+}
 const VALID_BROWSERS = new Set<string>(['chromium', 'firefox', 'webkit'])
+/** Environment variable carrying verified readiness markers across processes within one invocation. */
+export const BROWSER_READY_ENV = 'MOL_E2E_BROWSER_READY'
+const SHARED_READINESS_TTL_MS = 10 * 60_000
+const SHARED_READINESS_MAX_FUTURE_MS = 5_000
+const SHARED_READINESS_MAX_ENTRIES = 16
+const SHARED_READINESS_MAX_BYTES = 16_384
 const INSTALL_TIMEOUT_MS = 240_000
 const PROBE_TIMEOUT_MS = 60_000
 const RESULT_WAIT_MS = INSTALL_TIMEOUT_MS + 10_000
@@ -782,7 +793,26 @@ function installDepsFixCommand(browser: PlaywrightBrowserName): string {
   return `${needsSudo ? 'sudo ' : ''}npx playwright install-deps ${browser}`
 }
 
-/** Format a concise error diagnostic from a Playwright launch error without stack or box noise. */
+/**
+ * Wrap a Linux `playwright install-deps` remediation command so running it
+ * bounds verbose apt/dnf output to the last 20 lines while preserving the real
+ * exit status via `pipefail`.
+ *
+ * @param rawCommand - Raw remediation command (for example `sudo npx playwright install-deps chromium`).
+ * @returns Exact bounded exit-preserving shell command.
+ */
+export function formatBoundedInstallDepsCommand(rawCommand: string): string {
+  const trimmed = rawCommand.replace(/\s+/g, ' ').trim()
+  if (!trimmed) return trimmed
+  if (/(?:\|\s*tail\b|>\s*\/dev\/null|pipefail)/i.test(trimmed)) return trimmed
+  const escaped = trimmed.replace(/'/g, "'\\''")
+  return `bash -o pipefail -c '${escaped} 2>&1 | tail -n 20'`
+}
+
+const VERBOSE_LAUNCH_LOG_LINE =
+  /^(?:Browser logs:|Call log:|={3,}\s*logs\s*={3,}|(?:-\s*)?<launching>(?:\s|$)|\[pid=\d+\]|pid=\d+\b)/i
+
+/** Format a concise error diagnostic from a Playwright launch error without stack, box, or browser launch flag noise. */
 function conciseLaunchError(message: string): string {
   const lines = stripVTControlCharacters(message)
     .split(/\r?\n/)
@@ -798,7 +828,9 @@ function conciseLaunchError(message: string): string {
         !BOX_RULE_LINE.test(line) &&
         !/^<3 Playwright Team/.test(line),
     )
-  return lines.slice(0, 6).join(' ').slice(0, 600)
+  const signalLines = lines.filter((line) => !VERBOSE_LAUNCH_LOG_LINE.test(line))
+  const chosen = signalLines.length > 0 ? signalLines : lines
+  return chosen.slice(0, 6).join(' ').slice(0, 600)
 }
 
 /**
@@ -855,17 +887,55 @@ export function diagnoseBrowserLaunchError(
 }
 
 /**
- * Format a failed {@link BrowserReadinessResult} into a single actionable
- * `MOL_E2E_BROWSER_SETUP_FAILED` error string suitable for E2E fixtures and CLI preflights.
+ * Format a failed {@link BrowserReadinessResult} into a single crisp, bounded
+ * `MOL_E2E_BROWSER_SETUP_FAILED` diagnostic string suitable for global-setup,
+ * E2E fixtures, and CLI preflights.
+ *
+ * For missing Linux shared libraries, emits a 3-line remediation error naming
+ * the missing libraries and exact bounded `install-deps` command without
+ * appending raw browser launch logs or invoking `sudo`.
  *
  * @param result - Structured readiness failure.
- * @returns Formatted diagnostic string.
+ * @returns Bounded multi-line diagnostic string.
  */
 export function formatBrowserReadinessError(result: BrowserReadinessResult): string {
-  const parts = [`MOL_E2E_BROWSER_SETUP_FAILED: ${result.summary}`]
-  if (result.fixCommand) parts.push(`Run: ${result.fixCommand}.`)
-  if (result.error) parts.push(result.error)
-  return parts.join(' ')
+  const displayName = BROWSER_DISPLAY_NAMES[result.browser] ?? result.browser
+  const isMissingDeps =
+    Boolean(result.missingLibs?.length) || Boolean(result.fixCommand?.includes('install-deps'))
+
+  if (isMissingDeps) {
+    const libs = result.missingLibs ?? []
+    const shownLibs = libs.slice(0, 6)
+    const extraCount = libs.length - shownLibs.length
+    const libsText =
+      shownLibs.length > 0
+        ? `: ${shownLibs.join(', ')}${extraCount > 0 ? ` (+${extraCount} more)` : ''}`
+        : ''
+    const rawFix = result.fixCommand ?? installDepsFixCommand(result.browser)
+    const boundedFix = formatBoundedInstallDepsCommand(rawFix)
+    return [
+      `MOL_E2E_BROWSER_SETUP_FAILED: ${displayName} cannot start. Linux shared libraries are missing${libsText}.`,
+      `Run with administrator approval: ${boundedFix}`,
+      'Then rerun npm run test:e2e.',
+    ].join('\n')
+  }
+
+  const isMissingBinary = Boolean(result.fixCommand?.includes('playwright install'))
+  if (isMissingBinary && result.fixCommand) {
+    return [
+      `MOL_E2E_BROWSER_SETUP_FAILED: ${result.summary}`,
+      `Run: ${result.fixCommand}`,
+      'Then rerun npm run test:e2e.',
+    ].join('\n')
+  }
+
+  const lines = [`MOL_E2E_BROWSER_SETUP_FAILED: ${result.summary}`]
+  if (result.fixCommand) lines.push(`Run: ${result.fixCommand}`)
+  if (result.error) {
+    const detail = conciseLaunchError(result.error).slice(0, 240).trim()
+    if (detail && detail !== result.summary) lines.push(detail)
+  }
+  return lines.join('\n')
 }
 
 /** Check whether a file path exists on disk. */
@@ -877,6 +947,184 @@ async function pathExists(filePath: string): Promise<boolean> {
     // Missing or inaccessible executable path.
     return false
   }
+}
+
+interface SharedReadinessEntry {
+  browser: PlaywrightBrowserName
+  headless: boolean
+  cache: string
+  runtime: string
+  launchHash: string
+  executablePath?: string
+  ts: number
+}
+
+interface SharedReadinessPayload {
+  v: 1
+  entries: SharedReadinessEntry[]
+}
+
+/** Recursively canonicalize JSON-safe values so equal launch option objects hash identically regardless of key order. */
+function canonicalJsonValue(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (value === null || typeof value !== 'object') return value
+  if (seen.has(value)) throw new TypeError('Circular launchOptions')
+  seen.add(value)
+  if (Array.isArray(value)) return value.map((item) => canonicalJsonValue(item, seen))
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+    const entry = (value as Record<string, unknown>)[key]
+    if (entry !== undefined) out[key] = canonicalJsonValue(entry, seen)
+  }
+  return out
+}
+
+/** Compute a one-way SHA-256 digest of launch options (never storing secrets or credentials in env). */
+function hashLaunchOptions(launchOpts: LaunchOptions): string | undefined {
+  try {
+    const canonical = JSON.stringify(canonicalJsonValue(launchOpts))
+    return createHash('sha256').update(canonical).digest('hex').slice(0, 24)
+  } catch (_error) {
+    return undefined
+  }
+}
+
+/** Parse valid, non-expired entries from a `MOL_E2E_BROWSER_READY` env value. */
+function parseSharedReadinessEntries(
+  raw: string | undefined,
+  now = Date.now(),
+): SharedReadinessEntry[] {
+  if (!raw || raw.length > SHARED_READINESS_MAX_BYTES) return []
+  try {
+    const parsed = JSON.parse(raw) as Partial<SharedReadinessPayload>
+    if (parsed?.v !== 1 || !Array.isArray(parsed.entries)) return []
+    const valid: SharedReadinessEntry[] = []
+    for (const item of parsed.entries) {
+      if (!item || typeof item !== 'object') continue
+      if (
+        typeof item.browser !== 'string' ||
+        !VALID_BROWSERS.has(item.browser) ||
+        typeof item.headless !== 'boolean' ||
+        typeof item.cache !== 'string' ||
+        typeof item.runtime !== 'string' ||
+        typeof item.launchHash !== 'string' ||
+        typeof item.ts !== 'number' ||
+        !Number.isFinite(item.ts)
+      ) {
+        continue
+      }
+      const age = now - item.ts
+      if (age > SHARED_READINESS_TTL_MS || age < -SHARED_READINESS_MAX_FUTURE_MS) continue
+      valid.push({
+        browser: item.browser as PlaywrightBrowserName,
+        headless: item.headless,
+        cache: item.cache,
+        runtime: item.runtime,
+        launchHash: item.launchHash,
+        ...(typeof item.executablePath === 'string' && item.executablePath
+          ? { executablePath: item.executablePath }
+          : {}),
+        ts: item.ts,
+      })
+    }
+    return valid
+  } catch (_error) {
+    return []
+  }
+}
+
+/** Merge a verified entry into a serialized `MOL_E2E_BROWSER_READY` env payload. */
+function serializeSharedReadinessEntry(
+  entry: SharedReadinessEntry,
+  existingRaw: string | undefined,
+): string {
+  const existing = parseSharedReadinessEntries(existingRaw, entry.ts)
+  const filtered = existing.filter(
+    (item) =>
+      !(
+        item.browser === entry.browser &&
+        item.headless === entry.headless &&
+        item.cache === entry.cache &&
+        item.runtime === entry.runtime &&
+        item.launchHash === entry.launchHash
+      ),
+  )
+  filtered.push(entry)
+  const bounded = filtered.slice(-SHARED_READINESS_MAX_ENTRIES)
+  const payload: SharedReadinessPayload = { v: 1, entries: bounded }
+  return JSON.stringify(payload)
+}
+
+/**
+ * Build an updated `MOL_E2E_BROWSER_READY` environment value from a verified
+ * readiness result so a parent command (such as CLI `check`) can pass it to a
+ * child test runner (`npm run test:e2e` -> `global-setup`) without mutating
+ * the parent's `process.env`.
+ *
+ * Returns `existingValue ?? ''` unchanged when `result.ready` is `false` or
+ * when `launchOptions` cannot be deterministically hashed.
+ *
+ * @param result - Verified readiness result from {@link checkBrowserReady} or {@link ensureBrowserReady}.
+ * @param options - Options matching the probe that produced `result`.
+ * @param existingValue - Optional existing `MOL_E2E_BROWSER_READY` value to merge into.
+ * @returns Serialized `MOL_E2E_BROWSER_READY` value for child process env.
+ */
+export function buildBrowserReadinessEnv(
+  result: BrowserReadinessResult,
+  options: Pick<CheckBrowserReadyOptions, 'browser' | 'cwd' | 'launchOptions'> = {},
+  existingValue?: string,
+): string {
+  if (!result.ready) return existingValue ?? ''
+  const browser = resolveBrowserName(options.browser ?? result.browser)
+  const launchOpts: LaunchOptions = {
+    headless: result.headless !== false,
+    ...options.launchOptions,
+  }
+  const isHeadless = launchOpts.headless !== false
+  const launchHash = hashLaunchOptions(launchOpts)
+  if (!launchHash) return existingValue ?? ''
+  const installation = resolveProjectInstallation(options.cwd ?? process.cwd())
+  const runtime = installation.isLocalRuntime ? 'local' : (installation.realRuntimePath ?? 'local')
+  return serializeSharedReadinessEntry(
+    {
+      browser,
+      headless: isHeadless,
+      cache: installation.cache,
+      runtime,
+      launchHash,
+      ...(result.executablePath ? { executablePath: result.executablePath } : {}),
+      ts: Date.now(),
+    },
+    existingValue,
+  )
+}
+
+/** Look up a matching, unexpired, on-disk-verified entry in `MOL_E2E_BROWSER_READY`. */
+async function matchSharedReadiness(
+  installation: ResolvedPlaywrightInstallation,
+  browser: PlaywrightBrowserName,
+  isHeadless: boolean,
+  launchHash: string | undefined,
+  requestedExecutablePath: string | undefined,
+): Promise<SharedReadinessEntry | undefined> {
+  if (!launchHash) return undefined
+  const runtime = installation.isLocalRuntime ? 'local' : (installation.realRuntimePath ?? 'local')
+  const entries = parseSharedReadinessEntries(process.env[BROWSER_READY_ENV])
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const entry = entries[i]!
+    if (
+      entry.browser !== browser ||
+      entry.headless !== isHeadless ||
+      entry.cache !== installation.cache ||
+      entry.runtime !== runtime ||
+      entry.launchHash !== launchHash
+    ) {
+      continue
+    }
+    if (requestedExecutablePath && entry.executablePath !== requestedExecutablePath) continue
+    if (entry.executablePath && !(await pathExists(entry.executablePath))) continue
+    return entry
+  }
+  return undefined
 }
 
 interface ResolvedPlaywrightInstallation {
@@ -1322,6 +1570,11 @@ async function finalizeReadyResult(
   isHeadless: boolean,
   verifiedPath: string | undefined,
   requireFfmpeg: boolean,
+  meta: {
+    reused?: boolean
+    shareReadiness?: boolean
+    launchHash?: string
+  } = {},
 ): Promise<BrowserReadinessResult> {
   const modeLabel = isHeadless ? 'headless' : 'headed'
   if (requireFfmpeg) {
@@ -1341,12 +1594,32 @@ async function finalizeReadyResult(
       }
     }
   }
+  if (meta.shareReadiness && meta.launchHash) {
+    const runtime = installation.isLocalRuntime
+      ? 'local'
+      : (installation.realRuntimePath ?? 'local')
+    process.env[BROWSER_READY_ENV] = serializeSharedReadinessEntry(
+      {
+        browser,
+        headless: isHeadless,
+        cache: installation.cache,
+        runtime,
+        launchHash: meta.launchHash,
+        ...(verifiedPath ? { executablePath: verifiedPath } : {}),
+        ts: Date.now(),
+      },
+      process.env[BROWSER_READY_ENV],
+    )
+  }
   return {
     ready: true,
     browser,
     headless: isHeadless,
     ...(verifiedPath ? { executablePath: verifiedPath } : {}),
-    summary: `Playwright ${browser} is ready (${modeLabel} launch verified).`,
+    ...(meta.reused ? { reused: true } : {}),
+    summary: meta.reused
+      ? `Playwright ${browser} is ready (${modeLabel} launch verified; reused from invocation).`
+      : `Playwright ${browser} is ready (${modeLabel} launch verified).`,
   }
 }
 
@@ -1358,10 +1631,12 @@ async function finalizeReadyResult(
  *
  * Catches missing browser executables as well as missing Linux shared libraries
  * (`libnspr4.so`, `libnss3.so`, etc.) and returns a concise structured result
- * with remediation metadata.
+ * with remediation metadata. When `MOL_E2E_BROWSER_READY` already carries a
+ * matching, fresh, on-disk-verified marker from earlier in the same invocation
+ * (and `useSharedReadiness !== false`), skips the duplicate launch probe.
  *
- * @param options - Optional browser name, project `cwd`, and launch options.
- * @returns Structured readiness result (`ready`, `browser`, `headless`, `executablePath`, `missingLibs`, `fixCommand`, `error`, `summary`).
+ * @param options - Optional browser name, project `cwd`, launch options, and shared-readiness flags.
+ * @returns Structured readiness result (`ready`, `browser`, `headless`, `executablePath`, `missingLibs`, `fixCommand`, `error`, `summary`, `reused`).
  */
 export async function checkBrowserReady(
   options: CheckBrowserReadyOptions = {},
@@ -1371,17 +1646,33 @@ export async function checkBrowserReady(
   const isHeadless = launchOpts.headless !== false
   const modeLabel = isHeadless ? 'headless' : 'headed'
   const requireFfmpeg = options.requireFfmpeg === true
+  const useSharedReadiness = options.useSharedReadiness !== false
+  const shareReadiness = options.shareReadiness === true
   const cwd = options.cwd ?? process.cwd()
   const installation = resolveProjectInstallation(cwd)
 
-  const canSerializeLaunchOpts = (() => {
-    try {
-      JSON.stringify(launchOpts)
-      return true
-    } catch (_error) {
-      return false
+  const launchHash = hashLaunchOptions(launchOpts)
+  const canSerializeLaunchOpts = launchHash !== undefined
+
+  if (useSharedReadiness && launchHash) {
+    const shared = await matchSharedReadiness(
+      installation,
+      browser,
+      isHeadless,
+      launchHash,
+      options.launchOptions?.executablePath,
+    )
+    if (shared) {
+      return finalizeReadyResult(
+        installation,
+        browser,
+        isHeadless,
+        shared.executablePath,
+        requireFfmpeg,
+        { reused: true, shareReadiness, launchHash },
+      )
     }
-  })()
+  }
 
   // Always isolate a non-local project's Playwright runtime in a clean subprocess
   // (when launchOptions are JSON-serializable) so two Playwright installations
@@ -1415,6 +1706,7 @@ export async function checkBrowserReady(
         isHeadless,
         probed.executablePath,
         requireFfmpeg,
+        { shareReadiness, launchHash },
       )
     }
     return diagnoseBrowserLaunchError(
@@ -1484,7 +1776,10 @@ export async function checkBrowserReady(
       })
     }
   }
-  return finalizeReadyResult(installation, browser, isHeadless, verifiedPath, requireFfmpeg)
+  return finalizeReadyResult(installation, browser, isHeadless, verifiedPath, requireFfmpeg, {
+    shareReadiness,
+    launchHash,
+  })
 }
 
 /**

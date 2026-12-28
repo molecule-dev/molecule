@@ -1,10 +1,13 @@
 /**
- * Makes every rendered layout on the page interactive: the switches show and
- * hide their kind (desktop and phone switches stay in step), hovering or
- * focusing a block emphasises its notes and hovering a note tints the blocks
- * it covers, notes line up with the first line they cover, and on a phone the
- * bottom panel follows the section being read and a tap on a block pins its
- * notes (a second tap, or "Hide notes", lets go). Safe to call more than once.
+ * Enhances `[data-mn-root][data-mn-has-notes]` with switch sync, independent hover/focus, 768px mobile follow/tap panel, and desktop alignment; returns disposer.
+ *
+ * Switches show and hide their kind (desktop and phone switches stay in step),
+ * hovering or keyboard-focusing a block emphasizes its notes and hovering or
+ * focusing a note tints its blocks independently, notes align beside their
+ * section or first target (with collision resolution in `first-target` mode),
+ * and on phones (`< 768px`) the bottom panel moves single canonical note nodes
+ * for the active section and supports tap pinning, second-tap dismiss, "Hide
+ * notes", and Escape. Safe to call more than once.
  *
  * This function is self-contained (no imports, no module state), so
  * {@link marginNotesScript} ships it to the browser as a plain string.
@@ -40,6 +43,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
     }
 
     const isFirstTarget = root.dataset.mnAlign === 'first-target'
+    const spaceCollidingTargets = isFirstTarget && root.dataset.mnCollision !== 'stack'
     const words = (s: string | null): string[] => (s ?? '').split(' ').filter(Boolean)
     const kinds = words(root.getAttribute('data-mn-kinds'))
     const tapKinds = new Set(words(root.getAttribute('data-mn-tap-kinds')))
@@ -105,6 +109,14 @@ export function attachMarginNotes(doc: Document = document): () => void {
     }
     const clearCssProp = (el: HTMLElement, prop: string): void => {
       if (el.style.getPropertyValue(prop)) el.style.removeProperty(prop)
+    }
+    const clearTargetSpacing = (scope: ParentNode): void => {
+      for (const spaced of Array.from(
+        scope.querySelectorAll<HTMLElement>('[data-mn-target-spaced]'),
+      )) {
+        spaced.removeAttribute('data-mn-target-spaced')
+        clearCssProp(spaced, '--mn-target-offset')
+      }
     }
 
     const preserveFocus = (note: HTMLElement, move: () => void): void => {
@@ -226,6 +238,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
         block.removeAttribute('data-mn-pinned')
         block.style.removeProperty('--mn-tint-color')
       }
+      clearTargetSpacing(root)
       if (panel) panel.removeAttribute('data-mn-open')
       if (dismiss) dismiss.hidden = true
       root.removeAttribute('data-mn-attached')
@@ -462,6 +475,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
         }
 
         if (isPhone()) {
+          clearTargetSpacing(root)
           for (const row of rows) {
             const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
             if (sticky) {
@@ -477,8 +491,47 @@ export function attachMarginNotes(doc: Document = document): () => void {
           typeof win.getComputedStyle === 'function'
             ? parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
             : 16
+        const computedMarginPx = (
+          el: Element | null,
+          side: 'marginTop' | 'marginBottom',
+        ): number => {
+          if (!el || typeof win.getComputedStyle !== 'function') return 0
+          return parseCssPx(win.getComputedStyle(el)[side], rootFontSize) ?? 0
+        }
+        const trailingCollapsedMargin = (prevEl: Element | null): number => {
+          let maxMargin = 0
+          let cur: Element | null = prevEl
+          for (let depth = 0; cur && depth < 8; depth++) {
+            const m = computedMarginPx(cur, 'marginBottom')
+            if (m > maxMargin) maxMargin = m
+            cur = cur.lastElementChild
+          }
+          return maxMargin
+        }
+        const resolveClearableTarget = (
+          target: HTMLElement,
+          prevTarget: HTMLElement,
+          row: HTMLElement,
+        ): HTMLElement | null => {
+          if (target === prevTarget || target.contains(prevTarget) || prevTarget.contains(target)) {
+            return null
+          }
+          const targetBlock = target.closest<HTMLElement>('[data-mn-block]')
+          if (targetBlock && row.contains(targetBlock) && !targetBlock.contains(prevTarget)) {
+            return targetBlock
+          }
+          const display =
+            typeof win.getComputedStyle === 'function'
+              ? win.getComputedStyle(target).display
+              : 'block'
+          return display !== 'inline' ? target : null
+        }
+
+        const savedScrollX = typeof win.scrollX === 'number' ? win.scrollX : 0
+        const savedScrollY = typeof win.scrollY === 'number' ? win.scrollY : 0
 
         for (const row of rows) {
+          clearTargetSpacing(row)
           const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
           if (!sticky) continue
           const homeOrder = homeOrderBySticky.get(sticky) ?? []
@@ -547,7 +600,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
               : 0
             const noteRect = note.getBoundingClientRect()
             const noteHeight = Math.max(0, Math.round(noteRect.height || note.offsetHeight || 0))
-            return { note, desired, noteHeight, homeIndex: homeIndexOf(note), domIndex }
+            return { note, target, desired, noteHeight, homeIndex: homeIndexOf(note), domIndex }
           })
           // Stably order visible notes by measured first-target vertical top position
           // (preserving original DOM order as tie-breaker) before collision stacking.
@@ -572,19 +625,74 @@ export function attachMarginNotes(doc: Document = document): () => void {
           }
 
           let prevBottom: number | null = null
-          for (const { note, desired, noteHeight } of measured) {
+          let prevTarget: HTMLElement | null = null
+          for (const { note, target, desired, noteHeight } of measured) {
             if (prevBottom === null) {
               setCssProp(sticky, '--mn-offset', `${desired}px`)
               setCssProp(note, '--mn-note-offset', '0px')
               prevBottom = desired + noteHeight
+              prevTarget = target
             } else {
+              let liveDesired =
+                spaceCollidingTargets && target
+                  ? Math.max(
+                      0,
+                      Math.round(
+                        target.getBoundingClientRect().top - row.getBoundingClientRect().top,
+                      ),
+                    )
+                  : desired
               const naturalTop = prevBottom + flexGap
               const minTop = prevBottom + minGap
-              const placed = Math.max(desired, minTop)
+              if (spaceCollidingTargets && liveDesired < minTop && target && prevTarget) {
+                const clearEl = resolveClearableTarget(target, prevTarget, row)
+                if (clearEl) {
+                  const needed = minTop - liveDesired
+                  const baseMarginTop = computedMarginPx(clearEl, 'marginTop')
+                  const childMarginTop =
+                    target !== clearEl ? computedMarginPx(target, 'marginTop') : 0
+                  const prevSibMargin = trailingCollapsedMargin(clearEl.previousElementSibling)
+                  const existingCollapsed = Math.max(baseMarginTop, childMarginTop, prevSibMargin)
+                  let applied = Math.round(existingCollapsed + needed)
+                  clearEl.setAttribute('data-mn-target-spaced', '')
+                  setCssProp(clearEl, '--mn-target-offset', `${applied}px`)
+                  const afterTop = Math.max(
+                    0,
+                    Math.round(
+                      target.getBoundingClientRect().top - row.getBoundingClientRect().top,
+                    ),
+                  )
+                  const moved = afterTop - liveDesired
+                  if (moved > 0) {
+                    if (afterTop !== minTop) {
+                      applied = Math.round(Math.max(baseMarginTop, applied + (minTop - afterTop)))
+                      setCssProp(clearEl, '--mn-target-offset', `${applied}px`)
+                      liveDesired = Math.max(
+                        0,
+                        Math.round(
+                          target.getBoundingClientRect().top - row.getBoundingClientRect().top,
+                        ),
+                      )
+                    } else {
+                      liveDesired = afterTop
+                    }
+                  }
+                }
+              }
+              const placed = Math.max(liveDesired, minTop)
               const extraMargin = Math.max(0, placed - naturalTop)
               setCssProp(note, '--mn-note-offset', `${extraMargin}px`)
               prevBottom = placed + noteHeight
+              prevTarget = target
             }
+          }
+        }
+
+        if (typeof win.scrollY === 'number' && win.scrollY !== savedScrollY) {
+          try {
+            win.scrollTo?.(savedScrollX, savedScrollY)
+          } catch (_error) {
+            // Non-browser DOM environments may not implement window.scrollTo.
           }
         }
       } finally {
@@ -993,7 +1101,8 @@ export function attachMarginNotes(doc: Document = document): () => void {
 }
 
 /**
- * The browser script: {@link attachMarginNotes} as a string that runs itself.
+ * Self-running JS string for bidirectional hover/focus, keyboard nav, side/bar switch sync, 768px mobile follow/tap panel, and desktop alignment.
+ *
  * Put it in the page once (see {@link marginNotesScriptTag}) or in your own
  * bundle; it attaches to every layout on the page when it runs, so place it
  * after the layout (end of `<body>`), or give the tag `defer`.
@@ -1001,9 +1110,9 @@ export function attachMarginNotes(doc: Document = document): () => void {
 export const marginNotesScript = `(${attachMarginNotes.toString()})(document);`
 
 /**
- * The browser script as a `<script>` element.
+ * Returns `<script data-mn-script>` wrapping {@link marginNotesScript}; place once at end of `<body>` when `layout.hasNotes` is true (no custom JS needed).
  *
- * @returns `<script>…</script>`.
+ * @returns `<script data-mn-script>...</script>`.
  */
 export function marginNotesScriptTag(): string {
   return `<script data-mn-script>${marginNotesScript}</script>`

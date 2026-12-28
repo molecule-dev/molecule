@@ -19,6 +19,7 @@ import {
 } from '@molecule/api-ai'
 import type {
   AISummarizationProvider,
+  SummarizeConstraints,
   SummarizeInput,
   SummarizeResult,
 } from '@molecule/api-ai-summarization'
@@ -144,8 +145,8 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
 
       const requestedModel = input.model?.trim() || config.model?.trim() || undefined
       const resolved = { ...input, model: requestedModel }
-      const sentences = resolved.sentences ?? (resolved.format === 'tldr' ? 1 : undefined)
-      if (!resolved.maxWords && !sentences) {
+      const constraints = resolveEffectiveConstraints(resolved)
+      if (!constraints.maxWords && !constraints.maxCharacters && !constraints.sentences) {
         const params: ChatParams = {
           messages: [{ role: 'user', content: resolved.text }],
           system: buildSystemPrompt(resolved),
@@ -158,11 +159,12 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
         return {
           summary: text.trim(),
           attempts: 1,
+          constraints,
           ...(effectiveModel ? { model: effectiveModel } : {}),
           usage,
         }
       }
-      return summarizeCapped(ai, resolved, sentences ?? 1)
+      return summarizeCapped(ai, resolved, constraints)
     },
   }
 }
@@ -193,6 +195,73 @@ const FUNCTION_WORDS = new Set(
 export function countWords(s: string): number {
   const t = s.trim()
   return t ? t.split(/\s+/).length : 0
+}
+
+/**
+ * Characters in a string, counted as trimmed Unicode code points (so multibyte
+ * UTF-8 text and surrogate-pair emoji each count as one character, not UTF-8
+ * bytes or UTF-16 code units).
+ *
+ * @param s - Any text.
+ * @returns The number of Unicode code points after trimming outer whitespace.
+ */
+export function countCharacters(s: string): number {
+  const trimmed = s.trim()
+  return trimmed ? Array.from(trimmed).length : 0
+}
+
+/**
+ * Normalizes a positive finite numeric limit to an integer, or `undefined` when omitted/non-positive.
+ *
+ * @param value - Optional numeric limit.
+ * @returns Positive integer limit, or `undefined`.
+ */
+function normalizePositiveInt(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : undefined
+}
+
+/**
+ * Resolves the effective soft and hard constraints for a summarize request.
+ *
+ * `maxLength` remains a soft word target hint. Setting any hard cap
+ * (`maxWords`, `maxCharacters`, `sentences`, or `format: 'tldr'`) activates
+ * capped mode with complete-sentence enforcement, defaulting `sentences` to `1`
+ * and `maxAttempts` to `3` (minimum `1`).
+ *
+ * @param input - The summarize request (or its constraint fields).
+ * @returns Effective normalized constraints.
+ */
+export function resolveEffectiveConstraints(
+  input: Pick<
+    SummarizeInput,
+    'maxLength' | 'maxWords' | 'maxCharacters' | 'sentences' | 'attempts' | 'format'
+  >,
+): SummarizeConstraints {
+  const maxLength = normalizePositiveInt(input.maxLength)
+  const maxWords = normalizePositiveInt(input.maxWords)
+  const maxCharacters = normalizePositiveInt(input.maxCharacters)
+  const explicitSentences = normalizePositiveInt(input.sentences)
+  const hasHardCap = Boolean(
+    maxWords || maxCharacters || explicitSentences || input.format === 'tldr',
+  )
+  const sentences = hasHardCap ? (explicitSentences ?? 1) : undefined
+  const maxAttempts = hasHardCap
+    ? Math.max(
+        1,
+        typeof input.attempts === 'number' && Number.isFinite(input.attempts)
+          ? Math.floor(input.attempts)
+          : 3,
+      )
+    : 1
+  return {
+    ...(maxLength !== undefined ? { maxLength } : {}),
+    ...(maxWords !== undefined ? { maxWords } : {}),
+    ...(maxCharacters !== undefined ? { maxCharacters } : {}),
+    ...(sentences !== undefined ? { sentences } : {}),
+    maxAttempts,
+  }
 }
 
 /**
@@ -287,18 +356,79 @@ export function firstSentences(s: string, n: number): string {
 }
 
 /**
- * Whether a summary meets the caps and reads as finished: at most `maxWords`
- * words, terminal punctuation, and a last word that is not a function word.
+ * Whether a summary meets the active caps and reads as finished: at most
+ * `maxWords` words, at most `maxCharacters` Unicode code points, terminal
+ * punctuation, and a last word that is not a function word.
  *
  * @param s - Candidate summary.
  * @param maxWords - The hard word cap, if any.
+ * @param maxCharacters - The hard character cap (trimmed Unicode code points), if any.
  * @returns `true` when the summary can be published as is.
  */
-export function meetsCap(s: string, maxWords?: number): boolean {
+export function meetsCap(s: string, maxWords?: number, maxCharacters?: number): boolean {
   if (!s || !TERMINAL_PUNCT_END_RE.test(s)) return false
   if (maxWords && countWords(s) > maxWords) return false
+  if (maxCharacters && countCharacters(s) > maxCharacters) return false
   const last = s.replace(TRAILING_PUNCT_RE, '').split(/\s+/).pop()?.toLowerCase()
   return !!last && !FUNCTION_WORDS.has(last)
+}
+
+/**
+ * Formats the system-prompt length guidance for active hard caps.
+ *
+ * @param maxWords - Hard word ceiling, if any.
+ * @param maxCharacters - Hard character ceiling, if any.
+ * @returns Prompt fragment describing the target and hard ceilings.
+ */
+function formatCapGuidance(maxWords?: number, maxCharacters?: number): string {
+  // Models treat a stated maximum as the target and land on it exactly, so ask
+  // for a length well under each cap; the caps themselves are enforced in code.
+  const wordPart = maxWords
+    ? `about ${Math.min(maxWords, Math.max(5, Math.round(maxWords * 0.7)))} words (never more than ${maxWords})`
+    : ''
+  const charPart = maxCharacters
+    ? `about ${Math.min(maxCharacters, Math.max(12, Math.round(maxCharacters * 0.75)))} characters (never more than ${maxCharacters} characters)`
+    : ''
+  if (wordPart && charPart) return ` of ${wordPart} and ${charPart}`
+  if (wordPart) return ` of ${wordPart}`
+  if (charPart) return ` of ${charPart}`
+  return ''
+}
+
+/**
+ * Formats the hard ceiling phrase used in retry prompts.
+ *
+ * @param maxWords - Hard word ceiling, if any.
+ * @param maxCharacters - Hard character ceiling, if any.
+ * @returns Retry clause naming every active ceiling.
+ */
+function formatRetryCapClause(maxWords?: number, maxCharacters?: number): string {
+  if (maxWords && maxCharacters) {
+    return ` of at most ${maxWords} words and at most ${maxCharacters} characters`
+  }
+  if (maxWords) return ` of at most ${maxWords} words`
+  if (maxCharacters) return ` of at most ${maxCharacters} characters`
+  return ''
+}
+
+/**
+ * Ranks an over-cap candidate by how closely it approaches the active word and
+ * character ceilings so fallback selection chooses the shortest compliant-shape
+ * complete sentence without slicing.
+ *
+ * @param text - Candidate complete-sentence summary.
+ * @param maxWords - Active word ceiling, if any.
+ * @param maxCharacters - Active character ceiling, if any.
+ * @returns Non-negative overflow score (lower is closer to the caps).
+ */
+function capOverflowScore(text: string, maxWords?: number, maxCharacters?: number): number {
+  const words = countWords(text)
+  const chars = countCharacters(text)
+  if (maxWords && maxCharacters) {
+    return Math.max(0, words / maxWords - 1) + Math.max(0, chars / maxCharacters - 1)
+  }
+  if (maxCharacters) return chars
+  return words
 }
 
 /**
@@ -307,27 +437,27 @@ export function meetsCap(s: string, maxWords?: number): boolean {
  *
  * @param ai - The resolved AI provider.
  * @param input - The request.
- * @param sentences - Sentence cap.
- * @returns The summary, whether it met the caps, the calls made and summed usage.
+ * @param constraints - Effective normalized constraints for the request.
+ * @returns The summary, whether it met the caps, effective constraints, calls made, and summed usage.
  */
 async function summarizeCapped(
   ai: AIProvider,
   input: SummarizeInput,
-  sentences: number,
+  constraints: SummarizeConstraints,
 ): Promise<SummarizeResult> {
-  const cap = input.maxWords
-  const attempts = Math.max(1, input.attempts ?? 3)
+  const wordCap = constraints.maxWords
+  const charCap = constraints.maxCharacters
+  const sentences = constraints.sentences ?? 1
+  const attempts = constraints.maxAttempts ?? 3
   const shape = sentences === 1 ? 'one sentence' : `at most ${sentences} sentences`
-  // Models treat a stated maximum as the target and land on it exactly, so ask
-  // for a length well under the cap; the cap itself is enforced below.
-  const target = cap ? Math.max(5, Math.round(cap * 0.7)) : undefined
   const system = [
-    `Summarize the user's text in ${shape}${cap ? ` of about ${target} words (never more than ${cap})` : ''}, stating what the text does or says.`,
+    `Summarize the user's text in ${shape}${formatCapGuidance(wordCap, charCap)}, stating what the text does or says.`,
     input.focus ? `Focus on: ${input.focus}` : '',
     'Reply with the summary only: no preamble, no label, no quotes, no markdown.',
   ]
     .filter(Boolean)
     .join('\n')
+  const retryCapClause = formatRetryCapClause(wordCap, charCap)
   const messages: ChatParams['messages'] = [{ role: 'user', content: input.text }]
   const candidates: Array<{ text: string; model?: string }> = []
   let usage: TokenUsage | undefined
@@ -340,7 +470,7 @@ async function summarizeCapped(
       messages,
       system,
       model: input.model,
-      maxTokens: Math.max(2048, (cap ?? 60) * 16),
+      maxTokens: Math.max(2048, (wordCap ?? 60) * 16),
       stream: false,
       signal: input.signal,
     })
@@ -350,44 +480,62 @@ async function summarizeCapped(
     const cleaned = cleanSummary(r.text)
     const kept = firstSentences(cleaned, sentences)
     if (kept) candidates.push({ text: kept, model: attemptModel })
-    if (meetsCap(kept, cap)) {
+    if (meetsCap(kept, wordCap, charCap)) {
       return {
         summary: kept,
         withinCap: true,
         attempts: i + 1,
+        constraints,
         ...(attemptModel ? { model: attemptModel } : {}),
         usage,
       }
     }
     messages.push({ role: 'assistant', content: cleaned || '(no answer)' })
+    const measured =
+      wordCap && charCap
+        ? `${countWords(kept)} words and ${countCharacters(kept)} characters`
+        : charCap
+          ? `${countCharacters(kept)} characters`
+          : `${countWords(kept)} words`
     messages.push({
       role: 'user',
       content: kept
-        ? `That is ${countWords(kept)} words. Rewrite it as ${shape}${cap ? ` of at most ${cap} words` : ''}, ending with a full stop. Reply with the summary only.`
-        : `Reply with the summary only, as ${shape}${cap ? ` of at most ${cap} words` : ''}.`,
+        ? `That is ${measured}. Rewrite it as ${shape}${retryCapClause}, ending with a full stop. Reply with the summary only.`
+        : `Reply with the summary only, as ${shape}${retryCapClause}.`,
     })
   }
-  // Every attempt ran long: the first single sentence that fits, else the shortest answer.
+  // Every attempt ran long: check whether a shorter leading prefix of complete
+  // sentences fits all active caps, else return the closest complete answer.
   for (const c of candidates) {
-    const one = firstSentences(c.text, 1)
-    if (meetsCap(one, cap)) {
-      const model = c.model ?? lastModel
-      return {
-        summary: one,
-        withinCap: true,
-        attempts,
-        ...(model ? { model } : {}),
-        usage,
+    for (let k = sentences - 1; k >= 1; k--) {
+      const prefix = firstSentences(c.text, k)
+      if (meetsCap(prefix, wordCap, charCap)) {
+        const model = c.model ?? lastModel
+        return {
+          summary: prefix,
+          withinCap: true,
+          attempts,
+          constraints,
+          ...(model ? { model } : {}),
+          usage,
+        }
       }
     }
   }
-  const shortest = [...candidates].sort((a, b) => countWords(a.text) - countWords(b.text))[0]
+  const shortest = [...candidates].sort((a, b) => {
+    const scoreDiff =
+      capOverflowScore(a.text, wordCap, charCap) - capOverflowScore(b.text, wordCap, charCap)
+    if (scoreDiff !== 0) return scoreDiff
+    const charDiff = countCharacters(a.text) - countCharacters(b.text)
+    return charDiff !== 0 ? charDiff : countWords(a.text) - countWords(b.text)
+  })[0]
   if (!shortest) {
     if (input.onCapFailure === 'empty') {
       return {
         summary: '',
         withinCap: false,
         attempts,
+        constraints,
         ...(lastModel ? { model: lastModel } : {}),
         usage,
       }
@@ -405,6 +553,7 @@ async function summarizeCapped(
     summary: shortest.text,
     withinCap: false,
     attempts,
+    constraints,
     ...(shortestModel ? { model: shortestModel } : {}),
     usage,
   }

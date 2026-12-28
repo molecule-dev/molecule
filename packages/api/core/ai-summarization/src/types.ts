@@ -2,10 +2,11 @@
  * AI summarization contract.
  *
  * Model-agnostic interface for turning a block of text into a concise summary.
- * The default provider (see `provider.ts`) composes the swappable `ai` chat
- * bond (`@molecule/api-ai`) — there is no separate summarization vendor, it is
- * prompt orchestration over whatever LLM the app has bonded. Apps may swap in
- * their own `AISummarizationProvider` via `bond('ai-summarization', provider)`.
+ * The default provider (see `@molecule/api-ai-summarization-llm`) composes the
+ * swappable `ai` chat bond (`@molecule/api-ai`): there is no separate
+ * summarization vendor, only prompt orchestration over whatever LLM the app has
+ * bonded. Apps may swap in their own `AISummarizationProvider` via
+ * `bond('ai-summarization', provider)`.
  *
  * @module
  */
@@ -13,12 +14,32 @@
 import type { TokenUsage } from '@molecule/api-ai'
 
 /**
+ * Effective constraints applied to a summarize request.
+ */
+export interface SummarizeConstraints {
+  /** Soft target length in words hinted to the model, if supplied. */
+  maxLength?: number
+  /** Hard cap in words enforced in code, if supplied. */
+  maxWords?: number
+  /** Hard cap in characters (trimmed Unicode code points) enforced in code, if supplied. */
+  maxCharacters?: number
+  /** Hard sentence count cap enforced in code, if active. */
+  sentences?: number
+  /** Maximum model calls allowed to satisfy active hard caps. */
+  maxAttempts?: number
+}
+
+/**
  * Input for a summarize request.
  */
 export interface SummarizeInput {
   /** The source text to summarize. */
   text: string
-  /** Approximate target length in words (a hint to the model, not enforced). */
+  /**
+   * Approximate target length in words (a soft prompt hint to the model, not
+   * enforced in code). For hard limits enforced in code, use {@link maxWords}
+   * or {@link maxCharacters}.
+   */
   maxLength?: number
   /**
    * HARD cap in words, enforced in code by the provider: the answer is cut
@@ -26,15 +47,22 @@ export interface SummarizeInput {
    * again. A summary is never sliced mid-phrase to fit.
    */
   maxWords?: number
-  /** How many sentences the summary may have. Defaults to 1 for `'tldr'`. */
+  /**
+   * HARD cap in characters (counted as trimmed Unicode code points), enforced
+   * in code by the provider alongside {@link maxWords} and {@link sentences}.
+   * The answer is kept as whole sentences and retried when too long; a summary
+   * is never truncated mid-sentence to fit.
+   */
+  maxCharacters?: number
+  /** How many sentences the summary may have. Defaults to 1 for `'tldr'` or when a hard length cap is set. */
   sentences?: number
   /** Model calls allowed to reach the caps (default 3). */
   attempts?: number
   /**
-   * Behavior when capped summarization (`maxWords` or `sentences`) exhausts all
-   * attempts with zero complete sentences.
+   * Behavior when capped summarization (`maxWords`, `maxCharacters`, or
+   * `sentences`) exhausts all attempts with zero complete sentences.
    * - `'throw'` (default): throws an error.
-   * - `'empty'`: returns `{ summary: '', withinCap: false, attempts, model, usage }`
+   * - `'empty'`: returns `{ summary: '', withinCap: false, attempts, constraints, model, usage }`
    *   instead of throwing.
    */
   onCapFailure?: 'throw' | 'empty'
@@ -59,9 +87,10 @@ export interface SummarizeResult {
   /** Token usage reported by the underlying AI provider, when available. */
   usage?: TokenUsage
   /**
-   * With `maxWords`/`sentences`: whether the summary meets them. `false` means
-   * every attempt ran long and this is the shortest complete sentence the
-   * model gave — never a cut-off one.
+   * With `maxWords`, `maxCharacters`, or `sentences`: whether the summary meets
+   * all active caps. `false` means every attempt ran long and this is the
+   * closest complete-sentence candidate the model gave, never a cut-off one
+   * (or `''` when `onCapFailure: 'empty'` received zero complete sentences).
    */
   withinCap?: boolean
   /** Model calls made. */
@@ -71,6 +100,11 @@ export interface SummarizeResult {
    * requested model when the provider omits `provider.model`.
    */
   model?: string
+  /**
+   * Effective constraints applied to this call (resolved soft `maxLength` hint,
+   * hard `maxWords`/`maxCharacters`/`sentences` ceilings, and retry budget).
+   */
+  constraints?: SummarizeConstraints
 }
 
 /**

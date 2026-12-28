@@ -63,4 +63,39 @@ describe('ai-summarization provider accessor (api-bond registry)', () => {
     expect(getProvider()).toBeNull()
     expect(hasProvider()).toBe(false)
   })
+
+  it('passes maxCharacters and returns effective constraints on the core contract', async () => {
+    const custom: AISummarizationProvider = {
+      name: 'bounded',
+      async summarize(input) {
+        return {
+          summary: 'Bounded summary.',
+          withinCap: true,
+          attempts: 1,
+          constraints: {
+            maxLength: input.maxLength,
+            maxWords: input.maxWords,
+            maxCharacters: input.maxCharacters,
+            sentences: input.sentences ?? 1,
+            maxAttempts: input.attempts ?? 3,
+          },
+        }
+      },
+    }
+    setProvider(custom)
+    const res = await requireProvider().summarize({
+      text: 'Long guide.',
+      maxLength: 20,
+      maxWords: 15,
+      maxCharacters: 90,
+      sentences: 1,
+    })
+    expect(res.constraints).toEqual({
+      maxLength: 20,
+      maxWords: 15,
+      maxCharacters: 90,
+      sentences: 1,
+      maxAttempts: 3,
+    })
+  })
 })

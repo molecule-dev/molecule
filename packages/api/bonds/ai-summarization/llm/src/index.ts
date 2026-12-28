@@ -98,47 +98,55 @@
  * ```
  *
  * @remarks
- * - **Word and sentence limits (`maxLength`, `maxWords`, `sentences`):**
- *   `maxLength` is a soft prompt hint (not enforced). `maxWords` (whitespace-separated
- *   via `countWords`) and `sentences` (defaults to `1` for `format: 'tldr'` or when
- *   `maxWords` is set without `sentences`) are **hard caps enforced in code**; never
- *   truncate a summary by slicing words or adding a full stop. When neither `maxWords`
- *   nor `sentences` (and not `format: 'tldr'`) is set, `summarize()` makes one uncapped
- *   call (`attempts: 1`, `withinCap` omitted). Under hard caps, `cleanSummary()` strips
- *   `<think>`/`<thinking>` blocks, `TL;DR:`/`Summary:` prefixes, outer quotes, and inline
- *   markdown; `firstSentences(s, n)` keeps only a leading run of up to `n` complete
- *   sentences (using `Intl.Segmenter`, rejoining abbreviations like `e.g.`/`Dr.`, and
- *   recognizing ASCII `.!?` plus non-Latin terminal punctuation); `meetsCap(s, maxWords?)`
- *   requires terminal punctuation, `countWords(s) <= maxWords`, and a non-function final
- *   word (rejecting cut-off endings like `"the"`, `"and"`, `"of"`).
+ * - **Word, character, and sentence limits (`maxLength`, `maxWords`, `maxCharacters`, `sentences`):**
+ *   `maxLength` is a soft word target hinted to the model (not enforced in code).
+ *   `maxWords` (whitespace-separated via `countWords`), `maxCharacters` (trimmed
+ *   Unicode code points via `countCharacters`, so multibyte UTF-8 text and emoji
+ *   count as reader-visible characters), and `sentences` (defaults to `1` for
+ *   `format: 'tldr'` or when `maxWords`/`maxCharacters` is set without `sentences`)
+ *   are **hard caps enforced in code**; never truncate a summary by slicing words
+ *   or characters mid-sentence. Effective normalized constraints are echoed back
+ *   on `SummarizeResult.constraints` (and inspectable via `resolveEffectiveConstraints`).
+ *   When neither `maxWords`, `maxCharacters`, nor `sentences` (and not
+ *   `format: 'tldr'`) is set, `summarize()` makes one uncapped call (`attempts: 1`,
+ *   `withinCap` omitted). Under hard caps, `cleanSummary()` strips
+ *   `<think>`/`<thinking>` blocks, `TL;DR:`/`Summary:` prefixes, outer quotes, and
+ *   inline markdown; `firstSentences(s, n)` keeps only a leading run of up to `n`
+ *   complete sentences (using `Intl.Segmenter`, rejoining abbreviations like
+ *   `e.g.`/`Dr.`, and recognizing ASCII `.!?` plus non-Latin terminal punctuation);
+ *   `meetsCap(s, maxWords?, maxCharacters?)` requires terminal punctuation,
+ *   `countWords(s) <= maxWords`, `countCharacters(s) <= maxCharacters`, and a
+ *   non-function final word (rejecting cut-off endings like `"the"`, `"and"`, `"of"`).
  * - **Retry policy (`attempts`, `onCapFailure`):** capped summarization retries up to
- *   `attempts` calls (default `3`, minimum `1`), targeting ~70% of `maxWords` in the
- *   system prompt, omitting `temperature` (rejected by several models), and requesting
- *   `maxTokens: Math.max(2048, (maxWords ?? 60) * 16)` so reasoning models do not exhaust
- *   the budget before emitting text. Usage is summed across attempts. If every attempt
- *   runs long, it checks whether any candidate's first sentence satisfies `meetsCap`
- *   (`withinCap: true`); otherwise it returns the shortest complete-sentence candidate
- *   with `withinCap: false`. If zero attempts yield any complete sentence,
- *   `onCapFailure: 'throw'` (default) throws `ai-summarization.error.noText`, while
- *   `onCapFailure: 'empty'` returns `{ summary: '', withinCap: false, attempts, model, usage }`.
+ *   `attempts` calls (default `3`, minimum `1`), targeting ~70% of `maxWords` and
+ *   ~75% of `maxCharacters` in the system prompt, omitting `temperature` (rejected by
+ *   several models), and requesting `maxTokens: Math.max(2048, (maxWords ?? 60) * 16)`
+ *   so reasoning models do not exhaust the budget before emitting text. Usage is
+ *   summed across attempts. If every attempt runs long, it checks shorter leading
+ *   complete-sentence prefixes against `meetsCap` (`withinCap: true`); otherwise it
+ *   returns the closest complete-sentence candidate with `withinCap: false`. If zero
+ *   attempts yield any complete sentence, `onCapFailure: 'throw'` (default) throws
+ *   `ai-summarization.error.noText`, while `onCapFailure: 'empty'` returns
+ *   `{ summary: '', withinCap: false, attempts, constraints, model, usage }`.
  * - **Strict cap enforcement (`strictCap: true` / `satisfiesSummaryCaps`):** in
  *   `summarizeCached(input, { cache, summarizer?, offline?, strictCap? })`, passing
  *   `strictCap: true` defaults `onCapFailure` to `'empty'` (unless explicitly set on
  *   `input`) and validates BOTH cached entries on read AND fresh provider results on
  *   write (including custom providers) with `satisfiesSummaryCaps` (non-empty,
- *   `meetsCap(trimmed, maxWords)`, and exact leading `sentences` match with no trailing
- *   fragment). Any cached entry with `withinCap === false` or failing
+ *   `meetsCap(trimmed, maxWords, maxCharacters)`, and exact leading `sentences` match
+ *   with no trailing fragment). Any cached entry with `withinCap === false` or failing
  *   `satisfiesSummaryCaps` is treated as a cache miss; any fresh result that fails
- *   validation is NOT cached and returns `{ ...result, summary: '', withinCap: false, cached: false, key }`.
+ *   validation is NOT cached and returns `{ ...result, summary: '', withinCap: false, constraints, cached: false, key }`.
  *   Always check `result.withinCap !== false && result.summary` before publishing a summary.
  * - **Cache keys, invalidation, and offline reuse:** `summaryKey(input)` hashes
  *   (SHA-256 hex) whitespace-normalized `text` plus `[maxWords, sentences, maxLength,
- *   format, focus, normalizedModel]`, so changing the text or any option invalidates the
- *   entry automatically. `summaryContentKey(input)` hashes the same tuple without `model`
- *   and is stored as `contentKey` on cached rows: when `offline: true` and `input.model`
- *   is omitted, `summarizeCached` reuses a unique usable cached entry matching `contentKey`
- *   (or multiple entries with identical summary text; conflicting multi-model entries are
- *   rejected as ambiguous), returning `{ summary: '', withinCap: false, cached: false, key }`
+ *   format, focus, normalizedModel]` (and `maxCharacters` when set), so changing the
+ *   text or any option invalidates the entry automatically. `summaryContentKey(input)`
+ *   hashes the same tuple without `model` and is stored as `contentKey` on cached rows:
+ *   when `offline: true` and `input.model` is omitted, `summarizeCached` reuses a
+ *   unique usable cached entry matching `contentKey` (or multiple entries with
+ *   identical summary text; conflicting multi-model entries are rejected as ambiguous),
+ *   returning `{ summary: '', withinCap: false, constraints, cached: false, key }`
  *   only on a true miss. `SummarizeResult.model` records the provider's `done` event
  *   `provider.model` (falling back to requested/configured `model`) and is persisted in
  *   the cache. `createFileSummaryCache(file)` stores `{ version: 1, entries }` atomically

@@ -15,9 +15,13 @@ import { type Browser, chromium } from '@playwright/test'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  BROWSER_READY_ENV,
+  buildBrowserReadinessEnv,
   checkBrowserReady,
   diagnoseBrowserLaunchError,
   ensureBrowserReady,
+  formatBoundedInstallDepsCommand,
+  formatBrowserReadinessError,
   installPlaywrightBrowser,
 } from '../install.js'
 import type { PlaywrightBrowserName } from '../types.js'
@@ -954,5 +958,243 @@ process.exitCode = 1;`,
     expect(result.summary).not.toContain('\n')
     expect(proj.readCalls()).toEqual([['install-deps', 'chromium']])
     expect(stdoutSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('formatBrowserReadinessError and shared invocation readiness', () => {
+  it('formats missing Linux libraries as a crisp 3-line remediation error without verbose browser launch stderr noise', () => {
+    const noisyError = [
+      'browserType.launch: Target page, context or browser has been closed',
+      'Browser logs:',
+      '<launching> /cache/ms-playwright/chromium_headless_shell-1248/chrome-linux/headless_shell --disable-field-trial-config --disable-background-networking --enable-features=NetworkService',
+      '[pid=4242][err] /cache/ms-playwright/chromium_headless_shell-1248/chrome-linux/headless_shell: error while loading shared libraries: libnspr4.so: cannot open shared object file: No such file or directory',
+      '[pid=4242][err] error while loading shared libraries: libnss3.so: cannot open shared object file: No such file or directory',
+      'Call log:',
+      '  - <launching> /cache/headless_shell --headless',
+    ].join('\n')
+
+    const diagnosed = diagnoseBrowserLaunchError('chromium', new Error(noisyError))
+    const formatted = formatBrowserReadinessError(diagnosed)
+    const lines = formatted.split('\n')
+
+    expect(lines).toHaveLength(3)
+    expect(lines[0]).toContain('MOL_E2E_BROWSER_SETUP_FAILED')
+    expect(lines[0]).toContain('Chromium cannot start.')
+    expect(lines[0]).toContain('libnspr4.so')
+    expect(lines[0]).toContain('libnss3.so')
+    expect(lines[1]).toContain('npx playwright install-deps chromium')
+    expect(lines[1]).toContain('bash -o pipefail -c')
+    expect(lines[1]).toContain('tail -n 20')
+    expect(lines[2]).toBe('Then rerun npm run test:e2e.')
+    expect(formatted).not.toContain('<launching>')
+    expect(formatted).not.toContain('--disable-field-trial-config')
+    expect(formatted).not.toContain('[pid=4242]')
+    expect(formatted).not.toContain('Target page, context or browser has been closed')
+    expect(formatted).not.toContain('\u2014')
+
+    // Bounded wrapper helper is idempotent and preserves pipefail.
+    const wrapped = formatBoundedInstallDepsCommand('sudo npx playwright install-deps chromium')
+    expect(wrapped).toBe(
+      "bash -o pipefail -c 'sudo npx playwright install-deps chromium 2>&1 | tail -n 20'",
+    )
+    expect(formatBoundedInstallDepsCommand(wrapped)).toBe(wrapped)
+
+    // Missing browser binary also stays 3 crisp lines without raw stderr.
+    const missingBin = diagnoseBrowserLaunchError(
+      'chromium',
+      new Error("Executable doesn't exist at /missing/chrome\n<launching> /missing/chrome --flags"),
+    )
+    const binMsg = formatBrowserReadinessError(missingBin)
+    expect(binMsg.split('\n')).toHaveLength(3)
+    expect(binMsg).toContain('Run: npx playwright install chromium')
+    expect(binMsg).not.toContain('<launching>')
+
+    // Generic launch failure strips verbose launch flags and stays bounded.
+    const other = diagnoseBrowserLaunchError(
+      'chromium',
+      new Error('Browser logs:\n<launching> /chrome --foo\nMissing X server or $DISPLAY'),
+      { headless: false },
+    )
+    const otherMsg = formatBrowserReadinessError(other)
+    expect(otherMsg.split('\n').length).toBeLessThanOrEqual(3)
+    expect(otherMsg).toContain('Missing X server or $DISPLAY')
+    expect(otherMsg).not.toContain('<launching>')
+  })
+
+  it('shares verified readiness across check + global-setup via MOL_E2E_BROWSER_READY without duplicate launches', async () => {
+    setTempEnv(BROWSER_READY_ENV, undefined)
+    const close = vi.fn(async () => undefined)
+    const launch = vi.spyOn(chromium, 'launch').mockResolvedValue({ close } as unknown as Browser)
+    vi.spyOn(chromium, 'executablePath').mockReturnValue(process.execPath)
+
+    // 1. CLI check verifies readiness and builds child env without mutating parent process.env.
+    const cliResult = await checkBrowserReady()
+    expect(cliResult.ready).toBe(true)
+    expect(cliResult.reused).toBeUndefined()
+    expect(launch).toHaveBeenCalledTimes(1)
+    expect(process.env[BROWSER_READY_ENV]).toBeUndefined()
+
+    const childEnvVal = buildBrowserReadinessEnv(cliResult, {}, undefined)
+    expect(childEnvVal).toContain('"chromium"')
+
+    // 2. Child global-setup inherits MOL_E2E_BROWSER_READY -> skips duplicate browser launch!
+    setTempEnv(BROWSER_READY_ENV, childEnvVal)
+    const setupResult = await ensureBrowserReady()
+    expect(setupResult.ready).toBe(true)
+    expect(setupResult.reused).toBe(true)
+    expect(setupResult.installed).toBe(false)
+    expect(launch).toHaveBeenCalledTimes(1)
+
+    // 3. Explicit useSharedReadiness: false forces a fresh launch probe.
+    const freshResult = await checkBrowserReady({ useSharedReadiness: false })
+    expect(freshResult.ready).toBe(true)
+    expect(freshResult.reused).toBeUndefined()
+    expect(launch).toHaveBeenCalledTimes(2)
+
+    // 4. shareReadiness: true writes directly to process.env[BROWSER_READY_ENV] for worker reuse.
+    setTempEnv(BROWSER_READY_ENV, undefined)
+    const direct = await ensureBrowserReady({ shareReadiness: true })
+    expect(direct.ready).toBe(true)
+    expect(launch).toHaveBeenCalledTimes(3)
+    expect(process.env[BROWSER_READY_ENV]).toBeDefined()
+
+    const workerResult = await checkBrowserReady()
+    expect(workerResult.ready).toBe(true)
+    expect(workerResult.reused).toBe(true)
+    expect(launch).toHaveBeenCalledTimes(3)
+  })
+
+  it('invalidates MOL_E2E_BROWSER_READY on browser/mode/cache/options mismatch, expired TTL, missing binary, corrupt JSON, and never leaks secrets', async () => {
+    setTempEnv(BROWSER_READY_ENV, undefined)
+    const close = vi.fn(async () => undefined)
+    const launch = vi.spyOn(chromium, 'launch').mockResolvedValue({ close } as unknown as Browser)
+    const tempDir = mkdtempSync(join(tmpdir(), 'mol-pw-shared-'))
+    tempDirs.push(tempDir)
+    const fakeBin = join(tempDir, 'chrome')
+    writeFileSync(fakeBin, 'bin')
+    vi.spyOn(chromium, 'executablePath').mockReturnValue(fakeBin)
+
+    // Secret proxy password in launchOptions must NEVER appear in MOL_E2E_BROWSER_READY.
+    const secretOpts = {
+      launchOptions: {
+        proxy: {
+          server: 'http://proxy.local:8080',
+          username: 'u',
+          password: 'top-secret-password',
+        },
+        env: { API_SECRET: 'super-secret-token' },
+      },
+    }
+    const withSecrets = await checkBrowserReady({ ...secretOpts, shareReadiness: true })
+    expect(withSecrets.ready).toBe(true)
+    expect(launch).toHaveBeenCalledTimes(1)
+    expect(process.env[BROWSER_READY_ENV]).not.toContain('top-secret-password')
+    expect(process.env[BROWSER_READY_ENV]).not.toContain('super-secret-token')
+
+    // Matching options reuse cleanly.
+    const reusedSecret = await checkBrowserReady(secretOpts)
+    expect(reusedSecret.reused).toBe(true)
+    expect(launch).toHaveBeenCalledTimes(1)
+
+    // Different headless mode (headed) must NOT reuse headless marker.
+    const headed = await checkBrowserReady({ launchOptions: { headless: false } })
+    expect(headed.reused).toBeUndefined()
+    expect(launch).toHaveBeenCalledTimes(2)
+
+    // Deleting the binary on disk invalidates the shared marker immediately.
+    rmSync(fakeBin)
+    const afterDelete = await checkBrowserReady(secretOpts)
+    expect(afterDelete.reused).toBeUndefined()
+    expect(launch).toHaveBeenCalledTimes(3)
+
+    // Expired marker (>10 min old) and corrupt JSON are ignored safely (fail-closed).
+    writeFileSync(fakeBin, 'bin')
+    const validMarker = buildBrowserReadinessEnv(
+      { ready: true, browser: 'chromium', headless: true, executablePath: fakeBin, summary: 'ok' },
+      {},
+      undefined,
+    )
+    const parsed = JSON.parse(validMarker) as { v: 1; entries: Array<{ ts: number }> }
+    parsed.entries[0]!.ts = Date.now() - 15 * 60_000
+    setTempEnv(BROWSER_READY_ENV, JSON.stringify(parsed))
+    const afterExpiry = await checkBrowserReady()
+    expect(afterExpiry.reused).toBeUndefined()
+    expect(launch).toHaveBeenCalledTimes(4)
+
+    setTempEnv(BROWSER_READY_ENV, '{corrupt json')
+    const afterCorrupt = await checkBrowserReady()
+    expect(afterCorrupt.reused).toBeUndefined()
+    expect(launch).toHaveBeenCalledTimes(5)
+
+    // Changing PLAYWRIGHT_BROWSERS_PATH invalidates marker from previous cache.
+    setTempEnv(BROWSER_READY_ENV, validMarker)
+    const otherCache = mkdtempSync(join(tmpdir(), 'mol-pw-other-cache-'))
+    tempDirs.push(otherCache)
+    setTempEnv('PLAYWRIGHT_BROWSERS_PATH', otherCache)
+    const afterCacheChange = await checkBrowserReady()
+    expect(afterCacheChange.reused).toBeUndefined()
+
+    // Failed readiness result never writes a marker.
+    expect(
+      buildBrowserReadinessEnv(
+        { ready: false, browser: 'chromium', summary: 'failed' },
+        {},
+        undefined,
+      ),
+    ).toBe('')
+  })
+
+  it('still enforces requireFfmpeg disk check when reusing a shared browser readiness marker', async () => {
+    setTempEnv(BROWSER_READY_ENV, undefined)
+    const dir = mkdtempSync(join(tmpdir(), 'mol-pw-shared-ff-'))
+    tempDirs.push(dir)
+    const cacheDir = join(dir, 'cache')
+    mkdirSync(join(cacheDir, 'chromium-9999'), { recursive: true })
+    const browserBin = join(cacheDir, 'chromium-9999', 'chrome')
+    writeFileSync(browserBin, 'bin')
+    const coreDir = join(dir, 'node_modules/playwright-core')
+    mkdirSync(coreDir, { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'pw-shared-ff' }))
+    writeFileSync(
+      join(coreDir, 'package.json'),
+      JSON.stringify({ name: 'playwright-core', version: '1.64.1', main: './index.cjs' }),
+    )
+    writeFileSync(
+      join(coreDir, 'browsers.json'),
+      JSON.stringify({
+        browsers: [
+          { name: 'chromium', revision: '9999' },
+          { name: 'ffmpeg', revision: '1013' },
+        ],
+      }),
+    )
+    const launchLog = join(dir, 'launches.log')
+    writeFileSync(
+      join(coreDir, 'index.cjs'),
+      `const { appendFileSync } = require('node:fs');
+const { join } = require('node:path');
+const exec = () => join(process.env.PLAYWRIGHT_BROWSERS_PATH, 'chromium-9999', 'chrome');
+const b = {
+  executablePath: exec,
+  async launch() {
+    appendFileSync(${JSON.stringify(launchLog)}, 'launch\\n');
+    return { async close() {} };
+  },
+};
+module.exports = { chromium: b, firefox: b, webkit: b };
+`,
+    )
+    setTempEnv('PLAYWRIGHT_BROWSERS_PATH', cacheDir)
+
+    // Probe once without ffmpeg and share readiness.
+    const first = await checkBrowserReady({ cwd: dir, shareReadiness: true })
+    expect(first.ready).toBe(true)
+    expect(readFileSync(launchLog, 'utf8').trim().split('\n')).toHaveLength(1)
+
+    // Reuse skips launch, yet requireFfmpeg: true STILL catches missing ffmpeg on disk!
+    const missingFf = await checkBrowserReady({ cwd: dir, requireFfmpeg: true })
+    expect(missingFf.ready).toBe(false)
+    expect(missingFf.fixCommand).toBe('npx playwright install ffmpeg')
+    expect(readFileSync(launchLog, 'utf8').trim().split('\n')).toHaveLength(1)
   })
 })

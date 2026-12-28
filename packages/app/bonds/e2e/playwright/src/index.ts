@@ -47,15 +47,25 @@
  *   `checkBrowserReady({ browser })` verifies the Playwright binary exists and
  *   can actually launch headless (`launch({ headless: true })` followed by
  *   `.close()`), returning `{ ready, browser, executablePath, missingLibs,
- *   fixCommand, error, summary }`. When Linux shared libraries such as
- *   `libnspr4.so` or `libnss3.so` are missing, `missingLibs` lists them and
- *   `fixCommand` names the exact `install-deps` command.
+ *   fixCommand, error, summary, reused }`. When Linux shared libraries such as
+ *   `libnspr4.so` or `libnss3.so` are missing, `missingLibs` lists them,
+ *   `fixCommand` names the exact `install-deps` command, and
+ *   `formatBrowserReadinessError(result)` formats a bounded 3-line remediation
+ *   diagnostic (using `formatBoundedInstallDepsCommand`, without appending raw
+ *   browser launch stderr noise or invoking `sudo`).
+ * - **Invocation-scoped readiness sharing (`MOL_E2E_BROWSER_READY`):**
+ *   Pass `shareReadiness: true` (or propagate `buildBrowserReadinessEnv(result, options)`
+ *   to a child process's `MOL_E2E_BROWSER_READY` env var) so CLI `check`,
+ *   Playwright `global-setup`, and workers skip duplicate launch probes within
+ *   the same invocation when the browser, mode, cache, runtime, launch options
+ *   digest, TTL, and on-disk binary still match (pass `useSharedReadiness: false`
+ *   to force a fresh launch probe).
  * - **Safe, quiet installation (`ensureBrowserReady`):** installs missing
  *   browser binaries quietly (suppressing verbose download logs on success and
  *   returning a 1-line `summary`; surfacing only the error tail on failure).
- *   Privileged host dependency installation (`install-deps`) is strictly opt-in
- *   (`installDeps: true`) and NEVER invokes `sudo` silently: when non-root on
- *   POSIX systems, it refuses privilege escalation and returns `fixCommand`.
+ *   Privileged host dependency installation (`installDeps: true`) is strictly
+ *   opt-in and NEVER invokes `sudo` silently: when non-root on POSIX systems,
+ *   it refuses privilege escalation and returns `fixCommand`.
  * - Scripts that call `connectPlaywright()` directly can install their browser
  *   first with `ensureBrowserReady()`, `npx playwright install chromium`, or
  *   `installPlaywrightBrowser`.
@@ -80,9 +90,12 @@
  */
 
 export {
+  BROWSER_READY_ENV,
+  buildBrowserReadinessEnv,
   checkBrowserReady,
   diagnoseBrowserLaunchError,
   ensureBrowserReady,
+  formatBoundedInstallDepsCommand,
   formatBrowserReadinessError,
   installPlaywrightBrowser,
 } from './install.js'

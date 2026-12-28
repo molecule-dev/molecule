@@ -159,6 +159,31 @@
  * ```
  *
  * @remarks
+ * ### Runtime contract
+ *
+ * - **Exports:** `marginNotesCss` and `marginNotesScript` are ready-to-emit
+ *   strings; `marginNotesStyleTag()` and `marginNotesScriptTag()` return
+ *   `<style>` / `<script>` tags. Do not inspect or replace them with custom JS/CSS.
+ * - **Styling (`--mn-*`):** load `marginNotesCss` BEFORE site CSS on every
+ *   layout page (gate only the script on `hasNotes`). Override `--mn-measure`,
+ *   `--mn-gutter`, `--mn-gap`, `--mn-prose-size`, `--mn-prose-size-phone`,
+ *   `--mn-line-height`, `--mn-note-scale`, `--mn-panel-scale`, `--mn-sticky-top`,
+ *   `--mn-accent-1..3`, and `--mn-surface`. Breakpoint is fixed at `768px`.
+ * - **Selectors (`data-mn-*`):** `[data-mn-root]`, `[data-mn-row]`,
+ *   `[data-mn-block]`, `[data-mn-target]`, `[data-mn-note]`, `[data-mn-switch]`,
+ *   `[data-mn-panel]`, `[data-mn-bar]`, `[data-mn-dismiss]`.
+ * - **Interactions:** built-in bidirectional hover/focus emphasis and tinting,
+ *   keyboard focus, synchronized desktop/mobile `role="switch"` toggles, mobile
+ *   follow/tap bottom panel (moving single canonical note nodes, second-tap/Escape
+ *   dismissal), and no-JS inline phone fallback.
+ * - **Alignment:** `align: 'row'` aligns each row's sticky stack to its opening
+ *   block; `align: 'first-target'` aligns each visible note to its first target
+ *   and resolves dense collisions via `collision: 'space-targets'` (default:
+ *   spaces colliding distinct targets so notes stay level with zero overlap) or
+ *   `'stack'` (leaves prose compact and stacks colliding notes downward).
+ * - **Safety:** escape plain text with `escapeHtml()`; pass only sanitized HTML
+ *   in `block.html` and `note.html`.
+ *
  * - **Desktop alignment modes (`align: 'row'` vs `align: 'first-target'`):**
  *   - Default (`align: 'row'`): `attachMarginNotes()` measures the first content
  *     element inside each row's opening `[data-mn-block]` (descending through
@@ -166,21 +191,28 @@
  *     `[data-mn-sticky]` so the note stack starts level with the first line of
  *     the section.
  *   - Per-note alignment (`align: 'first-target'`): `renderMarginNotes()` emits
- *     `data-mn-align="first-target"` on `[data-mn-root]`. On desktop viewports
- *     (`>= 768px`), `attachMarginNotes()` locates the first target element in
- *     each row referencing each visible note's ID (`[data-mn-target][data-mn-notes]`
- *     or `[data-mn-block][data-mn-notes]`, descending past bare wrapper divs,
- *     falling back to the row's first `[data-mn-block]`). Visible notes are
- *     stably ordered by their measured first-target vertical position (using
- *     original DOM order as tie-breaker) before collision stacking so an
- *     earlier target is never pushed below a later one. The first visible note
- *     sets `--mn-offset` on `[data-mn-sticky]` (so sticky positioning stays
- *     flush with `--mn-sticky-top` when scrolled), and subsequent visible notes
- *     receive collision-aware `--mn-note-offset` (`margin-top`) values so
- *     closely spaced targets stack downward with at least the sticky
- *     container's computed `row-gap` / `gap` (fallback `12px`) and never
- *     overlap or overflow the row. Hidden notes are excluded from stacking and
- *     cleared automatically.
+ *     `data-mn-align="first-target"` on `[data-mn-root]` (and
+ *     `data-mn-collision="stack"` when `collision: 'stack'` is selected). On
+ *     desktop viewports (`>= 768px`), `attachMarginNotes()` locates the first
+ *     target element in each row referencing each visible note's ID
+ *     (`[data-mn-target][data-mn-notes]` or `[data-mn-block][data-mn-notes]`,
+ *     descending past bare wrapper divs, falling back to the row's first
+ *     `[data-mn-block]`). Visible notes are stably ordered by their measured
+ *     first-target vertical position (using original DOM order as tie-breaker)
+ *     before collision handling so an earlier target is never pushed below a
+ *     later one. The first visible note sets `--mn-offset` on `[data-mn-sticky]`
+ *     (so sticky positioning stays flush with `--mn-sticky-top` when scrolled),
+ *     and subsequent visible notes receive `--mn-note-offset` (`margin-top`)
+ *     values with at least the sticky container's computed `row-gap` / `gap`
+ *     (fallback `12px`) so notes never overlap. In default
+ *     `collision: 'space-targets'` mode, when a distinct later target block
+ *     starts above the previous visible note's bottom plus gap, the target
+ *     receives temporary `[data-mn-target-spaced]` / `--mn-target-offset` top
+ *     spacing so the target and its note remain tightly aligned; notes sharing
+ *     the same target element stack cleanly with the gutter gap. In
+ *     `collision: 'stack'` mode, prose spacing stays untouched and colliding
+ *     notes stack downward. Hidden notes and target offsets clear automatically
+ *     on switch toggles, mobile viewports (`< 768px`), and disposal.
  *   - Dynamic recomputation and lifecycle: `first-target` alignment recomputes
  *     on `document.fonts.ready`, `window.resize`, `document.visibilitychange`,
  *     media-query breakpoint changes, switch toggles, and `ResizeObserver`
@@ -271,6 +303,7 @@
  * | `--mn-surface` | `Canvas` | phone bottom bar background |
  * | `--mn-offset` | `0px` (runtime) | top offset set on `[data-mn-sticky]` by `attachMarginNotes` |
  * | `--mn-note-offset` | `0px` (runtime) | per-note extra vertical offset set on `[data-mn-note]` in `align: 'first-target'` mode |
+ * | `--mn-target-offset` | unset (runtime) | temporary top spacing set on `[data-mn-target-spaced]` elements in `align: 'first-target'` with `collision: 'space-targets'` |
  * | `--mn-bar-space` | `9rem` (runtime) | bottom document padding reserved for the fixed mobile bar |
  *
  * ### Browser Behavior (Switches, Alignment, and Mobile Panel)

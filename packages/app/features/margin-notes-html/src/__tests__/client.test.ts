@@ -1118,7 +1118,7 @@ describe('align: "first-target" desktop alignment mode', () => {
     dispose2()
     dispose3()
     removeSwitchListener.mockRestore()
-    delete (document as Document & { fonts?: unknown }).fonts
+    delete (document as Omit<Document, 'fonts'> & { fonts?: unknown }).fonts
     vi.unstubAllGlobals()
   })
 
@@ -1297,5 +1297,90 @@ describe('align: "first-target" desktop alignment mode', () => {
     const dispose2 = attachMarginNotes(document)
     expect($<HTMLElement>('[data-mn-sticky]').style.getPropertyValue('--mn-offset')).toBe('105px')
     dispose2()
+  })
+
+  it('spaces distinct colliding targets in default space-targets mode, skips shared targets, clears on toggle/mobile/dispose, and respects collision: "stack"', () => {
+    const denseOpts = {
+      align: 'first-target' as const,
+      blocks: [
+        {
+          id: 'd0',
+          section: 's',
+          html: '<h2 id="dh0" style="margin:0">Heading</h2>',
+          noteIds: ['s0', 'p0'],
+        },
+        {
+          id: 'd1',
+          section: 's',
+          html: '<p id="dp1" style="margin:0">Close next.</p>',
+          noteIds: ['s0', 'p1'],
+        },
+      ],
+      notes: [
+        { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Summary</p>' },
+        { id: 'p0', kind: 'prompt', label: 'Prompt 0', html: '<p>Shared target prompt</p>' },
+        { id: 'p1', kind: 'prompt', label: 'Prompt 1', html: '<p>Next block prompt</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: true },
+      ],
+    }
+
+    const spaced = renderMarginNotes(denseOpts)
+    document.body.innerHTML = `<header>${spaced.switchesHtml}</header>${spaced.html}`
+    const row = $<HTMLElement>('[data-mn-row="d0"]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    sticky.style.rowGap = '12px'
+    row.getBoundingClientRect = () => new DOMRect(0, 0, 900, 600)
+    $<HTMLElement>('#dh0').getBoundingClientRect = () => new DOMRect(0, 0, 600, 32)
+    $<HTMLElement>('#dp1').getBoundingClientRect = () => new DOMRect(0, 48, 600, 32)
+    $<HTMLElement>('[data-mn-note="s0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="p0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 70)
+    $<HTMLElement>('[data-mn-note="p1"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 60)
+
+    const dispose = attachMarginNotes(document)
+    // p0 shares #dh0 with s0 -> #d0 must NOT receive target spacing.
+    expect($<HTMLElement>('#d0').hasAttribute('data-mn-target-spaced')).toBe(false)
+    // p1 targets distinct #d1 (desired=48 < minTop=80+12+70+12=174) -> #d1 gets target spacing.
+    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(true)
+    expect($<HTMLElement>('#d1').style.getPropertyValue('--mn-target-offset')).toBe('126px')
+
+    // Turning Prompts OFF clears target spacing immediately.
+    $('[data-mn-switches="side"] [data-mn-kind="prompt"]').click()
+    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(false)
+    expect($<HTMLElement>('#d1').style.getPropertyValue('--mn-target-offset')).toBe('')
+
+    // Turning Prompts ON restores target spacing; resizing to mobile clears it; desktop restores it.
+    $('[data-mn-switches="side"] [data-mn-kind="prompt"]').click()
+    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(true)
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
+    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(false)
+    setViewportWidth(1280)
+    window.dispatchEvent(new Event('resize'))
+    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(true)
+
+    // Dispose clears all target spacing cleanly.
+    dispose()
+    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(false)
+    expect($<HTMLElement>('#d1').style.getPropertyValue('--mn-target-offset')).toBe('')
+
+    // Explicit collision: 'stack' never adds target spacing to prose blocks.
+    const stacked = renderMarginNotes({ ...denseOpts, collision: 'stack' })
+    document.body.innerHTML = `<header>${stacked.switchesHtml}</header>${stacked.html}`
+    const sRow = $<HTMLElement>('[data-mn-row="d0"]')
+    const sSticky = $<HTMLElement>('[data-mn-sticky]')
+    sSticky.style.rowGap = '12px'
+    sRow.getBoundingClientRect = () => new DOMRect(0, 0, 900, 600)
+    $<HTMLElement>('#dh0').getBoundingClientRect = () => new DOMRect(0, 0, 600, 32)
+    $<HTMLElement>('#dp1').getBoundingClientRect = () => new DOMRect(0, 48, 600, 32)
+    $<HTMLElement>('[data-mn-note="s0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 80)
+    $<HTMLElement>('[data-mn-note="p0"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 70)
+    $<HTMLElement>('[data-mn-note="p1"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 60)
+
+    const disposeStack = attachMarginNotes(document)
+    expect(document.querySelectorAll('[data-mn-target-spaced]')).toHaveLength(0)
+    disposeStack()
   })
 })

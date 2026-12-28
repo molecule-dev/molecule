@@ -7,7 +7,13 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AIProvider } from '@molecule/api-ai'
 import type { AISummarizationProvider } from '@molecule/api-ai-summarization'
 
-import { createFileSummaryCache, summarizeCached, summaryKey } from '../cache.js'
+import {
+  createFileSummaryCache,
+  satisfiesSummaryCaps,
+  summarizeCached,
+  summaryContentKey,
+  summaryKey,
+} from '../cache.js'
 import { createProvider } from '../provider.js'
 
 describe('summary cache', () => {
@@ -358,5 +364,192 @@ describe('summary cache', () => {
       cached: true,
       model: 'legacy-ok',
     })
+  })
+
+  it('includes maxCharacters in cache keys while keeping legacy keys stable when omitted', () => {
+    const base = summaryKey({ text: 'Product overview.', maxWords: 25 })
+    const withChars120 = summaryKey({ text: 'Product overview.', maxWords: 25, maxCharacters: 120 })
+    const withChars80 = summaryKey({ text: 'Product overview.', maxWords: 25, maxCharacters: 80 })
+    expect(withChars120).not.toBe(base)
+    expect(withChars80).not.toBe(base)
+    expect(withChars80).not.toBe(withChars120)
+
+    const contentBase = summaryContentKey({ text: 'Product overview.', maxWords: 25 })
+    const content120 = summaryContentKey({
+      text: 'Product overview.',
+      maxWords: 25,
+      maxCharacters: 120,
+    })
+    const content80 = summaryContentKey({
+      text: 'Product overview.',
+      maxWords: 25,
+      maxCharacters: 80,
+    })
+    expect(content120).not.toBe(contentBase)
+    expect(content80).not.toBe(content120)
+
+    // Non-positive maxCharacters behaves identically to omitted.
+    expect(summaryKey({ text: 'Product overview.', maxWords: 25, maxCharacters: 0 })).toBe(base)
+  })
+
+  it('invalidates stale cache entries across differing maxCharacters and rejects over-char entries under strictCap', async () => {
+    const f = file()
+    const cache = createFileSummaryCache(f)
+    const docsText =
+      'API reference for webhook retries, exponential backoff windows, and idempotency keys.'
+
+    // Populate cache under a looser maxCharacters: 100 ceiling.
+    const looseAI: AIProvider = {
+      name: 'loose',
+      async *chat() {
+        yield {
+          type: 'text' as const,
+          content: 'Covers webhook retries, exponential backoff, and idempotency keys clearly.',
+        }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 10, outputTokens: 8 },
+          provider: { model: 'docs-model-v1' },
+        }
+      },
+    }
+    const first = await summarizeCached(
+      { text: docsText, maxCharacters: 100 },
+      { cache, summarizer: createProvider({ aiProvider: looseAI }), strictCap: true },
+    )
+    expect(first).toMatchObject({
+      withinCap: true,
+      cached: false,
+      model: 'docs-model-v1',
+      constraints: { maxCharacters: 100, sentences: 1, maxAttempts: 3 },
+    })
+    cache.save()
+
+    // Tightening maxCharacters to 45 must NOT hit the 100-char entry offline.
+    const reopened = createFileSummaryCache(f)
+    const offlineMiss = await summarizeCached(
+      { text: docsText, maxCharacters: 45 },
+      { cache: reopened, offline: true, strictCap: true },
+    )
+    expect(offlineMiss).toMatchObject({
+      summary: '',
+      withinCap: false,
+      cached: false,
+      constraints: { maxCharacters: 45, sentences: 1, maxAttempts: 3 },
+    })
+
+    // Offline hit with the original maxCharacters: 100 succeeds cleanly.
+    const offlineHit = await summarizeCached(
+      { text: docsText, maxCharacters: 100 },
+      { cache: reopened, offline: true, strictCap: true },
+    )
+    expect(offlineHit).toMatchObject({
+      summary: first.summary,
+      withinCap: true,
+      cached: true,
+      model: 'docs-model-v1',
+    })
+
+    // Even if a stale cache file places an over-character summary at the exact key,
+    // strictCap rejects it on read and refuses to cache over-character custom outputs.
+    const tightKey = summaryKey({ text: docsText, maxCharacters: 45 })
+    reopened.set(tightKey, {
+      summary: 'A stale cached summary that definitely exceeds forty-five characters.',
+      withinCap: true,
+      model: 'stale-model',
+    })
+    const staleRejected = await summarizeCached(
+      { text: docsText, maxCharacters: 45 },
+      { cache: reopened, offline: true, strictCap: true },
+    )
+    expect(staleRejected).toMatchObject({ summary: '', withinCap: false, cached: false })
+    expect(satisfiesSummaryCaps('Fits under 45 chars cleanly.', { maxCharacters: 45 })).toBe(true)
+    expect(
+      satisfiesSummaryCaps('Definitely longer than forty-five characters total.', {
+        maxCharacters: 45,
+      }),
+    ).toBe(false)
+
+    // Custom provider returning an over-character string is rejected and never cached.
+    const customOver: AISummarizationProvider = {
+      name: 'custom-over',
+      summarize: async () => ({
+        summary: 'A custom response exceeding the forty-five character ceiling.',
+        model: 'custom-v2',
+      }),
+    }
+    const rejectedFresh = await summarizeCached(
+      { text: docsText, maxCharacters: 45 },
+      { cache: reopened, summarizer: customOver, strictCap: true },
+    )
+    expect(rejectedFresh).toMatchObject({
+      summary: '',
+      withinCap: false,
+      cached: false,
+      model: 'custom-v2',
+    })
+  })
+
+  it('produces repeatable cached product catalog and docs summaries online and offline', async () => {
+    const f = file()
+    const fixtures = [
+      {
+        id: 'product-kettle',
+        text: 'Variable-temperature stainless steel gooseneck kettle with 0.9L capacity, hold mode, and rapid boil element for pour-over coffee.',
+        reply: 'Stainless 0.9L gooseneck kettle with variable temp and hold mode.',
+      },
+      {
+        id: 'docs-webhooks',
+        text: 'Signed webhooks deliver JSON events over HTTPS with HMAC-SHA256 verification headers and automatic retries for 24 hours.',
+        reply: 'Signed HTTPS webhooks verify via HMAC-SHA256 and retry for 24 hours.',
+      },
+    ]
+    let calls = 0
+    const fakeAI: AIProvider = {
+      name: 'catalog-ai',
+      async *chat(params) {
+        calls += 1
+        const userText = String(params.messages[0]?.content ?? '')
+        const match = fixtures.find((item) => item.text === userText)
+        yield { type: 'text' as const, content: match?.reply ?? 'Summary.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 15, outputTokens: 10 },
+          provider: { model: 'catalog-llm-1' },
+        }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: fakeAI })
+    const cache = createFileSummaryCache(f)
+
+    const onlineOut: Record<string, string> = {}
+    for (const item of fixtures) {
+      const r = await summarizeCached(
+        { text: item.text, format: 'tldr', maxWords: 14, maxCharacters: 80 },
+        { cache, summarizer, strictCap: true },
+      )
+      expect(r.withinCap).toBe(true)
+      expect(r.cached).toBe(false)
+      expect(r.model).toBe('catalog-llm-1')
+      onlineOut[item.id] = r.summary
+    }
+    cache.save()
+    expect(calls).toBe(2)
+
+    // Offline rebuild reads the committed cache file deterministically with zero AI calls.
+    const offlineCache = createFileSummaryCache(f)
+    const offlineOut: Record<string, string> = {}
+    for (const item of fixtures) {
+      const r = await summarizeCached(
+        { text: item.text, format: 'tldr', maxWords: 14, maxCharacters: 80 },
+        { cache: offlineCache, offline: true, strictCap: true },
+      )
+      expect(r.withinCap).toBe(true)
+      expect(r.cached).toBe(true)
+      expect(r.model).toBe('catalog-llm-1')
+      offlineOut[item.id] = r.summary
+    }
+    expect(offlineOut).toEqual(onlineOut)
+    expect(calls).toBe(2)
   })
 })
