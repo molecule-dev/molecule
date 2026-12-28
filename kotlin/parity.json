@@ -6463,7 +6463,7 @@
     "@molecule/app-e2e-playwright": {
       "group": "bonds",
       "source": "packages/app/bonds/e2e/playwright",
-      "sourceSha256": "581c385c83e8cfd5c431de3075c12b2db0ef016a2ed1448cbef4af416b82168a",
+      "sourceSha256": "2026f90f5ad3852b7c14b2718eae3ded4756eddfbce847e7f7e8cfa3966c3340",
       "version": "1.2.0",
       "status": "verified",
       "implementation": [
@@ -16956,7 +16956,7 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "6f40fe012b219f0d7d0606ae791d7168fef842adfbed5a4d72618ab57aab72d3",
+      "sourceSha256": "26dfca1819528923194865f5e622543266e7df24654459a8093058a6db7fcafa",
       "version": "1.5.0",
       "status": "verified",
       "implementation": [
@@ -17087,8 +17087,8 @@
     "@molecule/app-markdown-marked": {
       "group": "bonds",
       "source": "packages/app/bonds/markdown/marked",
-      "sourceSha256": "85a8264a4cd47e5d78a0f2f90af115b77cfa9815a2789484100eeded0cec0579",
-      "version": "1.3.1",
+      "sourceSha256": "1645060264831e0d78d584929d59e533de47f071adfe407552fe7896213c2862",
+      "version": "1.4.0",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/BondsRealtimeDbContent.kt"
@@ -19250,7 +19250,7 @@
     "@molecule/app-pagination-bar-react": {
       "group": "features",
       "source": "packages/app/features/pagination-bar-react",
-      "sourceSha256": "afea4840259c0799c9bf03db95c3b08425b2eee9dec394d7af4b2bd938546fea",
+      "sourceSha256": "c0b7f22cb8fc5141eb1583ef47f37809c166040075f0092eed15585c27faad82",
       "version": "4.3.0",
       "status": "partial",
       "implementation": [

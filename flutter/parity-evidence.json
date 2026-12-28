@@ -6543,7 +6543,7 @@
         "case": "Playwright bond validates the configured engine before launching a process"
       }
     ],
-    "sourceSha256": "581c385c83e8cfd5c431de3075c12b2db0ef016a2ed1448cbef4af416b82168a",
+    "sourceSha256": "2026f90f5ad3852b7c14b2718eae3ded4756eddfbce847e7f7e8cfa3966c3340",
     "browserEvidence": [
       {
         "path": "packages/molecule_providers/test/playwright_chromium.dart",
@@ -16879,7 +16879,7 @@
         "case": "HTML margin notes merge repeated content and separate tap-only notes without losing section references"
       }
     ],
-    "sourceSha256": "6f40fe012b219f0d7d0606ae791d7168fef842adfbed5a4d72618ab57aab72d3",
+    "sourceSha256": "26dfca1819528923194865f5e622543266e7df24654459a8093058a6db7fcafa",
     "browserEvidence": [
       {
         "path": "packages/molecule_ui/test/margin_chrome.dart",
@@ -17037,7 +17037,7 @@
         "case": "markdown merges fenced code classes, filters allowed/disallowed elements, validates components and renders MarkdownContent"
       }
     ],
-    "sourceSha256": "85a8264a4cd47e5d78a0f2f90af115b77cfa9815a2789484100eeded0cec0579",
+    "sourceSha256": "1645060264831e0d78d584929d59e533de47f071adfe407552fe7896213c2862",
     "browserEvidence": [
       {
         "path": "packages/molecule_features/test/marked_chrome.dart",
@@ -18882,7 +18882,7 @@
         "case": "page window, next, previous, localized range, page size and boundary behavior"
       }
     ],
-    "sourceSha256": "afea4840259c0799c9bf03db95c3b08425b2eee9dec394d7af4b2bd938546fea"
+    "sourceSha256": "c0b7f22cb8fc5141eb1583ef47f37809c166040075f0092eed15585c27faad82"
   },
   "@molecule/app-pagination-bar-solid": {
     "status": "partial",
