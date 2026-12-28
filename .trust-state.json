@@ -614,6 +614,7 @@
   "@molecule/api-staging",
   "@molecule/api-staging-docker-compose",
   "@molecule/api-staging-state",
+  "@molecule/api-static-verify",
   "@molecule/api-store-credit",
   "@molecule/api-store-credit-database",
   "@molecule/api-streak",
