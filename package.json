@@ -46,6 +46,7 @@
     "check:feature-modals": "node scripts/check-feature-modals.mjs",
     "check:locale-placeholders": "node scripts/check-locale-placeholders.js",
     "check:lockfile": "node scripts/check-lockfile.js",
+    "check:package-docs-quality": "node scripts/check-package-docs-quality.mjs --check",
     "check:package-metadata": "node scripts/check-package-metadata.mjs",
     "check:package-repository": "node scripts/check-package-repository.js",
     "check:peer-floor-types": "node scripts/check-peer-floor-types.mjs",

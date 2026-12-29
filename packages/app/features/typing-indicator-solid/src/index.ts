@@ -9,9 +9,10 @@
  * ```tsx
  * import { TypingIndicator } from '@molecule/app-typing-indicator-solid'
  *
- * const isTyping = true
- *
- * <TypingIndicator visible={isTyping} ariaLabel="Alice is typing…" />
+ * export function Example() {
+ *   const isTyping = true
+ *   return <TypingIndicator visible={isTyping} ariaLabel="Alice is typing..." />
+ * }
  * ```
  *
  * @remarks

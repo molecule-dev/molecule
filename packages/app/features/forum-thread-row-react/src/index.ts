@@ -9,16 +9,20 @@
  *
  * const thread = { id: 't1', title: 'How do I reset my password?' }
  *
- * <ForumThreadRow
- *   title={thread.title}
- *   excerpt="I tried the forgot-password link but never received an email."
- *   voteScore={42}
- *   replyCount={7}
- *   viewCount={320}
- *   author="alice"
- *   createdAt="2 hours ago"
- *   onClick={() => console.log('open thread', thread.id)}
- * />
+ * export function Example() {
+ *   return (
+ *     <ForumThreadRow
+ *       title={thread.title}
+ *       excerpt="I tried the forgot-password link but never received an email."
+ *       voteScore={42}
+ *       replyCount={7}
+ *       viewCount={320}
+ *       author="alice"
+ *       createdAt="2 hours ago"
+ *       onClick={() => console.log('open thread', thread.id)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

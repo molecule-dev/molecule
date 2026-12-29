@@ -10,16 +10,20 @@
  * import { Breadcrumb } from '@molecule/app-breadcrumb-react'
  * import { useNavigate } from '@molecule/app-react'
  *
- * const navigate = useNavigate()
+ * export function Example() {
+ *   const navigate = useNavigate()
  *
- * <Breadcrumb
- *   items={[
- *     { label: 'Home', to: '/' },
- *     { label: 'Projects', to: '/projects' },
- *     { label: 'Apollo Redesign' },
- *   ]}
- *   onNavigate={(to) => navigate(to)}
- * />
+ *   return (
+ *     <Breadcrumb
+ *       items={[
+ *         { label: 'Home', to: '/' },
+ *         { label: 'Projects', to: '/projects' },
+ *         { label: 'Apollo Redesign' },
+ *       ]}
+ *       onNavigate={(to) => navigate(to)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

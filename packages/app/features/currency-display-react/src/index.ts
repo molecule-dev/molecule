@@ -10,17 +10,18 @@
  * ```tsx
  * import { CurrencyDisplay, formatCurrency } from '@molecule/app-currency-display-react'
  *
- * // Basic amount
- * <CurrencyDisplay amount={49.99} currency="USD" size="lg" />
+ * const label = formatCurrency(1234.56, 'EUR', 'de-DE')
  *
- * // With original price and savings chip
- * <CurrencyDisplay amount={29.99} originalAmount={49.99} currency="USD" showSavings />
- *
- * // Compact notation: "$29.99K"
- * <CurrencyDisplay amount={29990} currency="USD" compact size="xl" />
- *
- * // Plain string utility
- * const label = formatCurrency(1234.56, 'EUR', 'de-DE') // "1.234,56 €"
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <CurrencyDisplay amount={49.99} currency="USD" size="lg" />
+ *       <CurrencyDisplay amount={29.99} originalAmount={49.99} currency="USD" showSavings />
+ *       <CurrencyDisplay amount={29990} currency="USD" compact size="xl" />
+ *       <span>{label}</span>
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

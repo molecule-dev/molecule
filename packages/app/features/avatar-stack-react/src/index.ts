@@ -12,29 +12,27 @@
  * ```tsx
  * import { AvatarStack, UserChip } from '@molecule/app-avatar-stack-react'
  *
- * // Overlapping avatar row for assignees
- * <AvatarStack
- *   people={[
- *     { name: 'Alice Kim', src: '/avatars/alice.jpg' },
- *     { name: 'Bob Lee' },
- *     { name: 'Carol Díaz', src: '/avatars/carol.jpg' },
- *   ]}
- *   max={3}
- *   size="sm"
- * />
- *
- * // Single user row in a dropdown
- * <UserChip name="Alice Kim" src="/avatars/alice.jpg" subtitle="Admin" />
- *
- * // A byline or assignment row has one canonical profile link, on the name.
- * // The adjacent avatar stays outside that link; actions stay in the trailing slot.
- * <UserChip
- *   name="Alice Kim"
- *   src="/avatars/alice.jpg"
- *   href="/people/alice"
- *   nameLinkProps={{ className: 'person-name' }}
- *   subtitle="Maintenance lead"
- * />
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <AvatarStack
+ *         people={[
+ *           { name: 'Alice Kim', src: '/avatars/alice.jpg' },
+ *           { name: 'Bob Lee' },
+ *           { name: 'Carol Diaz', src: '/avatars/carol.jpg' },
+ *         ]}
+ *         max={3}
+ *         size="sm"
+ *       />
+ *       <UserChip
+ *         name="Alice Kim"
+ *         src="/avatars/alice.jpg"
+ *         href="/people/alice"
+ *         subtitle="Maintenance lead"
+ *       />
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

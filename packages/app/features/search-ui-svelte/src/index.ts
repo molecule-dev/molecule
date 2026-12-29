@@ -18,6 +18,29 @@
  * @example
  * ```svelte
  * <script lang="ts">
+ *   import { useSearchSession } from '@molecule/app-client-search-svelte'
+ *   import { SearchBox, SearchResults } from '@molecule/app-search-ui-svelte'
+ *
+ *   type Item = { name: string; description: string }
+ *   let { items }: { items: Item[] } = $props()
+ *   const indexOptions = { idField: 'name', fields: ['name', 'description'] }
+ *   const session = useSearchSession(() => ({ docs: items, options: indexOptions, onOpen: console.log }))
+ * </script>
+ *
+ * <SearchBox value={session.query} onChange={session.setQuery} onClear={session.clear} placeholder="Search" />
+ * <SearchResults
+ *   hits={session.hits}
+ *   view={(p) => ({ href: `/items/${p.name}`, title: p.name, description: p.description })}
+ *   activeIndex={session.activeIndex}
+ *   onOpen={session.open}
+ *   emptyText="Nothing matches"
+ * />
+ * ```
+ *
+ * @example
+ * ```svelte
+ * <!-- Full catalog with router link snippet, filter chips, keyboard navigation, and prefetch -->
+ * <script lang="ts">
  *   import { Link, useTranslation } from '@molecule/app-svelte'
  *   import { useSearchSession } from '@molecule/app-client-search-svelte'
  *   import { SearchBox, SearchResults } from '@molecule/app-search-ui-svelte'

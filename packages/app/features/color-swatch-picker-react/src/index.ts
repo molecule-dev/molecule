@@ -5,6 +5,7 @@
  *
  * @example
  * ```tsx
+ * import { useState } from 'react'
  * import { ColorSwatchPicker } from '@molecule/app-color-swatch-picker-react'
  *
  * const swatches = [
@@ -13,12 +14,17 @@
  *   { value: 'green', color: '#22c55e', label: 'Green' },
  * ]
  *
- * <ColorSwatchPicker
- *   swatches={swatches}
- *   value={selected}
- *   onChange={(value) => setSelected(value)}
- *   ariaLabel="Tag color"
- * />
+ * export function Example() {
+ *   const [selected, setSelected] = useState('blue')
+ *   return (
+ *     <ColorSwatchPicker
+ *       swatches={swatches}
+ *       value={selected}
+ *       onChange={setSelected}
+ *       ariaLabel="Tag color"
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

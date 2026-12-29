@@ -1,7 +1,6 @@
 /**
- * Solid margin notes: long-form text with notes beside each paragraph —
- * annotated essays, commentary, and posts that show which paragraphs an AI
- * wrote and the prompt behind each.
+ * Solid margin notes: long-form text with notes beside each paragraph for
+ * annotated essays, commentary, and posts that show provenance beside text.
  *
  * Solid counterpart of `@molecule/app-margin-notes-react`: the same exports,
  * the same props (React names), the same ClassMap tokens, the same i18n keys
@@ -19,17 +18,25 @@
  * press lets go; the switches live in the bar. A document with no notes renders
  * centred prose at full measure with no notes column, no switches and no bar.
  *
- * The example is a complete static-site post body: it takes the post's
- * `provenance.json` (written at build time by `@molecule/api-text-provenance`,
- * whose example produces exactly this shape) and a TL;DR per section, and
- * renders every block with a summary beside its section (switch ON), the prompt
- * beside the AI paragraphs it wrote (switch OFF), a margin mark on each AI
- * paragraph, the AI-share line, and the phone bar.
+ * @example
+ * ```tsx
+ * import { MarginNotes } from '@molecule/app-margin-notes-solid'
+ *
+ * export function EssayBody() {
+ *   return (
+ *     <MarginNotes
+ *       blocks={[{ id: 'b1', content: <p>Opening paragraph.</p>, noteIds: ['s1'] }]}
+ *       notes={[{ id: 's1', kind: 'summary', content: <p>Section summary.</p> }]}
+ *       kinds={[{ id: 'summary', label: 'Summaries', defaultOn: true }]}
+ *     />
+ *   )
+ * }
+ * ```
  *
  * @example
  * ```tsx
- * // PostBody.tsx — a post's body with notes beside it, rendered from the post's provenance.json
- * // (written at build time by @molecule/api-text-provenance) and its section summaries.
+ * // PostBody.tsx: full post body with notes rendered from provenance.json
+ * // (written at build time by @molecule/api-text-provenance) and section summaries.
  * import { For } from 'solid-js'
  *
  * import {

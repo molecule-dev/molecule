@@ -5,6 +5,27 @@
  *
  * @example
  * ```typescript
+ * import { createPage, getBlocks, getPage, setProvider } from '@molecule/api-documents'
+ * import { provider } from '@molecule/api-documents-notion'
+ *
+ * setProvider(provider) // reads NOTION_API_KEY on each request
+ *
+ * const page = await createPage({
+ *   parentId: process.env.NOTION_REPORTS_PAGE_ID!,
+ *   title: 'Weekly report',
+ *   blocks: [
+ *     { type: 'heading_2', text: 'Summary' },
+ *     { type: 'paragraph', text: 'Signups are up 12%.' },
+ *   ],
+ * })
+ * const found = await getPage(page.id)
+ * const { blocks } = await getBlocks(page.id, { limit: 50 })
+ * console.log(found?.id, blocks.length)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Database rows, raw Notion blocks, search, and filtered queries:
  * import {
  *   appendBlocks,
  *   createPage,

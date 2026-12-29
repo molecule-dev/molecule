@@ -11,8 +11,8 @@
  * const provider = createReactI18nextProvider({
  *   defaultLocale: 'en',
  *   locales: [
- *     { code: 'en', name: 'English', translations: { ... } },
- *     { code: 'fr', name: 'French', translations: { ... } },
+ *     { code: 'en', name: 'English', translations: { greeting: 'Hello' } },
+ *     { code: 'fr', name: 'French', translations: { greeting: 'Bonjour' } },
  *   ],
  * })
  *

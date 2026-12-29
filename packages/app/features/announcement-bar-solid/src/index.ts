@@ -11,6 +11,7 @@
  * @example
  * ```tsx
  * import { render } from 'solid-js/web'
+ * import { provider as i18nProvider } from '@molecule/app-i18n-i18next'
  * import { MoleculeProvider } from '@molecule/app-solid'
  * import { AnnouncementBar } from '@molecule/app-announcement-bar-solid'
  *
@@ -24,9 +25,9 @@
  *         onDismiss={() => console.log('dismissed')}
  *         dataMolId="promo-bar"
  *       >
- *         New Pro plan — 3 months free for early adopters.
+ *         New Pro plan: 3 months free for early adopters.
  *       </AnnouncementBar>
- *     </MoleculeProvider>,
+ *     </MoleculeProvider>
  *   ),
  *   document.getElementById('root')!,
  * )

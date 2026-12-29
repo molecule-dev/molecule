@@ -675,13 +675,15 @@ export interface AuthClient<
   login(credentials: LoginCredentials): Promise<AuthResult<T>>
 
   /**
-   * Logs out the current user. The server request is best-effort: a missing
-   * logout route (404), any other HTTP failure, or a network error never makes
-   * this method reject. It always clears the access token, refresh token and
-   * cached user, stops automatic refresh, and publishes one settled
-   * `authenticated: false`, `status: 'unauthenticated'` transition. Every pending
-   * session operation loses ownership; a persistent marker prevents reload from
-   * restoring an older session, and late credentials are revoked best-effort.
+   * Logs out the current user. Resolves only after the best-effort server
+   * revocation request completes (a missing 404 route, HTTP failure, or network
+   * error never rejects) and after clearing the access token, refresh token,
+   * and cached user, stopping automatic refresh, and publishing one settled
+   * `authenticated: false`, `status: 'unauthenticated'` transition. Await
+   * `logout()` before navigating or asserting signed-out state so no in-flight
+   * request races with session teardown. Every pending session operation loses
+   * ownership; a persistent marker prevents reload from restoring an older
+   * session, and late credentials are revoked best-effort.
    *
    * When the API has no logout route, set {@link AuthClientConfigOptions.logoutEndpoint}
    * to `null` (or `''`) to skip the request. Local sign-out still happens.
@@ -740,7 +742,7 @@ export interface AuthClient<
    * still in progress.
    *
    * With a stored token AND a stored user it marks the session `'authenticated'`
-   * SYNCHRONOUSLY — before its first `await` — so the first render is the
+   * SYNCHRONOUSLY (before its first `await`) so the first render is the
    * signed-in UI and no page waits on a verification round trip. Any check
    * (a refresh, the cookie-restore probe) settles behind that render. An
    * explicit rejection ends the session (401/403 by default). Network and

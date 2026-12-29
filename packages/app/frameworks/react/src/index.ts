@@ -151,20 +151,31 @@
  *
  * @example
  * ```tsx
- * const profile = useProfileForm<User, { name: string; email: string }>({
- *   defaultValues: { name: '', email: '' },
- *   toValues: (user) => ({ name: user.name ?? '', email: user.email ?? '' }),
- *   toPatch: (changes) => changes,
- *   onSaved: async (user) => {
- *     // Set/invalidate the app's profile query keys using the saved response.
- *     // Navigate only after those writes complete.
- *   },
- * })
- * <form {...profile.formProps}>
- *   <input {...profile.register('name')} />
- *   <input {...profile.register('email', { email: true })} type="email" />
- *   <button type="submit" disabled={!profile.ready || profile.isSubmitting}>Save</button>
- * </form>
+ * import { useProfileForm } from '@molecule/app-react'
+ *
+ * interface User {
+ *   name?: string
+ *   email?: string
+ * }
+ *
+ * export function ProfileEditor() {
+ *   const profile = useProfileForm<User, { name: string; email: string }>({
+ *     defaultValues: { name: '', email: '' },
+ *     toValues: (user) => ({ name: user.name ?? '', email: user.email ?? '' }),
+ *     toPatch: (changes) => changes,
+ *     onSaved: async () => {
+ *       // Set/invalidate the app's profile query keys using the saved response.
+ *       // Navigate only after those writes complete.
+ *     },
+ *   })
+ *   return (
+ *     <form {...profile.formProps}>
+ *       <input {...profile.register('name')} />
+ *       <input {...profile.register('email', { email: true })} type="email" />
+ *       <button type="submit" disabled={!profile.ready || profile.isSubmitting}>Save</button>
+ *     </form>
+ *   )
+ * }
  * ```
  *
  * @example

@@ -7,6 +7,7 @@
  * (your own key) or a self-hosted `@molecule/api-geolocation-photon` without
  * changing code that calls the core.
  *
+ * @module
  * @example
  * ```typescript
  * import { setProvider, geocode, reverseGeocode } from '@molecule/api-geolocation'
@@ -19,25 +20,25 @@
  * ```
  *
  * @remarks
- * - Config: `MOLECULE_API_KEY` (SERVER-side only) — a molecule project API key
- *   (`mk_…`) or the in-sandbox token (`mbk_…`) with scope `broker` or
+ * - Config: `MOLECULE_API_KEY` (SERVER-side only): a molecule project API key
+ *   (`mk_...`) or the in-sandbox token (`mbk_...`) with scope `broker` or
  *   `broker:maps`. Optional `MOLECULE_SERVICES_URL` (default
- *   `https://api.molecule.dev/api/v1/services`; https required — plain-http is
+ *   `https://api.molecule.dev/api/v1/services`; https required, and plain-http is
  *   refused unless the host is loopback or a private-network endpoint such as
  *   the sandbox gateway `host.docker.internal` (RFC 1918 / *.docker.internal)).
  * - Addresses are capped at 300 characters; lat/lng must be finite and in
- *   range — bad calls are refused locally with 400/413 and never leave the
+ *   range. Bad calls are refused locally with 400/413 and never leave the
  *   process.
  * - `autocomplete` and `getTimezone` are NOT implemented: the hosted service
  *   serves the core's `geocode`/`reverseGeocode` pair (feature-detect per the
  *   core's remarks; use the Google bond when you need both).
  * - **Coverage is the region molecule's geocoder has loaded** (an OpenStreetMap
- *   extract; grow region by region). A query outside it returns `[]` — handle
+ *   extract; grow region by region). A query outside it returns `[]`, so handle
  *   the empty array as "not found", not as an error. Results carry
- *   OpenStreetMap data: display "© OpenStreetMap contributors" wherever they
+ *   OpenStreetMap data: display "(c) OpenStreetMap contributors" wherever they
  *   appear, and treat them as suggestions to confirm, not verified addresses.
  * - Metered per request and billed to the project; molecule's own
- *   infrastructure serves the lookups, so the real upstream cost is 0 — the
+ *   infrastructure serves the lookups, so the real upstream cost is 0, though the
  *   request still counts against the project's rate limit and free-tier
  *   allowance.
  * - Errors are `MoleculeServiceError` with `status` and `errorKey` (401 bad key,

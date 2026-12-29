@@ -9,6 +9,7 @@
  * @example
  * ```tsx
  * import { render } from 'solid-js/web'
+ * import { provider as i18nProvider } from '@molecule/app-i18n-i18next'
  * import { MoleculeProvider } from '@molecule/app-solid'
  * import { CopyLinkField } from '@molecule/app-copy-link-field-solid'
  *
@@ -21,7 +22,7 @@
  *         onCopy={() => console.log('copied')}
  *         feedbackMs={2000}
  *       />
- *     </MoleculeProvider>,
+ *     </MoleculeProvider>
  *   ),
  *   document.getElementById('root')!,
  * )

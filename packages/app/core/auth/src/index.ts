@@ -20,10 +20,13 @@
  *   publishes the server profile. A custom HTTP save must call `setUser(savedUser)`
  *   with its canonical response before navigating; otherwise `getUser()` and the
  *   framework's `useAuth().user` still hold the old profile on the next visit.
- * - `logout()` clears the local session even if revocation fails. `refresh()` exchanges
- *   a refresh credential, or re-reads `currentUserEndpoint` with the existing bearer
- *   or cookie. That read updates the profile but does not renew the bearer.
- *   Optional auto-refresh requires a stored refresh token.
+ * - `logout()` clears the local session and revokes server credentials
+ *   best-effort before resolving (never rejects on 404/network failure); await
+ *   `logout()` before navigating so subsequent loads do not fire stale
+ *   authenticated requests. `refresh()` exchanges a refresh credential, or
+ *   re-reads `currentUserEndpoint` with the existing bearer or cookie. That
+ *   read updates the profile but does not renew the bearer. Optional
+ *   auto-refresh requires a stored refresh token.
  * - React's `AuthProvider` and `MoleculeProvider` wait for initial restoration
  *   by default. `awaitSession={false}` opts into an ungated public shell or
  *   synchronous SSR; a route guard decides redirects.
@@ -396,16 +399,24 @@
  *
  * @example
  * ```typescript
- * import { createJWTAuthClient, setClient } from '@molecule/app-auth'
+ * import {
+ *   createJWTAuthClient,
+ *   getUser,
+ *   isAuthenticated,
+ *   login,
+ *   logout,
+ *   setClient,
+ * } from '@molecule/app-auth'
  *
  * const client = createJWTAuthClient({ baseURL: '/api' })
  * setClient(client)
- * await client.initialize() // restore the session from the httpOnly cookie
+ * await client.initialize() // restores stored session (or cookie via GET /users/me)
  *
- * // anywhere in the app
- * import { getUser, isAuthenticated, login, logout } from '@molecule/app-auth'
- * await login({ email, password })
+ * await login({ email: 'ada@example.com', password: 'correct-horse-battery-staple' })
  * if (isAuthenticated()) console.log(getUser()?.email)
+ *
+ * // Always await logout() before navigating so server revocation and local clear settle first.
+ * await logout()
  * ```
  *
  * An API that wraps login, registration and profile writes uses one

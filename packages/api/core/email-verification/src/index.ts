@@ -9,6 +9,24 @@
  *
  * @example
  * ```typescript
+ * import { sendMail } from '@molecule/api-emails'
+ * import { issueEmailVerification, verifyEmail } from '@molecule/api-email-verification'
+ *
+ * // 1. Issue a verification token and email it in a URL fragment (never in API responses).
+ * const { token } = await issueEmailVerification({ userId: 'u1', email: 'ada@example.com' })
+ * const link = `${process.env.APP_ORIGIN}/verify-email#token=${encodeURIComponent(token)}`
+ * await sendMail({ from: 'no-reply@example.com', to: 'ada@example.com', subject: 'Confirm email', text: link })
+ *
+ * // 2. Consume the token via POST (never GET) and check result.email before updating the user.
+ * const result = await verifyEmail(token)
+ * if (result.valid && result.purpose === 'signup') {
+ *   console.log('Verified', result.userId, result.email)
+ * }
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full Express signup + email-change verification router:
  * import { Router } from 'express'
  * import { sendMail } from '@molecule/api-emails'
  * import {

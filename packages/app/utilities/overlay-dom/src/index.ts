@@ -12,6 +12,23 @@
  * when the view unmounts. Anchored dropdowns can also share document-local
  * positioning and outside-pointer detection.
  *
+ * @example
+ * ```typescript
+ * import { OverlayLayer } from '@molecule/app-overlay-dom'
+ *
+ * const layer = new OverlayLayer((focus) => queueMicrotask(focus))
+ * const surface = document.createElement('div')
+ *
+ * layer.sync({
+ *   kind: 'modal',
+ *   open: true,
+ *   surface: { current: surface },
+ *   dismissKey: true,
+ *   dismissBackdrop: true,
+ *   onDismiss: () => layer.release(),
+ * })
+ * ```
+ *
  * @module
  */
 

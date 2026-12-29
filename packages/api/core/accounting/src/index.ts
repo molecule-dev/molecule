@@ -9,6 +9,30 @@
  *
  * @example
  * ```typescript
+ * import { createInvoice, getInvoice, listAccounts, setProvider, upsertContact } from '@molecule/api-accounting'
+ * import { provider } from '@molecule/api-accounting-xero'
+ *
+ * setProvider(provider)
+ *
+ * const contact = await upsertContact({ name: 'Ada Lovelace Ltd', email: 'billing@ada.example' })
+ * const accounts = await listAccounts()
+ * const sales = accounts.find((a) => a.type === 'REVENUE' && a.status === 'ACTIVE')
+ *
+ * const invoice = await createInvoice({
+ *   type: 'receivable',
+ *   contactId: contact.id,
+ *   lineItems: [{ description: 'Pro plan', quantity: 1, unitAmount: 49.95, accountCode: sales?.code }],
+ *   dueDate: '2026-12-31',
+ *   currencyCode: 'USD',
+ *   status: 'authorised',
+ * })
+ * const stored = await getInvoice(invoice.id)
+ * console.log(stored?.total, stored?.amountDue)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full invoice creation, lookup, and open-invoice pagination:
  * import {
  *   createInvoice,
  *   getInvoice,

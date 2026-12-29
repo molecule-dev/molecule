@@ -35,16 +35,21 @@
  *
  * @example
  * ```tsx
- * import { MessageComposer, MessageList } from '@molecule/app-message-bubble-react'
- * import type { MessageData } from '@molecule/app-message-bubble-react'
+ * import { MessageComposer, MessageList, type MessageData } from '@molecule/app-message-bubble-react'
  *
  * const messages: MessageData[] = [
  *   { id: '1', author: { id: 'u1', name: 'Alice', avatarSrc: '/alice.png' }, body: 'Hey there!', timestamp: '10:00' },
  *   { id: '2', author: { id: 'u2', name: 'Bob' }, body: 'Hi Alice!', timestamp: '10:01' },
  * ]
  *
- * <MessageList messages={messages} selfAuthorId="u1" />
- * <MessageComposer onSubmit={(text) => sendMessage(text)} />
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <MessageList messages={messages} selfAuthorId="u1" />
+ *       <MessageComposer onSubmit={(text) => console.log('send', text)} />
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @module

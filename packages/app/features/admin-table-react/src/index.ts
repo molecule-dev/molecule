@@ -13,25 +13,31 @@
  * ```tsx
  * import { AdminTable, type AdminTableColumn } from '@molecule/app-admin-table-react'
  *
+ * interface Product {
+ *   id: string
+ *   name: string
+ *   price: number
+ *   stock: number
+ * }
+ *
  * const columns: AdminTableColumn<Product>[] = [
- *   { id: 'name', header: 'Product', render: (p) => <Product p={p} /> },
+ *   { id: 'name', header: 'Product', render: (p) => <span>{p.name}</span> },
  *   { id: 'price', header: 'Price', render: (p) => `$${(p.price / 100).toFixed(2)}`, align: 'right' },
- *   { id: 'stock', header: 'Stock', render: (p) => <StockBadge stock={p.stock} /> },
+ *   { id: 'stock', header: 'Stock', render: (p) => <span>{p.stock} in stock</span> },
  * ]
  *
- * <AdminTable
- *   rows={products}
- *   columns={columns}
- *   rowKey={(p) => p.id}
- *   loading={loading}
- *   onRowClick={(p) => navigate(`/product/${p.id}`)}
- *   bulkSelect
- *   rowActions={[
- *     { label: 'Edit', hrefFor: (p) => `/product/${p.id}`, onSelect: () => {} },
- *     { label: 'Delete', destructive: true, onSelect: (p) => http.delete(`/api/products/${p.id}`) },
- *   ]}
- *   footer={pagination}
- * />
+ * export function ProductsTable({ products, loading }: { products: Product[]; loading: boolean }) {
+ *   return (
+ *     <AdminTable
+ *       rows={products}
+ *       columns={columns}
+ *       rowKey={(p) => p.id}
+ *       loading={loading}
+ *       bulkSelect
+ *       rowActions={[{ label: 'Edit', onSelect: (p) => console.log(p.id) }]}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

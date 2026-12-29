@@ -13,6 +13,24 @@
  *
  * @example
  * ```typescript
+ * import { requireProvider, setProvider } from '@molecule/api-ai'
+ * import { provider } from '@molecule/api-ai-bedrock'
+ *
+ * setProvider('bedrock', provider) // reads AWS_* / BEDROCK_* env vars per request
+ *
+ * let reply = ''
+ * for await (const event of requireProvider().chat({
+ *   messages: [{ role: 'user', content: 'Hello!' }],
+ * })) {
+ *   if (event.type === 'text') reply += event.content
+ *   if (event.type === 'error') throw new Error(event.message)
+ * }
+ * console.log(reply)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Regional inference profiles and tool calls via createProvider():
  * // npm install @molecule/api-ai-bedrock --workspace=api
  * import { requireProvider, setProvider } from '@molecule/api-ai'
  * import { createProvider, provider } from '@molecule/api-ai-bedrock'

@@ -18,6 +18,35 @@
  * @example
  * ```ts
  * import { defineComponent, h } from 'vue'
+ * import { useSearchSession } from '@molecule/app-client-search-vue'
+ * import { SearchBox, SearchResults } from '@molecule/app-search-ui-vue'
+ *
+ * type Item = { name: string }
+ * const indexOptions = { idField: 'name', fields: ['name'] }
+ * const items: Item[] = []
+ * const view = (d: unknown) => ({ href: `/items/${(d as Item).name}`, title: (d as Item).name })
+ *
+ * export const Catalog = defineComponent({
+ *   setup() {
+ *     const s = useSearchSession({ docs: items, options: indexOptions, onOpen: console.log })
+ *     return () => [
+ *       h(SearchBox, { value: s.query.value, onChange: s.setQuery, placeholder: 'Search' }),
+ *       h(SearchResults, {
+ *         hits: s.hits.value,
+ *         view,
+ *         activeIndex: s.activeIndex.value,
+ *         onOpen: (d) => s.open(d as Item),
+ *         emptyText: 'No results',
+ *       }),
+ *     ]
+ *   },
+ * })
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Full catalog with router link rendering, filters, keyboard navigation, and prefetch:
+ * import { defineComponent, h } from 'vue'
  * import { Link } from '@molecule/app-vue'
  * import { useSearchSession } from '@molecule/app-client-search-vue'
  * import { SearchBox, SearchResults } from '@molecule/app-search-ui-vue'

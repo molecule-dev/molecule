@@ -11,6 +11,7 @@
  * @example
  * ```tsx
  * import { render } from 'solid-js/web'
+ * import { provider as i18nProvider } from '@molecule/app-i18n-i18next'
  * import { MoleculeProvider } from '@molecule/app-solid'
  * import { SocialShareButtons } from '@molecule/app-social-share-buttons-solid'
  *
@@ -23,7 +24,7 @@
  *         platforms={['twitter', 'linkedin', 'reddit', 'email', 'copy']}
  *         size="sm"
  *       />
- *     </MoleculeProvider>,
+ *     </MoleculeProvider>
  *   ),
  *   document.getElementById('root')!,
  * )

@@ -108,7 +108,7 @@
  * registered account has the wrong password. Keep both routes on these shared
  * handlers so they use the same credential store.
  *
- * **Re-shaping a success answer (RealWorld's `{ user: { ..., token } }`, say)? Read the token from
+ * **Re-shaping a success answer (for example, an envelope like `{ user: { ..., token } }`)? Read the token from
  * `result.body.accessToken` (it is in the BODY).** The `Authorization` response header carries
  * the same token prefixed with the mount's scheme (`Bearer <token>`), so it is not the raw value
  * a client sends back. Type the result from the handler (do not cast `body` to `unknown`, which
@@ -153,7 +153,7 @@
  *
  * **Issuing a session yourself (the sequence is device, then session: two calls, and the first
  * RETURNS the id):** the middleware accepts both `Authorization: Bearer <jwt>` and
- * `Authorization: Token <jwt>` (RealWorld's scheme), but only for a token whose `deviceId` names
+ * `Authorization: Token <jwt>`, but only for a token whose `deviceId` names
  * an ACTIVE row in `devices`; a JWT you `sign()` with an invented `deviceId` is answered 401 on
  * every route.
  *
@@ -213,8 +213,8 @@
  * Do NOT work around either gate by storing, caching or replaying the user's password, by
  * sending an invented `currentPassword`, or by writing `email` around the handler with the
  * datastore: the password is the re-authentication factor that stops a hijacked session from
- * moving the account-recovery address. If a wire format (e.g. RealWorld's token-only
- * `PUT /user`) cannot collect the current password, that flow is simply unsupported as written:
+ * moving the account-recovery address. If a wire format (for example, a token-only
+ * `PUT /user` endpoint) cannot collect the current password, that flow is simply unsupported as written:
  * have the client ask for it in a re-authentication step, or route sign-in and account
  * changes through the auth pages (`useAuth()`). There is no supported bypass to add.
  *
@@ -246,7 +246,7 @@
  * (`Sec-Fetch-Site: same-site`/`cross-site`); an app whose frontend is on another origin lists
  * it in `APP_ORIGIN` (comma-separated) or `verifyMiddleware({ trustedOrigins })`.
  *
- * **A different wire format** (RealWorld's `{ user: { ... } }`): the route handlers read a
+ * **A different wire format** (for example, a nested `{ user: { ... } }` envelope): the route handlers read a
  * FLAT body (`req.body.username`, `req.body.password`) and are not a wire-format adapter:
  * signup's nested `user` body is answered 400 `user.error.bodyNestedUnderUser`, and
  * login's nested credentials answer 400 `user.error.credentialsNested`. Unwrap the envelope
@@ -273,7 +273,7 @@
  * passes sets the policy both halves read, and a laxer mount later in the chain cannot
  * re-admit the cookie. If the app mounts two, mount it once instead.
  *
- * **The RealWorld token recipe (detail).** The scheme is configuration, not a second auth
+ * **Custom `Token` scheme configuration (detail).** The scheme is configuration, not a second auth
  * layer: `AUTH_SCHEME=Token` in the API's env, or `verifyMiddleware({ scheme: 'Token',
  * allowCookieSession: false })` at the mount, makes every covered route accept
  * `Authorization: Token <jwt>` (`Bearer` stays accepted too) and labels the sign-in response
@@ -283,7 +283,7 @@
  * session: that token must stay unreadable to JavaScript).
  *
  * ```typescript
- * // Token-only API that speaks RealWorld's scheme.
+ * // Token-only API using the `Authorization: Token <jwt>` scheme.
  * router.use(verifyMiddleware({ scheme: 'Token', allowCookieSession: false }))
  * // POST /users and POST /users/log-in answer { props, accessToken, user };
  * // clients send `Authorization: Token <accessToken>` from then on.
@@ -347,20 +347,23 @@
  *
  * @example
  * ```ts
- * // The routes it mounts (under /api) answer:
- * //   POST /users, POST /users/log-in -> { props, accessToken, user }; bad credentials -> 403, not 401
- * //   GET /users/me -> { props, user }; signed out -> 401
+ * import { Router } from 'express'
+ * import { createAccount, signIn } from '@molecule/api-resource-user'
  *
- * // Extend safely: a display field in Props, a secret in SecretProps.
- * //   propsSchema:       { ..., timezone: z.string().optional() }           // safe -> client
- * //   secretPropsSchema: { ..., passwordResetToken: z.string().optional() } // server-only, usersSecrets
+ * const router = Router()
  *
- * // A custom handler returns SAFE props (never the secrets row).
- * router.get('/me/timezone', async (req, res) => {
- *   const userId = getUserId(res)
- *   if (!userId) return res.status(401).json({ error: 'Authentication required.' })
- *   const user = await findById('users', userId) // the users table holds Props only
- *   res.json({ timezone: user?.timezone })        // never spread a secrets-table row here
+ * // Default routes (/api/users, /api/users/log-in, /api/users/me) handle standard auth.
+ * // Custom routes call createAccount / signIn directly (resource defaults to `users`):
+ * router.post('/signup', async (req, res) => {
+ *   const account = await createAccount(req.body, { req, res })
+ *   if (!account.ok) return res.status(account.statusCode).json({ error: account.message })
+ *   res.status(201).json({ user: account.user, token: account.token })
+ * })
+ *
+ * router.post('/login', async (req, res) => {
+ *   const account = await signIn(req.body, { req, res })
+ *   if (!account.ok) return res.status(account.statusCode).json({ error: account.message })
+ *   res.status(200).json({ user: account.user, token: account.token })
  * })
  * ```
  *

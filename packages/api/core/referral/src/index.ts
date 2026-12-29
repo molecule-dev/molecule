@@ -14,6 +14,25 @@
  * import {
  *   attributeReferralSignup,
  *   createReferralCode,
+ *   getReferralStats,
+ *   setProvider,
+ * } from '@molecule/api-referral'
+ * import { provider } from '@molecule/api-referral-database'
+ *
+ * setProvider(provider)
+ *
+ * const mine = await createReferralCode({ userId: 'user-1' })
+ * await attributeReferralSignup({ code: mine.code, refereeId: 'user-2' })
+ * const stats = await getReferralStats('user-1')
+ * console.log(mine.code, stats)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full invite, signup attribution, qualification, and reward payout workflow:
+ * import {
+ *   attributeReferralSignup,
+ *   createReferralCode,
  *   getReferralAttribution,
  *   getReferralStats,
  *   isReferralError,

@@ -16,11 +16,14 @@
  *   { id: '2', actor: 'Bob', verb: 'closed', target: 'Issue #7', timestamp: '1h ago' },
  * ]
  *
- * // Flat feed
- * <ActivityFeed items={items} emptyState={<p>No activity yet.</p>} />
- *
- * // Grouped by date
- * <ActivityFeedGroup heading="Today" items={items} />
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <ActivityFeed items={items} emptyState={<p>No activity yet.</p>} />
+ *       <ActivityFeedGroup heading="Today" items={items} />
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @module

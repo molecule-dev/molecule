@@ -7,8 +7,14 @@
  * ```tsx
  * import { MuscleGroupBadge } from '@molecule/app-muscle-group-badge-react'
  *
- * <MuscleGroupBadge group="chest" />
- * <MuscleGroupBadge group="quads" variant="compact" size="sm" />
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <MuscleGroupBadge group="chest" />
+ *       <MuscleGroupBadge group="quads" variant="compact" size="sm" />
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

@@ -17,6 +17,32 @@
  * ```tsx
  * import { useSearchSession } from '@molecule/app-client-search-react'
  * import { SearchBox, SearchResults } from '@molecule/app-search-ui-react'
+ *
+ * type Item = { name: string; description: string }
+ * const indexOptions = { idField: 'name', fields: ['name', 'description'] }
+ *
+ * export function Catalog({ items }: { items: Item[] }) {
+ *   const session = useSearchSession({ docs: items, options: indexOptions, onOpen: console.log })
+ *   return (
+ *     <>
+ *       <SearchBox value={session.query} onChange={session.setQuery} onClear={session.clear} placeholder="Search" />
+ *       <SearchResults
+ *         hits={session.hits}
+ *         view={(p) => ({ href: `/items/${p.name}`, title: p.name, description: p.description })}
+ *         activeIndex={session.activeIndex}
+ *         onOpen={session.open}
+ *         emptyText="Nothing matches"
+ *       />
+ *     </>
+ *   )
+ * }
+ * ```
+ *
+ * @example
+ * ```tsx
+ * // Full catalog with router links, filter chips, keyboard navigation, and prefetch:
+ * import { useSearchSession } from '@molecule/app-client-search-react'
+ * import { SearchBox, SearchResults } from '@molecule/app-search-ui-react'
  * import { useTranslation } from '@molecule/app-react'
  *
  * function Catalog({ packages }: { packages: Pkg[] }) {

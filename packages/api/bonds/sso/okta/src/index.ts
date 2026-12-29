@@ -6,6 +6,24 @@
  *
  * @example
  * ```typescript
+ * import { randomBytes } from 'node:crypto'
+ * import { setProvider } from '@molecule/api-sso'
+ * import { createNonce, createPkcePair, exchangeCode, getAuthorizationUrl, provider } from '@molecule/api-sso-okta'
+ *
+ * setProvider(provider) // reads OKTA_DOMAIN / OKTA_CLIENT_ID / OKTA_CLIENT_SECRET
+ *
+ * const redirectUri = 'https://app.example.com/auth/sso/callback'
+ * const state = randomBytes(32).toString('hex')
+ * const nonce = createNonce()
+ * const { codeVerifier, codeChallenge } = createPkcePair()
+ * const authUrl = getAuthorizationUrl({ redirectUri, state, nonce, codeChallenge, organizationId: '00o123' })
+ * const { profile } = await exchangeCode({ code: 'auth-code-from-callback', redirectUri, codeVerifier, nonce })
+ * console.log(authUrl, profile.id)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full Express start + callback flow with constant-time state verification:
  * import { randomBytes, timingSafeEqual } from 'node:crypto'
  *
  * import { setProvider } from '@molecule/api-sso'

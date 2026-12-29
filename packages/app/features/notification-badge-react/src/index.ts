@@ -8,15 +8,23 @@
  *
  * @example
  * ```tsx
- * import { NotificationBadge, NotificationDot, NotificationWrapper } from '@molecule/app-notification-badge-react'
+ * import {
+ *   NotificationBadge,
+ *   NotificationDot,
+ *   NotificationWrapper,
+ * } from '@molecule/app-notification-badge-react'
  *
- * <NotificationBadge count={5} variant="error" />
- *
- * <NotificationDot visible variant="info" position="corner" />
- *
- * <NotificationWrapper count={12} placement="top-right">
- *   <span aria-hidden>notifications</span>
- * </NotificationWrapper>
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <NotificationBadge count={5} variant="error" />
+ *       <NotificationDot visible variant="info" position="corner" />
+ *       <NotificationWrapper count={12} placement="top-right">
+ *         <span aria-hidden>notifications</span>
+ *       </NotificationWrapper>
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

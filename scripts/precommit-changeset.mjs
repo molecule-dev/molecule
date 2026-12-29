@@ -4,6 +4,26 @@
 import { spawnSync } from 'node:child_process'
 import { isDeepStrictEqual } from 'node:util'
 
+import parseChangeset from '@changesets/parse'
+
+import { isEditorialOnlySourceDiff } from './lib/editorial-source-diff.mjs'
+
+const VALID_BUMP_TYPES = new Set(['major', 'minor', 'patch'])
+
+/**
+ * Matches `@changesets/read` file selection: only top-level `.changeset/*.md` files
+ * whose basename is not `README.md` (case-insensitive) and does not start with `.`.
+ *
+ * @param file - Repository-relative POSIX path.
+ * @returns True when `@changesets/read` loads this file as a changeset.
+ */
+function isChangesetMarkdownPath(file) {
+  if (!file.startsWith('.changeset/')) return false
+  const baseName = file.slice('.changeset/'.length)
+  if (baseName.includes('/')) return false
+  return !baseName.startsWith('.') && baseName.endsWith('.md') && !/^README\.md$/i.test(baseName)
+}
+
 const base = process.env.MOL_PRECOMMIT_BASE || 'HEAD'
 
 /**
@@ -22,9 +42,24 @@ function git(args, allowFailure = false) {
   return result.status === 0 ? result.stdout : null
 }
 
-const changed = git(['diff', '--cached', '--name-only', '--diff-filter=ACDMR', base, '--'])
-  .split('\n')
-  .filter(Boolean)
+const rawDiff = git([
+  'diff',
+  '-z',
+  '--cached',
+  '--name-status',
+  '--no-renames',
+  '--diff-filter=ACDMRT',
+  base,
+  '--',
+])
+const diffTokens = rawDiff.split('\0')
+const changedEntries = []
+for (let i = 0; i + 1 < diffTokens.length; i += 2) {
+  const status = diffTokens[i]
+  const file = diffTokens[i + 1]
+  if (status && file) changedEntries.push({ status, file })
+}
+const changed = changedEntries.map((e) => e.file)
 
 const blob = (revision, file) => git(['show', `${revision}:${file}`], true)
 const manifest = (dir) => {
@@ -62,13 +97,20 @@ function exportsChanged(file) {
 const needingChangeset = new Set()
 /** Package name → its directory, for the packages that need a changeset. */
 const packageDirs = new Map()
-for (const file of changed) {
-  const source = file.match(/^(packages\/.+?)\/src\/(.+)$/)
+for (const { status, file } of changedEntries) {
+  const source = file.match(/^(packages\/.+?)\/src\/(.+)$/s)
   // Nothing under a `__tests__/` directory is published, at any depth
   // (`src/composables/__tests__/` too): check:published-tests holds every build to that.
   const publishedSource = source && !/(^|\/)__tests__\//.test(source[2])
-  const manifestFile = file.match(/^(packages\/.+)\/package\.json$/)
+  const manifestFile = file.match(/^(packages\/.+)\/package\.json$/s)
   if (!publishedSource && !(manifestFile && exportsChanged(file))) continue
+  if (
+    publishedSource &&
+    status === 'M' &&
+    isEditorialOnlySourceDiff(blob(base, file), blob('', file), file)
+  ) {
+    continue
+  }
   const dir = source?.[1] ?? manifestFile[1]
   // A package whose package.json leaves the index is removed by this commit: there is
   // no next version to describe, and a changeset naming it would break `changeset
@@ -82,13 +124,23 @@ for (const file of changed) {
 }
 
 const covered = new Set()
-const changesets = git(['ls-files', '--', '.changeset/*.md']).split('\n').filter(Boolean)
+const changesets = git(['ls-files', '-z', '--', '.changeset/*.md'])
+  .split('\0')
+  .filter(isChangesetMarkdownPath)
 for (const file of changesets) {
-  const text = blob('', file) ?? ''
-  const frontmatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? ''
-  for (const line of frontmatter.split(/\r?\n/)) {
-    const entry = line.match(/^\s*['"]?(@molecule\/[^'":\s]+)['"]?\s*:/)
-    if (entry) covered.add(entry[1])
+  const text = blob('', file)
+  if (text === null) continue
+  let parsed
+  try {
+    parsed = parseChangeset(text)
+  } catch (_error) {
+    // Malformed changeset YAML never grants release coverage; staged ones are rejected below.
+    continue
+  }
+  for (const release of parsed.releases) {
+    if (VALID_BUMP_TYPES.has(release.type)) {
+      covered.add(release.name)
+    }
   }
 }
 
@@ -168,26 +220,40 @@ const privateNamed = []
 // unknown name, which a release meets only after the commit is long in (2026-11-17: a changeset
 // named `@molecule/app-animation-canvas-react` for `@molecule/app-feature-animation-canvas-react`).
 const unknownNamed = []
-for (const file of changed.filter((path) => /^\.changeset\/[^/]+\.md$/.test(path))) {
-  const frontmatter = (blob('', file) ?? '').match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? ''
-  for (const line of frontmatter.split(/\r?\n/)) {
-    const name = line.match(/^\s*['"]?(@molecule\/[^'":\s]+)['"]?\s*:/)?.[1]
-    if (!name) continue
+const malformedChangesets = []
+for (const file of changed.filter(isChangesetMarkdownPath)) {
+  const text = blob('', file)
+  if (text === null) continue
+  let parsed
+  try {
+    parsed = parseChangeset(text)
+  } catch (error) {
+    malformedChangesets.push({
+      file,
+      message: error instanceof Error ? error.message.split('\n')[0] : String(error),
+    })
+    continue
+  }
+  for (const release of parsed.releases) {
+    const { name } = release
+    if (!name.startsWith('@molecule/')) continue
+    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     const owners = (
       git(
         [
           'grep',
           '--cached',
+          '-z',
           '-l',
           '-E',
-          `"name"[[:space:]]*:[[:space:]]*"${name.replace(/[.]/g, '\\.')}"`,
+          `"name"[[:space:]]*:[[:space:]]*"${escapedName}"`,
           '--',
           ':(glob)**/package.json',
         ],
         true,
       ) ?? ''
     )
-      .split('\n')
+      .split('\0')
       .filter(Boolean)
     const declared = owners
       .map((owner) => JSON.parse(blob('', owner) ?? '{}'))
@@ -195,6 +261,12 @@ for (const file of changed.filter((path) => /^\.changeset\/[^/]+\.md$/.test(path
     if (!declared.length) unknownNamed.push({ file, name })
     if (declared.some((pkg) => pkg.private)) privateNamed.push({ file, name })
   }
+}
+for (const { file, message } of malformedChangesets) {
+  console.error(`✗ ${file} is not a valid changeset: ${message}`)
+  console.error(
+    `  Fix: repair the YAML frontmatter in ${file} so \`@changesets/parse\` accepts it.`,
+  )
 }
 for (const { file, name } of privateNamed) {
   console.error(`✗ ${file} names ${name}, which is private and never published.`)
@@ -206,4 +278,6 @@ for (const { file, name } of unknownNamed) {
     `  Fix: use the package's exact "name", or stage that package together with ${file}.`,
   )
 }
-if (missing.length || privateNamed.length || unknownNamed.length) process.exit(1)
+if (missing.length || malformedChangesets.length || privateNamed.length || unknownNamed.length) {
+  process.exit(1)
+}

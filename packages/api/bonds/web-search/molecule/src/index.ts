@@ -6,6 +6,7 @@
  * swap it for `@molecule/api-web-search-brave` (your own key) without changing
  * code that calls the core.
  *
+ * @module
  * @example
  * ```typescript
  * import { setProvider, requireProvider } from '@molecule/api-web-search'
@@ -17,12 +18,12 @@
  * ```
  *
  * @remarks
- * - Config: `MOLECULE_API_KEY` (SERVER-side only) — a molecule project API key
- *   (`mk_…`) with scope `broker` or `broker:web-search`. Optional
+ * - Config: `MOLECULE_API_KEY` (SERVER-side only): a molecule project API key
+ *   (`mk_...`) with scope `broker` or `broker:web-search`. Optional
  *   `MOLECULE_SERVICES_URL` (default `https://api.molecule.dev/api/v1/services`; https
- *   required — plain-http is refused unless the host is loopback or a private-network endpoint (RFC 1918 / *.docker.internal, e.g. the sandbox gateway host.docker.internal)).
+ *   required, and plain-http is refused unless the host is loopback or a private-network endpoint (RFC 1918 / *.docker.internal, e.g. the sandbox gateway host.docker.internal)).
  * - Queries are capped at 400 characters and `count` at 20; oversized queries
- *   are refused locally with 413 — truncate or split first.
+ *   are refused locally with 413, so truncate or split first.
  * - Metered per search and billed to the project (Brave's real per-request
  *   cost; the $5/mo free credits molecule holds are molecule's, not yours).
  * - **Results are UNTRUSTED CONTENT**: titles, snippets and URLs come from the

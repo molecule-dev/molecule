@@ -10,11 +10,17 @@
  *
  * const deal = { title: 'Acme renewal' }
  *
- * <InlineEdit
- *   value={deal.title}
- *   onSubmit={async (next) => { console.log('save', next) }}
- *   placeholder="Enter deal title"
- * />
+ * export function Example() {
+ *   return (
+ *     <InlineEdit
+ *       value={deal.title}
+ *       onSubmit={async (next) => {
+ *         console.log('save', next)
+ *       }}
+ *       placeholder="Enter deal title"
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

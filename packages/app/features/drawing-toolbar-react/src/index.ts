@@ -10,18 +10,22 @@
  * import { useState } from 'react'
  * import { DrawingToolbar } from '@molecule/app-drawing-toolbar-react'
  *
- * const [tool, setTool] = useState('select')
+ * export function Example() {
+ *   const [tool, setTool] = useState('select')
  *
- * <DrawingToolbar
- *   tools={[
- *     { id: 'select', label: 'Select', icon: '↖' },
- *     { id: 'pen', label: 'Pen', icon: '✎' },
- *     { id: 'rectangle', label: 'Rectangle', icon: '▭' },
- *   ]}
- *   selectedId={tool}
- *   onSelect={setTool}
- *   orientation="horizontal"
- * />
+ *   return (
+ *     <DrawingToolbar
+ *       tools={[
+ *         { id: 'select', label: 'Select', icon: '↖' },
+ *         { id: 'pen', label: 'Pen', icon: '✎' },
+ *         { id: 'rectangle', label: 'Rectangle', icon: '▭' },
+ *       ]}
+ *       selectedId={tool}
+ *       onSelect={setTool}
+ *       orientation="horizontal"
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

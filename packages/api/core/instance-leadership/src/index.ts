@@ -3,31 +3,33 @@
  * to run platform-wide singleton work, and hand leadership over within seconds
  * when the holder's connection is lost.
  *
- * Bond a provider — `@molecule/api-instance-leadership-postgresql` — at
- * startup, then start leader-only work from `acquireLeadership()`:
- *
- * ```typescript
- * import { acquireLeadership, isLeader } from '@molecule/api-instance-leadership'
- * import { provider } from '@molecule/api-instance-leadership-postgresql'
- * import { setProvider } from '@molecule/api-instance-leadership'
- *
- * setProvider(provider)
- *
- * acquireLeadership({
- *   onAcquired: () => startPoolManager(),
- *   onLost: () => stopPoolManager(),
- * })
- * ```
+ * Bond a provider (such as `@molecule/api-instance-leadership-postgresql`) at
+ * startup, then start leader-only work from `acquireLeadership()`.
  *
  * **Only the code you run inside `onAcquired` is leader-only.** Every instance
  * still serves HTTP traffic, processes queue messages, and answers readiness
  * probes. Reach for this package when a job must run once across the whole
- * platform — pre-warm pool managers, retention sweeps, status recorders,
- * periodic billing — not for anything request-driven.
+ * platform (pre-warm pool managers, retention sweeps, status recorders,
+ * periodic billing), not for anything request-driven.
  *
  * Use `isLeader()` for facts that must be decided at call time (e.g. skipping a
  * duplicate periodic tick); use `onAcquired`/`onLost` to start and stop the
  * loops themselves.
+ *
+ * @example
+ * ```typescript
+ * import { acquireLeadership, isLeader, setProvider } from '@molecule/api-instance-leadership'
+ * import { provider } from '@molecule/api-instance-leadership-postgresql'
+ *
+ * setProvider(provider)
+ *
+ * acquireLeadership({
+ *   onAcquired: () => {
+ *     if (isLeader()) console.log('leader active')
+ *   },
+ *   onLost: () => console.log('leadership lost'),
+ * })
+ * ```
  *
  * @remarks
  * - **The lock must live in a store every instance shares.** A host-local lock

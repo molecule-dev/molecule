@@ -6,16 +6,16 @@
  * Tailwind, Ionic, etc.).
  *
  * @remarks
- * **Style through {@link getClassMap} — NEVER write raw CSS/Tailwind class names in a
+ * **Style through {@link getClassMap}: NEVER write raw CSS/Tailwind class names in a
  * component.** `const cm = getClassMap()` returns the resolver; use its helpers (`cm.flex`,
  * `cm.surface`, `cm.textSize(size)`, the component helpers like `cm.button`/`cm.card`, and
  * `cm.cn(...)` to compose) and pass the result to `className`. Class-name STRINGS live only in
  * the ClassMap bond (`@molecule/app-ui-tailwind`), so swapping the styling library touches
- * only the bond — a literal `"flex p-4"` in a component defeats that and is the #1 styling
+ * only the bond. A literal `"flex p-4"` in a component defeats that and is the #1 styling
  * mistake.
  *
  * A stylesheet the request supplies (a theme CSS, a CSS framework, a design export with its
- * own class names) is used by those class names written directly in `className` — ClassMap
+ * own class names) is used by those class names written directly in `className`: ClassMap
  * governs molecule's own utilities, not a supplied stylesheet's contract; never wrap,
  * re-generate or rename its classes.
  *
@@ -51,8 +51,8 @@
  *   the top-left inside the field by default so the entire field is clickable/focusable. Pass
  *   `labelPosition="outside"` when a block label above the field is desired.
  * - **`Button` defaults to `type="button"`.** A form's primary action needs
- *   `type="submit"`, or Enter does nothing and tests that select `button[type="submit"]`
- *   miss it (X1 RealWorld runs failed 15 browser tests on one Settings button).
+ *   `type="submit"`, or pressing Enter will not submit the form and selectors
+ *   targeting `button[type="submit"]` will miss it.
  * - **Multi-button `Form` submission includes the clicked submitter.** `Form` and `FormArea`
  *   build `FormData(form, submitter)` so a clicked `<Button type="submit" name="intent" value="draft">`
  *   appears in `data` (`data.intent === 'draft'`). Both `onFormSubmit(data, meta)` and
@@ -79,9 +79,9 @@
  *   option: the editor's error lists what the member takes. In a development build the call
  *   also throws and names the value and what it takes, instead of rendering an element with
  *   no style.
- * - **Every interactive element needs a stable `data-mol-id`** — spread {@link molIdProps} (or
+ * - **Every interactive element needs a stable `data-mol-id`**: spread {@link molIdProps} (or
  *   set {@link MOL_ID_ATTR} via {@link molId}) so AI agents and tests can target it.
- * - **`tabsList`/`tabsTrigger`/`tabsContent` are resolver functions**, not static strings —
+ * - **`tabsList`/`tabsTrigger`/`tabsContent` are resolver functions**, not static strings:
  *   call `cm.tabsList(opts)`/`cm.tabsTrigger(opts)`/`cm.tabsContent(opts)` with an optional
  *   {@link TabsClassOptions} (`variant`/`size`). Active-tab styling stays a `data-state`
  *   attribute selector the caller sets, not one of these options. `cm.switchBase(opts)` and
@@ -90,17 +90,29 @@
  * @example
  * ```tsx
  * import { getClassMap, molIdProps } from '@molecule/app-ui'
- * const cm = getClassMap()
  *
- * <button
- *   className={cm.cn(cm.button({ color: 'primary' }), cm.hiddenBelow('md'))}
- *   {...molIdProps('save-button')} // data-mol-id for agents and tests
- * >…</button>
- *
- * <aside className={cm.cn(cm.surface, cm.sp('p', 4), cm.cornerRadius('lg'), cm.gap(2))}>
- *   <h2 className={cm.cn(cm.textSize('lg'), cm.fontWeight('semibold'))}>…</h2>
- *   <a className={cm.when({ on: 'hover' }).textColor('primary')}>…</a>
- * </aside>
+ * export function SavePanel() {
+ *   const cm = getClassMap()
+ *   return (
+ *     <aside
+ *       className={cm.cn(
+ *         cm.surface,
+ *         cm.flex({ direction: 'row', align: 'center', wrap: 'wrap', gap: 'sm' }),
+ *         cm.sp('p', 4),
+ *         cm.cornerRadius('lg'),
+ *       )}
+ *     >
+ *       <h2 className={cm.cn(cm.textSize('lg'), cm.fontWeight('semibold'))}>Settings</h2>
+ *       <button
+ *         type="button"
+ *         className={cm.cn(cm.button({ color: 'primary' }), cm.hiddenBelow('md'))}
+ *         {...molIdProps('save-button')}
+ *       >
+ *         Save
+ *       </button>
+ *     </aside>
+ *   )
+ * }
  * ```
  *
  * @module

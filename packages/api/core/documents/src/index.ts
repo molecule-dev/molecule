@@ -9,6 +9,27 @@
  *
  * @example
  * ```typescript
+ * import { createPage, getBlocks, getPage, setProvider } from '@molecule/api-documents'
+ * import { provider } from '@molecule/api-documents-notion'
+ *
+ * setProvider(provider)
+ *
+ * const page = await createPage({
+ *   parentId: process.env.REPORTS_PAGE_ID!,
+ *   title: 'Weekly report',
+ *   blocks: [
+ *     { type: 'heading_2', text: 'Summary' },
+ *     { type: 'paragraph', text: 'Signups are up 12%.' },
+ *   ],
+ * })
+ * const found = await getPage(page.id)
+ * const { blocks } = await getBlocks(page.id, { limit: 50 })
+ * console.log(found?.url, blocks.length)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full workflow: append, rename, paginate blocks, search, query database, and archive:
  * import {
  *   appendBlocks,
  *   archivePage,

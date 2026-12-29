@@ -20,23 +20,28 @@
  *
  * @example
  * ```tsx
- * import { EmptyState, CtaCard } from '@molecule/app-empty-state-react'
+ * import { CtaCard, EmptyState } from '@molecule/app-empty-state-react'
+ * import { useTranslation } from '@molecule/app-react'
  * import { Button, Icon } from '@molecule/app-ui-react'
  *
- * // Centred empty-state for a list with no items
- * <EmptyState
- *   icon={<Icon name="mail" size={40} />}
- *   title={t('messages.empty.title', {}, { defaultValue: 'No messages yet' })}
- *   description={t('messages.empty.description', {}, { defaultValue: 'When you receive messages they will appear here.' })}
- *   action={<Button onClick={() => openCompose()}>Send one</Button>}
- * />
- *
- * // Inline promotional card
- * <CtaCard
- *   title="Connect your bank"
- *   description="Link an account to start tracking transactions."
- *   action={<Button variant="solid">Connect</Button>}
- * />
+ * export function Example({ onCompose }: { onCompose: () => void }) {
+ *   const { t } = useTranslation()
+ *   return (
+ *     <>
+ *       <EmptyState
+ *         icon={<Icon name="mail" size={40} />}
+ *         title={t('messages.empty.title', {}, { defaultValue: 'No messages yet' })}
+ *         description={t('messages.empty.description', {}, { defaultValue: 'Messages appear here.' })}
+ *         action={<Button onClick={onCompose}>Send one</Button>}
+ *       />
+ *       <CtaCard
+ *         title="Connect your bank"
+ *         description="Link an account to start tracking transactions."
+ *         action={<Button variant="solid">Connect</Button>}
+ *       />
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

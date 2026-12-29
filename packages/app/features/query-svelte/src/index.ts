@@ -20,8 +20,31 @@
  * `setProvider(provider)` once at startup (the scaffold's `app/src/bonds/` does this).
  *
  * @example
+ * ```svelte
+ * <script lang="ts">
+ *   import { getClient } from '@molecule/app-http'
+ *   import { useQuery } from '@molecule/app-query-svelte'
+ *
+ *   let { name }: { name: string } = $props()
+ *   const query = useQuery({
+ *     key: ['package', name],
+ *     fetch: async (signal: AbortSignal) =>
+ *       (await getClient().get<{ name: string }>(`/api/packages/${name}`, { signal })).data,
+ *   })
+ * </script>
+ *
+ * {#if $query.status === 'error'}
+ *   <p role="alert">Unable to load.</p>
+ * {:else if $query.status === 'idle' || $query.status === 'loading'}
+ *   <p role="status">Loading...</p>
+ * {:else if $query.data}
+ *   <article><h1>{$query.data.name}</h1></article>
+ * {/if}
+ * ```
+ *
+ * @example
  * A detail page: the document is fetched once per key, cached documents paint at once, and only
- * an HTTP 404 or a completed `null` is "missing" — other errors stay load failures.
+ * an HTTP 404 or a completed `null` is "missing" (other errors stay load failures).
  *
  * ```svelte
  * <script lang="ts">

@@ -12,6 +12,26 @@
  *
  * @example
  * ```typescript
+ * import { randomBytes } from 'node:crypto'
+ * import { exchangeCode, getAuthorizationUrl, setProvider } from '@molecule/api-sso'
+ * import { provider } from '@molecule/api-sso-workos'
+ *
+ * setProvider(provider)
+ *
+ * const state = randomBytes(32).toString('hex')
+ * const url = getAuthorizationUrl({
+ *   redirectUri: 'https://app.example.com/auth/sso/callback',
+ *   state,
+ *   organizationId: 'org_123',
+ * })
+ * // Persist state and organizationId in the session, verify both on callback, then exchange:
+ * const { profile } = await exchangeCode({ code: 'auth-code-from-callback' })
+ * console.log(url, profile.id, profile.email)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full Express start + callback routes with constant-time state and org checks:
  * import { randomBytes, timingSafeEqual } from 'node:crypto'
  *
  * import { exchangeCode, getAuthorizationUrl, setProvider } from '@molecule/api-sso'

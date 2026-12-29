@@ -9,6 +9,30 @@
  *
  * @example
  * ```typescript
+ * import {
+ *   endImpersonation,
+ *   setProvider,
+ *   startImpersonation,
+ *   verifyImpersonation,
+ * } from '@molecule/api-impersonation'
+ * import { provider } from '@molecule/api-impersonation-default'
+ *
+ * setProvider(provider)
+ *
+ * const { session, token } = await startImpersonation({
+ *   actorId: 'admin-1',
+ *   actorRoles: ['admin'],
+ *   targetUserId: 'user-42',
+ *   targetRoles: ['member'],
+ *   reason: 'Support ticket #104',
+ * })
+ * const active = await verifyImpersonation(token)
+ * if (active) await endImpersonation(session.id, active.actorId)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full Express cookie middleware and admin routes:
  * import { Router } from 'express'
  * import {
  *   endImpersonation,

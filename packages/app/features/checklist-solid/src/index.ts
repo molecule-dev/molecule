@@ -11,19 +11,25 @@
  * import { createSignal } from 'solid-js'
  * import { Checklist } from '@molecule/app-checklist-solid'
  *
- * const [items, setItems] = createSignal([
- *   { id: 'profile', label: 'Complete your profile', completed: true },
- *   { id: 'invite', label: 'Invite a team member', completed: false },
- *   { id: 'project', label: 'Create your first project', completed: false },
- * ])
+ * export function Example() {
+ *   const [items, setItems] = createSignal([
+ *     { id: 'profile', label: 'Complete your profile', completed: true },
+ *     { id: 'invite', label: 'Invite a team member', completed: false },
+ *     { id: 'project', label: 'Create your first project', completed: false },
+ *   ])
  *
- * <Checklist
- *   title="Getting started"
- *   items={items()}
- *   onToggle={(id, next) =>
- *     setItems((current) => current.map((item) => (item.id === id ? { ...item, completed: next } : item)))
- *   }
- * />
+ *   return (
+ *     <Checklist
+ *       title="Getting started"
+ *       items={items()}
+ *       onToggle={(id, next) =>
+ *         setItems((current) =>
+ *           current.map((item) => (item.id === id ? { ...item, completed: next } : item)),
+ *         )
+ *       }
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

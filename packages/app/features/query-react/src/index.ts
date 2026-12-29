@@ -35,6 +35,25 @@
  *
  * @example
  * ```tsx
+ * import { getClient } from '@molecule/app-http'
+ * import { useQuery } from '@molecule/app-query-react'
+ *
+ * export function PackageCard({ name }: { name: string }) {
+ *   const { data, status } = useQuery<{ name: string; description: string }>({
+ *     key: ['package', name],
+ *     fetch: async (signal: AbortSignal) =>
+ *       (await getClient().get<{ name: string; description: string }>(`/api/packages/${name}`, { signal })).data,
+ *   })
+ *   if (status === 'error') return <p role="alert">Unable to load package.</p>
+ *   if (status === 'idle' || status === 'loading') return <p role="status">Loading...</p>
+ *   if (!data) return <p>Package not found.</p>
+ *   return <article><h1>{data.name}</h1><p>{data.description}</p></article>
+ * }
+ * ```
+ *
+ * @example
+ * ```tsx
+ * // Link intent prefetching and 404 handling:
  * import { getClient, isHttpError } from '@molecule/app-http'
  * import { intentPrefetchProps, useQuery } from '@molecule/app-query-react'
  * import { useTranslation } from '@molecule/app-react'

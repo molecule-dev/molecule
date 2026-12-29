@@ -853,6 +853,14 @@ jobs:
       # Every Svelte, Vue and Angular example in a package's JSDoc compiles with
       # its framework's own compiler: a model copies them from the README.
       - run: node scripts/check-doc-examples.mjs --check
+      # Every non-locale package has a top-level module @example that parses in
+      # its declared TS/TSX/JS/JSX dialect, verifies self-package imports,
+      # enforces monotonic 900-char size and zero-em-dash ratchets.
+      - run: node scripts/check-package-docs-quality.mjs --check --base=ci
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
       # i18n parity (cross-cutting-i18n): a literal `t('ns.key')` whose namespace
       # is owned by a single locale bond must exist in that bond's en.ts — else
       # English speakers see the inline defaultValue but every other locale is

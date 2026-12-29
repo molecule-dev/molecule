@@ -5,6 +5,27 @@
  *
  * @example
  * ```typescript
+ * import { createPage, getBlocks, getPage, setProvider } from '@molecule/api-documents'
+ * import { provider } from '@molecule/api-documents-confluence'
+ *
+ * setProvider(provider) // reads CONFLUENCE_* env vars on each call
+ *
+ * const page = await createPage({
+ *   parentId: process.env.CONFLUENCE_REPORTS_PAGE_ID!,
+ *   title: 'Weekly report 2026-12-14',
+ *   blocks: [
+ *     { type: 'heading_2', text: 'Summary' },
+ *     { type: 'paragraph', text: 'Signups are up 12%.' },
+ *   ],
+ * })
+ * const found = await getPage(page.id)
+ * const { blocks } = await getBlocks(page.id, { limit: 50 })
+ * console.log(found?.id, blocks.length)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Lists, callouts, raw storage tables, search, and page updates:
  * import {
  *   appendBlocks,
  *   createPage,

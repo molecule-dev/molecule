@@ -29,6 +29,25 @@
  * import { Component } from '@angular/core'
  * import { MarginNotes } from '@molecule/app-margin-notes-angular'
  *
+ * @Component({
+ *   selector: 'app-essay-body',
+ *   standalone: true,
+ *   imports: [MarginNotes],
+ *   template: `<div mol-margin-notes [blocks]="blocks" [notes]="notes" [kinds]="kinds"></div>`,
+ * })
+ * export class EssayBody {
+ *   readonly blocks = [{ id: 'b1', content: '<p>Opening paragraph.</p>', noteIds: ['s1'] }]
+ *   readonly notes = [{ id: 's1', kind: 'summary', content: 'Section summary.' }]
+ *   readonly kinds = [{ id: 'summary', label: 'Summaries', defaultOn: true }]
+ * }
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Provenance spans with section summaries and tap-to-reveal prompts:
+ * import { Component } from '@angular/core'
+ * import { MarginNotes } from '@molecule/app-margin-notes-angular'
+ *
  * // One entry of provenance.json's `spans`: a block of the post's markdown, in page order.
  * interface PostSpan {
  *   text: string

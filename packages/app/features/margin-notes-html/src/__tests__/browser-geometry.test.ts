@@ -10,7 +10,7 @@
  * @module
  */
 
-import { type Browser, chromium } from '@playwright/test'
+import { type Browser, chromium, type Page } from '@playwright/test'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { marginNotesScriptTag } from '../client.js'
@@ -1033,6 +1033,285 @@ describe('margin-notes-html real browser computed geometry', () => {
           dismissHidden: true,
           dismissDisplay: 'none',
         })
+      } finally {
+        await page.close()
+      }
+    },
+  )
+
+  // Measures visible content centering (proseLeft - containerLeft vs containerRight - outermostVisibleContentRight)
+  // across default/custom geometry, offset containers, breakpoints, switch toggles, no-JS, and the phantom-left-gutter negative control.
+  it(
+    'centers combined prose and gutter on desktop, centers note-free prose alone, and catches a compensating left gutter negative control',
+    { timeout: 20_000 },
+    async () => {
+      const annotatedOptions: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'c0',
+            section: 'sec-0',
+            html: '<h2>Editorial Geometry</h2><p>Long-form prose column paired with a desktop gutter column.</p>',
+            noteIds: ['n0', 'p0'],
+            marked: true,
+          },
+          {
+            id: 'c1',
+            section: 'sec-1',
+            html: '<h2>Dense Notes</h2><p>Second section verifying alignment across custom typography and sticky headers.</p>',
+            noteIds: ['n1'],
+          },
+        ],
+        notes: [
+          {
+            id: 'n0',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Concise summary rendered inside the desktop gutter.</p>',
+          },
+          {
+            id: 'p0',
+            kind: 'prompt',
+            label: 'Prompt',
+            html: '<p>Secondary toggleable prompt note.</p>',
+          },
+          {
+            id: 'n1',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Second section summary.</p>',
+          },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Anmerkungen und Zusammenfassungen',
+            barLabel: 'Zusammenfassung',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          {
+            id: 'prompt',
+            label: 'Eingabeaufforderungen anzeigen',
+            barLabel: 'Prompt',
+            defaultOn: false,
+            panel: 'tap',
+          },
+        ],
+      }
+
+      const noteFreeOptions: RenderMarginNotesOptions = {
+        blocks: [
+          {
+            id: 'plain-0',
+            html: '<h2>Plain Reading Page</h2><p>A page with zero margin notes centers prose alone at the reading measure.</p>',
+          },
+        ],
+        notes: [],
+        kinds: [],
+      }
+
+      const buildCenteringPage = (
+        options: RenderMarginNotesOptions,
+        {
+          extraCss = '',
+          includeScript = true,
+          wrapSidebar = false,
+          stickyHeader = false,
+        }: {
+          extraCss?: string
+          includeScript?: boolean
+          wrapSidebar?: boolean
+          stickyHeader?: boolean
+        } = {},
+      ): string => {
+        const layout = renderMarginNotes(options)
+        const headerHtml = stickyHeader
+          ? '<header class="site-header" style="position:sticky;top:0;height:56px;background:#fff;border-bottom:1px solid #ddd;z-index:30;">Header</header>'
+          : ''
+        const mainBlock =
+          `<main id="reading-container" style="flex:1;min-width:0;">` +
+          `<div style="margin-bottom:16px;">${layout.switchesHtml}</div>` +
+          `${layout.html}</main>`
+        const bodyContent = wrapSidebar
+          ? `<div style="display:flex;width:100%;"><aside style="width:240px;flex-shrink:0;">Nav</aside>${mainBlock}</div>`
+          : mainBlock
+        return (
+          '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+          `${marginNotesStyleTag()}` +
+          '<style>*{box-sizing:border-box;}body{margin:0;font-family:system-ui,sans-serif;}h2{margin:0 0 12px;}p{margin:0 0 14px;}' +
+          extraCss +
+          '</style></head><body>' +
+          `${headerHtml}${bodyContent}` +
+          `${includeScript && layout.hasNotes ? marginNotesScriptTag() : ''}` +
+          '</body></html>'
+        )
+      }
+
+      const measureVisibleCentering = async (p: Page) =>
+        p.evaluate(() => {
+          const container = document.querySelector<HTMLElement>('#reading-container')!
+          const root = document.querySelector<HTMLElement>('[data-mn-root]')!
+          const containerRect = container.getBoundingClientRect()
+          const rootRect = root.getBoundingClientRect()
+          const proseEls = [...document.querySelectorAll<HTMLElement>('[data-mn-prose]')]
+          const proseLeft = Math.min(...proseEls.map((el) => el.getBoundingClientRect().left))
+          const proseRight = Math.max(...proseEls.map((el) => el.getBoundingClientRect().right))
+
+          // Collect visible gutter or note boxes that occupy horizontal extent.
+          const visibleNotes = [
+            ...document.querySelectorAll<HTMLElement>(
+              '[data-mn-gutter] [data-mn-note]:not([hidden])',
+            ),
+          ].filter((el) => {
+            const cs = getComputedStyle(el)
+            const r = el.getBoundingClientRect()
+            return (
+              cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0
+            )
+          })
+          const visibleGutters = [
+            ...document.querySelectorAll<HTMLElement>('[data-mn-gutter]'),
+          ].filter((el) => {
+            const cs = getComputedStyle(el)
+            const r = el.getBoundingClientRect()
+            return cs.display !== 'none' && r.width > 0
+          })
+          const outermostVisibleContentRight =
+            visibleNotes.length > 0
+              ? Math.max(proseRight, ...visibleNotes.map((el) => el.getBoundingClientRect().right))
+              : visibleGutters.length > 0
+                ? Math.max(
+                    proseRight,
+                    ...visibleGutters.map((el) => el.getBoundingClientRect().right),
+                  )
+                : proseRight
+
+          const proseWidth = proseRight - proseLeft
+          const gutterLeft =
+            visibleGutters.length > 0
+              ? Math.min(...visibleGutters.map((el) => el.getBoundingClientRect().left))
+              : 0
+          const gutterRight =
+            visibleGutters.length > 0
+              ? Math.max(...visibleGutters.map((el) => el.getBoundingClientRect().right))
+              : 0
+          const gutterWidth = visibleGutters.length > 0 ? gutterRight - gutterLeft : 0
+          const columnGap = visibleGutters.length > 0 ? gutterLeft - proseRight : 0
+
+          const leftMargin = proseLeft - containerRect.left
+          const rightMargin = containerRect.right - outermostVisibleContentRight
+          const rootLeftMargin = rootRect.left - containerRect.left
+          const rootRightMargin = containerRect.right - rootRect.right
+
+          return {
+            leftMargin,
+            rightMargin,
+            proseWidth,
+            gutterWidth,
+            columnGap,
+            imbalance: Math.abs(leftMargin - rightMargin),
+            rootImbalance: Math.abs(rootLeftMargin - rootRightMargin),
+            visibleNoteCount: visibleNotes.length,
+          }
+        })
+
+      const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } })
+      try {
+        // 1. Default annotated desktop layout: prose + visible gutter centered together.
+        await page.setContent(buildCenteringPage(annotatedOptions), { waitUntil: 'load' })
+        await page.waitForTimeout(50)
+        const defaultDesktop = await measureVisibleCentering(page)
+        expect(defaultDesktop.visibleNoteCount).toBeGreaterThan(0)
+        expect(defaultDesktop.imbalance).toBeLessThanOrEqual(2)
+        // Default CSS custom properties at 16px root: 36rem (576px) / 2.5rem (40px) / 18rem (288px).
+        expect(Math.abs(defaultDesktop.proseWidth - 576)).toBeLessThanOrEqual(2)
+        expect(Math.abs(defaultDesktop.columnGap - 40)).toBeLessThanOrEqual(2)
+        expect(Math.abs(defaultDesktop.gutterWidth - 288)).toBeLessThanOrEqual(2)
+
+        // 2. Note-free page: prose centered alone at --mn-measure.
+        await page.setContent(buildCenteringPage(noteFreeOptions), { waitUntil: 'load' })
+        await page.waitForTimeout(50)
+        const plainDesktop = await measureVisibleCentering(page)
+        expect(plainDesktop.visibleNoteCount).toBe(0)
+        expect(plainDesktop.imbalance).toBeLessThanOrEqual(2)
+
+        // 3. Non-default --mn-measure / --mn-gap / --mn-gutter + large font + sticky header + preserved geometry.
+        // Deliberately distinct from the 576/40/288 defaults so the assertions prove custom vars took effect.
+        const customVarsCss =
+          ':root{--mn-measure:640px;--mn-gap:48px;--mn-gutter:220px;--mn-prose-size:1.5rem;--mn-sticky-top:4.5rem;}'
+        await page.setContent(
+          buildCenteringPage(annotatedOptions, { extraCss: customVarsCss, stickyHeader: true }),
+          { waitUntil: 'load' },
+        )
+        await page.waitForTimeout(50)
+        const customDesktop = await measureVisibleCentering(page)
+        expect(customDesktop.imbalance).toBeLessThanOrEqual(2)
+        expect(Math.abs(customDesktop.proseWidth - 640)).toBeLessThanOrEqual(2)
+        expect(Math.abs(customDesktop.columnGap - 48)).toBeLessThanOrEqual(2)
+        expect(Math.abs(customDesktop.gutterWidth - 220)).toBeLessThanOrEqual(2)
+        // Expected outside margins at 1440px: (1440 - (640 + 48 + 220)) / 2 = 266px each.
+        expect(Math.abs(customDesktop.leftMargin - 266)).toBeLessThanOrEqual(2)
+        expect(Math.abs(customDesktop.rightMargin - 266)).toBeLessThanOrEqual(2)
+
+        // 4. Switch visibility changes keep combined desktop columns centered.
+        await page.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        await page.waitForTimeout(50)
+        expect((await measureVisibleCentering(page)).imbalance).toBeLessThanOrEqual(2)
+        await page.click('[data-mn-switches="side"] [data-mn-kind="summary"]')
+        await page.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        await page.waitForTimeout(50)
+        expect((await measureVisibleCentering(page)).imbalance).toBeLessThanOrEqual(2)
+
+        // 5. Offset parent container (beside a 240px left sidebar): centered inside available container.
+        await page.setContent(
+          buildCenteringPage(annotatedOptions, { extraCss: customVarsCss, wrapSidebar: true }),
+          { waitUntil: 'load' },
+        )
+        await page.waitForTimeout(50)
+        const offsetDesktop = await measureVisibleCentering(page)
+        expect(offsetDesktop.imbalance).toBeLessThanOrEqual(2)
+
+        // 6. No-JS desktop rendering preserves exact combined-column centering.
+        await page.setContent(
+          buildCenteringPage(annotatedOptions, { extraCss: customVarsCss, includeScript: false }),
+          { waitUntil: 'load' },
+        )
+        await page.waitForTimeout(50)
+        expect((await measureVisibleCentering(page)).imbalance).toBeLessThanOrEqual(2)
+
+        // 7. Mobile breakpoint (< 768px): single-column prose centered inside viewport.
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.setContent(
+          buildCenteringPage(annotatedOptions, { extraCss: 'main{padding:0 16px;}' }),
+          {
+            waitUntil: 'load',
+          },
+        )
+        await page.waitForTimeout(50)
+        expect((await measureVisibleCentering(page)).imbalance).toBeLessThanOrEqual(2)
+
+        // 8. NEGATIVE CONTROL (phantom left gutter): adding compensating left padding while
+        // widening [data-mn-root] leaves the root bounding rect centered, YET shifts visible
+        // prose+gutter content off-center by gap + gutter (268px at 640/48/220).
+        await page.setViewportSize({ width: 1440, height: 900 })
+        const phantomLeftGutterCss =
+          ':root{--mn-measure:640px;--mn-gap:48px;--mn-gutter:220px;}' +
+          '[data-mn-root][data-mn-has-notes]{' +
+          'max-width:calc(var(--mn-measure) + 2 * (var(--mn-gap) + var(--mn-gutter)));' +
+          'padding-left:calc(var(--mn-gap) + var(--mn-gutter));' +
+          '}'
+        await page.setContent(
+          buildCenteringPage(annotatedOptions, { extraCss: phantomLeftGutterCss }),
+          { waitUntil: 'load' },
+        )
+        await page.waitForTimeout(50)
+        const phantom = await measureVisibleCentering(page)
+        // Root element's own bounding box still looks centered!
+        expect(phantom.rootImbalance).toBeLessThanOrEqual(2)
+        // Visible content centering check MUST catch the ~268px horizontal imbalance!
+        expect(phantom.imbalance).toBeGreaterThan(250)
+        expect(Math.abs(phantom.leftMargin - phantom.rightMargin - 268)).toBeLessThanOrEqual(4)
       } finally {
         await page.close()
       }

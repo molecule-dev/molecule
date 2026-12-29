@@ -28,11 +28,15 @@
  *   { id: 'u2', rank: 2, name: 'Bo Diaz', score: 4515 },
  * ]
  *
- * <LeaderboardList title="Top Contributors">
- *   {entries.map((e) => (
- *     <LeaderboardRow key={e.id} rank={e.rank} name={e.name} score={e.score} />
- *   ))}
- * </LeaderboardList>
+ * export function Example() {
+ *   return (
+ *     <LeaderboardList title="Top Contributors">
+ *       {entries.map((e) => (
+ *         <LeaderboardRow key={e.id} rank={e.rank} name={e.name} score={e.score} />
+ *       ))}
+ *     </LeaderboardList>
+ *   )
+ * }
  * ```
  * @module
  */

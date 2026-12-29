@@ -25,9 +25,6 @@
  *   type TransactionRowData,
  * } from '@molecule/app-transactions-table-react'
  *
- * // Category colours are the caller's data (a category palette it picked):
- * // the prop takes raw CSS colours by design; the component's own chrome is
- * // ClassMap-styled.
  * const categoryStyles: Record<string, CategoryStyle> = {
  *   groceries: { bg: '#d1fae5', color: '#059669', icon: 'shopping_cart' },
  *   rent: { bg: '#ffe4e6', color: '#e11d48', icon: 'home' },
@@ -45,11 +42,15 @@
  *   },
  * ]
  *
- * <TransactionsTable
- *   transactions={rows}
- *   categoryStyles={categoryStyles}
- *   onRowClick={(tx) => console.log('open', tx.id)}
- * />
+ * export function Example() {
+ *   return (
+ *     <TransactionsTable
+ *       transactions={rows}
+ *       categoryStyles={categoryStyles}
+ *       onRowClick={(tx) => console.log('open', tx.id)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

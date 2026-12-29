@@ -6,6 +6,26 @@
  *
  * @example
  * ```typescript
+ * import { randomBytes } from 'node:crypto'
+ * import { exchangeCode, getAuthorizationUrl, setProvider } from '@molecule/api-sso'
+ * import { provider } from '@molecule/api-sso-workos'
+ *
+ * setProvider(provider) // reads WORKOS_CLIENT_ID / WORKOS_API_KEY on each call
+ *
+ * const state = randomBytes(32).toString('hex')
+ * const redirectUrl = getAuthorizationUrl({
+ *   redirectUri: 'https://app.example.com/auth/sso/callback',
+ *   state,
+ *   organizationId: 'org_01EXAMPLE',
+ * })
+ * // Store state + organizationId in session, verify both on callback, then exchange:
+ * const { profile } = await exchangeCode({ code: 'auth-code-from-callback' })
+ * console.log(redirectUrl, profile.id, profile.organizationId)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full Express SSO routes and webhook signature verification:
  * import { randomBytes, timingSafeEqual } from 'node:crypto'
  *
  * import express from 'express'

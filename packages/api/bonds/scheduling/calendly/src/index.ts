@@ -5,6 +5,31 @@
  *
  * @example
  * ```typescript
+ * import { createBooking, getAvailableSlots, listEventTypes, setProvider } from '@molecule/api-scheduling'
+ * import { provider } from '@molecule/api-scheduling-calendly'
+ *
+ * setProvider(provider) // reads CALENDLY_ACCESS_TOKEN on each call
+ *
+ * const intro = (await listEventTypes()).find((t) => t.slug === 'intro-call')
+ * if (!intro) throw new Error('Missing intro-call event type')
+ *
+ * const slots = await getAvailableSlots({
+ *   eventTypeId: intro.id,
+ *   start: '2026-12-20',
+ *   end: '2026-12-21',
+ *   timeZone: 'Europe/Rome',
+ * })
+ * const booking = await createBooking({
+ *   eventTypeId: intro.id,
+ *   start: slots[0].start,
+ *   attendee: { name: 'Ada Lovelace', email: 'ada@example.com', timeZone: 'Europe/Rome' },
+ * })
+ * console.log(booking.uid)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Reschedule links, cancellation, scheduling links, and webhook verification:
  * import { cancelBooking, createBooking, getAvailableSlots, listEventTypes, setProvider } from '@molecule/api-scheduling'
  * import {
  *   createSchedulingLink,

@@ -14,16 +14,19 @@
  * ```tsx
  * import { QrCode } from '@molecule/app-qr-code-solid'
  *
- * // Simple link
- * <QrCode value="https://example.com/redeem/ABC123" />
- *
- * // Larger code with high error-correction and a center logo
- * <QrCode
- *   value="https://example.com/ticket/42"
- *   size={320}
- *   errorCorrection="H"
- *   logo={{ src: '/logo.png', alt: 'Brand' }}
- * />
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <QrCode value="https://example.com/redeem/ABC123" />
+ *       <QrCode
+ *         value="https://example.com/ticket/42"
+ *         size={320}
+ *         errorCorrection="H"
+ *         logo={{ src: '/logo.png', alt: 'Brand' }}
+ *       />
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

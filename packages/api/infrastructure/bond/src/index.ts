@@ -2,35 +2,33 @@
  * Runtime provider wiring system for molecule.dev.
  *
  * Enables swappable providers for email, auth, payments, uploads, and any
- * custom category — all through dynamic string-based keys.
+ * custom category through dynamic string-based keys.
  *
  * @example
  * ```typescript
- * import { bond, require as bondRequire, get, isBonded, getLogger } from '@molecule/api-bond'
+ * import { bond, get, getLogger, isBonded, require as bondRequire } from '@molecule/api-bond'
  * import { provider as sendgrid } from '@molecule/api-emails-sendgrid'
  * import { paymentProvider } from '@molecule/api-payments-stripe'
- * import { serverName as githubServerName, verify as githubVerify } from '@molecule/api-oauth-github'
  *
- * // Wire providers at app startup (string-based categories)
- * bond('email', sendgrid)                                                          // singleton
- * bond('payments', 'stripe', paymentProvider)                                      // named
- * bond('oauth', 'github', { serverName: githubServerName, verify: githubVerify })  // named
- *
- * // Use anywhere in the app
- * const email = bondRequire<EmailTransport>('email')  // throws if not bonded
- * await email.sendMail({ ... })
- *
- * // Or check first
- * if (isBonded('email')) {
- *   const email = get<EmailTransport>('email')  // returns undefined if not bonded
+ * interface EmailTransport {
+ *   sendMail(msg: { to: string; subject: string; text: string }): Promise<void>
+ * }
+ * interface PaymentProvider {
+ *   charge(cents: number): Promise<void>
  * }
  *
- * // Named providers
- * const stripePayments = get<PaymentProvider>('payments', 'stripe')
+ * // Wire providers at app startup (singleton or named)
+ * bond('email', sendgrid)
+ * bond('payments', 'stripe', paymentProvider)
  *
- * // Safe logging (falls back to console if no logger bonded, printing LOG_LEVEL and up: info by default)
- * const logger = getLogger()
- * logger.info('Server started')
+ * // Resolve anywhere after startup wiring
+ * const email = bondRequire<EmailTransport>('email')
+ * await email.sendMail({ to: 'user@example.com', subject: 'Welcome', text: 'Hello' })
+ *
+ * if (isBonded('payments')) {
+ *   const stripe = get<PaymentProvider>('payments', 'stripe')
+ *   getLogger().info('Stripe bonded', { ready: Boolean(stripe) })
+ * }
  * ```
  *
  * @remarks

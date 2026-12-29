@@ -13,14 +13,18 @@
  *   { date: '2026-07-02', count: 3 },
  * ]
  *
- * <HabitStreakCard
- *   name="Morning Run"
- *   icon={<span>🏃</span>}
- *   currentStreak={14}
- *   bestStreak={30}
- *   totalCompletions={87}
- *   heatmap={recentDays}
- * />
+ * export function Example() {
+ *   return (
+ *     <HabitStreakCard
+ *       name="Morning Run"
+ *       icon={<span>🏃</span>}
+ *       currentStreak={14}
+ *       bestStreak={30}
+ *       totalCompletions={87}
+ *       heatmap={recentDays}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

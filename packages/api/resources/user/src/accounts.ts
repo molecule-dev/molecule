@@ -173,14 +173,19 @@ function asResult(answer: { statusCode: number; body: unknown }): AccountResult 
  * It is `handlers.create` as a function: only `username`, `email` and `name` are taken from the
  * input (nothing a caller adds is stored), the password is length-checked and hashed by the bonded
  * `@molecule/api-password` provider into `usersSecrets`, a device row is created and the token is
- * signed by the bonded `@molecule/api-jwt` provider — so it is a session `verifyMiddleware`
- * accepts. The `Authorization` response header (and the session cookie, where the mount allows
- * one) is set on `res` as the mounted route sets it.
+ * signed by the bonded `@molecule/api-jwt` provider so `verifyMiddleware` accepts the session.
+ * The `Authorization` response header (and the session cookie, where the mount allows one) is set
+ * on `res`.
  *
- * @param input - What the person entered.
- * @param context - The current `{ req, res }`; the session header is set on `res`.
- * @param resource - The users resource, when the app renamed the table. Defaults to `users`.
- * @returns The signed-in account, or why none was created.
+ * Failure `statusCode` values mirror `POST /users`: `400` on invalid input (`username-invalid`,
+ * `email-invalid`, `password-required`, `password-too-short`, `password-too-long`), `403` on
+ * taken `username` or `email` (`username-taken`, `email-taken`), and `500` on storage/hashing
+ * unavailability.
+ *
+ * @param input - What the person entered (`password` required; `username`, `email`, `name`, `deviceName` optional).
+ * @param context - The current `{ req, res }`; the session header (and cookie when allowed) is set on `res`.
+ * @param resource - Optional custom users resource definition. Defaults to the standard `users` resource (`{ name: 'User', tableName: 'users' }`).
+ * @returns Discriminated `AccountResult`: `{ ok: true, user, token }` on success, or `{ ok: false, reason, field, message, statusCode, errorKey }` on failure.
  */
 export async function createAccount(
   input: CreateAccountInput,

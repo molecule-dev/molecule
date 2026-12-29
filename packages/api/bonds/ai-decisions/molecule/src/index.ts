@@ -2,20 +2,21 @@
  * molecule.dev hosted AI decisions provider for `@molecule/api-ai-decisions`.
  *
  * Answers typed questions (pick an option, score on a scale, yes/no) about a
- * piece of text or JSON — with probability distributions — on molecule.dev,
+ * piece of text or JSON with probability distributions on molecule.dev,
  * billed to your molecule project, no AI-vendor account. It is an ordinary
  * bond: swap it for `@molecule/api-ai-decisions-llm` (your own AI key)
  * without changing code that calls the core.
  *
+ * @module
  * @example
  * ```typescript
- * import { setProvider } from '@molecule/api-ai-decisions'
+ * import { requireProvider, setProvider } from '@molecule/api-ai-decisions'
  * import { provider as decisions } from '@molecule/api-ai-decisions-molecule'
  *
  * setProvider(decisions) // reads MOLECULE_API_KEY from the environment
  *
  * const { answers } = await requireProvider().decide({
- *   state: supportTicket.body,
+ *   state: 'My card was charged twice for invoice #42.',
  *   questions: {
  *     department: {
  *       type: 'choice',
@@ -29,14 +30,14 @@
  * ```
  *
  * @remarks
- * - Config: `MOLECULE_API_KEY` (SERVER-side only) — a molecule project API key
- *   (`mk_…`) or the in-sandbox token (`mbk_…`) with scope `broker` or
+ * - Config: `MOLECULE_API_KEY` (SERVER-side only): a molecule project API key
+ *   (`mk_...`) or the in-sandbox token (`mbk_...`) with scope `broker` or
  *   `broker:ai-decisions`. Optional `MOLECULE_SERVICES_URL` (default
- *   `https://api.molecule.dev/api/v1/services`; https required — plain-http is
+ *   `https://api.molecule.dev/api/v1/services`; https required, and plain-http is
  *   refused unless the host is loopback or a private-network endpoint such as
  *   the sandbox gateway `host.docker.internal` (RFC 1918 / *.docker.internal)).
  * - Limits mirrored locally: 100k characters of text state, 10 questions,
- *   3 images of 2 MB each — oversized calls are refused with 413 and never
+ *   3 images of 2 MB each. Oversized calls are refused with 413 and never
  *   leave the process.
  * - **`DecideInput.model` is NOT forwarded**: the hosted model is the
  *   service's choice. The field stays meaningful for self-hosted bonds only.

@@ -8,19 +8,24 @@
  *
  * @example
  * ```tsx
+ * import { useState } from 'react'
  * import { AmountInput } from '@molecule/app-amount-input-react'
  *
- * const [amount, setAmount] = useState<number | ''>(0)
- * const [type, setType] = useState<'income' | 'expense'>('expense')
+ * export function Example() {
+ *   const [amount, setAmount] = useState<number | ''>(0)
+ *   const [type, setType] = useState<'income' | 'expense'>('expense')
  *
- * <AmountInput
- *   amount={amount}
- *   onAmountChange={setAmount}
- *   type={type}
- *   onTypeChange={(t) => setType(t as 'income' | 'expense')}
- *   currencySymbol="$"
- *   size="lg"
- * />
+ *   return (
+ *     <AmountInput
+ *       amount={amount}
+ *       onAmountChange={setAmount}
+ *       type={type}
+ *       onTypeChange={(t) => setType(t as 'income' | 'expense')}
+ *       currencySymbol="$"
+ *       size="lg"
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

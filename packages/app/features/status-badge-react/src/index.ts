@@ -17,11 +17,15 @@
  * ```tsx
  * import { StatusBadge, StatusPill } from '@molecule/app-status-badge-react'
  *
- * <StatusBadge kind="success">Open</StatusBadge>
- *
- * <StatusBadge kind="warning" icon={<span aria-hidden>!</span>}>Pending</StatusBadge>
- *
- * <StatusPill kind="error">Overdue</StatusPill>
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <StatusBadge kind="success">Open</StatusBadge>
+ *       <StatusBadge kind="warning" icon={<span aria-hidden>!</span>}>Pending</StatusBadge>
+ *       <StatusPill kind="error">Overdue</StatusPill>
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

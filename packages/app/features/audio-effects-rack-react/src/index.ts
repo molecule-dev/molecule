@@ -24,13 +24,17 @@
  *   { id: 'rev-1', kind: 'reverb', enabled: true, params: { mix: 0.4, decay: 3 } },
  * ]
  *
- * <AudioEffectsRack
- *   effects={effects}
- *   onChange={(patch) => engine.applyEffectPatch(patch)}
- *   onReorder={(next) => engine.applyEffectOrder(next)}
- *   onAdd={(kind) => engine.addEffect(kind)}
- *   onRemove={(id) => engine.removeEffect(id)}
- * />
+ * export function Example() {
+ *   return (
+ *     <AudioEffectsRack
+ *       effects={effects}
+ *       onChange={(patch) => console.log('patch', patch)}
+ *       onReorder={(next) => console.log('reorder', next)}
+ *       onAdd={(kind) => console.log('add', kind)}
+ *       onRemove={(id) => console.log('remove', id)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

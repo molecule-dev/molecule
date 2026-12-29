@@ -26,12 +26,15 @@
  *   modifiedAt: '2026-04-30T18:23:00Z',
  * }
  *
- * <FileCard
- *   file={file}
- *   layout="grid"
- *   onClick={(f) => openFile(f.id)}
- *   actions={<KebabMenu fileId={file.id} />}
- * />
+ * export function Example() {
+ *   return (
+ *     <FileCard
+ *       file={file}
+ *       layout="grid"
+ *       onClick={(f) => console.log('open', f.id)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

@@ -11,9 +11,14 @@
  * ```tsx
  * import { SectionDivider } from '@molecule/app-section-divider-solid'
  *
- * <SectionDivider>OR</SectionDivider>
- *
- * <SectionDivider align="start">Today</SectionDivider>
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <SectionDivider>OR</SectionDivider>
+ *       <SectionDivider align="start">Today</SectionDivider>
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

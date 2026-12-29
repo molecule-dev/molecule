@@ -16,6 +16,29 @@
  *
  * @example
  * ```ts
+ * import { defineComponent, h, ref } from 'vue'
+ * import { NodeEditorPanel, NodeEditorSlider } from '@molecule/app-node-editor-panel-vue'
+ *
+ * export const Inspector = defineComponent({
+ *   setup() {
+ *     const temperature = ref(0.7)
+ *     return () =>
+ *       h(NodeEditorPanel, { title: 'Node Properties', onClose: () => {} }, {
+ *         default: () => [
+ *           h(NodeEditorSlider, {
+ *             label: 'Temperature',
+ *             value: temperature.value,
+ *             onChange: (next: number) => (temperature.value = next),
+ *           }),
+ *         ],
+ *       })
+ *   },
+ * })
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Full inspector with slider, toggle, section, and radio group:
  * import { createApp, defineComponent, h, ref } from 'vue'
  *
  * import {

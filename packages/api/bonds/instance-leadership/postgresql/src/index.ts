@@ -3,21 +3,22 @@
  * instance to run platform-wide singleton work, using a PostgreSQL SESSION
  * advisory lock held on a dedicated connection.
  *
+ * Use this bond whenever the API runs as more than one process or Machine: a
+ * host-local lock (a loopback port, a file) elects one leader PER HOST, so
+ * every singleton (pool managers, hibernation, retention sweeps, status
+ * recorders) runs once per Machine instead of once per platform.
+ *
+ * @example
  * ```typescript
  * import { acquireLeadership, setProvider } from '@molecule/api-instance-leadership'
  * import { provider } from '@molecule/api-instance-leadership-postgresql'
  *
  * setProvider(provider) // reads DATABASE_URL lazily; nothing connects here
  * acquireLeadership({
- *   onAcquired: () => startPoolManager(),
- *   onLost: () => stopPoolManager(),
+ *   onAcquired: () => console.log('leader acquired'),
+ *   onLost: () => console.log('leader lost'),
  * })
  * ```
- *
- * Use this bond whenever the API runs as more than one process or Machine: a
- * host-local lock (a loopback port, a file) elects one leader PER HOST, so
- * every singleton — pool managers, hibernation, retention sweeps, status
- * recorders — runs once per Machine instead of once per platform.
  *
  * @remarks
  * - **Silent holders expire on the database.** PostgreSQL 14+ is required.

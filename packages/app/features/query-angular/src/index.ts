@@ -29,6 +29,33 @@
  *
  * @example
  * ```typescript
+ * import { Component } from '@angular/core'
+ * import { getClient } from '@molecule/app-http'
+ * import { useQuery } from '@molecule/app-query-angular'
+ *
+ * @Component({
+ *   selector: 'mol-package-card',
+ *   template: `
+ *     @if (query.status === 'loading') {
+ *       <p role="status">Loading...</p>
+ *     } @else if (query.status === 'error') {
+ *       <p role="alert">Unable to load.</p>
+ *     } @else if (query.data) {
+ *       <article><h1>{{ query.data.name }}</h1></article>
+ *     }
+ *   `,
+ * })
+ * export class PackageCard {
+ *   readonly query = useQuery<{ name: string }>({
+ *     key: ['package', 'app-ui'],
+ *     fetch: async (signal) => (await getClient().get<{ name: string }>('/api/packages/app-ui', { signal })).data,
+ *   })
+ * }
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Link intent prefetching + dynamic route parameter with 404 handling:
  * import { Component, OnChanges, computed, input } from '@angular/core'
  * import { useTranslation } from '@molecule/app-angular'
  * import { getClient, isHttpError } from '@molecule/app-http'

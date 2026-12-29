@@ -14,9 +14,10 @@
  *   { key: 'reports', to: '/reports', icon: 'bar_chart', label: 'Reports' },
  * ]
  *
- * const userMenu = <button type="button">Account</button>
- *
- * <TopNavLayout appName="Acme" navItems={NAV} userMenu={userMenu} />
+ * export function Example() {
+ *   const userMenu = <button type="button">Account</button>
+ *   return <TopNavLayout appName="Acme" navItems={NAV} userMenu={userMenu} />
+ * }
  * ```
  *
  * @remarks

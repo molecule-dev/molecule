@@ -69,6 +69,25 @@
  *
  * @example
  * ```ts
+ * import { generateSecret, getUrls, setProvider, verify } from '@molecule/api-two-factor'
+ * import { provider } from '@molecule/api-two-factor-otplib'
+ *
+ * setProvider(provider)
+ *
+ * // 1. Enroll: generate a server-only secret and return the QR image URL.
+ * const secret = generateSecret()
+ * const { keyUrl, QRImageUrl } = await getUrls({ username: 'ada@example.com', service: 'MyApp', secret })
+ *
+ * // 2. Verify a user-entered TOTP code with replay protection (store returned timeStep).
+ * const submittedCode = '123456'
+ * const lastTimeStep = 0
+ * const { valid, timeStep, reason } = await verify({ secret, token: submittedCode, afterTimeStep: lastTimeStep })
+ * console.log(keyUrl, QRImageUrl, valid, timeStep, reason)
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Full Express status / setup / enable routes with replay and corrupted-secret handling:
  * import { Router } from 'express'
  * import { generateSecret, getUrls, verify } from '@molecule/api-two-factor'
  * // `store` = YOUR server-side persistence: the datastore the environment provides (in

@@ -7,11 +7,14 @@
  * ```tsx
  * import { TrendChip } from '@molecule/app-trend-chip-react'
  *
- * // Subtle inline (default)
- * <TrendChip delta={12} />
- *
- * // Colored pill, negative delta
- * <TrendChip delta={-4.5} suffix="%" variant="pill" />
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <TrendChip delta={12} />
+ *       <TrendChip delta={-4.5} suffix="%" variant="pill" />
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

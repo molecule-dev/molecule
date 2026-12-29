@@ -50,19 +50,27 @@
  *
  * @example
  * ```tsx
- * import { ContentPageShell, LegalPageLayout, LegalPageSection, TermsPage } from '@molecule/app-legal-pages-solid'
+ * import {
+ *   ContentPageShell,
+ *   LegalPageLayout,
+ *   LegalPageSection,
+ *   TermsPage,
+ * } from '@molecule/app-legal-pages-solid'
  *
- * // Drop-in Terms page (boilerplate body):
- * <TermsPage />
- *
- * // Custom Terms page with structured sections:
- * <ContentPageShell eyebrow="Legal" title="Terms of Service" subtitle="Last updated June 2025">
- *   <LegalPageLayout title="Terms of Service">
- *     <LegalPageSection title="Acceptance">
- *       <p>By using this service you agree to these terms.</p>
- *     </LegalPageSection>
- *   </LegalPageLayout>
- * </ContentPageShell>
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <TermsPage />
+ *       <ContentPageShell eyebrow="Legal" title="Terms of Service" subtitle="Last updated June 2025">
+ *         <LegalPageLayout title="Terms of Service">
+ *           <LegalPageSection title="Acceptance">
+ *             <p>By using this service you agree to these terms.</p>
+ *           </LegalPageSection>
+ *         </LegalPageLayout>
+ *       </ContentPageShell>
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @module

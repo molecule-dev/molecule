@@ -3,20 +3,27 @@
  * in-process timers that take a per-task session advisory lock, so a scheduled
  * task runs ONCE across every API instance instead of once per instance.
  *
+ * The default scheduler (`@molecule/api-scheduler-default`) runs every task on
+ * every instance. With one API process that is correct; behind a load balancer
+ * it means N executions per interval (harmless for a sweep that is idempotent,
+ * corrupting for anything that mutates shared state). This provider keeps the
+ * same timer model (intervals, stagger, `getStatus`) and adds the lock.
+ *
+ * @example
  * ```typescript
  * import { schedule, setProvider, start } from '@molecule/api-scheduler'
  * import { createProvider } from '@molecule/api-scheduler-postgresql'
  *
  * setProvider(createProvider()) // reads DATABASE_URL lazily
- * schedule({ name: 'nightly-sweep', intervalMs: 3_600_000, handler: sweep })
+ * schedule({
+ *   name: 'nightly-sweep',
+ *   intervalMs: 3_600_000,
+ *   handler: async () => {
+ *     console.log('running nightly sweep')
+ *   },
+ * })
  * start()
  * ```
- *
- * The default scheduler (`@molecule/api-scheduler-default`) runs every task on
- * every instance. With one API process that is correct; behind a load balancer
- * it means N executions per interval — harmless for a sweep that is idempotent,
- * corrupting for anything that mutates shared state. This provider keeps the
- * same timer model (intervals, stagger, `getStatus`) and adds the lock.
  *
  * @remarks
  * - **A skipped tick is not a run.** Only the instance that wins the lock

@@ -1,6 +1,15 @@
 /**
  * Express-compatible cookies and HMAC signatures for the NestJS server.
  *
+ * @example
+ * ```typescript
+ * import { setCookieParser, setCookieParserFactory } from '@molecule/api-middleware-cookie-parser'
+ * import { cookieParserFactory, provider } from '@molecule/api-middleware-cookie-parser-nestjs'
+ *
+ * setCookieParser(provider)
+ * setCookieParserFactory(cookieParserFactory)
+ * ```
+ *
  * @module
  */
 export * from './provider.js'

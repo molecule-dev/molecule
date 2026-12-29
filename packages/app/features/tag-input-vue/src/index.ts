@@ -19,6 +19,27 @@
  *
  * @example
  * ```ts
+ * import { defineComponent, h, ref } from 'vue'
+ * import { TagInput } from '@molecule/app-tag-input-vue'
+ *
+ * export const TagEditor = defineComponent({
+ *   setup() {
+ *     const tags = ref<string[]>(['vue'])
+ *     return () =>
+ *       h(TagInput, {
+ *         value: tags.value,
+ *         onChange: (next: string[]) => {
+ *           tags.value = next
+ *         },
+ *         maxTags: 10,
+ *       })
+ *   },
+ * })
+ * ```
+ *
+ * @example
+ * ```ts
+ * // TagChip, TagList, and headless useTagInput with custom markup:
  * import { defineComponent, h, type PropType, ref } from 'vue'
  *
  * import { TagChip, TagInput, TagList, useTagInput } from '@molecule/app-tag-input-vue'

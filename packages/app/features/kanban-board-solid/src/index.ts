@@ -24,21 +24,23 @@
  * @example
  * ```tsx
  * import { createSignal } from 'solid-js'
+ * import { KanbanBoard, type KanbanColumnData } from '@molecule/app-kanban-board-solid'
  *
- * import { KanbanBoard } from '@molecule/app-kanban-board-solid'
- * import type { KanbanColumnData } from '@molecule/app-kanban-board-solid'
+ * export function Example() {
+ *   const [columns] = createSignal<KanbanColumnData[]>([
+ *     { id: 'todo', title: 'To Do', cards: [{ id: 'c1', title: 'Research API' }] },
+ *     { id: 'doing', title: 'In Progress', accent: 'primary', cards: [{ id: 'c2', title: 'Build UI' }] },
+ *     { id: 'done', title: 'Done', accent: 'success', cards: [] },
+ *   ])
  *
- * const [columns, setColumns] = createSignal<KanbanColumnData[]>([
- *   { id: 'todo', title: 'To Do', cards: [{ id: 'c1', title: 'Research API' }] },
- *   { id: 'doing', title: 'In Progress', accent: 'primary', cards: [{ id: 'c2', title: 'Build UI' }] },
- *   { id: 'done', title: 'Done', accent: 'success', cards: [] },
- * ])
- *
- * <KanbanBoard
- *   columns={columns()}
- *   onCardMove={(cardId, fromColumnId, toColumnId) => moveCard(cardId, toColumnId)}
- *   onCardClick={(card, column) => openCardDetail(card.id)}
- * />
+ *   return (
+ *     <KanbanBoard
+ *       columns={columns()}
+ *       onCardMove={(cardId, _fromColumnId, toColumnId) => console.log('move', cardId, toColumnId)}
+ *       onCardClick={(card) => console.log('open', card.id)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

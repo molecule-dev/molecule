@@ -5,7 +5,7 @@
       "group": "core",
       "source": "packages/api/core/accounting",
       "version": "1.0.0",
-      "digest": "d06f85afcf0bbc87f761c43d7a1919ad205d18e4074c71b3826dd36774d22853",
+      "digest": "4148070af737313a2903c1b231e884b983e210b6b409164362a09ac6d618f6a4",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -15,7 +15,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/accounting/quickbooks",
       "version": "1.0.0",
-      "digest": "e0650259c63e7534b762721f4c6464a137df28658a03f580223661bbf28af58b",
+      "digest": "07c7bf34c8f1f05d99e85fd720fe0f2e6dbfb8047566f309938f2a10f3414fe1",
       "dependencies": [
         "@molecule/api-accounting",
         "@molecule/api-analytics",
@@ -62,7 +62,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/activity-capture",
       "version": "1.1.2",
-      "digest": "607b104ddee4cb15e87115b61ef2e6d8c578a11a77076b555e892212875068a4",
+      "digest": "ae8ecf24aef71ee79ec1247a7de0cd1086fa81828f532abbdb94085512908e39",
       "dependencies": [
         "@molecule/api-activity",
         "@molecule/api-activity-http",
@@ -161,7 +161,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/claude-code",
       "version": "1.1.6",
-      "digest": "9e3e4fe60bb1c78bb81d28d0358229a98cdf1cdcda6343b88336673394fa92fe",
+      "digest": "a3d7659e7dc407eec7eb719ab1f7793ea1724210497f15dd90d0fd54e54e0309",
       "dependencies": [
         "@molecule/api-agent-run",
         "@molecule/api-ai-tools",
@@ -619,7 +619,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/bedrock",
       "version": "1.0.0",
-      "digest": "44721e15160d6c009ebad043a02922d8f58fa9fefba72992ee199204275d8acf",
+      "digest": "724b2269d53a7eb8cb9837cb57649817021bbc7d86dc3d613764eea98b775042",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-analytics",
@@ -856,7 +856,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-decisions/molecule",
       "version": "1.1.1",
-      "digest": "872b8eac4551de4f83272807c42b2375c41e18b5bb959cdd4bb6dacb04492e4b",
+      "digest": "5cd3b24f489e58ae12cc2d8b812455d4cbfa171bc9a1edae3fd25dff11571e0b",
       "dependencies": [
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
@@ -1184,7 +1184,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-image-generation/molecule",
       "version": "1.1.2",
-      "digest": "d9fbb560f1f44f7011678fbbbe6f743b9124bb0f2c72a8a75abcb3efdf852816",
+      "digest": "e84ffd6c7f158a47a25e72c40b64d2b0c592614eb611575017024579cb0a5941",
       "dependencies": [
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
@@ -1355,7 +1355,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/mistral",
       "version": "1.1.0",
-      "digest": "b3b4b4138b0d7c7e7667c2d334b51e5c844def24d74cd68d0afb0c56bf8a4ab7",
+      "digest": "4ce7736b9af906c0fabbabc0e508b632732f2bd70193894eb44c18bd0256e430",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-analytics",
@@ -1440,7 +1440,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/openrouter",
       "version": "1.0.0",
-      "digest": "09f56955bfd2aec15497c10605d4362adfb65f8654bdda430065498ab566aa06",
+      "digest": "3a074dca302a0e44096697d870c8bde5b27f0fc96842c5345ad56b16e4271f17",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-analytics",
@@ -1825,7 +1825,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/molecule",
       "version": "1.1.2",
-      "digest": "78190e41d0b7b21e266f4b21a3a19951df7a11fc0e534f1c3a602e4d8c814c15",
+      "digest": "af7c28159dda74cc03ced971ffc19e491ba82e2a57a80f49b6b44b87cde0d1ff",
       "dependencies": [
         "@molecule/api-ai-summarization",
         "@molecule/api-secrets"
@@ -2655,7 +2655,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/bank-connections/plaid",
       "version": "1.0.0",
-      "digest": "305cca488a53b661f4dc0e25b6860c354f16df75d95e4666f370e8b33c48a94e",
+      "digest": "4472f968ef44336d1f2cab8fa9e3782aec05fdb392c7cae48837ff8fafa3cf7e",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bank-connections",
@@ -2693,7 +2693,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bond",
       "version": "1.0.5",
-      "digest": "a8fc11e85bacf9e5a84316ada49bb71cd6738542d031c0d6bb91c030788aca7d",
+      "digest": "7595c85158da3259a96ebee35efec0a6d4e5dbb96c542b42225a2bf246c65e25",
       "dependencies": [],
       "status": "verified",
       "implementation": [
@@ -3394,7 +3394,7 @@
       "group": "ci",
       "source": "packages/api/ci/gitlab",
       "version": "1.0.0",
-      "digest": "df889d78d55057c7144263604effbfff69091d37f8c303122f1ef129f08c79ea",
+      "digest": "13ed6b0f5d3efcc1816b962cb838265162badc12b9fbbe22edb185f409fe3889",
       "dependencies": [],
       "status": "unported"
     },
@@ -4407,7 +4407,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/document-text/molecule",
       "version": "1.1.1",
-      "digest": "4e4a6604e23b88c15e59acbe8d857d70664331120750ef0abae8f921deb6cfc9",
+      "digest": "b959c8edf53c08d501977a4630e6869c69cbcda9467e1b75eeb516b2cf581a0e",
       "dependencies": [
         "@molecule/api-document-text",
         "@molecule/api-secrets"
@@ -4450,7 +4450,7 @@
       "group": "core",
       "source": "packages/api/core/documents",
       "version": "1.0.0",
-      "digest": "5bd8ddef2507d040218d4198a0c4e7192c944b41d1ab7570575955692f850cdd",
+      "digest": "640eb164873653c1387d2d424426e376f9fc43dbdeed988ee50b66c5edcf12c9",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -4460,7 +4460,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/documents/confluence",
       "version": "1.0.0",
-      "digest": "af6b5aa91648166c4c32a713328de2b8ff2677adca566e12ea6c3bd2b09a119e",
+      "digest": "7c86ac3ebc69e707ceb2ead360660fd17c0600a0edf67273b485092e538b0700",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -4473,7 +4473,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/documents/notion",
       "version": "1.0.0",
-      "digest": "7c8de0f20f965002b538e62159dd7c7bdfe34c2f1e37e065b6e0d0c03a045552",
+      "digest": "1e3ca4e2ed4f6eaaf7ba7569611216a6c94c7fbe2d8ddb43dd8771fc4dc48706",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -4612,7 +4612,7 @@
       "group": "core",
       "source": "packages/api/core/email-verification",
       "version": "1.0.0",
-      "digest": "60690e5d62dcee539d8f26ed45bddf829f1b8304f046f7a1e2076fcfe478976b",
+      "digest": "6239c6a0c5d503e4d3a47c0339846cb6d308000c15c08eac248955f4a8f68918",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -4972,7 +4972,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/encryption/webcrypto",
       "version": "1.0.1",
-      "digest": "66638a739976ef39ea31ff58403068a0ebc9b7b333284132b89061d15d5da38b",
+      "digest": "c15230afb0e45b4895a30e3e2e14eb906c3249d428a8bd165f9de76cf8b1117b",
       "dependencies": [
         "@molecule/api-encryption"
       ],
@@ -5681,7 +5681,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/geolocation/molecule",
       "version": "1.1.2",
-      "digest": "afdac4c440e413fb75d2e1093d48a5e13febaa357a23b1f20f83eb6ce1016e12",
+      "digest": "b4792b275ac0e2d0dc04216ce9f5b179718dc8c8c5cad9c9065a1441314d7312",
       "dependencies": [
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
@@ -5858,7 +5858,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/git-workspace",
       "version": "1.0.4",
-      "digest": "5a0ee203bd86170a958f36b6af748874f9fd606620123dc249622665d5bf5089",
+      "digest": "937e76122f43a8f0bb1418f88c3438db33ce16d33b55fe10102d7696ee9cc503",
       "dependencies": [],
       "status": "verified",
       "implementation": [
@@ -6161,7 +6161,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/image/molecule",
       "version": "1.1.1",
-      "digest": "db82b9aa988169788cdd38ebbdc87d3f7670086e5b0fcccea2222e55b04d17ed",
+      "digest": "5cc4f585e1548458cc69fdac66505f75dabcc436297847bffcee8f3b3b0f9155",
       "dependencies": [
         "@molecule/api-image",
         "@molecule/api-secrets"
@@ -6228,7 +6228,7 @@
       "group": "core",
       "source": "packages/api/core/impersonation",
       "version": "1.0.0",
-      "digest": "08f53c0f20788b3ccda5b3f5f3bd8b443ee013eee3841289d4317a0153355f30",
+      "digest": "1447f90b4db44823d70beb6de7a253efb43603baa30bf1eb0a097ac90867376f",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -6295,7 +6295,7 @@
       "group": "core",
       "source": "packages/api/core/instance-leadership",
       "version": "1.1.1",
-      "digest": "26e0c18487478a34002b60cd0601d5b87e629022a42e2f6a63579358906a8fa7",
+      "digest": "1ee138e5569db79ef7ca7dd8d75dfb94a33f41104dc28768747fecb985070a3c",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -6316,7 +6316,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/instance-leadership/postgresql",
       "version": "1.1.3",
-      "digest": "1fd32e111d709b03da52a8e5bf9d5506091737a02ceada6fc15d547cc102c39d",
+      "digest": "4b5c4ed12a60dfa2b078fe8cb34bf31f2b0a121b688b0e996b4f2d3c61c2832a",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-instance-leadership"
@@ -6424,7 +6424,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/jwt/webcrypto",
       "version": "1.0.0",
-      "digest": "6e365af80bfab86b78f46cf5b37d049403b104e5ee12da1199974aa05da81313",
+      "digest": "ce1b46e2e68fd23a41dbd3cbf309aef8daf66b63291320d838b9f68dd7db912e",
       "dependencies": [
         "@molecule/api-jwt"
       ],
@@ -7707,7 +7707,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-fastify",
       "version": "1.2.0",
-      "digest": "91b0ae17662a2495e7ba666481a4ca70627f2f6f0ac05142c3f244f85214b43b",
+      "digest": "fb5bc8c1998ba5be4442e7b23d735bea0f93acf60bfab020638192ef24d84385",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -7721,7 +7721,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-hono",
       "version": "1.0.1",
-      "digest": "cded663b75346af6da274680f4c067f0ba8802e3118e9cec8af9372511f59195",
+      "digest": "e5ab284e40fef67c47427ffcc84b4df95f1f034c3d6d2230f72e39064c322787",
       "dependencies": [
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
@@ -7743,7 +7743,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/body-parser-nestjs",
       "version": "1.2.0",
-      "digest": "5dbac69a942f50e90e350c7a234455b73b1f6120a22756bf130aafd0268f9f43",
+      "digest": "868af62fa4ea1f947960c36753aaf15f9b3dc05511564cf419a83c4b5a9d1abf",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -7805,7 +7805,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-fastify",
       "version": "1.1.0",
-      "digest": "e9ebcc5bc89d66e1b34d63ef99765d0c0051c65a471491445e348ee12d5b3dcf",
+      "digest": "05e5da5092e64bb7dc88e8c0e43f7f874e6175419390158b936d52a5aad04a78",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -7816,7 +7816,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-hono",
       "version": "1.0.0",
-      "digest": "4ee181e2d2458e3b29a0c069c022b70ee96e55b1d593751521d113157fdd09a8",
+      "digest": "a5e7848ce15e1a019938f60dba608589e817f2d9094cd59e18fb14e8fa909280",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -7838,7 +7838,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cookie-parser-nestjs",
       "version": "1.1.0",
-      "digest": "abdb4da8d0e834c6b29749b021c84639634fb443dab846a19e1ce57949b5571b",
+      "digest": "c215aa059d9005724c399d6640f50ca65da3a76f0ae59ab5aad7515e1a8c0923",
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
@@ -7893,7 +7893,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-fastify",
       "version": "1.1.0",
-      "digest": "945f2143e90af968c729425841ba29d74970a4c761b237c8951a69e474974c7f",
+      "digest": "5bdf71854068d31f8f3c0ff2fd8dc677f7c68a2aadd684940c5465b4214862fb",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -7904,7 +7904,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-hono",
       "version": "1.0.0",
-      "digest": "af7c23df274304ab681b5575e776bb42d604618085776b91df1047d2e0ed7cf0",
+      "digest": "3e0c426aabf983c5935cc4df1d4019c9ed151e441395bf7132f90c58098df534",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -7931,7 +7931,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/middleware/cors-nestjs",
       "version": "1.1.0",
-      "digest": "3ffe736e0763f1b7953778b04a2bc39f844c6c369d8dc9997bca12c791c43699",
+      "digest": "f4fac2e2bdcf02c4dd04805a720c51db940914fd77451b1936b8657563b22521",
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
@@ -8353,7 +8353,7 @@
       "group": "resources",
       "source": "packages/api/resources/notifications-preferences",
       "version": "1.0.9",
-      "digest": "447f7b3ffae9cd9b9aa31cd0c7656849f0fcefc460d623a10da54f34cd9b1378",
+      "digest": "8ca29da9fac4cdb266fb33f95cf4d802b55eb4ba88a4ded79cc246053482d207",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -8830,7 +8830,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ocr/llm",
       "version": "1.1.2",
-      "digest": "334788fb05c723a949f43de17c7e04a8426c829c89c99cba6df4479d6506a983",
+      "digest": "fbb44b085624f5b2a7612be0c45d0a1ca85a9a090317f6cd1ad907c063833823",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ocr"
@@ -8897,7 +8897,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ocr/tesseract",
       "version": "1.1.2",
-      "digest": "e6044dc86dd1b11aa7d36bcd5ad21505a1d4da580f39ec3ef645f464a6f17145",
+      "digest": "130f003a51cc04a03b371cbbb1c97985ed01ed0172f11ca08f1451e0c1f1f8ab",
       "dependencies": [
         "@molecule/api-ocr"
       ],
@@ -9030,7 +9030,7 @@
       "group": "core",
       "source": "packages/api/core/passkeys",
       "version": "1.0.0",
-      "digest": "85795881075cf61e345460c3f15d5583533d513f88e2dd869005a96dcf822e90",
+      "digest": "10ae50ecf5c2a447373e4873f03c757d2260a8ac16307a473eb77c999189769c",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -9098,7 +9098,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/password/scrypt",
       "version": "1.0.0",
-      "digest": "7827aad59853365ffe335b18ab89860ba012c888aebb9c6c9aeb15769b1625f3",
+      "digest": "1be366d96a8bdaedab330a204e11b654b5d144609946c608ee67773401897326",
       "dependencies": [
         "@molecule/api-password"
       ],
@@ -9355,7 +9355,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/pdf/molecule",
       "version": "1.1.2",
-      "digest": "e1d97d6005df29851d90bb6864891b492a442171e41c38e5f5f8461cf1877535",
+      "digest": "69fbfa55e29c45108a9c292552e3070a60552593a829e2d9c7f711a1633c5847",
       "dependencies": [
         "@molecule/api-pdf",
         "@molecule/api-secrets"
@@ -9579,7 +9579,7 @@
       "group": "core",
       "source": "packages/api/core/project-archive",
       "version": "1.0.3",
-      "digest": "a0c1b22e2a628d972d425b2330c351cce62e8b365c1e0f6a2fd2a41cad5e3d84",
+      "digest": "5817114e58307a505414561cae3ac95ecf0eca53980283bef539b2c08fa8b6d8",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -9920,7 +9920,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/push-notifications/molecule",
       "version": "1.2.1",
-      "digest": "b244ce9d66d777dba555df3c04ea4f715947dbd536a470ec1c2b3f3c78e1899c",
+      "digest": "cd98692da14015dae71fb1a1949446292a9d133001aa53fc994fd51ba1d6dcc7",
       "dependencies": [
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
@@ -10459,7 +10459,7 @@
       "group": "core",
       "source": "packages/api/core/referral",
       "version": "1.0.0",
-      "digest": "881303b9b8a8eacec33a45399bc0a0dd44e8b3453ff8403f0122c57ad8b253aa",
+      "digest": "fe6ec9e9d9f93017b9374d7fc3b90a88ac3058c784990d54c388a6ab511c0235",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -10711,7 +10711,7 @@
       "group": "resources",
       "source": "packages/api/resources/article",
       "version": "1.12.1",
-      "digest": "adaf348bb356084f79f9796ac6ba322efd8c365e5ffca70af0c5f65f33860af7",
+      "digest": "7578f2dd6d69b8ab533790486853c7b6274a99d118b85eeb11be6f3d24eb820a",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10811,7 +10811,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "version": "1.8.1",
-      "digest": "5ce39d18910d974b1b825877853ae0578c23d85245b977673ec9119a30ebfc7f",
+      "digest": "77ab39cb11f7cb7419094fa9ee6e5a505ed56ed2fe91d06d540b7ace60994386",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -11667,7 +11667,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "version": "1.15.4",
-      "digest": "3d906a389effdea5acbad5cf4bc94ec649300e46a5592ff7df7cc46e897cf0cf",
+      "digest": "9ab50321fd685f8d25c8d49a48c6025ea9ebb953993428316fc3cd94f0dc1200",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -11881,7 +11881,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/scheduler/postgresql",
       "version": "1.1.5",
-      "digest": "9f368d0c2419fbbb3df1932d4468cdc90c213871fcae60601384de5707519c52",
+      "digest": "ed43ba25020d527e51e876eca7f1d41ec0a2168152bdee7933c9160c8d60043c",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-scheduler"
@@ -11929,7 +11929,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/scheduling/calendly",
       "version": "1.0.0",
-      "digest": "9845598a045a1549a93e3f5961e23ac55e93a84f86b871e99299d237de538ff2",
+      "digest": "1852a523a03883fe9ee22f179603c6a99ff69c85549806fbcce101d2a117424c",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -11965,7 +11965,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/screenshots/molecule",
       "version": "1.1.3",
-      "digest": "80bd8d90d92cb5cee7dc50705638343fe31d84fe5fea1d5a1bd774c5bf00e138",
+      "digest": "00ea164ff898af9c0097b5b175866aa990459651de5f98357006131f9a0822a7",
       "dependencies": [
         "@molecule/api-screenshots",
         "@molecule/api-secrets"
@@ -11987,7 +11987,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/screenshots/puppeteer",
       "version": "1.2.1",
-      "digest": "359884853f161b27fcb306772c2774c1393fb0ef22d04fcc0de882e7a197a4eb",
+      "digest": "66912ed62cba882c49052d45a3da3e45e6cfc4498ff2a743dab05dbc88335060",
       "dependencies": [
         "@molecule/api-screenshots",
         "@molecule/api-uptime"
@@ -12361,7 +12361,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-hono",
       "version": "1.0.2",
-      "digest": "6058e193f55dfb24da3bbb51efb6ed3e3fda921d7bfcdd494825e678d1d29b8f",
+      "digest": "7e8f27265ef83b19275e41b149eb334355e8ca1c0ccb2be902131b0d74d4c68f",
       "dependencies": [
         "@molecule/api-error-tracking",
         "@molecule/api-logger",
@@ -12760,7 +12760,7 @@
       "group": "core",
       "source": "packages/api/core/sso",
       "version": "1.0.0",
-      "digest": "bd63ecec7de379da4c652838adc181068e1aaa4d47df3539cde9de7c406a2d9e",
+      "digest": "4622ba8dc1b1688a1c41547a557a2b03ad5469bb0a37394b8c665145f9e94b25",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -12770,7 +12770,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/sso/okta",
       "version": "1.0.0",
-      "digest": "a25c3efd463ff7c762a0e919cdd212b00ef7674df5d8e7554e6e143df58e7a9b",
+      "digest": "22ad578d54c5631f8c297f25628c195aef6caa7337d1c8064dac3e8dd2ea0608",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -12783,7 +12783,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/sso/workos",
       "version": "1.0.0",
-      "digest": "291a9e156b8a9b0f3876545d5f352270488c6fb48cdad50c19885800cee0c89e",
+      "digest": "eb0cfd6050ef14d83541dc304dc2beaffdc7a38134e660ee389aff1bb5789a5f",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -13216,7 +13216,7 @@
       "group": "core",
       "source": "packages/api/core/two-factor",
       "version": "1.0.2",
-      "digest": "4466a047ad47b7b067025f4ba1c3cb32ea29277bd91e77b5e1b75957e8b833f6",
+      "digest": "19174593c5d8af3d9eed66fa5dd617a26319afff18912dccf48ec6e9f4e49c16",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -13259,7 +13259,7 @@
       "group": "core",
       "source": "packages/api/core/uploads",
       "version": "1.5.0",
-      "digest": "cc664376b2fb77896cc5760b5f8d37df92e410b31c3641670c703df097cc7a1c",
+      "digest": "71203a65fab91c56e9a69bb28ed3f38582ef2fa82d1e0e618afac33526ea4dcb",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -13475,7 +13475,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/uptime/fetch",
       "version": "1.1.1",
-      "digest": "6a3c88c9631b922c7513a70acdd4dcb60c467606ad630ab92c0a676c6493fcc5",
+      "digest": "b4a9a6fd3a42c7ca6b521640989e3d0282f7608ba7b61926ec9f9bcd3747e022",
       "dependencies": [
         "@molecule/api-uptime"
       ],
@@ -13496,7 +13496,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/uptime/molecule",
       "version": "1.2.0",
-      "digest": "a696cf1b2dbf707d231077b05ec66e9570ba77f60c3775449d60b7553b7f1135",
+      "digest": "df4bcb12e2ba0b299f426bded42f07c45ab81c5f9a2fe9e7a63b67869fbee79e",
       "dependencies": [
         "@molecule/api-secrets",
         "@molecule/api-uptime"
@@ -13864,7 +13864,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-content/molecule",
       "version": "1.1.2",
-      "digest": "68768955029d39e29c20b36f90b224d3085dd09aea8f147d294bc6170ca4edd6",
+      "digest": "bb77a5a079c6f02c36edaaf933c8e9d7b23d8484799ffd335217786c4e0bb0b7",
       "dependencies": [
         "@molecule/api-secrets",
         "@molecule/api-web-content"
@@ -13886,7 +13886,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-content/readability",
       "version": "1.2.1",
-      "digest": "8a8b117f73c03c4c6286c34cc2d64de02a398f84abb9f245c3eac11ea853e043",
+      "digest": "7994a0e754da96910a07e36359cf66ba853c3eb5e59f2db16a47ffea90420692",
       "dependencies": [
         "@molecule/api-uptime",
         "@molecule/api-web-content"
@@ -13931,7 +13931,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-search/brave",
       "version": "1.1.2",
-      "digest": "03d1cb324cc20f616641d6668b10c6cc8da3d03189ff4825c4657531904cb45a",
+      "digest": "c3bd6e2e5d0641be00234ed03bdffc182c2e40a0fcb9c67588306f691b155067",
       "dependencies": [
         "@molecule/api-secrets",
         "@molecule/api-web-search"
@@ -13978,7 +13978,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/web-search/molecule",
       "version": "1.1.3",
-      "digest": "ea3014561fd15593844ff50993aab7d0e7ece5ef57092865a93dce73f4641805",
+      "digest": "b01babae57cdafebd8e692d5c27592587facdafb5420a7d5242bc6e1a8f0a7cc",
       "dependencies": [
         "@molecule/api-secrets",
         "@molecule/api-web-search"
@@ -14160,7 +14160,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/workflow/trigger-dev",
       "version": "1.0.0",
-      "digest": "012731de4460ccbeb047c5257188d65b0655d4045e5067feefa3ebecbce98401",
+      "digest": "fc932612c7ce83d64a8301d4393ce3bf168f5f6dfca97288a0f2136e35d7407f",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",

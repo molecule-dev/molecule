@@ -2,6 +2,24 @@
  * Hono Fetch server and adapter for Molecule resource handlers.
  * The server mounts resources under `/api` and exposes `/health`.
  *
+ * @example
+ * ```typescript
+ * import { createServer } from '@molecule/api-server-default-hono'
+ *
+ * const app = await createServer({
+ *   setup: async () => {
+ *     // Bond database, middleware, and providers before routes handle requests.
+ *   },
+ *   mount: (router) => {
+ *     router.get('/ping', (_req, res) => {
+ *       res.status(200).json({ ok: true })
+ *     })
+ *   },
+ * })
+ *
+ * export default { fetch: app.fetch }
+ * ```
+ *
  * @remarks
  * Pass the server's `fetch` to `Bun.serve`, `Deno.serve`, a Workers fetch handler,
  * or `@hono/node-server`. Supply the database and secrets in setup. On Workers,

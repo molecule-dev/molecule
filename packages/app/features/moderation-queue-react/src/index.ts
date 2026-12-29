@@ -18,21 +18,25 @@
  *     id: 'r-1',
  *     kind: 'comment',
  *     preview: <p>Some flagged comment</p>,
- *     reason: 'Hate speech',
+ *     reason: 'Spam',
  *     reportedBy: '@alice',
  *     reportedAt: '2 min ago',
  *     severity: 'high',
  *   },
  * ]
  *
- * <ModerationQueue
- *   items={items}
- *   onApprove={(id) => api.approve(id)}
- *   onReject={(id) => api.reject(id)}
- *   onEscalate={(id) => api.escalate(id)}
- *   onMute={(id) => api.mute(id)}
- *   onBulkAction={(action, ids) => api.bulk(action, ids)}
- * />
+ * export function Example() {
+ *   return (
+ *     <ModerationQueue
+ *       items={items}
+ *       onApprove={(id) => console.log('approve', id)}
+ *       onReject={(id) => console.log('reject', id)}
+ *       onEscalate={(id) => console.log('escalate', id)}
+ *       onMute={(id) => console.log('mute', id)}
+ *       onBulkAction={(action, ids) => console.log(action, ids)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @module

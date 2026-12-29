@@ -17,6 +17,32 @@
  *
  * @example
  * ```ts
+ * import { Component } from '@angular/core'
+ * import { useSearchSession } from '@molecule/app-client-search-angular'
+ * import { SearchBox, SearchResults } from '@molecule/app-search-ui-angular'
+ *
+ * type Item = { name: string }
+ * const indexOptions = { idField: 'name', fields: ['name'] }
+ * const items: Item[] = []
+ *
+ * @Component({
+ *   selector: 'app-catalog',
+ *   standalone: true,
+ *   imports: [SearchBox, SearchResults],
+ *   template: `
+ *     <div mol-search-box [value]="s.query()" [onChange]="s.setQuery" placeholder="Search"></div>
+ *     <mol-search-results [hits]="s.hits()" [view]="view" [activeIndex]="s.activeIndex()" [onOpen]="s.open" emptyText="No results"></mol-search-results>
+ *   `,
+ * })
+ * export class Catalog {
+ *   readonly s = useSearchSession({ docs: items, options: indexOptions, onOpen: console.log })
+ *   readonly view = (p: Item) => ({ href: `/items/${p.name}`, title: p.name })
+ * }
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Full catalog with router link template, filter chips, keyboard navigation, and prefetch:
  * import { NgTemplateOutlet } from '@angular/common'
  * import { Component } from '@angular/core'
  * import { Link } from '@molecule/app-angular'

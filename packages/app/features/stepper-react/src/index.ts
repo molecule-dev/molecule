@@ -18,7 +18,9 @@
  *   { id: 'payment', label: 'Payment' },
  * ]
  *
- * <Stepper steps={steps} currentStep={1} variant="dots" />
+ * export function Example() {
+ *   return <Stepper steps={steps} currentStep={1} variant="dots" />
+ * }
  * ```
  *
  * @remarks

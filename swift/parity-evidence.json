@@ -164,7 +164,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Activity.swift"
     ],
-    "sourceSha256": "0e6e0380a0ef21a6dee767748f781ea42bc5d36c71b1ccd7e37fd95b3c50a132",
+    "sourceSha256": "3b3cf2a281bfd431bf4f4f0f63c969ad6f2eb950530cc3be857e8bead4ae57c1",
     "status": "partial"
   },
   "@molecule/app-activity-feed-solid": {
@@ -444,7 +444,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Grids.swift"
     ],
-    "sourceSha256": "59df8e549778e606f135a406aa69568759c2a68b38c240d9187ab4137ba615d3",
+    "sourceSha256": "2bcbc34a0c093af4ad6761fc448166dbd48ba38328cdc915ec9065376f58d746",
     "status": "partial"
   },
   "@molecule/app-admin-table-solid": {
@@ -906,7 +906,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Money.swift"
     ],
-    "sourceSha256": "c772ef6dbfbb9ed0aa115917fa9ebceaeb2853f52e837fb41227a5a131b7db56",
+    "sourceSha256": "8f804ceeb0968d480dd9d3b2ee3ba8e6426f2796cdae56203dc6c706e9a1fdb5",
     "status": "partial"
   },
   "@molecule/app-amount-input-solid": {
@@ -1226,7 +1226,7 @@
       "Sources/MoleculeFeatures/FrameworkCatalog.swift",
       "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
-    "sourceSha256": "7acfc478b7369c709d4fa7d7e4f5fa6409c18fe86aafdf1710be97d2e932d4f1",
+    "sourceSha256": "8945fddb3aaf37c12ceb0f77d6f4000126a59ebf7975a935a79d6fbdc2969eea",
     "status": "partial"
   },
   "@molecule/app-annotation-pin-angular": {
@@ -1338,7 +1338,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Display.swift"
     ],
-    "sourceSha256": "428fdae37da38ade8f715b83a0575bd257784b403855f4e19f7135f1c603cb0d",
+    "sourceSha256": "259531d2bee91f1a12c0572c0a3309c936a98198763806f00fccb07e1f51353a",
     "status": "verified"
   },
   "@molecule/app-announcement-bar-svelte": {
@@ -1787,7 +1787,7 @@
       "Sources/MoleculeAuth/JWTClient.swift",
       "Sources/MoleculeCore/OperationDeadline.swift"
     ],
-    "sourceSha256": "da96aa39edc215459dbbe7a49ac44613e57fd17e150264890af428fdd1c01867",
+    "sourceSha256": "6505221ee13bb96ae62793df833e7b1a48b526f023b87baca65452b3c6af4024",
     "status": "partial"
   },
   "@molecule/app-auth-brand-header-angular": {
@@ -2235,7 +2235,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Contacts.swift"
     ],
-    "sourceSha256": "0576020fbf8f51d59b5431f1490e090b3498e8720d17f70b3f1205713debcc9d",
+    "sourceSha256": "63d82bfbb6a47f467035bee006cd71323974910dff6f0cd221c29b40822827f4",
     "status": "partial"
   },
   "@molecule/app-avatar-stack-solid": {
@@ -2783,7 +2783,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/ListControls.swift"
     ],
-    "sourceSha256": "9fa10b6ef6f86bf8942caabad015d8d893fe062d6dedb18a58b82d841fae9ae8",
+    "sourceSha256": "ee8c772cb02435c8156cf80df6305b39585dd76a88b042c1015f508d8332cad7",
     "status": "partial"
   },
   "@molecule/app-breadcrumb-solid": {
@@ -3092,7 +3092,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Display.swift"
     ],
-    "sourceSha256": "19f63521d9b77d258c6f484a532a294ab4b2aabb16fb479ef7ba31c86663b8f6",
+    "sourceSha256": "de17d5bb270cae6fafee925e41aea6edd18a85ed20e0449b4c437f32a0cf99d1",
     "status": "partial"
   },
   "@molecule/app-card-grid-solid": {
@@ -3442,7 +3442,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Learning.swift"
     ],
-    "sourceSha256": "f32aceb00d61d6be6bc7b081592a291373229888515de783c220967283f01437",
+    "sourceSha256": "073f3dde1e5652be6a2d430191e17a6ca10b684a575e34c643a914031b223f62",
     "status": "partial"
   },
   "@molecule/app-checklist-svelte": {
@@ -3878,7 +3878,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/ListControls.swift"
     ],
-    "sourceSha256": "5d504b6160f7425762861eecf61acac429eaf66aac6c38e54bf715c211e23f2a",
+    "sourceSha256": "04e56814101bec255a63b2c9227c5895eab2272081d6d560e8408950965e0560",
     "status": "partial"
   },
   "@molecule/app-collapsible-section-solid": {
@@ -4046,7 +4046,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/DataVisuals.swift"
     ],
-    "sourceSha256": "19ad82e5ad3b16a12378ed17caf58b85c630916a0c3747ba5991b5c0a2d1c3b3",
+    "sourceSha256": "70f5477206b26c3a328caf8022c8b2cfa834d893c309694517886f596c65cb58",
     "status": "partial"
   },
   "@molecule/app-color-swatch-picker-solid": {
@@ -4452,7 +4452,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Sharing.swift"
     ],
-    "sourceSha256": "1355e0cacadecaf03342d3ae69f6a1f6bb1dd3b67f176080e69ca15997c5eeb7",
+    "sourceSha256": "7fdeef90f1d8b3b25df40dce409c1391b5940dfa81170d43a519d08d7c97273b",
     "status": "partial"
   },
   "@molecule/app-copy-link-field-svelte": {
@@ -4508,7 +4508,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/TimeWidgets.swift"
     ],
-    "sourceSha256": "28c9d37c1583397ee951da310321405952ffb3e6b7f82ab612d96aa4a248a61e",
+    "sourceSha256": "1f4e2d9a35e5b271c4f75da0d23c5196168b7c814e5d6aef0c61ce38f17437d5",
     "status": "partial"
   },
   "@molecule/app-countdown-solid": {
@@ -4522,7 +4522,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/TimeWidgets.swift"
     ],
-    "sourceSha256": "4e5b6bf77499f3a1f590471e55d84afc7639e19ead8aab56bb035fc8004b934a",
+    "sourceSha256": "f0f4c3a5c71ed3b6481e0ab52c8a967e29dfafeb40cc601ed3dd6f1a97dcbb40",
     "status": "partial"
   },
   "@molecule/app-countdown-svelte": {
@@ -4606,7 +4606,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Money.swift"
     ],
-    "sourceSha256": "d1600cbf160af426cd6fee906e2b6d502eebd065d7cfe785de35584284b36214",
+    "sourceSha256": "92cd864e877e90a601808b32e0d641944dd33f655580fc7d39c9d588f6090b26",
     "status": "partial"
   },
   "@molecule/app-currency-display-solid": {
@@ -4620,7 +4620,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Money.swift"
     ],
-    "sourceSha256": "cac698942d7b0e7856b1845f7a7f786cdbf96063339abae785ac68f32f1e54b3",
+    "sourceSha256": "151354132db0f2a6aedcc3550d9154847a110107aa0cb008ed5c20d954632f75",
     "status": "partial"
   },
   "@molecule/app-currency-display-svelte": {
@@ -4676,7 +4676,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/AccountTools.swift"
     ],
-    "sourceSha256": "c2bb887b8e92ad8254f20fb57790e8ad8351dab90755a30ed6dbaea9855333e5",
+    "sourceSha256": "7d23a25a1eb20872e44075596cab01ed4db99d2d3c25c14e4e203653b468b865",
     "status": "partial"
   },
   "@molecule/app-danger-zone-solid": {
@@ -4791,7 +4791,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Grids.swift"
     ],
-    "sourceSha256": "4889dcdec4c53d1c25e14ae9885fc7340aaaf706dcd53675d4e934dff7f39eb5",
+    "sourceSha256": "7917b51d82138b815c6cd4eac251416bfcda7004f2a915fdf82983c537fda7dd",
     "status": "partial"
   },
   "@molecule/app-data-table-ui-solid": {
@@ -5317,7 +5317,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceTools.swift"
     ],
-    "sourceSha256": "966c7f53978fc2427bdce10cce84f579ccb3f07e62320a2dc8480829d222e109",
+    "sourceSha256": "dd630d1894ebbc87ae0c6402c0dc7364725580bda698fd0bf0e106d722d86fea",
     "status": "partial"
   },
   "@molecule/app-drawing-toolbar-solid": {
@@ -5331,7 +5331,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceTools.swift"
     ],
-    "sourceSha256": "34eef7eeed21ee99ee09484743d9c96830d872e332e597921673753f68a47137",
+    "sourceSha256": "598b7ea6f81ae52668f9b5c7ceb6a658d7c46091ccb77d867ea33a24cc88c74f",
     "status": "partial"
   },
   "@molecule/app-drawing-toolbar-svelte": {
@@ -5856,7 +5856,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/ListControls.swift"
     ],
-    "sourceSha256": "1d9b76a7957bf0624779bbc23ad09d39361688c298b73038c5f11daade9a69d8",
+    "sourceSha256": "314145d21479ef718312e39ba6f2b8649fa01d1834ef82e125c7d375adb7d762",
     "status": "partial"
   },
   "@molecule/app-empty-state-solid": {
@@ -5870,7 +5870,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/ListControls.swift"
     ],
-    "sourceSha256": "8b17d1498a43e2296b29c3369aaf2ca464a26463ed615a12481638dcba222065",
+    "sourceSha256": "eb4f50f85115cbde1d20be20f79aae6d7fb35bac6f19f1e331a42a8cb72396e8",
     "status": "partial"
   },
   "@molecule/app-empty-state-svelte": {
@@ -6136,7 +6136,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/MusicTools.swift"
     ],
-    "sourceSha256": "3856008ca22d9f4c4180a9b61754f30746a0e318587475d8e49ba0ef492b9f5f",
+    "sourceSha256": "c4af2ed9dca07278399580e6d29c7988b3ec05738cd8e172429b276c6e6f2f9f",
     "status": "partial"
   },
   "@molecule/app-feature-audio-effects-rack-solid": {
@@ -6766,7 +6766,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/MusicTools.swift"
     ],
-    "sourceSha256": "69ddcf40e1ba8d3b68cca50ac60914c7d24fc650fd7b913b9fc7ca51ad421312",
+    "sourceSha256": "e4bcc1109af0ff32d3bcfb851b467d6f5eea0b6ea68f4141cb47c83137db5cdf",
     "status": "partial"
   },
   "@molecule/app-feature-piano-roll-solid": {
@@ -7186,7 +7186,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Galleries.swift"
     ],
-    "sourceSha256": "3f9a6fd768fe498277664fc68a9429579dd2c26833f5d099906a6538b78fb05b",
+    "sourceSha256": "341fe35fe96772d0e0e10c87b79dbf52b10643fd756cd7b680ef9f236c0ed847",
     "status": "partial"
   },
   "@molecule/app-file-card-solid": {
@@ -7200,7 +7200,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Galleries.swift"
     ],
-    "sourceSha256": "d782a935fe9aa929338fc755c5a1000c8be821f7bf78e5feed89ed93fef79c68",
+    "sourceSha256": "bbf474fff272f4362c0f0170864f6150c74e8ddcdb514821b9d7679fd737e396",
     "status": "partial"
   },
   "@molecule/app-file-card-svelte": {
@@ -8221,7 +8221,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Activity.swift"
     ],
-    "sourceSha256": "acc8218e035325f064db9d73a757074aaa9922ae8a47d7c10d32567a4dec0231",
+    "sourceSha256": "3a586617122769c1a5ba4b1f1a3d354f10047f55981376700fafcbf6261d194e",
     "status": "partial"
   },
   "@molecule/app-forum-thread-row-solid": {
@@ -8890,7 +8890,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/TimeWidgets.swift"
     ],
-    "sourceSha256": "a68c7a60b452bcd2b206e55b7737e85ababe389361da032150fb36222b3fd0bc",
+    "sourceSha256": "8df83197f7072007b8a30d10812e4c7ecba68ff3dddcadc9d86cf795f1b35e84",
     "status": "partial"
   },
   "@molecule/app-habit-streak-card-solid": {
@@ -9078,7 +9078,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/DataVisuals.swift"
     ],
-    "sourceSha256": "c47d5922e2ec2082d1e5d4db52167a8d7d51093c1a24b2fca1af117b151e7879",
+    "sourceSha256": "8815f9acdc6b6039c78cffbfd50907c15c35d81b996bc1a82e5329e9a36eb6f6",
     "status": "partial"
   },
   "@molecule/app-heatmap-solid": {
@@ -9092,7 +9092,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/DataVisuals.swift"
     ],
-    "sourceSha256": "9235a0595214ad71ada4f5efa7f60f35d886b9d089560d401ff929f5edb07e73",
+    "sourceSha256": "43d9d1eeda26a8aa16a1c97ec09e5ad6463b1e4e1f25b8ced562b60a4bf400bd",
     "status": "partial"
   },
   "@molecule/app-heatmap-svelte": {
@@ -9425,7 +9425,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Inspection.swift"
     ],
-    "sourceSha256": "8e20db4014e6378b2c68a3dbb1636c571734153c04c9d8c99adaf9ad7e0a4c27",
+    "sourceSha256": "664bb752a96ef8ce4c39c432cb5f072547929c2b9db10fecf4e0512ef9a0a966",
     "status": "partial"
   },
   "@molecule/app-http-inspector-solid": {
@@ -9590,7 +9590,7 @@
       "Sources/MoleculeCore/Theme.swift",
       "Sources/MoleculeCore/TranslationHooks.swift"
     ],
-    "sourceSha256": "ea616b825b571a5ebfae9ea63169e71beed3da65737d7aabed0312e74da913d6",
+    "sourceSha256": "b1d07dac338fef3477c78472d2761c6aeb1737511841cb7a8aab78e5d4de6a9c",
     "status": "verified"
   },
   "@molecule/app-i18n-react-i18next": {
@@ -9634,7 +9634,7 @@
       "Sources/MoleculeCore/Theme.swift",
       "Sources/MoleculeCore/TranslationHooks.swift"
     ],
-    "sourceSha256": "978d429593679170c6ba45d26933ad64caa6755cf7a4d99d41de69b697e933d4",
+    "sourceSha256": "3850fc4add4d500e22a8aaf252efb50f5fbe8451996bc337e5a543545033db2c",
     "status": "verified"
   },
   "@molecule/app-iap": {
@@ -11010,7 +11010,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Galleries.swift"
     ],
-    "sourceSha256": "5a9e0e1ff068763d2ee95e71a9efc939f03a748222ba9665cefcfdca34a30fc6",
+    "sourceSha256": "91663d2004c2920ee9545e6ad7a3cf676466aa96f073521c54a14b714f4173a5",
     "status": "partial"
   },
   "@molecule/app-image-gallery-solid": {
@@ -11220,7 +11220,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Display.swift"
     ],
-    "sourceSha256": "4e0415de085b9efc8b17b22def7a932590716732adcce4918ba8166a94905e62",
+    "sourceSha256": "5c0270097ac055ac7dcdcb27a85386e0bc437c4ec44be21648df50658fa87340",
     "status": "partial"
   },
   "@molecule/app-inline-edit-solid": {
@@ -11554,7 +11554,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Grids.swift"
     ],
-    "sourceSha256": "48110257956d3b0a616d4912461e7fa701239f8d4732ce082451684c37dfc8a6",
+    "sourceSha256": "91a318c1e4b9f2ab9316e722057dafa14ba0d7c7b806c09ce07857b17aed413e",
     "status": "partial"
   },
   "@molecule/app-kanban-board-svelte": {
@@ -11937,7 +11937,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Learning.swift"
     ],
-    "sourceSha256": "fd2dea221b20f65f4a6ba67432d73ee15439d849c05fa83682b8281b31743043",
+    "sourceSha256": "2c45ef9ae2f94310d2c212b71cd3a8a5344484f817c33007d297372d42e35b3f",
     "status": "partial"
   },
   "@molecule/app-leaderboard-list-solid": {
@@ -12077,7 +12077,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Community.swift"
     ],
-    "sourceSha256": "24d8fe389c8bb6f29fbf02bbc7010421a2673318939b694ab509b2c476b53aa4",
+    "sourceSha256": "79bf582ada2060f1722e993e55a41a49ab51f2748885465851e57d1ec8cc163e",
     "status": "partial"
   },
   "@molecule/app-legal-pages-solid": {
@@ -12091,7 +12091,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Community.swift"
     ],
-    "sourceSha256": "120655ade4af241fba47d02a95cadbcffd071dd98f6a6859432d2619e81b4c41",
+    "sourceSha256": "2578ebe03c9f82ffe7ca8499318e5b5928bff7962f2fe60763610a7dbf0f5930",
     "status": "partial"
   },
   "@molecule/app-legal-pages-svelte": {
@@ -15174,7 +15174,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Inspection.swift"
     ],
-    "sourceSha256": "a5dc9c494c53fa9097bb2aa84b201dc730940f5db10fa96829006c031152be34",
+    "sourceSha256": "12bffbc2f0baa4f1c9b4d117c053b5c21ffa9c5df5189b3020a9f7178a3adea1",
     "status": "partial"
   },
   "@molecule/app-log-viewer-solid": {
@@ -15328,7 +15328,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Spatial.swift"
     ],
-    "sourceSha256": "34268c19235ffb746673537e48a385ecc78473a2d021d570f4409cd0d5c48e9f",
+    "sourceSha256": "66672c9a2044f8966880ec521982a3b8766b6b8e5d409ef2a58ca83722ad0840",
     "status": "partial"
   },
   "@molecule/app-map-drawing-solid": {
@@ -15440,7 +15440,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceTools.swift"
     ],
-    "sourceSha256": "c9e084e6e9f983b776091364298db505a501194dd9ac3057bd679114b8120e2d",
+    "sourceSha256": "b43b449bdd9d402fc1e0b938e7b9ac247a440fd65b002c80a709f02786fa744e",
     "status": "partial"
   },
   "@molecule/app-margin-notes-html": {
@@ -15454,7 +15454,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Spatial.swift"
     ],
-    "sourceSha256": "3ddf144b63519f067c3c34406320694883e4169bf99fc7d5c5d34ac987960bf1",
+    "sourceSha256": "fc5ffcbdfc2bc8614851ddf412ab04a677c5ad6d79f8ad2db05f0b90c461735b",
     "status": "verified"
   },
   "@molecule/app-margin-notes-react": {
@@ -15482,7 +15482,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceTools.swift"
     ],
-    "sourceSha256": "6d21fd2502c99d7f37d20972450a26e8e802128baab9e6ab61727eff0c117cfc",
+    "sourceSha256": "9c05fa8a6e681769b435d8c42a2d226fc412a7dd2d2d2f2776092907b8e9a7bc",
     "status": "partial"
   },
   "@molecule/app-margin-notes-svelte": {
@@ -15496,7 +15496,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceTools.swift"
     ],
-    "sourceSha256": "3fed58838271df417141f392b669366c6c4704cbaff5e3faf584d9f675268f5f",
+    "sourceSha256": "e7c7552351b10f38a661d74e89365d2282cb6cf96ec9b44e374483b310444298",
     "status": "partial"
   },
   "@molecule/app-margin-notes-vue": {
@@ -15510,7 +15510,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceTools.swift"
     ],
-    "sourceSha256": "fd659e22de9eb59a4e987bf8585bdae8d5c8ff3e5eb9de6385ff3c48120e7f7e",
+    "sourceSha256": "fc559e965a44be7126f5d4bf118c35df9db1e665cf8e64b69b4b937682832c25",
     "status": "partial"
   },
   "@molecule/app-markdown": {
@@ -15674,7 +15674,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Activity.swift"
     ],
-    "sourceSha256": "6a7fbd55bec40f02f8f12b86e4bb98740c8f2a7bbe8d4f42016814e452fe79b7",
+    "sourceSha256": "d97c787895d31935f6aa4773307e86dd3a7fd0453ca9a3d4b3a5318393a486ce",
     "status": "partial"
   },
   "@molecule/app-message-bubble-solid": {
@@ -15954,7 +15954,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Community.swift"
     ],
-    "sourceSha256": "9d3df20979d8ff964eafd2d24d4a04369c3c4db5de10ca06b2d164ba45b10cb9",
+    "sourceSha256": "dd420331a8001ae1bc6b3d2857c7c55dd143f910cf13fbeffc48eba55e939374",
     "status": "partial"
   },
   "@molecule/app-moderation-queue-solid": {
@@ -16038,7 +16038,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Community.swift"
     ],
-    "sourceSha256": "5786919e1319abba40492e68ce9017358cb0cd13b9c211a36866e26ce3905270",
+    "sourceSha256": "39bfab39a503ec19a8027cf423892dc76c3e51959686c04e3772e452ff54546b",
     "status": "partial"
   },
   "@molecule/app-muscle-group-badge-solid": {
@@ -16281,7 +16281,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceTools.swift"
     ],
-    "sourceSha256": "1db170d69ca7e7c1aa21eefe03aaeccba90872bc88e3fc987defd47edd26a280",
+    "sourceSha256": "61055faffaceb5e0a5f0b6b218225effb59397b6ff1089cd519192304b95c944",
     "status": "partial"
   },
   "@molecule/app-node-editor-panel-react": {
@@ -16337,7 +16337,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/WorkspaceTools.swift"
     ],
-    "sourceSha256": "4c4dda3c4fe9e506db8349ac7a2542b0f7fe7a54729fd19857b9a929ee7897ed",
+    "sourceSha256": "5eb1ed920dd24ebdc538c797a349c74cd1dc00788987cfc8335dedb4fe7b8883",
     "status": "partial"
   },
   "@molecule/app-note-card-angular": {
@@ -16435,7 +16435,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Indicators.swift"
     ],
-    "sourceSha256": "813ed7f17dd735866af14505ac2f43a0058d5562d465081cee244eaee956997e",
+    "sourceSha256": "6dcb4d05e5a68963553cc810d169176c901953353a50f895e3c48799b3a43efc",
     "status": "partial"
   },
   "@molecule/app-notification-badge-solid": {
@@ -16449,7 +16449,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Indicators.swift"
     ],
-    "sourceSha256": "f45db691f40ce2b55918ef94a5b6e7fb0395b6b9d7cf4cc1f83f70b45a3ea1f2",
+    "sourceSha256": "3cf9524c374a602d8f6a4ab8940409b580450f887c142d8504ad6a6e0b8bb5a3",
     "status": "partial"
   },
   "@molecule/app-notification-badge-svelte": {
@@ -16625,7 +16625,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Activity.swift"
     ],
-    "sourceSha256": "e47f8f660ca2321e30193139d0f84caf27edb4360fc15c5fbfd481cce381778f",
+    "sourceSha256": "27869ad483899c95e08eaf048672f518cd72f9d4a97059dfc0a6ce18683553aa",
     "status": "partial"
   },
   "@molecule/app-notification-feed-solid": {
@@ -17115,7 +17115,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Commerce.swift"
     ],
-    "sourceSha256": "7b5ad77758760e3e59002dd836fd3405054ba6d583b10964a648f20b17f020be",
+    "sourceSha256": "d635ce971d9669fa261606aa8d7a6f440e0d45e788238897dbae03e19c48c2d7",
     "status": "partial"
   },
   "@molecule/app-order-timeline-solid": {
@@ -17182,7 +17182,7 @@
       "Sources/MoleculeFeatures/WebBridge.swift",
       "Sources/MoleculeFeatures/BrowserHosts.swift"
     ],
-    "sourceSha256": "7ddc98169c51f33e8e7adcd26ec8e13624be731c73e5dff3b0cb6d032fe61f74",
+    "sourceSha256": "05f957d799904385435d800db10ff2202fe363d97820657b30640c1c2d135370",
     "status": "verified"
   },
   "@molecule/app-page-chrome-angular": {
@@ -17669,7 +17669,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Contacts.swift"
     ],
-    "sourceSha256": "c823ae81a27a7f79c20e805dca0a83acf3ac785b95a8bd0f398128600bd7c921",
+    "sourceSha256": "5f8706b519598433ccf87fdb607a1ee86ac7495cef25410c88e98110d87ca490",
     "status": "partial"
   },
   "@molecule/app-presence-indicator-solid": {
@@ -17949,7 +17949,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Metrics.swift"
     ],
-    "sourceSha256": "330e9e3794d7315960fc27edcf3608f1389dc79870f5f6ef5bc01c7a1ba43320",
+    "sourceSha256": "72b8220b3abfe1308a41bb13bd025e0853b2e611db3bde0cdb28430b6150f516",
     "status": "partial"
   },
   "@molecule/app-progress-bar-solid": {
@@ -18163,7 +18163,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Sharing.swift"
     ],
-    "sourceSha256": "ce02476acfc2b95713ccf7407e82f9547198436770cafb9f1642c835585c505e",
+    "sourceSha256": "82e89e142b2d4855b0e6caaf0ffbbf223c9bccf88db6de4ced3af991a4b987b9",
     "status": "partial"
   },
   "@molecule/app-qr-code-solid": {
@@ -18177,7 +18177,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Sharing.swift"
     ],
-    "sourceSha256": "b89eb8e2f19acf58dcf111b6d6831c9fe8651f6a25a68812aadae7f6cd2b8db1",
+    "sourceSha256": "459a3c0ccd339ba4580bee0f2a224bb9f932f3f5f6f42c537c18ac92e7d490d0",
     "status": "partial"
   },
   "@molecule/app-qr-code-svelte": {
@@ -18240,7 +18240,7 @@
       "Sources/MoleculeCore/QueryController.swift",
       "Sources/MoleculeCore/Foundations.swift"
     ],
-    "sourceSha256": "37a51752c0e7c41316a403837abb5a10239ebbf5545c127f3ed6baa5a5e7355c",
+    "sourceSha256": "360b3a41e96283f4b42bc625da23813960f1edc255e7131cc909cf0aa10e6c8f",
     "status": "partial"
   },
   "@molecule/app-query-memory": {
@@ -18279,7 +18279,7 @@
       "Sources/MoleculeCore/QueryController.swift",
       "Sources/MoleculeCore/Foundations.swift"
     ],
-    "sourceSha256": "75333df978cc1aae95eecf3f7f34437702529bb22a9ee254e7ef6406062e6729",
+    "sourceSha256": "2debc5c7b4afdcc5745c5c2cfc73b5bcf76b81672ac36107dca4639b24032e1e",
     "status": "partial"
   },
   "@molecule/app-query-solid": {
@@ -18294,7 +18294,7 @@
       "Sources/MoleculeCore/QueryController.swift",
       "Sources/MoleculeCore/Foundations.swift"
     ],
-    "sourceSha256": "7a5a2cb218260b77226e6f235a8ffe7befa458cd895c99699ac39dbdad50d2ab",
+    "sourceSha256": "2e73cefd038d78880dfa7ee35d81468fddcfd54a9406fe37e09d972139c1a86a",
     "status": "partial"
   },
   "@molecule/app-query-svelte": {
@@ -18309,7 +18309,7 @@
       "Sources/MoleculeCore/QueryController.swift",
       "Sources/MoleculeCore/Foundations.swift"
     ],
-    "sourceSha256": "08d6f797f7ad560a418e168838f0c0d8633dc04f6f01ec75a9d45e18a7c51aca",
+    "sourceSha256": "d9fcadb4578b087c77e71d629a2c6771b2ec6abc10a46bda10a929bd7f26eccc",
     "status": "partial"
   },
   "@molecule/app-query-tanstack": {
@@ -18343,7 +18343,7 @@
       "Sources/MoleculeCore/QueryController.swift",
       "Sources/MoleculeCore/Foundations.swift"
     ],
-    "sourceSha256": "781a0b8595a2c0298d032d086c525b16cce3277c04e1490df1bca597a33b65cb",
+    "sourceSha256": "7dfb14399ad87b506a4b21d80f9d126605f29f94a36780868bdc0e6d52ac7d8e",
     "status": "partial"
   },
   "@molecule/app-quiz-card-angular": {
@@ -18679,7 +18679,7 @@
       "Sources/MoleculeFeatures/FrameworkCatalog.swift",
       "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
-    "sourceSha256": "cba964982132fddef3872343b08d81168522f040d1bda00030b6be3aa78611df",
+    "sourceSha256": "a263a83a019ba0b973bbe90c48feec42d38e87b80549c949b5911e16d663c42a",
     "status": "partial"
   },
   "@molecule/app-react-native": {
@@ -18995,7 +18995,7 @@
       "Sources/MoleculeUI/NativeTextOptions.swift",
       "Sources/MoleculeUI/FieldLabel.swift"
     ],
-    "sourceSha256": "ca561823a5a250a758ba13bd4060cd210e7c70ebe190967f85c52292126479a3",
+    "sourceSha256": "bca14a63400dde4c28142a5053d447304ff80879f7ed5ec4fa1e685a021b7609",
     "status": "partial"
   },
   "@molecule/app-reading-progress-bar-angular": {
@@ -19023,7 +19023,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/TimeWidgets.swift"
     ],
-    "sourceSha256": "facec82edb51ceda02cfee47acb68ade4644d213d0c30071e1331ff958f54e4e",
+    "sourceSha256": "f7ffe33561fc2e1a246dbca7bf5d8be9b40042715c48b9a0edec86c76c7dcc96",
     "status": "partial"
   },
   "@molecule/app-reading-progress-bar-solid": {
@@ -19967,7 +19967,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Grids.swift"
     ],
-    "sourceSha256": "a5ef86ed3960cbf15a7e774acf55aa4a67b8821fbce38c21627e425193a9e1e6",
+    "sourceSha256": "b86e69de7b4ef80d70203e4c541fa38c0ab91afaa5f95eb91289e33d27b071e9",
     "status": "partial"
   },
   "@molecule/app-search-ui-react": {
@@ -19981,7 +19981,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Grids.swift"
     ],
-    "sourceSha256": "da8a7fa5169de1d1b5f496730ba998fe9451b513179980388c3374f387cb244f",
+    "sourceSha256": "3b598219fd564bca5ae7496ec8cebc7700b422fbe787f8f33c6c3f143f25a3d8",
     "status": "partial"
   },
   "@molecule/app-search-ui-solid": {
@@ -19995,7 +19995,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Grids.swift"
     ],
-    "sourceSha256": "5e5968351885c29f02a5ef156cfcc1322f2b14ac4792c6deecb8d14a83d12626",
+    "sourceSha256": "be221c62e443c96f2ac4fd0b6874cfc9c91fdbb33d4fd08e071ee9a90e258ee5",
     "status": "partial"
   },
   "@molecule/app-search-ui-svelte": {
@@ -20009,7 +20009,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Grids.swift"
     ],
-    "sourceSha256": "b6a2e6f7b5ddc72f33f0b2892f4c26dd75706f13f097bd21e2cc9800c2ba1148",
+    "sourceSha256": "a5293856259710b67d6c666b7dbb52f5a3fe6676b28ed7d41e27d9c7cb46ae6c",
     "status": "partial"
   },
   "@molecule/app-search-ui-vue": {
@@ -20023,7 +20023,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Grids.swift"
     ],
-    "sourceSha256": "5fe7a8f2a0e750e4e7232bf6fae9b44bfdf310609c3ac9f3f0278618d2ae6131",
+    "sourceSha256": "e65e75068629d07eb3f8234d49e9fc1f72d4fdefe618256db2f93b293d4c0135",
     "status": "partial"
   },
   "@molecule/app-secret-row-angular": {
@@ -20121,7 +20121,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/ListControls.swift"
     ],
-    "sourceSha256": "9fcc93d7f82741e26c0d3d8efae1ccb2b228e824e65e0b47b9da3e86fab94f98",
+    "sourceSha256": "60d3f4d9c5c686ad8977d7ff9ceae3d1840b2d2348f11ee113c5ea16426c2132",
     "status": "verified"
   },
   "@molecule/app-section-divider-solid": {
@@ -20135,7 +20135,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/ListControls.swift"
     ],
-    "sourceSha256": "bf03e719d5ea1d0bd6d325aa5b7673efd846702bb860ef48aa8cb0c775cd9ae3",
+    "sourceSha256": "9df4fcdd394f5b0473c3c61582036aa7a7dba5096cd6c124d622dfe7f66f9cf5",
     "status": "verified"
   },
   "@molecule/app-section-divider-svelte": {
@@ -20899,7 +20899,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Sharing.swift"
     ],
-    "sourceSha256": "43e7f36e720f1b0ecae6c1fdb6bb9082baebd825f18c22d077cde9bc7899aac5",
+    "sourceSha256": "d1335512bc0ff35fa5de1792486fcd90b24bc20a2ec3b8f01f87a958e596e25e",
     "status": "partial"
   },
   "@molecule/app-social-share-buttons-svelte": {
@@ -21477,7 +21477,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Indicators.swift"
     ],
-    "sourceSha256": "2882fe8cecfd684dfe0d0809f1967949c28320a455d575da525b05297b2095e4",
+    "sourceSha256": "2257d7ead985f2782e94c4e4601d0b3820729a42ff7b116ff61d61ecd994c0ad",
     "status": "verified"
   },
   "@molecule/app-status-badge-solid": {
@@ -21491,7 +21491,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Indicators.swift"
     ],
-    "sourceSha256": "5f1d0556766d9611b84df77cc4c85358a42b22fa229155c1ad9987402bcd51d9",
+    "sourceSha256": "5f0530f58c6866ce4ad53b9e5982392098bf591229c98e18c0eb3dfc9ad89d9a",
     "status": "verified"
   },
   "@molecule/app-status-badge-svelte": {
@@ -21797,7 +21797,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Sequences.swift"
     ],
-    "sourceSha256": "ebe067baa4b5a3b9ecdee38e451551ae4c1031c972377c4517a5d664f7b0b925",
+    "sourceSha256": "4bde0606037007da78907baf7ea690df449ae888cd4d79bd5a89c06f35cfcdd1",
     "status": "partial"
   },
   "@molecule/app-stepper-solid": {
@@ -22412,7 +22412,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Filters.swift"
     ],
-    "sourceSha256": "f5c0fc8b3302a12179994e6028af4f6ca17c40377752251f0240e69a00508ba4",
+    "sourceSha256": "c668f5689895ad58b1c3545a829c53ad09d42e8134d19a6d27d1151ae242dc5a",
     "status": "partial"
   },
   "@molecule/app-theme": {
@@ -22979,7 +22979,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Layouts.swift"
     ],
-    "sourceSha256": "67ac4dd0143ce607038d32864b917b4fff4acb8b5af99c92cf9da274ef2d0174",
+    "sourceSha256": "d9ad0d37188000367c248172e5b11619efaa0f4d35b7c2d2d86645496b0a193d",
     "status": "verified"
   },
   "@molecule/app-top-nav-layout-solid": {
@@ -23147,7 +23147,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Commerce.swift"
     ],
-    "sourceSha256": "9f2bcd2ab17ae4786cb8fc14e75b95b3c969c2150c66e21bf6d83d8c551e1cb9",
+    "sourceSha256": "771f457df50c4ccebcf4aa39853142e332d72ff24cc694980c0ab3e6d370bb1c",
     "status": "partial"
   },
   "@molecule/app-transactions-table-solid": {
@@ -23245,7 +23245,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Indicators.swift"
     ],
-    "sourceSha256": "9a7e096a616fd052f5cfdd4c0843d70fe0fa83a183f6fb044cfeb2a0d4a0fd76",
+    "sourceSha256": "2bd33723c5376daa1da8659e9430a0266f77271ee26c8dbf99d1c1b787e8ae6f",
     "status": "partial"
   },
   "@molecule/app-trend-chip-solid": {
@@ -23315,7 +23315,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Activity.swift"
     ],
-    "sourceSha256": "85638b7f4f1214316bea89005a5c9a01666593f70cc45246fbe52cfe9dd18a63",
+    "sourceSha256": "3624197a80d0c5a1d79ce5946ac8ceeadb047b68fe5385d3f84b7cac6c6bf661",
     "status": "partial"
   },
   "@molecule/app-typing-indicator-solid": {
@@ -23329,7 +23329,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Activity.swift"
     ],
-    "sourceSha256": "2397fa74b7344583887bf5f8f79530e2d94b3aa95340dda71d3f9f66fa069f4b",
+    "sourceSha256": "83fc937b42600d5a507cff9bf9484b8836253573def98b31d48e85fae8d6b5f9",
     "status": "partial"
   },
   "@molecule/app-typing-indicator-svelte": {
@@ -23628,7 +23628,7 @@
       "Sources/MoleculeUI/NativeTextOptions.swift",
       "Sources/MoleculeUI/FieldLabel.swift"
     ],
-    "sourceSha256": "6703ff56559c69fdacefbe7d6f50d8791b9fb112ce034c517030c8b35ae92729",
+    "sourceSha256": "2b2b42dd0662bd061bf0b74d93cef0678fdea99446718bd39c3e971bea835d4f",
     "status": "partial"
   },
   "@molecule/app-ui-angular": {
@@ -25631,7 +25631,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/DataVisuals.swift"
     ],
-    "sourceSha256": "c5f1c1d811890650f7619bf25a1bf7bbf699947bda9210dce24583183d6a9bad",
+    "sourceSha256": "a0881712802eda3c666e8dbd7313d96833a51303c0827d6342bb160c09943da4",
     "status": "partial"
   },
   "@molecule/app-weather-card-solid": {
@@ -25701,7 +25701,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Inspection.swift"
     ],
-    "sourceSha256": "52b8b8825128835359fc88c4e3dbddad57308d193f46ae48f2c3002c8e1fde16",
+    "sourceSha256": "dd0e78ebd9d1fa3a7041a106e035e7d2db3f5995c2130adb3b94e0d476c1bef0",
     "status": "partial"
   },
   "@molecule/app-webhook-inspector-solid": {

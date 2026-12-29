@@ -10,13 +10,15 @@
  * import { useRef } from 'react'
  * import { ReadingProgressBar } from '@molecule/app-reading-progress-bar-react'
  *
- * const articleRef = useRef<HTMLElement>(null)
- *
- * // Pin to top, track a specific article element
- * <ReadingProgressBar containerRef={articleRef} color="var(--brand)" thickness={4} />
- *
- * // Simpler: track whole-page scroll
- * <ReadingProgressBar position="top" />
+ * export function Example() {
+ *   const articleRef = useRef<HTMLElement>(null)
+ *   return (
+ *     <>
+ *       <ReadingProgressBar containerRef={articleRef} color="var(--brand)" thickness={4} />
+ *       <article ref={articleRef}>Long-form content</article>
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

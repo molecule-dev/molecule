@@ -7,6 +7,7 @@
  * `@molecule/api-web-content-molecule` without changing code that calls the
  * core.
  *
+ * @module
  * @example
  * ```typescript
  * import { setProvider, fetchContent } from '@molecule/api-web-content'
@@ -24,7 +25,7 @@
  *   inside your network. To read pages inside your own network, create the
  *   provider with `allowPrivateNetworks: true`.
  * - **Page JavaScript never runs here** (the extraction DOM has no
- *   `runScripts`), so `mode: 'browser'` is refused — use the hosted provider
+ *   `runScripts`), so `mode: 'browser'` is refused; use the hosted provider
  *   for script-rendered pages.
  * - Not an article (app shells, dumps)? The whole document's text is the
  *   content, so the result is never empty.
@@ -33,8 +34,8 @@
  *   (`truncated: true` when cut), 200 links. A non-UTF-8 page is decoded per
  *   its declared charset by the HTML parser; the fallback text decode is
  *   UTF-8.
- * - Mozilla Readability is Apache-2.0, Turndown and jsdom MIT — checked for
- *   commercial use before this bond shipped.
+ * - Mozilla Readability is Apache-2.0, and Turndown and jsdom are MIT (checked
+ *   for commercial use before this bond shipped).
  */
 export * from './browser-guard.js'
 export * from './extract.js'

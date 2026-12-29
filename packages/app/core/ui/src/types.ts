@@ -2091,9 +2091,19 @@ export type HeightValue =
  * Options for resolving button CSS classes via UIClassMap.
  */
 export interface ButtonClassOptions {
+  /**
+   * Visual treatment: `'solid'` (filled primary action, default), `'outline'` (bordered),
+   * `'ghost'` (transparent until hover), or `'link'` (inline link styling).
+   */
   variant?: ButtonVariant
+  /**
+   * Semantic color token: `'primary'` (default), `'secondary'`, `'info'`, `'success'`,
+   * `'warning'`, or `'error'`.
+   */
   color?: ColorVariant
+  /** Button height and padding scale (`'xs'`, `'sm'`, `'md'` default, `'lg'`, `'xl'`, or `'icon'`). */
   size?: ButtonSize
+  /** When `true`, expands the button to `width: 100%`. Defaults to `false`. */
   fullWidth?: boolean
 }
 
@@ -2204,6 +2214,10 @@ export interface LabelClassOptions {
  * Options for resolving card CSS classes via UIClassMap.
  */
 export interface CardClassOptions {
+  /**
+   * Surface emphasis: `'default'` (standard surface + border), `'elevated'` (shadowed),
+   * `'outline'` (border without fill), or `'ghost'` (no border or shadow).
+   */
   variant?: 'default' | 'elevated' | 'outline' | 'ghost'
 }
 
@@ -2211,7 +2225,9 @@ export interface CardClassOptions {
  * Options for resolving badge CSS classes via UIClassMap.
  */
 export interface BadgeClassOptions {
+  /** Semantic color token (`'primary'`, `'secondary'`, `'info'`, `'success'`, `'warning'`, or `'error'`). */
   variant?: ColorVariant
+  /** Text and padding scale (`'xs'`, `'sm'`, `'md'`, `'lg'`, `'xl'`). */
   size?: Size
 }
 
@@ -2219,6 +2235,7 @@ export interface BadgeClassOptions {
  * Options for resolving alert CSS classes via UIClassMap.
  */
 export interface AlertClassOptions {
+  /** Semantic tone controlling background, border, and icon color (`'default'` when omitted). */
   variant?: 'default' | 'info' | 'success' | 'warning' | 'error'
 }
 
@@ -2247,6 +2264,7 @@ export interface SpinnerClassOptions {
  * Options for toast class resolution.
  */
 export interface ToastClassOptions {
+  /** Semantic toast tone (`'default'` when omitted). */
   variant?: 'default' | 'success' | 'warning' | 'error' | 'info'
 }
 
@@ -2254,6 +2272,7 @@ export interface ToastClassOptions {
  * Options for resolving separator CSS classes via UIClassMap.
  */
 export interface SeparatorClassOptions {
+  /** Divider axis: `'horizontal'` (default, full-width rule) or `'vertical'` (full-height rule). */
   orientation?: 'horizontal' | 'vertical'
 }
 
@@ -2293,6 +2312,7 @@ export interface PaginationClassOptions {
  * Options for container class resolution.
  */
 export interface ContainerClassOptions {
+  /** Max-width breakpoint tier (`'sm'`, `'md'`, `'lg'`, `'xl'`, `'2xl'`, or `'full'`). `cm.container()` defaults to `'xl'` (the `Container` component defaults to `'lg'`). */
   size?: Size | '2xl' | 'full'
 }
 
@@ -2300,11 +2320,19 @@ export interface ContainerClassOptions {
  * Options for flex class resolution.
  */
 export interface FlexClassOptions {
+  /** Main-axis flow: `'row'` (default), `'col'`, `'row-reverse'`, or `'col-reverse'`. */
   direction?: 'row' | 'col' | 'row-reverse' | 'col-reverse'
+  /** Cross-axis item alignment (`align-items`): `'start'`, `'center'`, `'end'`, `'stretch'`, or `'baseline'`. */
   align?: 'start' | 'center' | 'end' | 'stretch' | 'baseline'
+  /** Main-axis distribution (`justify-content`): `'start'`, `'center'`, `'end'`, `'between'`, `'around'`, or `'evenly'`. */
   justify?: 'start' | 'center' | 'end' | 'between' | 'around' | 'evenly'
+  /**
+   * Flex line-wrapping mode (`flex-wrap`): pass the string literal `'wrap'`,
+   * `'nowrap'`, or `'wrap-reverse'` (never boolean `true` or `false`).
+   * Omitting `wrap` leaves CSS `flex-wrap` at its default (`nowrap`).
+   */
   wrap?: 'wrap' | 'nowrap' | 'wrap-reverse'
-  /** Named tokens or Tailwind spacing scale index (e.g. `3` → `gap-3`). */
+  /** Named spacing token (`'none'`, `'xs'`, `'sm'`, `'md'`, `'lg'`, `'xl'`) or spacing scale index (e.g. `3`). */
   gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number
 }
 
@@ -2312,8 +2340,9 @@ export interface FlexClassOptions {
  * Options for grid class resolution.
  */
 export interface GridClassOptions {
+  /** Column count (1 to 12). */
   cols?: number
-  /** Named tokens or Tailwind spacing scale index (e.g. `10` → `gap-10`). */
+  /** Named spacing token (`'none'`, `'xs'`, `'sm'`, `'md'`, `'lg'`, `'xl'`) or spacing scale index (e.g. `10`). */
   gap?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number
   /**
    * Mobile-first responsive collapse. When omitted (the default), a grid of

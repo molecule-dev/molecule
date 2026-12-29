@@ -5,6 +5,24 @@
  *
  * @example
  * ```typescript
+ * import { createLinkToken, exchangePublicToken, setProvider } from '@molecule/api-bank-connections'
+ * import { provider } from '@molecule/api-bank-connections-plaid'
+ *
+ * setProvider(provider) // reads PLAID_CLIENT_ID / PLAID_SECRET / PLAID_ENV per call
+ *
+ * const { linkToken } = await createLinkToken({
+ *   userId: 'user-123',
+ *   clientName: 'Budgetly',
+ *   webhookUrl: 'https://api.example.com/webhooks/plaid',
+ * })
+ * // After Plaid Link completes, exchange and persist accessToken server-side only:
+ * const { accessToken, itemId } = await exchangePublicToken('public-sandbox-from-link')
+ * console.log(linkToken, itemId, Boolean(accessToken))
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Webhook JWT verification and incremental transaction sync:
  * import {
  *   createLinkToken,
  *   exchangePublicToken,

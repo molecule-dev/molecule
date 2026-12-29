@@ -17,20 +17,27 @@
  * @example
  * ```tsx
  * import { DataTableCard } from '@molecule/app-data-table-ui-react'
+ * import { useNavigate, useTranslation } from '@molecule/app-react'
  *
- * const columns = [
- *   { key: 'name', header: t('members.name', {}, { defaultValue: 'Name' }), cell: (row) => row.name },
- *   { key: 'email', header: t('members.email', {}, { defaultValue: 'Email' }), cell: (row) => row.email },
- * ]
+ * type Member = { id: string; name: string; email: string }
  *
- * <DataTableCard
- *   title={t('members.title', {}, { defaultValue: 'Team members' })}
- *   columns={columns}
- *   rows={members}
- *   rowKey={(row) => row.id}
- *   onRowClick={(row) => navigate(`/members/${row.id}`)}
- *   emptyMessage={t('members.empty', {}, { defaultValue: 'No members yet.' })}
- * />
+ * export function MembersTable({ members }: { members: Member[] }) {
+ *   const { t } = useTranslation()
+ *   const navigate = useNavigate()
+ *   const columns = [
+ *     { key: 'name', header: t('members.name', {}, { defaultValue: 'Name' }), cell: (r: Member) => r.name },
+ *     { key: 'email', header: t('members.email', {}, { defaultValue: 'Email' }), cell: (r: Member) => r.email },
+ *   ]
+ *   return (
+ *     <DataTableCard
+ *       title={t('members.title', {}, { defaultValue: 'Team' })}
+ *       columns={columns}
+ *       rows={members}
+ *       rowKey={(r) => r.id}
+ *       onRowClick={(r) => navigate(`/members/${r.id}`)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

@@ -13,22 +13,27 @@
  *
  * @example
  * ```tsx
+ * import { useState } from 'react'
  * import { PianoRoll, type MidiNote } from '@molecule/app-feature-piano-roll-react'
  *
- * const [notes, setNotes] = useState<MidiNote[]>([])
+ * export function Example() {
+ *   const [notes, setNotes] = useState<MidiNote[]>([])
  *
- * <PianoRoll
- *   notes={notes}
- *   onNoteAdd={(n) => setNotes((all) => [...all, n])}
- *   onNoteMove={(id, startBeat, pitch) =>
- *     setNotes((all) => all.map((n) => (n.id === id ? { ...n, startBeat, pitch } : n)))
- *   }
- *   onNoteResize={(id, durationBeats) =>
- *     setNotes((all) => all.map((n) => (n.id === id ? { ...n, durationBeats } : n)))
- *   }
- *   onNoteDelete={(id) => setNotes((all) => all.filter((n) => n.id !== id))}
- *   snap="1/16"
- * />
+ *   return (
+ *     <PianoRoll
+ *       notes={notes}
+ *       onNoteAdd={(n) => setNotes((all) => [...all, n])}
+ *       onNoteMove={(id, startBeat, pitch) =>
+ *         setNotes((all) => all.map((n) => (n.id === id ? { ...n, startBeat, pitch } : n)))
+ *       }
+ *       onNoteResize={(id, durationBeats) =>
+ *         setNotes((all) => all.map((n) => (n.id === id ? { ...n, durationBeats } : n)))
+ *       }
+ *       onNoteDelete={(id) => setNotes((all) => all.filter((n) => n.id !== id))}
+ *       snap="1/16"
+ *     />
+ *   )
+ * }
  * ```
  *
  * @module

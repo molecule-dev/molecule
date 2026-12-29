@@ -17,14 +17,18 @@
  * const start = new Date(2025, 0, 1)
  * const end = new Date(2025, 11, 31)
  *
- * <Heatmap
- *   data={[
- *     { date: '2025-01-15', value: 3 },
- *     { date: '2025-02-04', value: 8 },
- *   ]}
- *   range={{ start, end }}
- *   onCellClick={(cell) => console.log(cell.date, cell.value)}
- * />
+ * export function Example() {
+ *   return (
+ *     <Heatmap
+ *       data={[
+ *         { date: '2025-01-15', value: 3 },
+ *         { date: '2025-02-04', value: 8 },
+ *       ]}
+ *       range={{ start, end }}
+ *       onCellClick={(cell) => console.log(cell.date, cell.value)}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

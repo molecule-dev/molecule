@@ -1,8 +1,8 @@
 /**
  * Project archive core interface for molecule.dev.
  *
- * Defines the `ProjectArchiveProvider` contract — cold-storage `archive`,
- * `restore`, `status`, and `remove` for a DORMANT project — along with the
+ * Defines the `ProjectArchiveProvider` contract (cold-storage `archive`,
+ * `restore`, `status`, and `remove` for a DORMANT project), along with the
  * generic content channel (`ArchivePart`), the artifact shape
  * (`ArchiveManifest`, `ArchiveResult`, `ArchiveVerification`, `ArchiveStatus`),
  * and the accessor (`setProvider`/`getProvider`/`hasProvider`/`requireProvider`).
@@ -10,6 +10,27 @@
  *
  * The job is exactly this: **store some bytes durably, prove they came back,
  * give them back.**
+ *
+ * @example
+ * ```typescript
+ * import { requireProvider, setProvider } from '@molecule/api-project-archive'
+ * import { provider as objectStorageArchive } from '@molecule/api-project-archive-object-storage'
+ *
+ * setProvider(objectStorageArchive)
+ *
+ * const store = requireProvider()
+ * const result = await store.archive({
+ *   projectId: 'proj_123',
+ *   parts: [{ path: 'source/package.json', content: Buffer.from('{}'), kind: 'source' }],
+ *   minParts: 1,
+ *   requiredPaths: ['source/package.json'],
+ * })
+ * if (!result.verified) throw new Error('Archive failed verification; keep live project.')
+ *
+ * // Persist result.storageId before releasing live resources.
+ * const restored = await store.restore({ projectId: 'proj_123', storageId: result.storageId })
+ * console.log(restored.parts.length)
+ * ```
  *
  * @remarks
  * - **Wire it at startup with `setProvider(...)` — or the equivalent

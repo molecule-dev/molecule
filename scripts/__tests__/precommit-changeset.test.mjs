@@ -300,4 +300,90 @@ describe('published-file changeset pre-commit gate', () => {
       hook.indexOf('if [ -z "$STAGED" ]'),
     )
   })
+
+  it('exempts proven editorial-only @example/@module JSDoc changes while refusing code, directive, pragma, rename, or none-bump changes', async () => {
+    const root = fixture()
+    stage(
+      root,
+      'packages/a/src/index.ts',
+      '/**\n * Package a.\n * @example\n * ```ts\n * import { a } from "@molecule/a"\n * console.log(a)\n * ```\n * @module\n */\n\nexport const a = 1\n',
+    )
+    expect((await run(root)).status).toBe(0)
+
+    // Adding @deprecated changes semantic JSDoc and MUST require a changeset.
+    stage(root, 'packages/a/src/index.ts', '/** @deprecated Use b. */\nexport const a = 1\n')
+    expect((await run(root)).status).toBe(1)
+
+    // Adding @jsxImportSource MUST require a changeset.
+    stage(root, 'packages/a/src/index.ts', '/** @jsxImportSource preact */\nexport const a = 1\n')
+    expect((await run(root)).status).toBe(1)
+
+    // Adding an inline /*#__PURE__*/ pragma MUST require a changeset.
+    stage(root, 'packages/a/src/index.ts', 'export const a = /*#__PURE__*/ 1\n')
+    expect((await run(root)).status).toBe(1)
+
+    // A staged changeset with `none` bump MUST NOT satisfy the gate.
+    stage(root, 'packages/a/src/index.ts', 'export const a = 2\n')
+    stage(root, '.changeset/no-bump.md', "---\n'@molecule/a': none\n---\n\nNo bump.\n")
+    expect((await run(root)).status).toBe(1)
+  })
+
+  it('uses real @changesets/parse YAML and @changesets/read file selection rules', async () => {
+    // 1. Valid quoted "patch" value ("@molecule/a": "patch") MUST be accepted.
+    const quotedRoot = fixture()
+    stage(quotedRoot, 'packages/a/src/index.ts', 'export const a = 2\n')
+    stage(quotedRoot, '.changeset/quoted-bump.md', '---\n"@molecule/a": "patch"\n---\n\nFix a.\n')
+    expect((await run(quotedRoot)).status).toBe(0)
+
+    // 2. Malformed YAML MUST be rejected and NEVER grant coverage.
+    const malformedRoot = fixture()
+    stage(malformedRoot, 'packages/a/src/index.ts', 'export const a = 2\n')
+    stage(
+      malformedRoot,
+      '.changeset/broken.md',
+      '---\n"@molecule/a": patch\n  bad: [unterminated\n---\n\nFix a.\n',
+    )
+    const malformedRes = await run(malformedRoot)
+    expect(malformedRes.status).toBe(1)
+    expect(malformedRes.stderr).toContain('.changeset/broken.md is not a valid changeset')
+    expect(malformedRes.stderr).toContain('@molecule/a: staged published-file changes')
+
+    // 3. Hidden dotfile (.changeset/.hidden.md) MUST be ignored (does not grant coverage).
+    const hiddenRoot = fixture()
+    stage(hiddenRoot, 'packages/a/src/index.ts', 'export const a = 2\n')
+    stage(hiddenRoot, '.changeset/.hidden.md', "---\n'@molecule/a': patch\n---\n\nHidden.\n")
+    const hiddenRes = await run(hiddenRoot)
+    expect(hiddenRes.status).toBe(1)
+    expect(hiddenRes.stderr).toContain('@molecule/a')
+
+    // 4. .changeset/README.md (case-insensitive) and nested .changeset/sub/nested.md MUST be ignored.
+    const ignoredRoot = fixture()
+    stage(ignoredRoot, 'packages/a/src/index.ts', 'export const a = 2\n')
+    stage(ignoredRoot, '.changeset/README.md', "---\n'@molecule/a': patch\n---\n\nDocs.\n")
+    stage(ignoredRoot, '.changeset/readme.md', "---\n'@molecule/a': patch\n---\n\nDocs.\n")
+    stage(ignoredRoot, '.changeset/sub/nested.md', "---\n'@molecule/a': patch\n---\n\nNested.\n")
+    const ignoredRes = await run(ignoredRoot)
+    expect(ignoredRes.status).toBe(1)
+    expect(ignoredRes.stderr).toContain('@molecule/a')
+  })
+
+  it('catches runtime edits in source paths containing embedded newlines', async () => {
+    const root = fixture()
+    stage(root, 'packages/a/src/line\nbreak.ts', 'export const newlineFile = 1\n')
+    git(root, 'commit', '-qm', 'add newline path')
+
+    // Runtime edit on embedded-newline file MUST require a changeset.
+    stage(root, 'packages/a/src/line\nbreak.ts', 'export const newlineFile = 2\n')
+    const missingRes = await run(root)
+    expect(missingRes.status).toBe(1)
+    expect(missingRes.stderr).toContain('@molecule/a')
+
+    // Adding a valid changeset satisfies the gate.
+    stage(
+      root,
+      '.changeset/newline-fix.md',
+      "---\n'@molecule/a': patch\n---\n\nFix newline file.\n",
+    )
+    expect((await run(root)).status).toBe(0)
+  })
 })

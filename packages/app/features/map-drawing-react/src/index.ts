@@ -31,23 +31,33 @@
  *
  * @example
  * ```tsx
- * import { MapDrawing, haversineDistanceMeters } from '@molecule/app-map-drawing-react'
- * import type { MapDrawingBackend, MapShape } from '@molecule/app-map-drawing-react'
+ * import {
+ *   haversineDistanceMeters,
+ *   MapDrawing,
+ *   type MapDrawingBackend,
+ *   type MapShape,
+ * } from '@molecule/app-map-drawing-react'
  * import type { MapInstance } from '@molecule/app-maps'
  *
- * // Adapt an app-maps MapInstance into a drawing backend:
  * const backendFor = (map: MapInstance): MapDrawingBackend => ({
  *   project: ([lng, lat]) => map.project({ lat, lng }),
- *   unproject: (p) => { const c = map.unproject(p); return [c.lng, c.lat] },
+ *   unproject: (p) => {
+ *     const c = map.unproject(p)
+ *     return [c.lng, c.lat]
+ *   },
  *   distanceMeters: haversineDistanceMeters,
  * })
  *
- * <MapDrawing
- *   tools={['polygon', 'circle', 'pin']}
- *   height={500}
- *   mapBackend={backendFor(mapInstance)}
- *   onChange={(shapes: MapShape[]) => saveZones(shapes)}
- * />
+ * export function Example({ mapInstance }: { mapInstance: MapInstance }) {
+ *   return (
+ *     <MapDrawing
+ *       tools={['polygon', 'circle', 'pin']}
+ *       height={500}
+ *       mapBackend={backendFor(mapInstance)}
+ *       onChange={(shapes: MapShape[]) => console.log(shapes)}
+ *     />
+ *   )
+ * }
  * ```
  * @module
  */

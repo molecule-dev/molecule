@@ -9,13 +9,20 @@
  * ```tsx
  * import { CollapsibleSection, ShowMore } from '@molecule/app-collapsible-section-react'
  *
- * <CollapsibleSection title="Key concepts" defaultExpanded={true}>
- *   <p>Content revealed when expanded.</p>
- * </CollapsibleSection>
- *
- * <ShowMore initialCount={3}>
- *   {items.map((item) => <div key={item.id}>{item.label}</div>)}
- * </ShowMore>
+ * export function Example({ items }: { items: Array<{ id: string; label: string }> }) {
+ *   return (
+ *     <>
+ *       <CollapsibleSection title="Key concepts" defaultExpanded={true}>
+ *         <p>Content revealed when expanded.</p>
+ *       </CollapsibleSection>
+ *       <ShowMore initialCount={3}>
+ *         {items.map((item) => (
+ *           <div key={item.id}>{item.label}</div>
+ *         ))}
+ *       </ShowMore>
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

@@ -58,6 +58,31 @@
  *
  * @example
  * ```ts
+ * import { type RequestHandler, Router } from 'express'
+ * import { getProvider, getUploads, receiveUploads, sendUpload } from '@molecule/api-uploads'
+ *
+ * export function createFilesRouter(auth: RequestHandler, ownerOf: (res: unknown) => string) {
+ *   const r = Router()
+ *   const rows = new Map<string, { owner: string; name: string }>()
+ *   r.post('/files', auth, receiveUploads({ field: 'file', types: ['image/png'] }), (req, res) => {
+ *     const [f] = getUploads(req, 'file')
+ *     rows.set(f.id, { owner: ownerOf(res), name: f.filename })
+ *     res.status(201).json({ id: f.id })
+ *   })
+ *   r.get('/files/:id', async (req, res) => {
+ *     const row = rows.get(req.params.id)
+ *     if (!row || row.owner !== ownerOf(res)) return res.status(404).end()
+ *     const s = await getProvider().getFile?.(req.params.id)
+ *     if (!s) return res.status(404).end()
+ *     await sendUpload(res, s, { filename: row.name })
+ *   })
+ *   return r
+ * }
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Detailed upload lifecycle notes, error codes (400/413/415), and curl check:
  * import { getProvider, getUploads, receiveUploads, sendUpload } from '@molecule/api-uploads'
  * // a bond called setProvider() at startup; the default, `@molecule/api-uploads-filesystem`, stores
  * // files under FILE_UPLOAD_PATH (./uploads), a folder that ignores itself in git: no .gitignore entry

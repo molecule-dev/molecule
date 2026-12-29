@@ -11,6 +11,11 @@
  * `mlcl add @molecule/api-activity-capture --inject` writes the call for you, and projects created
  * on molecule.dev come with it.
  *
+ * The platform turns it on with `MOLECULE_ACTIVITY_URL` (where events go) and
+ * `MOLECULE_ACTIVITY_MODE` (`tee` delivers and records; anything else records only). A category
+ * whose capture package cannot be loaded keeps its real provider.
+ *
+ * @example
  * ```typescript
  * import { setupActivityCapture } from '@molecule/api-activity-capture'
  *
@@ -21,10 +26,6 @@
  *   await setupActivityCapture()
  * }
  * ```
- *
- * The platform turns it on with `MOLECULE_ACTIVITY_URL` (where events go) and
- * `MOLECULE_ACTIVITY_MODE` (`tee` delivers and records; anything else records only). A category
- * whose capture package cannot be loaded keeps its real provider.
  *
  * @module
  */

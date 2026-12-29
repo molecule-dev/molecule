@@ -29,6 +29,28 @@
  *
  * @example
  * ```tsx
+ * import { Match, Switch } from 'solid-js'
+ * import { getClient } from '@molecule/app-http'
+ * import { useQuery } from '@molecule/app-query-solid'
+ *
+ * export function PackageCard(props: { name: string }) {
+ *   const query = useQuery(() => ({
+ *     key: ['package', props.name],
+ *     fetch: async (signal: AbortSignal) =>
+ *       (await getClient().get<{ name: string }>(`/api/packages/${props.name}`, { signal })).data,
+ *   }))
+ *   return (
+ *     <Switch fallback={<p>Loading...</p>}>
+ *       <Match when={query.status === 'error'}><p role="alert">Unable to load.</p></Match>
+ *       <Match when={query.data}>{(doc) => <article><h1>{doc().name}</h1></article>}</Match>
+ *     </Switch>
+ *   )
+ * }
+ * ```
+ *
+ * @example
+ * ```tsx
+ * // Link intent prefetching and 404 handling:
  * import { Match, Show, Switch } from 'solid-js'
  * import { getClient, isHttpError } from '@molecule/app-http'
  * import { useTranslation } from '@molecule/app-solid'

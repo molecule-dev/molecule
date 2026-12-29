@@ -16,6 +16,22 @@
  * @example
  * ```typescript
  * import { writeFileSync } from 'node:fs'
+ * import { generatePipeline, pipelinePath, pipelines } from '@molecule/api-ci-gitlab'
+ *
+ * const ci = pipelines.projectCi({
+ *   database: true,
+ *   redis: true,
+ *   e2e: true,
+ *   deploy: [{ target: 'fly', environment: 'staging', app: 'my-app-staging' }],
+ * })
+ *
+ * writeFileSync(pipelinePath(), generatePipeline(ci))
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Multi-environment deploys, Pages, Kaniko images, and custom jobs:
+ * import { writeFileSync } from 'node:fs'
  *
  * import {
  *   commonRules,

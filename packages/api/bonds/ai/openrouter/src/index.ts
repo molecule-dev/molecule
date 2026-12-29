@@ -11,6 +11,25 @@
  *
  * @example
  * ```typescript
+ * import { requireProvider, setProvider } from '@molecule/api-ai'
+ * import { provider } from '@molecule/api-ai-openrouter'
+ *
+ * setProvider('openrouter', provider) // reads OPENROUTER_API_KEY on each request
+ *
+ * let reply = ''
+ * for await (const event of requireProvider().chat({
+ *   model: 'openai/gpt-4o-mini',
+ *   messages: [{ role: 'user', content: 'Hello!' }],
+ * })) {
+ *   if (event.type === 'text') reply += event.content
+ *   if (event.type === 'error') throw new Error(event.message)
+ * }
+ * console.log(reply)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Fallback models, provider preferences, usage callbacks, and model listing:
  * // npm install @molecule/api-ai-openrouter --workspace=api
  * import { requireProvider, setProvider } from '@molecule/api-ai'
  * import { createProvider, listModels, provider } from '@molecule/api-ai-openrouter'

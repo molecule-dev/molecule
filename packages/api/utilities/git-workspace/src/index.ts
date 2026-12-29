@@ -12,8 +12,8 @@
  * model, a format users already understand, and zero cost when the user already
  * pushes to their own remote.
  *
- * Every function takes an injected `GitExec` — argv in, `{ stdout, stderr,
- * exitCode }` out — so the same code drives a sandbox exec, a local shell, or a
+ * Every function takes an injected `GitExec` (argv in, `{ stdout, stderr,
+ * exitCode }` out) so the same code drives a sandbox exec, a local shell, or a
  * test double. This package never imports `child_process`, and never builds a
  * command by string interpolation, so a repo path containing a space, a quote,
  * or a leading dash cannot break, inject, or be parsed as a flag.
@@ -322,6 +322,34 @@
  *
  * @example
  * ```typescript
+ * import {
+ *   bundleRepo,
+ *   checkpointRepo,
+ *   discoverRepos,
+ *   type GitExec,
+ *   verifyBundleRestorable,
+ * } from '@molecule/api-git-workspace'
+ *
+ * export async function archiveWorkspace(exec: GitExec): Promise<void> {
+ *   const { repos, unreadable } = await discoverRepos(exec, '/workspace')
+ *   if (unreadable.length > 0) throw new Error('Workspace has unreadable entries.')
+ *
+ *   for (const repo of repos) {
+ *     const dir = repo.path === '.' ? '/workspace' : `/workspace/${repo.path}`
+ *     if (!repo.bare) await checkpointRepo(exec, dir, 'chore: archive checkpoint')
+ *     const slug = encodeURIComponent(repo.path)
+ *     const bundlePath = `/archive/${slug}.bundle`
+ *     await bundleRepo(exec, dir, bundlePath)
+ *     if (!(await verifyBundleRestorable(exec, bundlePath, `/tmp/verify/${slug}`))) {
+ *       throw new Error(`Bundle is not restorable: ${bundlePath}`)
+ *     }
+ *   }
+ * }
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full multi-repo archival and workspace reconstruction verification:
  * import {
  *   type ArchivedRepo,
  *   bundleRepo,

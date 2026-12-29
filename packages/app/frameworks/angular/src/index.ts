@@ -7,7 +7,29 @@
  *
  * @example
  * ```typescript
- * // main.ts — wire concrete providers into Angular DI:
+ * import { Component, inject } from '@angular/core'
+ * import { bootstrapApplication } from '@angular/platform-browser'
+ * import { MoleculeAuthService, provideMolecule, t } from '@molecule/app-angular'
+ * import { createJWTAuthClient } from '@molecule/app-auth'
+ *
+ * @Component({
+ *   selector: 'app-root',
+ *   template: `<h1>{{ t('home.title', {}, { defaultValue: 'Welcome' }) }}</h1>`,
+ * })
+ * export class AppComponent {
+ *   protected readonly t = t
+ *   protected readonly auth = inject(MoleculeAuthService)
+ * }
+ *
+ * bootstrapApplication(AppComponent, {
+ *   providers: [provideMolecule({ auth: createJWTAuthClient({ baseURL: '/api' }) })],
+ * })
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full provider wiring with state, theme, reactive user$, and logout:
+ * // main.ts: wire concrete providers into Angular DI:
  * import { Component, inject } from '@angular/core'
  * import { bootstrapApplication } from '@angular/platform-browser'
  * import {

@@ -19,20 +19,24 @@
  *   { hour: '15:00', temperature: 66 },
  * ]
  *
- * <WeatherCard
- *   locationName="San Francisco"
- *   region="California, USA"
- *   temperature={62}
- *   condition="Partly cloudy"
- *   conditionIcon="partly_cloudy_day"
- *   eyebrow="Right now"
- *   feelsLikeLabel="Feels like 60°"
- *   highLowLabel="H 68° · L 54°"
- *   updatedLabel="Updated 5m ago"
- *   alertLevel="watch"
- *   alertLabel="Heat watch"
- *   trace={hourly}
- * />
+ * export function Example() {
+ *   return (
+ *     <WeatherCard
+ *       locationName="San Francisco"
+ *       region="California, USA"
+ *       temperature={62}
+ *       condition="Partly cloudy"
+ *       conditionIcon="partly_cloudy_day"
+ *       eyebrow="Right now"
+ *       feelsLikeLabel="Feels like 60"
+ *       highLowLabel="H 68 / L 54"
+ *       updatedLabel="Updated 5m ago"
+ *       alertLevel="watch"
+ *       alertLabel="Heat watch"
+ *       trace={hourly}
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks

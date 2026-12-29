@@ -4,8 +4,8 @@
  * Articles with unique slugs, draft/publish status (`status: 'draft' | 'published'`,
  * `publishedAt`), case-insensitive search (`?q=`), tags, favorites, a feed of the
  * authors a user follows, and lists filtered by status, search query, tag, author and
- * who favorited them: the domain of a blog, a Medium-style platform (RealWorld
- * "Conduit"), a news or docs site. Favorites are `@molecule/api-resource-reaction`
+ * who favorited them: the domain of a blog, a multi-author publishing platform,
+ * a news or docs site. Favorites are `@molecule/api-resource-reaction`
  * reactions and the feed reads `@molecule/api-resource-follow`'s follows, so they are
  * the same favorites and follows the rest of the app sees.
  *
@@ -172,8 +172,8 @@
  *
  * @example
  * ```typescript
- * // RealWorld's `GET /api/tags` returns EVERY tag in use (use `allTags()`,
- * // not `popularTags()`, whose default is the top 20):
+ * // Returning every tag in use (for example from a custom `GET /api/tags` route):
+ * // use `allTags()`, not `popularTags()` (whose default is the top 20):
  * import { allTags } from '@molecule/api-resource-article'
  *
  * router.get('/api/tags', async (_req, res) => {

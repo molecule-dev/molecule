@@ -14,7 +14,9 @@
  *   { id: 'delivered', label: 'Delivered' },
  * ]
  *
- * <OrderTimeline milestones={milestones} eta="Estimated arrival: today by 8 pm" />
+ * export function Example() {
+ *   return <OrderTimeline milestones={milestones} eta="Estimated arrival: today by 8 pm" />
+ * }
  * ```
  *
  * @remarks

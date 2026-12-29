@@ -16,6 +16,30 @@
  * ```typescript
  * import { createWorkflow, setProvider, startInstance } from '@molecule/api-workflow'
  * import { provider as databaseWorkflow } from '@molecule/api-workflow-database'
+ * import { createProvider } from '@molecule/api-workflow-trigger-dev'
+ *
+ * const workflows = createProvider({
+ *   store: databaseWorkflow,
+ *   task: (event) =>
+ *     event.type === 'instance.transitioned' && event.toState === 'shipped' ? 'ship-order' : null,
+ * })
+ * setProvider(workflows)
+ *
+ * const wf = await createWorkflow({
+ *   name: 'order-lifecycle',
+ *   initialState: 'paid',
+ *   states: { paid: { transitions: { ship: { target: 'shipped' } } }, shipped: { final: true, transitions: {} } },
+ * })
+ * const instance = await startInstance(wf.id, { orderId: '123' })
+ * const { runs } = await workflows.transitionWithDispatch(instance.id, 'ship')
+ * console.log(runs)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Polling, cancelling Trigger.dev runs, and defining the remote task handler:
+ * import { createWorkflow, setProvider, startInstance } from '@molecule/api-workflow'
+ * import { provider as databaseWorkflow } from '@molecule/api-workflow-database'
  * import { cancelRun, createProvider, getRun } from '@molecule/api-workflow-trigger-dev'
  *
  * // State lives in the database bond. Entering `shipped` triggers the

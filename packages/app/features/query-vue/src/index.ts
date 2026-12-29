@@ -31,6 +31,30 @@
  *
  * @example
  * ```ts
+ * import { defineComponent, h } from 'vue'
+ * import { getClient } from '@molecule/app-http'
+ * import { useQuery } from '@molecule/app-query-vue'
+ *
+ * export const PackageCard = defineComponent({
+ *   props: { name: { type: String, required: true } },
+ *   setup(props) {
+ *     const query = useQuery<{ name: string }>(() => ({
+ *       key: ['package', props.name],
+ *       fetch: async (signal: AbortSignal) =>
+ *         (await getClient().get<{ name: string }>(`/api/packages/${props.name}`, { signal })).data,
+ *     }))
+ *     return () => {
+ *       if (query.value.status === 'error') return h('p', { role: 'alert' }, 'Unable to load.')
+ *       if (!query.value.data) return h('p', 'Loading...')
+ *       return h('article', [h('h1', query.value.data.name)])
+ *     }
+ *   },
+ * })
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Link intent prefetching and 404 handling:
  * import { getClient, isHttpError } from '@molecule/app-http'
  * import { useTranslation } from '@molecule/app-vue'
  * import { defineComponent, h } from 'vue'

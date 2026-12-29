@@ -7,20 +7,25 @@
  *
  * @example
  * ```tsx
- * import { CardGrid, BentoGrid } from '@molecule/app-card-grid-react'
+ * import { BentoGrid, CardGrid } from '@molecule/app-card-grid-react'
  *
- * <CardGrid columns={3} gap="md">
- *   <ProductCard product={products[0]} />
- *   <ProductCard product={products[1]} />
- *   <ProductCard product={products[2]} />
- * </CardGrid>
- *
- * <BentoGrid
- *   items={[
- *     { id: 'hero', content: <HeroCard />, colSpan: 8, rowSpan: 2 },
- *     { id: 'stats', content: <StatsCard />, colSpan: 4 },
- *   ]}
- * />
+ * export function Example() {
+ *   return (
+ *     <>
+ *       <CardGrid columns={3} gap="md">
+ *         <div>Card 1</div>
+ *         <div>Card 2</div>
+ *         <div>Card 3</div>
+ *       </CardGrid>
+ *       <BentoGrid
+ *         items={[
+ *           { id: 'hero', content: <div>Hero</div>, colSpan: 8, rowSpan: 2 },
+ *           { id: 'stats', content: <div>Stats</div>, colSpan: 4 },
+ *         ]}
+ *       />
+ *     </>
+ *   )
+ * }
  * ```
  *
  * @remarks

@@ -1,6 +1,24 @@
 /**
  * Bounded JSON, URL-encoded, raw, and multipart body parsing for the NestJS server.
  *
+ * @example
+ * ```typescript
+ * import {
+ *   setBodyParser,
+ *   setJsonParserFactory,
+ *   setUploadParserFactory,
+ * } from '@molecule/api-middleware-body-parser'
+ * import {
+ *   jsonParserFactory,
+ *   provider,
+ *   uploadParserFactory,
+ * } from '@molecule/api-middleware-body-parser-nestjs'
+ *
+ * setBodyParser(provider)
+ * setJsonParserFactory(jsonParserFactory)
+ * setUploadParserFactory(uploadParserFactory)
+ * ```
+ *
  * @module
  */
 export * from './provider.js'

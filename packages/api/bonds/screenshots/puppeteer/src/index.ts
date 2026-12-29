@@ -6,6 +6,7 @@
  * `@molecule/api-screenshots-molecule` (molecule.dev hosted, no local Chrome)
  * without changing code that calls the core.
  *
+ * @module
  * @example
  * ```typescript
  * import { setProvider, capture } from '@molecule/api-screenshots'
@@ -36,7 +37,7 @@
  *   hosted service uses, so the two bonds behave identically): viewport
  *   16–3840 px per side, device scale 1–3, `delayMs` 0–5000, 2,000,000
  *   characters of HTML, 2,048 characters of URL, a 20,000 px full-page
- *   height, and a 25-megapixel raster budget — a hostile page's claimed
+ *   height, and a 25-megapixel raster budget, so a hostile page's claimed
  *   `scrollHeight` never sizes a capture past it.
  * - A capture waits for the `load` event plus `delayMs`; it does not wait for
  *   every animation or lazy image. Errors are plain `Error`s naming the field

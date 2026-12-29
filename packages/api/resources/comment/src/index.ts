@@ -2,7 +2,13 @@
  * Threaded comments resource for molecule.dev.
  *
  * Polymorphic comments that attach to any resource type. Supports threaded
- * replies, pagination, optional guest posting, and ownership/moderation authorization.
+ * replies, pagination, optional guest posting, and ownership/moderation
+ * authorization. In `createCommentRouter(options?)`, `allowGuestComments`
+ * defaults to `false` (unauthenticated `POST` returns `401`); pass
+ * `allowGuestComments: true` to allow guests with a required `authorName`
+ * (`1..120` chars, `400` if blank). `DELETE` returns `204` for the comment
+ * author or parent-resource moderator, `401` when signed out, `403` when
+ * unauthorized, and `404` when missing or parent-unreadable.
  *
  * **Tables this package owns: `comments` and `comment_numbers`.** A comment row is found by its
  * `comments.id` (a UUID); `comment_numbers` gives it the sequential integer many clients address it

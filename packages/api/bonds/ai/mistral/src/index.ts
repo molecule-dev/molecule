@@ -8,6 +8,24 @@
  *
  * @example
  * ```typescript
+ * import { requireProvider, setProvider } from '@molecule/api-ai'
+ * import { provider } from '@molecule/api-ai-mistral'
+ *
+ * setProvider('mistral', provider) // reads MISTRAL_API_KEY on each call
+ *
+ * let reply = ''
+ * for await (const event of requireProvider().chat({
+ *   messages: [{ role: 'user', content: 'Hello!' }],
+ * })) {
+ *   if (event.type === 'text') reply += event.content
+ *   if (event.type === 'error') throw new Error(event.message)
+ * }
+ * console.log(reply)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Structured JSON Schema output via jsonResponseFormat() and model listing:
  * // npm install @molecule/api-ai-mistral --workspace=api
  * import { requireProvider, setProvider } from '@molecule/api-ai'
  * import { jsonResponseFormat, listModels, provider } from '@molecule/api-ai-mistral'

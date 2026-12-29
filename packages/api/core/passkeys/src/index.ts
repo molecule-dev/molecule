@@ -8,6 +8,40 @@
  *
  * @example
  * ```typescript
+ * import {
+ *   generateRegistrationOptions,
+ *   setProvider,
+ *   verifyRegistration,
+ * } from '@molecule/api-passkeys'
+ * import { getRpConfig, provider } from '@molecule/api-passkeys-webauthn'
+ *
+ * setProvider(provider)
+ *
+ * const { rpId, rpName, expectedOrigins } = getRpConfig()
+ * const { challenge, options } = await generateRegistrationOptions({
+ *   rpId,
+ *   rpName,
+ *   userId: 'user-1',
+ *   userName: 'ada@example.com',
+ * })
+ * // Send `options` to navigator.credentials.create() and verify the returned response:
+ * export async function finishRegistration(
+ *   clientResponse: Parameters<typeof verifyRegistration>[0]['response'],
+ * ) {
+ *   const result = await verifyRegistration({
+ *     response: clientResponse,
+ *     expectedChallenge: challenge,
+ *     expectedOrigin: expectedOrigins,
+ *     expectedRpId: rpId,
+ *   })
+ *   return result.verified ? result.credential?.id : null
+ * }
+ * console.log(options)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Full registration + sign-in Express router:
  * import { Router } from 'express'
  * import {
  *   generateAuthenticationOptions,
@@ -25,7 +59,7 @@
  *
  * // 1. Register: a signed-in user adds a passkey.
  * router.post('/passkeys/register/options', async (req, res) => {
- *   const { rpId, rpName } = getRpConfig() // server config — never from the request
+ *   const { rpId, rpName } = getRpConfig() // server config, never from the request
  *   const existing = await store.listPasskeys(req.user.id)
  *   const { challenge, options } = await generateRegistrationOptions({
  *     rpId,

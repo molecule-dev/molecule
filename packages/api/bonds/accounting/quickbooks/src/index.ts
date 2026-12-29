@@ -6,6 +6,28 @@
  * @example
  * ```typescript
  * import { createInvoice, listAccounts, setProvider, upsertContact } from '@molecule/api-accounting'
+ * import { provider } from '@molecule/api-accounting-quickbooks'
+ *
+ * setProvider(provider) // reads QUICKBOOKS_ACCESS_TOKEN and QUICKBOOKS_REALM_ID
+ *
+ * const contact = await upsertContact({ name: 'Ada Lovelace Ltd', email: 'billing@ada.example' })
+ * const accounts = await listAccounts()
+ * const sales = accounts.find((a) => a.type === 'Income' && a.status === 'ACTIVE')
+ * if (!sales) throw new Error('QuickBooks has no active Income account')
+ *
+ * await createInvoice({
+ *   type: 'receivable',
+ *   contactId: contact.id,
+ *   lineItems: [{ description: 'Pro plan', quantity: 1, unitAmount: 49.95, accountCode: sales.code }],
+ *   dueDate: '2026-12-31',
+ *   status: 'authorised',
+ * })
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Custom token provider, error handling, and webhook verification:
+ * import { createInvoice, listAccounts, setProvider, upsertContact } from '@molecule/api-accounting'
  * import { createProvider, provider, verifyWebhookSignature } from '@molecule/api-accounting-quickbooks'
  *
  * // Bond QuickBooks once at startup (reads QUICKBOOKS_ACCESS_TOKEN / QUICKBOOKS_REALM_ID on each call).

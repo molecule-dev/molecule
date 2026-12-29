@@ -6,8 +6,10 @@
 
 /**
  * Publication state of an article.
- * - `'published'` (default): visible to all readers and listed in public feeds and tags.
- * - `'draft'`: visible only to its author until published.
+ * - `'published'` (default on create): visible to all readers and listed in public feeds and tags;
+ *   non-author `PUT`/`DELETE` returns `403`.
+ * - `'draft'`: private to its author (`viewerId === authorId`); non-author `GET`/`PUT`/`DELETE`
+ *   returns `404` (never `403`, preventing a draft-slug oracle).
  */
 export type ArticleStatus = 'draft' | 'published'
 
@@ -159,7 +161,9 @@ export interface ListArticlesOptions {
   favoritedBy?: string
   /**
    * Publication state filter (default `'published'`).
-   * `'draft'` and `'all'` only expose drafts belonging to `viewerId`.
+   * `'draft'` and `'all'` only expose drafts belonging to `viewerId`. On `GET /articles`,
+   * unauthenticated `status=draft` or `status=all` returns `401`, and requesting another
+   * author's drafts returns `403`.
    */
   status?: ArticleStatusFilter
   /** Case-insensitive search query across title, description, body, and tags. */

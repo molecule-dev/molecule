@@ -17,6 +17,30 @@
  * @example
  * ```ts
  * import { Component, signal } from '@angular/core'
+ * import { NodeEditorPanel, NodeEditorSlider } from '@molecule/app-node-editor-panel-angular'
+ *
+ * @Component({
+ *   selector: 'app-inspector',
+ *   standalone: true,
+ *   imports: [NodeEditorPanel, NodeEditorSlider],
+ *   template: `
+ *     <aside mol-node-editor-panel [onClose]="close">
+ *       <span slot="title">Node Properties</span>
+ *       <div mol-node-editor-slider label="Temperature" [value]="temperature()" [onChange]="setTemperature"></div>
+ *     </aside>
+ *   `,
+ * })
+ * export class Inspector {
+ *   readonly temperature = signal(0.7)
+ *   readonly setTemperature = (next: number): void => this.temperature.set(next)
+ *   readonly close = (): void => {}
+ * }
+ * ```
+ *
+ * @example
+ * ```ts
+ * // Full inspector with slider, toggle, section, and radio group:
+ * import { Component, signal } from '@angular/core'
  * import {
  *   NodeEditorPanel,
  *   NodeEditorRadioGroup,

@@ -11,18 +11,22 @@
  * import { createSignal } from 'solid-js'
  * import { DrawingToolbar } from '@molecule/app-drawing-toolbar-solid'
  *
- * const [tool, setTool] = createSignal('select')
+ * export function Example() {
+ *   const [tool, setTool] = createSignal('select')
  *
- * <DrawingToolbar
- *   tools={[
- *     { id: 'select', label: 'Select', icon: '↖' },
- *     { id: 'pen', label: 'Pen', icon: '✎' },
- *     { id: 'rectangle', label: 'Rectangle', icon: '▭' },
- *   ]}
- *   selectedId={tool()}
- *   onSelect={setTool}
- *   orientation="horizontal"
- * />
+ *   return (
+ *     <DrawingToolbar
+ *       tools={[
+ *         { id: 'select', label: 'Select', icon: '↖' },
+ *         { id: 'pen', label: 'Pen', icon: '✎' },
+ *         { id: 'rectangle', label: 'Rectangle', icon: '▭' },
+ *       ]}
+ *       selectedId={tool()}
+ *       onSelect={setTool}
+ *       orientation="horizontal"
+ *     />
+ *   )
+ * }
  * ```
  *
  * @remarks
