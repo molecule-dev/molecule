@@ -9583,7 +9583,7 @@
       "src/commonMain/kotlin/IdeCore.kt",
       "src/commonMain/kotlin/IdePanelLogic.kt"
     ],
-    "sourceSha256": "ef146958a6d0e107c4ff596af0c4ebb799567b2c31f3972c03c5e6af5d41c4b7",
+    "sourceSha256": "825719c020a5646b00b3b14434df528354d8058acc5618aef19c3709496162da",
     "status": "partial"
   },
   "@molecule/app-ide-default": {
@@ -9644,7 +9644,7 @@
       "src/commonMain/kotlin/IdeCore.kt",
       "src/commonMain/kotlin/IdePanelLogic.kt"
     ],
-    "sourceSha256": "cd9f05f3a3d3af4b412065aee589f96fa63d0f3090cc8307ef621c39d449117b",
+    "sourceSha256": "b44511b7fa83304fb73e566e4ef6a16ec0b62cc6ad13f5095f667a753dcf9f00",
     "status": "partial"
   },
   "@molecule/app-ide-solid": {
@@ -9663,7 +9663,7 @@
       "src/commonMain/kotlin/IdeCore.kt",
       "src/commonMain/kotlin/IdePanelLogic.kt"
     ],
-    "sourceSha256": "0a7c83fc57c1a0db64f4aae0c6b3344048f7a44aa22d0192d4b35b7d6bbeeeea",
+    "sourceSha256": "d9e82eb5938b3e84ad88c569d3107448b6f7d28b92425c1a0ac561ea4c8c48ef",
     "status": "partial"
   },
   "@molecule/app-ide-svelte": {
@@ -9682,7 +9682,7 @@
       "src/commonMain/kotlin/IdeCore.kt",
       "src/commonMain/kotlin/IdePanelLogic.kt"
     ],
-    "sourceSha256": "aafec6c242e9f05ae336662fa02ae3312b23e3b546b56b8a3968403046d6de76",
+    "sourceSha256": "291e713242da4d1732caa8c68bcb725d4d517dffe4e0acba22afffd4151e5149",
     "status": "partial"
   },
   "@molecule/app-ide-vue": {
@@ -9701,7 +9701,7 @@
       "src/commonMain/kotlin/IdeCore.kt",
       "src/commonMain/kotlin/IdePanelLogic.kt"
     ],
-    "sourceSha256": "580ad1ab9eea075f8cce495a471acc440f4f3c270e499f1892b45bcad4b83f74",
+    "sourceSha256": "2acd98831dcb86f367cab8298ab9cbceb0638b151ea7e34c105733b9212be6c6",
     "status": "partial"
   },
   "@molecule/app-image-crop": {
