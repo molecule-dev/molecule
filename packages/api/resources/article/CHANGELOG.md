@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.12.2
+
+### Patch Changes
+
+- Clarify option contracts, layout behavior, and runnable Quick Start documentation.
+
 ## 1.12.1
 
 ### Patch Changes

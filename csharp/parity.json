@@ -9120,7 +9120,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.12.1",
+      "version": "1.12.2",
       "sourceSha256": "b3226da22f3e72bfaef890808de4386e3ecb1c10a4c88cf26a9fbd491c4ca2fa",
       "dependencies": [
         "@molecule/api-database",
@@ -9212,7 +9212,7 @@
     "@molecule/api-resource-comment": {
       "group": "resources",
       "source": "packages/api/resources/comment",
-      "version": "1.8.1",
+      "version": "1.8.2",
       "sourceSha256": "3f9204e3e695b15dac0aa44cc028acb3f613108fb34f07ff837df528e429bb21",
       "dependencies": [
         "@molecule/api-database",
@@ -9979,7 +9979,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.15.4",
+      "version": "1.15.5",
       "sourceSha256": "f2920a3e979cc46d7a705967ad665f97b4b54273560602afac1f6b63f1d37434",
       "dependencies": [
         "@molecule/api-bond",

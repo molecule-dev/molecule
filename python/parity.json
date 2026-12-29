@@ -11382,7 +11382,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.12.1",
+      "version": "1.12.2",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -11527,7 +11527,7 @@
     "@molecule/api-resource-comment": {
       "group": "resources",
       "source": "packages/api/resources/comment",
-      "version": "1.8.1",
+      "version": "1.8.2",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -12616,7 +12616,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.15.4",
+      "version": "1.15.5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

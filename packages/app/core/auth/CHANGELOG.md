@@ -1,5 +1,11 @@
 # @molecule/app-auth
 
+## 3.7.1
+
+### Patch Changes
+
+- Clarify option contracts, layout behavior, and runnable Quick Start documentation.
+
 ## 3.7.0
 
 ### Minor Changes

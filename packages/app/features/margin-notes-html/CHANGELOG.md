@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.6.3
+
+### Patch Changes
+
+- Clarify option contracts, layout behavior, and runnable Quick Start documentation.
+
 ## 1.6.2
 
 ### Patch Changes

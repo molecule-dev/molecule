@@ -88,7 +88,7 @@
     "@molecule/app-logger": "1.1.1",
     "@molecule/app-solid": "4.0.5",
     "@molecule/app-storage": "1.1.1",
-    "@molecule/app-ui": "1.26.0",
+    "@molecule/app-ui": "1.26.1",
     "@molecule/app-ui-solid": "1.17.0",
     "@molecule/app-ui-tailwind": "1.9.2",
     "@testing-library/dom": "10.4.2",

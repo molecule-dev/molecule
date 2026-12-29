@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.8.2
+
+### Patch Changes
+
+- Clarify option contracts, layout behavior, and runnable Quick Start documentation.
+
 ## 1.8.1
 
 ### Patch Changes

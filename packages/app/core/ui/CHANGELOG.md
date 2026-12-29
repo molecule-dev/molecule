@@ -1,5 +1,11 @@
 # @molecule/app-ui
 
+## 1.26.1
+
+### Patch Changes
+
+- Clarify option contracts, layout behavior, and runnable Quick Start documentation.
+
 ## 1.26.0
 
 ### Minor Changes
