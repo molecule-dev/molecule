@@ -89,8 +89,12 @@ describe('CI Chromium follows the affected test scope', () => {
   it.each([
     'packages/api/core/ai-tools', // Trace-count replay executes a real browser.
     'packages/app/features/e2e-fixtures-default',
+    'packages/app/features/margin-notes-html', // Computed desktop/mobile geometry runs in Chromium.
     'packages/app/bonds/e2e/preview',
     'packages/app/bonds/e2e/playwright',
+    'packages/app/bonds/local-blob-store/web',
+    'packages/app/bonds/local-database/sqlite-wasm',
+    'packages/app/bonds/ui/tailwind',
     '', // Empty is the canonical full/unknown/scheduled scope.
   ])('installs the pinned browser and runs the unchanged selection: %s', (filter) => {
     const result = execute(filter)
@@ -170,5 +174,50 @@ describe('CI Chromium follows the affected test scope', () => {
         .flatMap((job) => workflow.jobs[job].steps)
         .filter((step) => step.run?.includes('node scripts/affected-projects.mjs')),
     ).toHaveLength(1)
+  })
+
+  it('installs Chromium for every workspace package whose tests call chromium.launch(', () => {
+    const chromiumPkgs = []
+    const walkPackages = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name === 'node_modules' || entry.name === 'dist') continue
+        const full = path.join(dir, entry.name)
+        const testDir = path.join(full, 'src', '__tests__')
+        if (fs.existsSync(path.join(full, 'package.json'))) {
+          if (fs.existsSync(testDir)) {
+            const stack = [testDir]
+            let launches = false
+            while (stack.length && !launches) {
+              const cur = stack.pop()
+              for (const child of fs.readdirSync(cur, { withFileTypes: true })) {
+                const childPath = path.join(cur, child.name)
+                if (child.isDirectory()) stack.push(childPath)
+                else if (/\.test\.[cm]?[jt]sx?$/.test(child.name)) {
+                  if (fs.readFileSync(childPath, 'utf8').includes('chromium.launch(')) {
+                    launches = true
+                    break
+                  }
+                }
+              }
+            }
+            if (launches) {
+              chromiumPkgs.push(path.relative(ROOT, full).split(path.sep).join('/'))
+            }
+          }
+          continue
+        }
+        walkPackages(full)
+      }
+    }
+    walkPackages(path.join(ROOT, 'packages'))
+    expect(chromiumPkgs).toContain('packages/app/features/margin-notes-html')
+    for (const pkg of chromiumPkgs) {
+      expect(execute(pkg).installed, `${pkg} launches Chromium but CI skips install`).toEqual([
+        '--yes',
+        'playwright@1.64.1',
+        'install',
+        'chromium',
+      ])
+    }
   })
 })

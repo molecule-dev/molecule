@@ -1048,6 +1048,7 @@ jobs:
       # actual browser consumers need a binary. ai-tools also replays recorded
       # trace snapshots in Chromium; its real DOM checks need the browser too.
       # ui-tailwind compares its colour-token resolver with Chromium's color-mix().
+      # margin-notes-html verifies computed desktop and mobile layout in Chromium.
       # Pin the browser to @playwright/test. ubuntu-latest already has browser
       # runtime libraries; do not upgrade apt packages here. Launch once so
       # missing libraries fail even for bonds with optional local-browser tests.
@@ -1055,7 +1056,7 @@ jobs:
       - name: Install Chromium for affected browser tests
         shell: bash
         run: |
-          if [ -z "$FILTER" ] || printf '%s\n' "$FILTER" | grep -Eq '(^|[[:space:]])packages/(api/core/ai-tools|app/(features/e2e-fixtures-default|bonds/e2e/(preview|playwright)|bonds/local-blob-store/web|bonds/local-database/sqlite-wasm|bonds/ui/tailwind))([[:space:]]|$)'; then
+          if [ -z "$FILTER" ] || printf '%s\n' "$FILTER" | grep -Eq '(^|[[:space:]])packages/(api/core/ai-tools|app/(features/(e2e-fixtures-default|margin-notes-html)|bonds/e2e/(preview|playwright)|bonds/local-blob-store/web|bonds/local-database/sqlite-wasm|bonds/ui/tailwind))([[:space:]]|$)'; then
             npx --yes playwright@1.64.1 install chromium
             node --input-type=module -e "import { chromium } from '@playwright/test'; const browser = await chromium.launch(); await browser.close();"
           fi
