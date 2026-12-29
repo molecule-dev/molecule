@@ -148,7 +148,7 @@ const marginNotesStyleTag = r'''<style data-mn-style>
      THE PAGE, not just the article: reserve its height after everything the
      page shows. */
   html:has([data-mn-root][data-mn-has-notes][data-mn-attached] [data-mn-bar]) body::after {
-    content: ''; display: block; height: var(--mn-bar-space, 9rem);
+    content: ''; display: block; flex-shrink: 0; height: var(--mn-bar-space, 9rem);
   }
 }
 @media (min-width: 768px) {
@@ -908,10 +908,12 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         if (!visibleSet.has(id)) restoreToGutter(note)
       }
 
+      const desired = visibleOrder
+        .map((id) => noteById.get(id))
+        .filter((n)                   => Boolean(n))
+      if (desired.length === 0) pinned = null
+
       if (panel) {
-        const desired = visibleOrder
-          .map((id) => noteById.get(id))
-          .filter((n)                   => Boolean(n))
         const currentInPanel = Array.from(panel.children).filter((el)                    =>
           el.hasAttribute('data-mn-note'),
         )
@@ -940,7 +942,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         panel.toggleAttribute('data-mn-open', desired.length > 0)
       }
 
-      if (dismiss) dismiss.hidden = pinned === null
+      if (dismiss) dismiss.hidden = pinned === null || desired.length === 0
       for (const b of blocks) b.toggleAttribute('data-mn-pinned', b === pinned)
       syncEmphasis()
       syncTint()
@@ -965,7 +967,13 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         const barTop = bar.getBoundingClientRect().top
         const r = block.getBoundingClientRect()
         const reach = r.top + Math.min(r.height, 80)
-        if (barTop > 0 && reach > barTop - 8) win.scrollBy(0, reach - barTop + 16)
+        if (barTop > 0 && reach > barTop - 8) {
+          const topPad = headerOffset()
+          const needed = reach - barTop + 16
+          const maxSafe = Math.max(0, r.top - topPad - 8)
+          const delta = topPad > 0 ? Math.min(needed, maxSafe) : needed
+          if (delta > 0) win.scrollBy(0, delta)
+        }
       }, 250)
     }
 
@@ -1000,6 +1008,20 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       render()
     }
 
+    const hasQualifyingNotes = (block             )          => {
+      const row = block.closest             ('[data-mn-row]')
+      const rowNotes = words(row?.getAttribute('data-mn-row-notes') ?? '')
+      const ids = [
+        ...rowNotes.filter((id) => !tapKinds.has(kindOf(id))),
+        ...words(block.getAttribute('data-mn-notes')),
+      ]
+      return ids.some((id) => {
+        if (!noteById.has(id)) return false
+        const kind = kindOf(id)
+        return isShown(kind) || tapKinds.has(kind)
+      })
+    }
+
     const togglePinned = (block             )       => {
       const tapIds = tapIdsOf(block)
       if (tapKinds.size > 0 && tapIds.length === 0) return
@@ -1007,10 +1029,11 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         dismissPinned()
         return
       }
+      if (!hasQualifyingNotes(block)) return
       pinned = block
       dismissed.clear()
       render()
-      reveal(block)
+      if (pinned === block) reveal(block)
     }
 
     // The two-way relationship: a block emphasises its notes; a note tints its blocks.
@@ -1102,16 +1125,69 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         anchor: heading ?? row.querySelector             ('[data-mn-prose]') ?? row,
       }
     })
-    const headerOffset = ()         => {
+    let cachedStickyRaw = ''
+    let cachedStickyPx                = null
+    let observerReady = false
+
+    const measureCssLengthPx = (raw        )         => {
+      const trimmed = raw.trim()
+      if (!trimmed || trimmed === '0') return 0
+      if (/^-?\d+(?:\.\d+)?px$/.test(trimmed)) return parseFloat(trimmed)
+      const base = parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
+      if (/^-?\d+(?:\.\d+)?rem$/.test(trimmed)) return parseFloat(trimmed) * base
+
+      // Resolve arbitrary CSS length expressions (calc(), nested var(),
+      // clamp(), min()/max(), vh/dvh/svh, vw, em, %) through browser layout.
+      if (typeof doc.createElement === 'function' && root.isConnected) {
+        const probe = doc.createElement('div')
+        probe.setAttribute('aria-hidden', 'true')
+        probe.style.cssText =
+          'position:fixed;top:var(--mn-sticky-top,0px);left:0;right:auto;bottom:auto;' +
+          'width:0;height:0;margin:0;padding:0;border:0;visibility:hidden;pointer-events:none;'
+        root.appendChild(probe)
+        try {
+          const computedTop = win.getComputedStyle(probe).top.trim()
+          if (/^-?\d+(?:\.\d+)?px$/.test(computedTop)) {
+            const parsed = parseFloat(computedTop)
+            if (Number.isFinite(parsed)) return parsed
+          }
+          const rectTop = probe.getBoundingClientRect().top
+          probe.style.top = '0px'
+          const zeroTop = probe.getBoundingClientRect().top
+          const measured = rectTop - zeroTop
+          if (Number.isFinite(measured) && measured > 0) return measured
+        } finally {
+          probe.remove()
+        }
+      }
+
+      // Safe fallback for non-layout DOM environments (e.g. jsdom).
+      if (/^-?\d+(?:\.\d+)?(?:vh|svh|dvh|lvh)$/.test(trimmed)) {
+        return (parseFloat(trimmed) * win.innerHeight) / 100
+      }
+      if (/^-?\d+(?:\.\d+)?vw$/.test(trimmed)) {
+        return (parseFloat(trimmed) * win.innerWidth) / 100
+      }
+      if (/^-?\d+(?:\.\d+)?em$/.test(trimmed)) {
+        const rootSize = parseFloat(win.getComputedStyle(root).fontSize) || base
+        return parseFloat(trimmed) * rootSize
+      }
+      return parseCssPx(trimmed, base) ?? 0
+    }
+
+    const headerOffset = (forceMeasure = false)         => {
       if (typeof win.getComputedStyle !== 'function') return 0
       const raw = win.getComputedStyle(root).getPropertyValue('--mn-sticky-top').trim()
-      if (!raw) return 0
-      let px = 0
-      if (raw.endsWith('px')) px = parseFloat(raw)
-      else if (raw.endsWith('rem')) {
-        const base = parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
-        px = parseFloat(raw) * base
+      if (!raw) {
+        cachedStickyRaw = ''
+        cachedStickyPx = 0
+        return 0
       }
+      if (forceMeasure || cachedStickyPx === null || raw !== cachedStickyRaw) {
+        cachedStickyRaw = raw
+        cachedStickyPx = measureCssLengthPx(raw)
+      }
+      const px = cachedStickyPx
       if (!Number.isFinite(px) || px <= 0) return 0
       return Math.min(px, win.innerHeight * 0.45)
     }
@@ -1127,6 +1203,11 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       if (cleanupIfDetached() || !isPhone()) return
       const topPad = headerOffset()
       const stripH = stripOffset()
+      if (observer) {
+        const topPx = Math.round(topPad)
+        const expectedMargin = `${topPx > 0 ? `-${topPx}px` : '0px'} 0px ${stripH > 0 ? `-${stripH}px` : '0px'} 0px`
+        if (expectedMargin !== observedMargin) ensureObserver()
+      }
       const viewBottom = Math.max(topPad + 120, win.innerHeight - stripH)
       let current                     =
         anchors.find(({ anchor }) => intersecting.has(anchor))?.row ?? null
@@ -1147,7 +1228,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       if (!current) {
         // Mirror IntersectionObserver when IO is unavailable or between frames:
         // first anchor intersecting [topPad, viewBottom] in document order.
-        if (!observer) {
+        if (!observer || !observerReady) {
           for (const { row, anchor } of anchors) {
             const rect = anchor.getBoundingClientRect()
             const top = Number.isFinite(rect.top) ? rect.top : row.getBoundingClientRect().top
@@ -1185,16 +1266,18 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         typeof win.IntersectionObserver !== 'function'
       )
         return
-      const topPx = Math.round(headerOffset())
+      const topPx = Math.round(headerOffset(true))
       const bottomPx = stripOffset()
       const margin = `${topPx > 0 ? `-${topPx}px` : '0px'} 0px ${bottomPx > 0 ? `-${bottomPx}px` : '0px'} 0px`
       if (observer && margin === observedMargin) return
       observer?.disconnect()
       intersecting.clear()
+      observerReady = false
       observedMargin = margin
       observer = new win.IntersectionObserver(
         (entries) => {
           if (cleanupIfDetached()) return
+          observerReady = true
           for (const entry of entries) {
             if (entry.isIntersecting && entry.intersectionRatio > 0) intersecting.add(entry.target)
             else intersecting.delete(entry.target)
@@ -1216,10 +1299,16 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
     const onVisibilityChange = ()       => {
       if (cleanupIfDetached()) return
-      if (doc.visibilityState !== 'hidden') align()
+      if (doc.visibilityState !== 'hidden') {
+        ensureObserver()
+        schedule()
+        align()
+      }
     }
     const onFontsReady = ()       => {
       if (cleanupIfDetached()) return
+      ensureObserver()
+      schedule()
       align()
     }
     const onDocKeydown = (rawEvent       )       => {
