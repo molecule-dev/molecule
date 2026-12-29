@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createFakeThemeProvider } from '@molecule/app-framework-conformance/ui'
 import { createSimpleI18nProvider } from '@molecule/app-i18n'
 import { createMemoryRouter } from '@molecule/app-routing'
+import { getClassMap } from '@molecule/app-ui'
 
 import AppHeaderActions from '../AppHeaderActions.svelte'
 import AppHeaderBrand from '../AppHeaderBrand.svelte'
@@ -84,8 +85,11 @@ describe('AppHeader', () => {
     const brand = nav?.querySelector('a[class="wordmark"]')
     expect(brand).not.toBeNull()
     expect(brand?.getAttribute('href')).toBe('/')
+    const cm = getClassMap()
     const list = nav?.querySelector('ul')
-    expect(list?.getAttribute('class')).toBe('site-links')
+    expect(list?.getAttribute('class')).toBe(
+      cm.cn(cm.flex({ direction: 'row', align: 'center', gap: 'md' }), 'site-links'),
+    )
     expect(nav?.querySelectorAll('li[class="site-link-item"]')).toHaveLength(2)
     expect(nav?.querySelectorAll('a[href="/notebooks/42"]')).toHaveLength(1)
     const account = nav?.querySelector('a[class="account-link"][aria-current="page"]')
@@ -94,6 +98,37 @@ describe('AppHeader', () => {
     expect(account?.textContent).toContain('My notebook')
     expect(nav?.querySelectorAll('a[href="/"]')).toHaveLength(2)
     expect(nav?.textContent).toContain('Preferences')
+  })
+
+  it('defaults the navigation list to a horizontal flex row and preserves custom listClassName', async () => {
+    await render({
+      appName: 'Field Notes',
+      navigation: {
+        label: 'Site',
+        links: {
+          '/': { children: raw('Home') },
+          '/about': { children: raw('About') },
+        },
+      },
+    })
+    const cm = getClassMap()
+    const expectedDefault = cm.flex({ direction: 'row', align: 'center', gap: 'md' })
+    expect(document.body.querySelector('nav ul')?.getAttribute('class')).toBe(expectedDefault)
+
+    document.body.innerHTML = ''
+    await render({
+      appName: 'Field Notes',
+      navigation: {
+        label: 'Site',
+        listClassName: 'custom-nav-list',
+        links: {
+          '/': { children: raw('Home') },
+        },
+      },
+    })
+    expect(document.body.querySelector('nav ul')?.getAttribute('class')).toBe(
+      cm.cn(expectedDefault, 'custom-nav-list'),
+    )
   })
 
   it('keeps a brand-and-actions header without a primary navigation landmark', async () => {

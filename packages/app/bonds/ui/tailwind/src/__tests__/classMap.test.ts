@@ -273,7 +273,7 @@ describe('classMap', () => {
     })
 
     it('should apply required and error modifiers', () => {
-      expect(classMap.fieldLabelInside({ required: true })).toContain("after:content-['*']")
+      expect(classMap.fieldLabelInside({ required: true })).toContain("after:content-['*'_/_'']")
       expect(classMap.fieldLabelInside({ error: true })).toContain('text-error')
     })
   })
@@ -345,9 +345,9 @@ describe('classMap', () => {
       expect(classMap.label()).toBeTruthy()
     })
 
-    it('should add required indicator', () => {
+    it('should add required indicator with empty accessible alt text', () => {
       const result = classMap.label({ required: true })
-      expect(result).toContain("after:content-['*']")
+      expect(result).toContain("after:content-['*'_/_'']")
     })
   })
 

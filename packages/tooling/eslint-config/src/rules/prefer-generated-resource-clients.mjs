@@ -169,7 +169,8 @@ const rule = {
     docs: { description: 'Use the generated resource client for API routes it covers.' },
     schema: [{ type: 'object' }],
     messages: {
-      generatedClient: 'Use {{calls}} from `{{module}}` for the API route `{{route}}`.',
+      generatedClient:
+        'Do not hardcode API route `{{route}}`. Import {{calls}} from `{{module}}` instead (or pass client-side page paths directly to `to`, `href`, `<Route path>`, or `navigate(...)`).',
     },
   },
   create(context) {

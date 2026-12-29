@@ -253,7 +253,13 @@ export function AppHeader({
           {showLegacy && (
             <Flex align="center" gap="sm">
               {navigation && (
-                <Box as="ul" className={navigation.listClassName}>
+                <Box
+                  as="ul"
+                  className={cm.cn(
+                    cm.flex({ direction: 'row', align: 'center', gap: 'md' }),
+                    navigation.listClassName,
+                  )}
+                >
                   {Object.entries(navigation.links).map(([to, link]) =>
                     link ? (
                       <Box as="li" key={to} className={navigation.itemClassName}>

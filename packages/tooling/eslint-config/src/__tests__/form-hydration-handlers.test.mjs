@@ -57,6 +57,12 @@ test('one dirty flag cannot leave pristine sibling fields at their unloaded defa
   assert.equal(rows.length, 1)
   assert.equal(rows[0].messageId, 'unfilled')
   assert.match(rows[0].message, /pristine/)
+  assert.match(
+    rows[0].message,
+    /if \(!record\) return null; return <Form key=\{record\.id\} record=\{record\} \/>/,
+  )
+  assert.match(rows[0].message, /useForm\(\{ defaultValues, values: record \}\)/)
+  assert.equal(rows[0].message.includes('\u2014'), false)
 })
 test('inlining the same aggregate change handler does not change its diagnosis', () => {
   const code = aggregate.replace(

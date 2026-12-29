@@ -103,7 +103,13 @@
       {#if showLegacy}
         <Flex bind:ref={actionsEl} align="center" gap="sm">
           {#if navigation}
-            <ul bind:this={navListEl} class={navigation.listClassName}>
+            <ul
+              bind:this={navListEl}
+              class={cm.cn(
+                cm.flex({ direction: 'row', align: 'center', gap: 'md' }),
+                navigation.listClassName,
+              )}
+            >
               {#each Object.entries(navigation.links).filter((entry): entry is [string, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined) as [to, { children: linkChildren, className: linkClassName, ...anchor }] (to)}
                 <li class={navigation.itemClassName}>
                   <Link class={linkClassName} {...anchor} {to}

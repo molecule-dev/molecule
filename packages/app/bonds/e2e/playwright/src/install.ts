@@ -15,8 +15,9 @@ import process from 'node:process'
 import { setTimeout } from 'node:timers/promises'
 import { stripVTControlCharacters } from 'node:util'
 
-import { type BrowserType, chromium, firefox, type LaunchOptions, webkit } from '@playwright/test'
+import type { BrowserType, LaunchOptions } from '@playwright/test'
 
+import { loadLocalBrowserType } from './runtime.js'
 import type {
   BrowserReadinessResult,
   CheckBrowserReadyOptions,
@@ -24,7 +25,6 @@ import type {
   PlaywrightBrowserName,
 } from './types.js'
 
-const BROWSER_TYPES: Record<PlaywrightBrowserName, BrowserType> = { chromium, firefox, webkit }
 const BROWSER_DISPLAY_NAMES: Record<PlaywrightBrowserName, string> = {
   chromium: 'Chromium',
   firefox: 'Firefox',
@@ -694,11 +694,7 @@ export async function installPlaywrightBrowser(
 function resolveBrowserName(browser?: PlaywrightBrowserName): PlaywrightBrowserName {
   const name =
     browser ?? (process.env['MOL_E2E_BROWSER'] as PlaywrightBrowserName | undefined) ?? 'chromium'
-  if (
-    typeof name !== 'string' ||
-    !VALID_BROWSERS.has(name) ||
-    !Object.hasOwn(BROWSER_TYPES, name)
-  ) {
+  if (typeof name !== 'string' || !VALID_BROWSERS.has(name)) {
     throw new Error(`unknown browser "${String(name)}": use chromium, firefox or webkit`)
   }
   return name as PlaywrightBrowserName
@@ -1716,7 +1712,7 @@ export async function checkBrowserReady(
     )
   }
 
-  let browserType: BrowserType = BROWSER_TYPES[browser]
+  let browserType: BrowserType
   if (!installation.isLocalRuntime) {
     if (!installation.runtimePath) {
       const detail =
@@ -1746,6 +1742,8 @@ export async function checkBrowserReady(
     if (installation.realRuntimePath) {
       loadedRuntimeCaches.set(installation.realRuntimePath, installation.cache)
     }
+  } else {
+    browserType = loadLocalBrowserType(browser)
   }
 
   let executablePath: string | undefined = options.launchOptions?.executablePath

@@ -48,6 +48,17 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
+        if (prop === 'flex') {
+          return (opts?: { direction?: string; align?: string; gap?: string }) =>
+            [
+              'mock-flex',
+              opts?.direction === 'row' ? 'mock-row' : '',
+              opts?.align === 'center' ? 'mock-align-center' : '',
+              opts?.gap === 'md' ? 'mock-gap-md' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')
+        }
         const token = String(prop)
         return (..._args: unknown[]) => token
       },
@@ -305,7 +316,13 @@ describe('AppHeader', () => {
     const brand = nav.querySelector('a[href="/"]')
     expect(brand?.getAttribute('class')).toBe('wordmark')
     const list = nav.querySelector('ul')
-    expect(list?.getAttribute('class')).toBe('site-links')
+    expect(list?.getAttribute('class')?.split(/\s+/).sort()).toEqual([
+      'mock-align-center',
+      'mock-flex',
+      'mock-gap-md',
+      'mock-row',
+      'site-links',
+    ])
     expect(nav.querySelectorAll('ul.site-links > li.site-link-item')).toHaveLength(2)
     expect(nav.querySelectorAll('a[href="/notebooks/42"]')).toHaveLength(1)
     const account = nav.querySelector('a.account-link')
@@ -313,6 +330,36 @@ describe('AppHeader', () => {
     expect(account?.textContent).toContain('My notebook')
     expect(nav.querySelectorAll('a[href="/"]')).toHaveLength(2)
     expect(nav.textContent).toContain('Preferences')
+  })
+
+  it('defaults the navigation list to a horizontal flex row and preserves custom listClassName', async () => {
+    const defaultHeader = await renderHeader({
+      appName: 'Field Notes',
+      navigation: {
+        label: 'Site',
+        links: {
+          '/': { children: 'Home' },
+          '/about': { children: 'About' },
+        },
+      },
+    })
+    expect(
+      defaultHeader.host.querySelector('nav ul')?.getAttribute('class')?.split(/\s+/).sort(),
+    ).toEqual(['mock-align-center', 'mock-flex', 'mock-gap-md', 'mock-row'])
+
+    const customHeader = await renderHeader({
+      appName: 'Field Notes',
+      navigation: {
+        label: 'Site',
+        listClassName: 'custom-nav-list',
+        links: {
+          '/': { children: 'Home' },
+        },
+      },
+    })
+    expect(
+      customHeader.host.querySelector('nav ul')?.getAttribute('class')?.split(/\s+/).sort(),
+    ).toEqual(['custom-nav-list', 'mock-align-center', 'mock-flex', 'mock-gap-md', 'mock-row'])
   })
 
   it('applies every other anchor attribute from a link entry, and updates and removes it', async () => {

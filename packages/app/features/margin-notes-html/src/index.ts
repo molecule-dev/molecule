@@ -13,6 +13,36 @@
  * explicit section boundaries (including empty sections). `marginNotesCss`
  * styles it. For React apps, use `@molecule/app-margin-notes-react`.
  *
+ * ## Styling & DOM Hooks
+ *
+ * Include `marginNotesCss` (or `marginNotesStyleTag()`) BEFORE your site CSS on
+ * every layout page (annotated and plain) so both share one type scale; gate only
+ * `marginNotesScriptTag()` on `layout.hasNotes`. Breakpoint is fixed at `768px`.
+ *
+ * **CSS custom properties (`:root` or `[data-mn-root]`):**
+ * - `--mn-measure` (`36rem`): prose column max-width.
+ * - `--mn-gutter` (`18rem`): desktop notes column width.
+ * - `--mn-gap` (`2.5rem`): gap between prose and gutter columns.
+ * - `--mn-prose-size` (`1.25rem`) / `--mn-prose-size-phone` (`1.125rem`): prose font size (desktop / `< 768px`).
+ * - `--mn-line-height` (`1.6`): prose line height.
+ * - `--mn-note-scale` (`0.75`) / `--mn-panel-scale` (`0.8`): note text scale relative to prose (desktop gutter / mobile panel).
+ * - `--mn-accent-1` (`#2563eb`, dark `#60a5fa`), `--mn-accent-2` (`#b45309`, dark `#f59e0b`), `--mn-accent-3` (`#047857`, dark `#34d399`): default kind colors by position (or override per kind via `kinds[].accent`).
+ * - `--mn-sticky-top` (`1rem`): sticky gutter offset and phone reading line (set to your fixed header height).
+ * - `--mn-surface` (`Canvas`): mobile bottom bar background.
+ * - Runtime variables set automatically by `renderMarginNotes()` / `attachMarginNotes()`: `--mn-note-accent` (inline kind color on `[data-mn-note]` and `[data-mn-switch]`), `--mn-tint-color` (inline tint color on active `[data-mn-block]`/`[data-mn-target]`), `--mn-offset` (`[data-mn-sticky]` top offset), `--mn-note-offset` (per-note `margin-top` in `first-target` mode), `--mn-target-offset` (temporary `margin-top` on `[data-mn-target-spaced]`), and `--mn-bar-space` (`9rem` fallback, set on `documentElement` for mobile `body::after` clearance).
+ *
+ * **Key `data-mn-*` DOM selectors & tint behavior:**
+ * - `[data-mn-root]` (plus `[data-mn-has-notes]`, `[data-mn-attached]`, `[data-mn-align="first-target"]`, `[data-mn-collision="stack"]`): layout container (`max-width: var(--mn-measure)` alone, or `calc(var(--mn-measure) + var(--mn-gap) + var(--mn-gutter))` when `[data-mn-has-notes]`).
+ * - `[data-mn-row="<rowId>"]` (with `[data-mn-section]`, `[data-mn-row-notes]`): 2-column desktop grid row holding `[data-mn-prose]` and `[data-mn-gutter]` > `[data-mn-sticky]`.
+ * - `[data-mn-prose]`: left prose column inside each row.
+ * - `[data-mn-block]` (and inner `[data-mn-target]` when `targetsInHtml: true`): prose block carrying `[data-mn-notes]`, `[data-mn-marked]`/`[data-mn-mark]`, `[data-mn-pinned]` (mobile tap pin), and `[data-mn-target-spaced]`.
+ * - `[data-mn-note="<noteId>"]` (with `[data-mn-kind]`, `[data-mn-where="gutter" | "panel"]`, `[data-mn-home="<rowId>"]`, `hidden`, `[data-mn-note-label]`, `[data-mn-note-body]`): single canonical note `<aside>` moved between gutter and mobile `[data-mn-panel]` (`[data-mn-open]`).
+ * - Hover/focus emphasis and tint: hovering or focusing a `[data-mn-block]`/`[data-mn-target]` sets `[data-mn-emphasis]` on its linked gutter `[data-mn-note]` (`16%` tint + shadow). Hovering or focusing a visible gutter `[data-mn-note]` (`[data-mn-where="gutter"]`) sets `[data-mn-tint]` and `--mn-tint-color` directly on the prose `[data-mn-block]` (or `[data-mn-target]`) element itself (`10%` `color-mix` background with `0.25rem` radius, not on `[data-mn-prose]` or inner `<p>` elements).
+ *
+ * **Choosing `align: 'row'` vs `align: 'first-target'`:**
+ * - Use `align: 'row'` (default) when each row/section has one summary or one shared note group that should start level with the section's opening block and stay sticky while the whole section scrolls.
+ * - Use `align: 'first-target'` when a row/section contains multiple blocks (or `targetsInHtml: true` inner targets) linked to different notes (for example, a section summary plus per-paragraph provenance notes): each visible note aligns beside its first matching target. Pair with `collision: 'space-targets'` (default: adds temporary top spacing to colliding distinct targets so notes stay level with zero overlap) or `collision: 'stack'` (keeps prose spacing untouched and stacks colliding notes downward).
+ *
  * @example
  * ```typescript
  * import {

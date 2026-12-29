@@ -26,6 +26,17 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
+        if (prop === 'flex') {
+          return (opts?: { direction?: string; align?: string; gap?: string }) =>
+            [
+              'mock-flex',
+              opts?.direction === 'row' ? 'mock-row' : '',
+              opts?.align === 'center' ? 'mock-align-center' : '',
+              opts?.gap === 'md' ? 'mock-gap-md' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')
+        }
         const token = String(prop)
         return (..._args: unknown[]) => token
       },
@@ -169,7 +180,9 @@ describe('AppHeader', () => {
     expect(nav).toBeDefined()
     expect(markup).toMatch(/<nav[^>]*class="[^"]*site-navigation"/)
     expect(nav).toMatch(/<a[^>]*class="wordmark"[^>]*href="\/"/)
-    expect(nav).toContain('<ul class="site-links">')
+    expect(nav).toContain(
+      '<ul class="mock-flex mock-row mock-align-center mock-gap-md site-links">',
+    )
     expect(nav?.match(/<li class="site-link-item">/g)).toHaveLength(2)
     expect(nav?.match(/href="\/notebooks\/42"/g)).toHaveLength(1)
     expect(nav).toMatch(
@@ -177,6 +190,34 @@ describe('AppHeader', () => {
     )
     expect(nav?.match(/href="\/"/g)).toHaveLength(2)
     expect(nav).toContain('Preferences')
+  })
+
+  it('defaults the navigation list to a horizontal flex row and preserves custom listClassName', () => {
+    const defaultMarkup = render({
+      appName: 'Field Notes',
+      navigation: {
+        label: 'Site',
+        links: {
+          '/': { children: 'Home' },
+          '/about': { children: 'About' },
+        },
+      },
+    })
+    expect(defaultMarkup).toContain('<ul class="mock-flex mock-row mock-align-center mock-gap-md">')
+
+    const customMarkup = render({
+      appName: 'Field Notes',
+      navigation: {
+        label: 'Site',
+        listClassName: 'custom-nav-list',
+        links: {
+          '/': { children: 'Home' },
+        },
+      },
+    })
+    expect(customMarkup).toContain(
+      '<ul class="mock-flex mock-row mock-align-center mock-gap-md custom-nav-list">',
+    )
   })
 
   it("passes a destination's replace and state to the router", () => {

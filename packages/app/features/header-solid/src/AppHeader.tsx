@@ -131,7 +131,12 @@ export const AppHeader: Component<AppHeaderProps> = (props) => {
                   <Show when={showLegacy()}>
                     <Flex align="center" gap="sm">
                       {props.navigation && (
-                        <ul class={props.navigation.listClassName}>
+                        <ul
+                          class={cm.cn(
+                            cm.flex({ direction: 'row', align: 'center', gap: 'md' }),
+                            props.navigation.listClassName,
+                          )}
+                        >
                           <For
                             each={Object.entries(props.navigation.links).filter(
                               (entry): entry is [string, NonNullable<(typeof entry)[1]>] =>

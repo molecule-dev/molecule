@@ -7,22 +7,23 @@
 
 import process from 'node:process'
 
-import { chromium, firefox, type Page, webkit } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import type { E2EProvider } from '@molecule/app-e2e'
 
+import { loadLocalBrowserType } from './runtime.js'
 import type { PlaywrightBrowserName, PlaywrightConnectOptions } from './types.js'
 
-const BROWSERS = { chromium, firefox, webkit }
+const VALID_BROWSERS = new Set<string>(['chromium', 'firefox', 'webkit'])
 
 const browserName = (options: PlaywrightConnectOptions): PlaywrightBrowserName => {
   const name =
     options.browser ??
     (process.env['MOL_E2E_BROWSER'] as PlaywrightBrowserName | undefined) ??
     'chromium'
-  if (typeof name !== 'string' || !Object.hasOwn(BROWSERS, name))
+  if (typeof name !== 'string' || !VALID_BROWSERS.has(name))
     throw new Error(`unknown browser "${String(name)}": use chromium, firefox or webkit`)
-  return name
+  return name as PlaywrightBrowserName
 }
 
 /** The bond: `setProvider(provider)` in your `e2e/bonds.ts`. */
@@ -30,15 +31,19 @@ export const provider: E2EProvider = {
   name: 'playwright',
   async connect(options: PlaywrightConnectOptions = {}): Promise<Page> {
     const headless = !(options.headed ?? process.env['MOL_E2E_HEADED'] === '1')
+    const name = browserName(options)
     let browser
     try {
-      browser = await BROWSERS[browserName(options)].launch({ headless, ...options.launchOptions })
+      browser = await loadLocalBrowserType(name, process.cwd()).launch({
+        headless,
+        ...options.launchOptions,
+      })
     } catch (error) {
       const message = String((error as Error).message ?? error)
       if (/Executable doesn't exist|browserType\.launch/.test(message)) {
         throw new Error(
-          `${message}\n\nInstall the browsers once with: npx playwright install ${browserName(options)}\n` +
-            '(a molecule sandbox ships Chromium under PLAYWRIGHT_BROWSERS_PATH — if it is missing there, the sandbox image predates it; ' +
+          `${message}\n\nInstall the browsers once with: npx playwright install ${name}\n` +
+            '(a molecule sandbox ships Chromium under PLAYWRIGHT_BROWSERS_PATH; if it is missing there, the sandbox image predates it; ' +
             'MOL_E2E_PROVIDER=preview drives the live IDE preview instead).',
           { cause: error },
         )

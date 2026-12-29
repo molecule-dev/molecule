@@ -9,11 +9,11 @@ export default {
     },
     messages: {
       overwrite:
-        'This effect can overwrite typed edits. Render the form once its record loads, keyed by record.id, fields from props; or useForm({ values: record }) from @molecule/app-react.',
+        'This effect can overwrite typed edits. Fix: gate rendering until loaded (`if (!record) return null; return <Form key={record.id} record={record} />` with `useState(record.field)`), use `useForm({ values: record })` from `@molecule/app-react`, or guard a single scalar field with `if (dirtyRef.current) return` set in `onChange`.',
       unfilled:
-        'This draft skips pristine fields after an edit. Render the form once its record loads, keyed by record.id, fields from props; or useForm({ values: record }) from @molecule/app-react.',
+        'This multi-field draft uses one dirty flag, which skips filling pristine sibling fields after an edit. Fix: gate rendering until loaded (`if (!record) return null; return <Form key={record.id} record={record} />` with `useState(record.field)`) or use `useForm({ defaultValues, values: record })` from `@molecule/app-react`.',
       earlyMount:
-        'This form mounts empty, before its record. Render the form once its record loads, keyed by record.id, fields from props; or useForm({ values: record }) from @molecule/app-react.',
+        "This keyed form mounts before its record finishes loading, so `useState` captures empty defaults. Fix: wait for the record before rendering (`if (id && !record) return null; return <Form key={record?.id ?? 'new'} record={record} />`) or use `useForm({ values: record })` from `@molecule/app-react`.",
     },
   },
   create(context) {

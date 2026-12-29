@@ -5059,7 +5059,7 @@
    },
    "required label": {
     "snapshots": [
-     "<div class=\"c8f7225b7 cbf033fe8\">\n<label class=\"c0242682d c2001d955 c445db9b9 c62c44ece c80acfbf1 c80b1c428 c9a7c022b ce526c3d1 ce936aa6c ceb0cbd62\" for=\"#id0\">\nEmail address\n</label>\n<div class=\"cbaac6b89 cbf033fe8 ccae02ff2\">\n<div class=\"cbaac6b89 ccae02ff2 cfc82911d\">\n<input aria-invalid=\"false\" class=\"c04c34dac c083526d0 c1024996b c1f523237 c2d7a5b64 c33d4bf17 c38dd3446 c42800972 c459625c8 c46274bae c497df57c c4e17296e c5482cb16 c6e9c99d4 c72732a28 c8771eca4 c886487a6 c89408c67 c8b197f7c ca97b0a26 cad188620 cb0671755 cb8150f49 cbf033fe8 cc26cbf54 cd6fe318b cdccefb20 cdd07bcf1 ce2995b2c ce793076d ce9cbe75e ceb0cbd62 cee061da5 cf0915c40\" id=\"#id0\" placeholder=\"you@example.com\" type=\"text\" {value=\"\"}>\n</input>\n</div>\n</div>\n</div>\n@route /"
+     "<div class=\"c8f7225b7 cbf033fe8\">\n<label class=\"c0242682d c13c82c00 c2001d955 c445db9b9 c62c44ece c80acfbf1 c80b1c428 ce526c3d1 ce936aa6c ceb0cbd62\" for=\"#id0\">\nEmail address\n</label>\n<div class=\"cbaac6b89 cbf033fe8 ccae02ff2\">\n<div class=\"cbaac6b89 ccae02ff2 cfc82911d\">\n<input aria-invalid=\"false\" class=\"c04c34dac c083526d0 c1024996b c1f523237 c2d7a5b64 c33d4bf17 c38dd3446 c42800972 c459625c8 c46274bae c497df57c c4e17296e c5482cb16 c6e9c99d4 c72732a28 c8771eca4 c886487a6 c89408c67 c8b197f7c ca97b0a26 cad188620 cb0671755 cb8150f49 cbf033fe8 cc26cbf54 cd6fe318b cdccefb20 cdd07bcf1 ce2995b2c ce793076d ce9cbe75e ceb0cbd62 cee061da5 cf0915c40\" id=\"#id0\" placeholder=\"you@example.com\" type=\"text\" {value=\"\"}>\n</input>\n</div>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -5785,7 +5785,7 @@
    },
    "label required": {
     "snapshots": [
-     "<div class=\"cbaac6b89 cbf033fe8 ccae02ff2\">\n<div class=\"cbaac6b89 ccae02ff2 cfc82911d\">\n<input aria-invalid=\"false\" class=\"c04c34dac c083526d0 c08ba6cf3 c1024996b c1f523237 c1fda8fc3 c2d7a5b64 c33d4bf17 c38dd3446 c42800972 c459625c8 c46274bae c497df57c c4e17296e c5482cb16 c6e9c99d4 c72732a28 c8771eca4 c886487a6 c89408c67 c8b197f7c cad188620 cb0671755 cb8150f49 cbf033fe8 cc26cbf54 cd6fe318b cdccefb20 ce2995b2c ce793076d ce9cbe75e ceb0cbd62 cee061da5 cf0915c40\" id=\"#id0\" name=\"email\" required type=\"text\" {value=\"\"}>\n</input>\n<label class=\"c083526d0 c0dd268bc c267fcecb c2883f28d c315992d7 c423c87b7 c4716f0fd c5482cb16 c5b8ef7a8 c62c44ece c63560062 c7d370ab9 c80b1c428 c80c21166 c94199e05 c9a7c022b cade4ab62 cbad7db2f cc0b43d27 ccb085ea3 cd6fe318b ce16d5ce2 ce526c3d1 ce823b5bf ce936aa6c cee46c5df cf0915c40 cffc79a0b\" for=\"#id0\">\nEmail address\n</label>\n</div>\n</div>\n@route /"
+     "<div class=\"cbaac6b89 cbf033fe8 ccae02ff2\">\n<div class=\"cbaac6b89 ccae02ff2 cfc82911d\">\n<input aria-invalid=\"false\" class=\"c04c34dac c083526d0 c08ba6cf3 c1024996b c1f523237 c1fda8fc3 c2d7a5b64 c33d4bf17 c38dd3446 c42800972 c459625c8 c46274bae c497df57c c4e17296e c5482cb16 c6e9c99d4 c72732a28 c8771eca4 c886487a6 c89408c67 c8b197f7c cad188620 cb0671755 cb8150f49 cbf033fe8 cc26cbf54 cd6fe318b cdccefb20 ce2995b2c ce793076d ce9cbe75e ceb0cbd62 cee061da5 cf0915c40\" id=\"#id0\" name=\"email\" required type=\"text\" {value=\"\"}>\n</input>\n<label class=\"c083526d0 c0dd268bc c13c82c00 c267fcecb c2883f28d c315992d7 c423c87b7 c4716f0fd c5482cb16 c5b8ef7a8 c62c44ece c63560062 c7d370ab9 c80b1c428 c80c21166 c94199e05 cade4ab62 cbad7db2f cc0b43d27 ccb085ea3 cd6fe318b ce16d5ce2 ce526c3d1 ce823b5bf ce936aa6c cee46c5df cf0915c40 cffc79a0b\" for=\"#id0\">\nEmail address\n</label>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -6184,7 +6184,7 @@
    },
    "required": {
     "snapshots": [
-     "<label class=\"c0242682d c445db9b9 c62c44ece c80acfbf1 c80b1c428 c9a7c022b ce526c3d1 ce936aa6c\">\nEmail address\n</label>\n@route /"
+     "<label class=\"c0242682d c13c82c00 c445db9b9 c62c44ece c80acfbf1 c80b1c428 ce526c3d1 ce936aa6c\">\nEmail address\n</label>\n@route /"
     ],
     "calls": []
    },
@@ -6196,7 +6196,7 @@
    },
    "htmlFor and required": {
     "snapshots": [
-     "<label class=\"c0242682d c445db9b9 c62c44ece c80acfbf1 c80b1c428 c9a7c022b ce526c3d1 ce936aa6c\" for=\"email-field\">\nEmail address\n</label>\n@route /"
+     "<label class=\"c0242682d c13c82c00 c445db9b9 c62c44ece c80acfbf1 c80b1c428 ce526c3d1 ce936aa6c\" for=\"email-field\">\nEmail address\n</label>\n@route /"
     ],
     "calls": []
    },
@@ -8779,7 +8779,7 @@
    },
    "label required": {
     "snapshots": [
-     "<div class=\"cbaac6b89 cbf033fe8 ccae02ff2\">\n<div class=\"cbaac6b89 ccae02ff2 cfc82911d\">\n<select aria-invalid=\"false\" class=\"c04c34dac c071b7e7e c083526d0 c08ba6cf3 c1024996b c13d4ff0f c1f523237 c1fda8fc3 c2d7a5b64 c38dd3446 c42800972 c459625c8 c497df57c c4e17296e c5482cb16 c6e9c99d4 c72732a28 c8771eca4 c886487a6 c8b197f7c cb0671755 cb8150f49 cbeb3edfc cbf033fe8 cc26cbf54 cd6fe318b cdccefb20 ce2995b2c ce793076d ceb0cbd62 cee061da5 ceed970d7 cf0915c40\" id=\"#id0\" name=\"plan\" required {value=\"free\"}>\n<option value=\"free\">\nFree\n</option>\n<option value=\"pro\">\nPro\n</option>\n<option value=\"enterprise\">\nEnterprise\n</option>\n</select>\n<label class=\"c083526d0 c0dd268bc c267fcecb c2883f28d c315992d7 c423c87b7 c4716f0fd c5482cb16 c5b8ef7a8 c62c44ece c63560062 c7d370ab9 c80b1c428 c80c21166 c94199e05 c9a7c022b cade4ab62 cbad7db2f cc0b43d27 ccb085ea3 cd6fe318b ce16d5ce2 ce526c3d1 ce823b5bf ce936aa6c cee46c5df ceed970d7 cf0915c40 cffc79a0b\" for=\"#id0\">\nPlan\n</label>\n<div class=\"c0dd268bc c1e8176ab c53942e3f c580d84ed ca3a46af7 ccae02ff2 cf48f3038\" style=\"pointer-events: none\">\n<svg aria-hidden=\"true\" class=\"cc3672a4e cd14f11ef ce823b5bf\" fill=\"currentColor\" focusable=\"false\" viewbox=\"0 0 16 16\" xmlns=\"http://www.w3.org/2000/svg\">\n<path d=\"M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z\">\n</path>\n</svg>\n</div>\n</div>\n</div>\n@route /"
+     "<div class=\"cbaac6b89 cbf033fe8 ccae02ff2\">\n<div class=\"cbaac6b89 ccae02ff2 cfc82911d\">\n<select aria-invalid=\"false\" class=\"c04c34dac c071b7e7e c083526d0 c08ba6cf3 c1024996b c13d4ff0f c1f523237 c1fda8fc3 c2d7a5b64 c38dd3446 c42800972 c459625c8 c497df57c c4e17296e c5482cb16 c6e9c99d4 c72732a28 c8771eca4 c886487a6 c8b197f7c cb0671755 cb8150f49 cbeb3edfc cbf033fe8 cc26cbf54 cd6fe318b cdccefb20 ce2995b2c ce793076d ceb0cbd62 cee061da5 ceed970d7 cf0915c40\" id=\"#id0\" name=\"plan\" required {value=\"free\"}>\n<option value=\"free\">\nFree\n</option>\n<option value=\"pro\">\nPro\n</option>\n<option value=\"enterprise\">\nEnterprise\n</option>\n</select>\n<label class=\"c083526d0 c0dd268bc c13c82c00 c267fcecb c2883f28d c315992d7 c423c87b7 c4716f0fd c5482cb16 c5b8ef7a8 c62c44ece c63560062 c7d370ab9 c80b1c428 c80c21166 c94199e05 cade4ab62 cbad7db2f cc0b43d27 ccb085ea3 cd6fe318b ce16d5ce2 ce526c3d1 ce823b5bf ce936aa6c cee46c5df ceed970d7 cf0915c40 cffc79a0b\" for=\"#id0\">\nPlan\n</label>\n<div class=\"c0dd268bc c1e8176ab c53942e3f c580d84ed ca3a46af7 ccae02ff2 cf48f3038\" style=\"pointer-events: none\">\n<svg aria-hidden=\"true\" class=\"cc3672a4e cd14f11ef ce823b5bf\" fill=\"currentColor\" focusable=\"false\" viewbox=\"0 0 16 16\" xmlns=\"http://www.w3.org/2000/svg\">\n<path d=\"M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z\">\n</path>\n</svg>\n</div>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },
@@ -10560,7 +10560,7 @@
    },
    "label required": {
     "snapshots": [
-     "<div class=\"cbaac6b89 cbf033fe8 ccae02ff2\">\n<div class=\"cbaac6b89 ccae02ff2 cfc82911d\">\n<textarea aria-invalid=\"false\" class=\"c04c34dac c083526d0 c1f523237 c1fda8fc3 c2d7a5b64 c38dd3446 c42800972 c459625c8 c46274bae c497df57c c4e17296e c4fb0a9fb c5482cb16 c6bf1d402 c6e9c99d4 c72732a28 c8771eca4 c886487a6 c8b197f7c cb0671755 cb8150f49 cbf033fe8 cc26cbf54 cd6fe318b cdccefb20 ce2995b2c ce793076d ceb0cbd62 cee061da5 cf0915c40\" id=\"#id0\" name=\"bio\" required rows=\"3\" {value=\"\"}>\n</textarea>\n<label class=\"c083526d0 c0dd268bc c267fcecb c2883f28d c315992d7 c423c87b7 c4716f0fd c5482cb16 c5b8ef7a8 c62c44ece c63560062 c7d370ab9 c80b1c428 c80c21166 c94199e05 c9a7c022b cade4ab62 cbad7db2f cc0b43d27 ccb085ea3 cd6fe318b ce16d5ce2 ce526c3d1 ce823b5bf ce936aa6c cee46c5df cf0915c40 cffc79a0b\" for=\"#id0\">\nBio\n</label>\n</div>\n</div>\n@route /"
+     "<div class=\"cbaac6b89 cbf033fe8 ccae02ff2\">\n<div class=\"cbaac6b89 ccae02ff2 cfc82911d\">\n<textarea aria-invalid=\"false\" class=\"c04c34dac c083526d0 c1f523237 c1fda8fc3 c2d7a5b64 c38dd3446 c42800972 c459625c8 c46274bae c497df57c c4e17296e c4fb0a9fb c5482cb16 c6bf1d402 c6e9c99d4 c72732a28 c8771eca4 c886487a6 c8b197f7c cb0671755 cb8150f49 cbf033fe8 cc26cbf54 cd6fe318b cdccefb20 ce2995b2c ce793076d ceb0cbd62 cee061da5 cf0915c40\" id=\"#id0\" name=\"bio\" required rows=\"3\" {value=\"\"}>\n</textarea>\n<label class=\"c083526d0 c0dd268bc c13c82c00 c267fcecb c2883f28d c315992d7 c423c87b7 c4716f0fd c5482cb16 c5b8ef7a8 c62c44ece c63560062 c7d370ab9 c80b1c428 c80c21166 c94199e05 cade4ab62 cbad7db2f cc0b43d27 ccb085ea3 cd6fe318b ce16d5ce2 ce526c3d1 ce823b5bf ce936aa6c cee46c5df cf0915c40 cffc79a0b\" for=\"#id0\">\nBio\n</label>\n</div>\n</div>\n@route /"
     ],
     "calls": []
    },

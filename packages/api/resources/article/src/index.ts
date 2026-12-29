@@ -91,6 +91,21 @@
  * // Map row (or null) into this API's response. Use getArticleBySlug for hydrated fields.
  * ```
  *
+ * ## HTTP Routes & Query Parameters
+ *
+ * Mounted by `createArticleRouter(options?)` (`@molecule/api-resource-article/express`) and declared in `routes`:
+ *
+ * - `POST /articles` (auth): body `{ title, body, description?, tagList?, status?: 'draft' | 'published', metadata? }` (`metadata` requires `metadataSchema` on the router). Responds `201` with `Article`.
+ * - `GET /articles` (public; auth required for `status=draft|all`): query params `?q=` (case-insensitive search across title, description, body, tags), `?tag=`, `?authorId=` (or legacy alias `?author=`), `?favoritedBy=` (when `enableFavorites` / `enableFavoritesFilter` is enabled), `?status=draft|published|all` (default `published`; cross-author draft/all returns `403`, unauthenticated returns `401`), `?limit=` (default `20`, max `100`), `?offset=` (default `0`). Responds `200` with `{ data: Article[], total, limit, offset }`.
+ * - `GET /articles/feed` (auth, opt-in via `enableFeed: true` or `createArticleRouter.follows()`): query params `?limit=`, `?offset=`. Responds `200` with `{ data: Article[], total, limit, offset }`.
+ * - `GET /articles/tags` (public, mounted before `:slug`): optional `?limit=` (omitted returns all tags via `allTags()`; provided caps via `popularTags(limit)`). Responds `200` with `Array<{ tag: string, count: number }>`.
+ * - `GET /articles/:slug` (public for published; author-only for drafts, `404` otherwise): responds `200` with `Article`.
+ * - `PUT /articles/:slug` (auth, author-only): body `{ title?, description?, body?, tagList?, status?, preserveSlug?: boolean | 'published', metadata? }`. Responds `200` with `Article` (`403` non-author on published, `404` missing or non-author on draft).
+ * - `DELETE /articles/:slug` (auth, author-only): responds `204` empty (`403` non-author on published, `404` missing or non-author on draft).
+ * - `POST /articles/:slug/favorite` and `DELETE /articles/:slug/favorite` (auth, opt-in via `enableFavorites: true` or `createArticleRouter.reactions()`): idempotent toggle; responds `200` with updated `Article`.
+ *
+ * `Article` payload: `{ id, slug, title, description, body, tagList, authorId, author?, status, publishedAt, metadata?, createdAt, updatedAt, favoritesCount, favorited }`.
+ *
  * @module
  * @example
  * ```typescript

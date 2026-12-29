@@ -249,7 +249,16 @@ export const AppHeader = defineComponent({
                                   ? [
                                       h(
                                         'ul',
-                                        { class: navigation.listClassName },
+                                        {
+                                          class: cm.cn(
+                                            cm.flex({
+                                              direction: 'row',
+                                              align: 'center',
+                                              gap: 'md',
+                                            }),
+                                            navigation.listClassName,
+                                          ),
+                                        },
                                         Object.entries(navigation.links).flatMap(([to, link]) => {
                                           if (!link) return []
                                           const { children, ...attributes } = link

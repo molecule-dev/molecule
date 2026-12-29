@@ -10,6 +10,20 @@
  * `ON DELETE CASCADE`): one row per comment created through this package, never a mapping table
  * of your own.
  *
+ * ## HTTP Routes & Query Parameters
+ *
+ * Mounted by `createCommentRouter(options?)` (`@molecule/api-resource-comment/express`) and declared in `routes`:
+ *
+ * - `POST /:resourceType/:resourceId/comments` (auth required by default; guests allowed when `allowGuestComments: true`): body `{ body, parentId?, authorName? }` (`authorName` required `1..120` chars for guests and stripped for signed-in users). Responds `201` with `Comment`.
+ * - `GET /:resourceType/:resourceId/comments` (public unless parent resource access policy restricts it): top-level comments (`parentId: null`). Query params `?limit=` (default `20`; max `100` in `createCommentRouter`, `500` in portable `list` handler), `?offset=` (default `0`), `?order=asc|desc` (default `desc` in `createCommentRouter`). Responds `200` with `{ data: Comment[], total, limit, offset }`.
+ * - `GET /:resourceType/:resourceId/comments/count` (same read access check): total comments including replies. Responds `200` with `{ count: number }`.
+ * - `GET /comments/:commentId` (same read access check): responds `200` with `Comment` (`404` when missing or parent-unreadable).
+ * - `PUT /comments/:commentId` (auth, comment author only; guest comments cannot be edited): body `{ body }`. Responds `200` with updated `Comment`.
+ * - `DELETE /comments/:commentId` (auth, comment author or parent resource moderator): responds `204` empty (`403` when unauthorized, `404` when missing or parent-unreadable).
+ * - `GET /comments/:commentId/replies` (same read access check): direct replies to `:commentId`. Query params `?limit=` (default `20`; max `100` in `createCommentRouter`, `500` in portable `replies` handler), `?offset=` (default `0`), `?order=asc|desc` (default `asc` in `createCommentRouter`). Responds `200` with `{ data: Comment[], total, limit, offset }`.
+ *
+ * `Comment` payload: `{ id, number?, resourceType, resourceId, userId, authorName?, author?, parentId, body, editedAt, createdAt, updatedAt }`.
+ *
  * @module
  * @example
  * ```typescript

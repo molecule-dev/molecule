@@ -335,7 +335,7 @@ export const fieldLabelInside = cva(
         error: 'text-error peer-hover:text-error peer-focus:text-error',
       },
       required: {
-        true: "after:content-['*'] after:ml-0.5 after:text-error",
+        true: "after:content-['*'_/_''] after:ml-0.5 after:text-error",
         false: '',
       },
     },
@@ -355,7 +355,7 @@ export const label = cva(
   {
     variants: {
       required: {
-        true: "after:content-['*'] after:ml-0.5 after:text-error",
+        true: "after:content-['*'_/_''] after:ml-0.5 after:text-error",
         false: '',
       },
     },

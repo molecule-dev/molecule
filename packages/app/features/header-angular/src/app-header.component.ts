@@ -188,7 +188,7 @@ export class AppHeaderActions {
         @if (showLegacy()) {
           <div mol-flex [align]="'center'" [gap]="'sm'">
             @if (navigation; as nav) {
-              <ul [class]="nav.listClassName">
+              <ul [class]="navListClasses()">
                 @for (entry of navigationLinks(); track entry.to) {
                   <li [class]="nav.itemClassName">
                     <a [molLink]="entry.to" [replace]="entry.link.replace" [state]="entry.link.state" [molNavLinkAttrs]="entry.link" (click)="handleLinkClick(entry.link, $event)">@if (templateOf(entry.link.children); as content) {<ng-container [ngTemplateOutlet]="content"></ng-container>}@else {{{ textOf(entry.link.children) }}}</a>
@@ -294,6 +294,17 @@ export class AppHeader {
    */
   innerClasses(): string {
     return this.cm().cn(this.cm().headerInner, this.navigation?.className, this.innerClassName)
+  }
+
+  /**
+   * Computes the navigation link list class list (horizontal flex row plus any caller `listClassName`).
+   * @returns The class string.
+   */
+  navListClasses(): string {
+    return this.cm().cn(
+      this.cm().flex({ direction: 'row', align: 'center', gap: 'md' }),
+      this.navigation?.listClassName,
+    )
   }
 
   /**

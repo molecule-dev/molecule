@@ -40,21 +40,27 @@ function Draft({record}) {
   const [name, setName] = useState(record?.name ?? '');
   return <form><input value={name} onChange={event => setName(event.target.value)}/></form>;
 }`
-// The remedy runs most often took (a loaded record passed to a keyed child) leads; useForm follows.
-const fill =
-  'Render the form once its record loads, keyed by record.id, fields from props; or useForm({ values: record }) from @molecule/app-react.'
-
+// Each diagnostic carries a concrete 1-line fix pattern and zero em-dashes.
 test('an edit form keyed by its route still mounts before its record arrives', () => {
   const rows = messages(keyedDraft)
   assert.deepEqual(
     rows.map(({ messageId, line }) => ({ messageId, line })),
     [{ messageId: 'earlyMount', line: 4 }],
   )
-  assert.ok(rows[0].message.endsWith(fill))
+  assert.match(rows[0].message, /if \(id && !record\) return null/)
+  assert.match(rows[0].message, /useForm\(\{ values: record \}\)/)
+  assert.equal(rows[0].message.includes('\u2014'), false)
 })
-test('effect-based hydration offers the same two remedies', () => {
+test('effect-based hydration offers concrete 1-line remedies with zero em-dashes', () => {
   const [row] = messages(scalar('(value)=>setName(value)'))
-  assert.equal(row.message, 'This effect can overwrite typed edits. ' + fill)
+  assert.equal(row.messageId, 'overwrite')
+  assert.match(
+    row.message,
+    /if \(!record\) return null; return <Form key=\{record\.id\} record=\{record\} \/>/,
+  )
+  assert.match(row.message, /useForm\(\{ values: record \}\)/)
+  assert.match(row.message, /if \(dirtyRef\.current\) return/)
+  assert.equal(row.message.includes('\u2014'), false)
 })
 test('a keyed form waits for its edit record and still mounts on the create route', () => {
   assert.deepEqual(
