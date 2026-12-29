@@ -116,7 +116,7 @@
   },
   "overrides": {
     "ws": "8.23.1",
-    "tar": "8.0.5",
+    "tar": "8.2.3",
     "terser": "5.51.4",
     "fast-xml-parser": "5.12.1",
     "adm-zip": "0.6.1",
