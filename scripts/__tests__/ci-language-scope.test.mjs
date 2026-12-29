@@ -248,9 +248,14 @@ describe('ci-language-scope', () => {
       if (job.needs === 'changes' || (Array.isArray(job.needs) && job.needs.includes('changes'))) {
         expect(needs, `${fallbackName} must depend on changes`).toContain('changes')
       }
-      expect(fallback.if, `${fallbackName} must guard against workflow cancel`).toContain(
-        '!cancelled()',
-      )
+      expect(
+        fallback.if,
+        `${fallbackName} must use always() so cancelled runner acquisition still triggers it`,
+      ).toContain('always()')
+      expect(
+        fallback.if,
+        `${fallbackName} must not use !cancelled() (GitHub treats an upstream cancelled job as cancelled() == true)`,
+      ).not.toContain('!cancelled()')
       expect(fallback.if, `${fallbackName} must trigger when ${jobName} fails`).toContain(
         `needs.${jobName}.result == 'failure'`,
       )

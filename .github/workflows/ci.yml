@@ -3702,7 +3702,7 @@ jobs:
 
   swift-parity-macos-intel:
     needs: [changes, swift-parity-macos]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && (github.event_name == 'schedule' || needs.changes.outputs.swift == 'true') && (needs.swift-parity-macos.result == 'failure' || needs.swift-parity-macos.result == 'cancelled') }}
+    if: ${{ always() && needs.changes.result == 'success' && (github.event_name == 'schedule' || needs.changes.outputs.swift == 'true') && (needs.swift-parity-macos.result == 'failure' || needs.swift-parity-macos.result == 'cancelled') }}
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
