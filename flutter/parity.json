@@ -10849,7 +10849,7 @@
       "group": "core",
       "source": "packages/app/core/fonts",
       "sourceSha256": "d14241114adca60e17480dc12b54cdf3a57c5075615fcebbff93f9fc2f3ea561",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "status": "verified",
       "implementation": [
         "packages/molecule_core/lib/src/fonts.dart",
@@ -19630,7 +19630,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "608dbb31581543258c5b517e488c1e60d17769b25188880fdc3dcd8c8c6f0af5",
-      "version": "1.6.1",
+      "version": "1.6.2",
       "status": "verified",
       "browserEvidence": [
         {

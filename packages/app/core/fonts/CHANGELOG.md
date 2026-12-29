@@ -1,5 +1,11 @@
 # @molecule/app-fonts
 
+## 1.4.2
+
+### Patch Changes
+
+- Deduplicate shared preconnect links across multiple font families, remove stale local style tags when switching a role to a system font, and clarify multi-role registration docs.
+
 ## 1.4.1
 
 ### Patch Changes

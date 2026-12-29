@@ -50,7 +50,7 @@
     "@molecule/app-command-palette-cmdk": "1.0.3",
     "@molecule/app-drag-drop": "1.2.1",
     "@molecule/app-drag-drop-dndkit": "2.0.0",
-    "@molecule/app-fonts": "1.4.1",
+    "@molecule/app-fonts": "1.4.2",
     "@molecule/app-fonts-arimo": "1.0.6",
     "@molecule/app-http": "1.11.0",
     "@molecule/app-icons": "1.0.5",

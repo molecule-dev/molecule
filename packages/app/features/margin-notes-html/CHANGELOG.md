@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.6.2
+
+### Patch Changes
+
+- Resolve CSS expressions for `--mn-sticky-top` through browser layout on resize, prevent empty pinned blocks from showing a dismissal-only panel, and document mobile interactions.
+
 ## 1.6.1
 
 ### Patch Changes
