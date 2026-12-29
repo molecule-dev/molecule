@@ -1,5 +1,5 @@
 /**
- * One block of the text — usually a paragraph or heading from your markdown
+ * One block of the text, usually a paragraph or heading from your markdown
  * renderer. Blocks render in order, in the prose column.
  */
 export interface MarginNotesBlock {
@@ -10,7 +10,7 @@ export interface MarginNotesBlock {
   /** Ids of the notes that belong to this block (see {@link MarginNote}). */
   noteIds?: string[]
   /**
-   * Draw a small mark in this block's left margin — the one permanent sign on
+   * Draw a small mark in this block's left margin: the one permanent sign on
    * the prose itself (e.g. "written with AI"). Unmarked blocks carry none.
    */
   marked?: boolean
@@ -73,12 +73,16 @@ export interface MarginNoteKind {
   /** Whether this kind shows before the reader touches its switch. Default `true`. */
   defaultOn?: boolean
   /**
-   * How this kind reaches the phone panel. `'follow'` (default): the panel
-   * shows it for the section being read, following the reader. `'tap'`: for
-   * notes about one paragraph rather than the section — while its switch is
-   * OFF, only a tap on a block it belongs to shows it (gone on the second tap);
-   * while its switch is ON it follows the reader like `'follow'`, so turning
-   * the switch on always shows something. A tap shows the note either way.
+   * Controls how this kind appears in the mobile (`< 768px`) bottom panel:
+   * - `'follow'` (default): tracks the reader's current section whenever this
+   *   kind's switch is ON; tapping a block does not reveal a `'follow'` kind
+   *   while its switch is OFF.
+   * - `'tap'`: for per-paragraph notes (such as AI prompts). While its switch
+   *   is OFF, tapping or activating a linked block reveals that block's note in
+   *   the panel alongside active `'follow'` notes, and a second tap (or "Hide
+   *   notes" / `Escape`) dismisses it. While its switch is ON, it also follows
+   *   the active section automatically and a second tap still dismisses it for
+   *   the current section.
    */
   panel?: 'follow' | 'tap'
   /**
@@ -100,7 +104,7 @@ export interface RenderMarginNotesOptions {
   /**
    * Accessible name of the margin mark, already translated (e.g. "Written with
    * AI"). Without it (or with a blank one) the mark is decorative and hidden
-   * from assistive technology — a margin mark carries no meaning on its own.
+   * from assistive technology, since a margin mark carries no meaning on its own.
    */
   markLabel?: string
   /**
@@ -170,7 +174,7 @@ export interface MarginNotesRow {
   section?: string
   /** The blocks in this row, in order. */
   blocks: MarginNotesBlock[]
-  /** Notes shown beside this row — each note appears in exactly one row, its first. */
+  /** Notes shown beside this row (each note appears in exactly one row, its first). */
   notes: MarginNote[]
   /** Every note id any block in this row refers to (for the phone panel). */
   noteIds: string[]

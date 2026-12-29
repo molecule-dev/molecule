@@ -11,9 +11,9 @@ export type FontSourceType = 'google' | 'bunny' | 'local' | 'system' | 'custom'
  * Which font role this font fills.
  *
  * `sans`/`serif`/`mono` are text roles applied app-wide via `--mol-font-{role}`.
- * `icon` is for icon fonts (e.g. Material Symbols) — consumed through a utility
- * class (`.material-symbols-outlined`), not a text `font-family`, so an `icon`
- * font carries `utilityCss` that `setFont()` injects alongside its `@font-face`.
+ * `icon` is for icon fonts (e.g. Material Symbols), consumed through a utility
+ * class (`.material-symbols-outlined`) rather than a text `font-family`, so an
+ * `icon` font carries `utilityCss` that `setFont()` injects alongside its `@font-face`.
  */
 export type FontRole = 'sans' | 'serif' | 'mono' | 'icon'
 
@@ -21,17 +21,17 @@ export type FontRole = 'sans' | 'serif' | 'mono' | 'icon'
 export interface FontFaceDescriptor {
   /**
    * Font file: a filename relative to the package's fontsDir
-   * (e.g., 'Arimo-Regular.woff2'), or an already-final URL — a root-absolute
-   * asset path (`/assets/Arimo-1a2b.woff2`), a full `http(s):` URL or a
-   * `data:` URL — which `setFont()` uses as-is. That is the shape a bundler
-   * emits for `import woff2 from '…Arimo-Regular.woff2?url'`.
+   * (e.g., 'Arimo-Regular.woff2'), or an already-final URL (a root-absolute
+   * asset path `/assets/Arimo-1a2b.woff2`, a full `http(s):` URL, or a
+   * `data:` URL) which `setFont()` uses as-is. That is the shape a bundler
+   * emits for `import woff2 from '...Arimo-Regular.woff2?url'`.
    */
   file: string
-  /** CSS font-weight value — number (400) or range string ('100 1000'). */
+  /** CSS font-weight value: number (400) or range string ('100 1000'). */
   weight: number | string
   /** CSS font-style: 'normal' or 'italic'. Defaults to 'normal'. */
   style?: string
-  /** If true, this is a variable font — wrap in `@supports` (font-variation-settings: normal). */
+  /** If true, this is a variable font (wrap in `@supports (font-variation-settings: normal)`). */
   variable?: boolean
   /** CSS source format hint, e.g. 'woff2'. Omit for automatic detection by the browser. */
   format?: string
@@ -78,8 +78,8 @@ export interface FontDefinition {
   /** How to load this font. */
   source: FontSource
   /**
-   * Extra CSS injected verbatim after this font's `@font-face` block — the
-   * utility class an icon font needs (e.g. `.material-symbols-outlined { … }`).
+   * Extra CSS injected verbatim after this font's `@font-face` block: the
+   * utility class an icon font needs (e.g. `.material-symbols-outlined { ... }`).
    * Only meaningful for `icon`-role fonts; ignored for text roles.
    */
   utilityCss?: string
@@ -96,9 +96,9 @@ export interface FontDefinition {
 /** Options for `setFont()`. */
 export interface SetFontOptions {
   /**
-   * The public base path the app is served under — Vite's `base`
-   * (`import.meta.env.BASE_URL`), `/blog/` for a site under a sub-path.
-   * Local faces are loaded from `<basePath>fonts/<file>`. When omitted the
+   * The public base path the app is served under, such as Vite's `base`
+   * (`import.meta.env.BASE_URL`) or `/blog/` for a site under a sub-path.
+   * Local faces are loaded from `<basePath>fonts/<file>`. When omitted, the
    * document's `<base href>`, then `import.meta.env.BASE_URL`, then `/` apply.
    */
   basePath?: string

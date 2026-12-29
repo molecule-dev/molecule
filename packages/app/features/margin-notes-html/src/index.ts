@@ -43,8 +43,44 @@
  * - Use `align: 'row'` (default) when each row/section has one summary or one shared note group that should start level with the section's opening block and stay sticky while the whole section scrolls.
  * - Use `align: 'first-target'` when a row/section contains multiple blocks (or `targetsInHtml: true` inner targets) linked to different notes (for example, a section summary plus per-paragraph provenance notes): each visible note aligns beside its first matching target. Pair with `collision: 'space-targets'` (default: adds temporary top spacing to colliding distinct targets so notes stay level with zero overlap) or `collision: 'stack'` (keeps prose spacing untouched and stacks colliding notes downward).
  *
+ * ## Interactions
+ *
+ * `marginNotesCss` and `marginNotesScript` implement the complete desktop and
+ * mobile interaction runtime (no custom JS controller, `IntersectionObserver`,
+ * or mobile panel script is needed):
+ * - **Follow vs. tap panel kinds (`kinds[].panel`):** `'follow'` (default)
+ *   tracks reading position in the mobile bottom panel whenever its switch is
+ *   ON. `'tap'` reveals an individual note when its block or `[data-mn-target]`
+ *   is tapped (or activated with Enter/Space) even while its switch is OFF,
+ *   follows the active section when its switch is ON, and dismisses on a second
+ *   tap, "Hide notes", or `Escape`. Empty pinned blocks with zero qualifying
+ *   notes never open a dismissal-only panel.
+ * - **Section anchor observation & topmost-visible tracking:** observes each
+ *   section's opening heading (or prose container for a heading-free lead)
+ *   using `IntersectionObserver` clipped by `--mn-sticky-top` (resolved through
+ *   browser layout so CSS `calc(...)`, nested custom properties, `clamp(...)`,
+ *   viewport units, and responsive media-query changes all work, rebuilding the
+ *   observer on resize) and the mobile switch strip height, selecting the
+ *   topmost visible section in document order.
+ * - **Deep-jump recovery, bottom-of-page & empty sections:** recovers the
+ *   active section after scroll jumps that skip past every anchor, selects
+ *   visible short final sections at the bottom of the page, and clears and
+ *   closes `[data-mn-panel]` in sections with no active notes.
+ * - **Canonical single-node movement & clearance:** moves each active
+ *   section's single canonical `[data-mn-note]` node into `[data-mn-panel]`
+ *   and restores exact gutter order on dismissal or resize to desktop. A
+ *   `ResizeObserver` (plus `transitionend`) measures `[data-mn-bar]` and sets
+ *   `--mn-bar-space` so `body::after` reserves end-of-page clearance for both
+ *   closed and open panels.
+ * - **Accessibility & motion:** synchronizes desktop (`side`) and mobile
+ *   (`bar`) `role="switch"` toggles, tracks hover and keyboard focus
+ *   independently without clobbering, respects `prefers-reduced-motion: reduce`,
+ *   and falls back cleanly to inline default-on notes when JavaScript is absent.
+ *
  * @example
  * ```typescript
+ * // Follow + tap kinds together: summaries follow reading position while prompts
+ * // start off, open on paragraph tap, follow when switched on, and dismiss on second tap.
  * import {
  *   escapeHtml,
  *   marginNotesCss,
@@ -56,19 +92,23 @@
  * const layout = renderMarginNotes({
  *   align: 'first-target',
  *   blocks: [
- *     { id: 'b0', section: 'intro', html: '<p>Prose.</p>', noteIds: ['s0', 'p0'], marked: true },
+ *     { id: 'b0', section: 'intro', html: '<h2>Overview</h2>', noteIds: ['s0'] },
+ *     { id: 'b1', section: 'intro', html: '<p>Drafted paragraph.</p>', noteIds: ['s0', 'p0'], marked: true },
+ *     { id: 'b2', section: 'plain', html: '<h2>Plain section</h2><p>No notes here.</p>' },
  *   ],
  *   notes: [
- *     { id: 's0', kind: 'summary', label: 'TL;DR', html: escapeHtml('Summary.'), groupKey: 's0' },
- *     { id: 'p0', kind: 'prompt', label: 'Prompt', html: '<p>Prompt.</p>', merge: false },
+ *     { id: 's0', kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml('Section summary.')}</p>`, groupKey: 's0' },
+ *     { id: 'p0', kind: 'prompt', label: 'Prompt', html: `<p>${escapeHtml('Draft the opening paragraph.')}</p>`, merge: false },
  *   ],
  *   kinds: [
- *     { id: 'summary', label: 'Summaries', defaultOn: true },
- *     { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+ *     { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true, panel: 'follow' },
+ *     { id: 'prompt', label: 'Prompts', barLabel: 'Prompt', defaultOn: false, panel: 'tap' },
  *   ],
+ *   markLabel: 'Written with AI',
  * })
  * // Always include marginNotesStyleTag() (or external marginNotesCss) on EVERY layout
  * // page so annotated and note-free pages share one type scale; gate only the script on hasNotes.
+ * // Site CSS can set `--mn-sticky-top: calc(var(--header-height) + 1.25rem)` for a sticky header.
  * const headExtra = marginNotesStyleTag()
  * const bodyEndExtra = layout.hasNotes ? marginNotesScriptTag() : ''
  * const doc = `${headExtra}${layout.switchesHtml}${layout.html}${bodyEndExtra}`

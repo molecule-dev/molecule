@@ -171,7 +171,7 @@ export const marginNotesCss = `
      THE PAGE, not just the article: reserve its height after everything the
      page shows. */
   html:has([data-mn-root][data-mn-has-notes][data-mn-attached] [data-mn-bar]) body::after {
-    content: ''; display: block; height: var(--mn-bar-space, 9rem);
+    content: ''; display: block; flex-shrink: 0; height: var(--mn-bar-space, 9rem);
   }
 }
 @media (min-width: 768px) {

@@ -512,5 +512,140 @@ describe('@molecule/app-fonts', () => {
       expect(mockSetProperty).toHaveBeenCalled()
       expect(mockAppendChild).not.toHaveBeenCalled()
     })
+
+    it('registers multiple local font families across distinct roles without clobbering or duplicating style tags', () => {
+      const stylesById = new Map<string, { id: string; textContent: string; remove: () => void }>()
+      const headChildren: Array<{ id?: string; textContent?: string }> = []
+      vi.stubGlobal('document', {
+        documentElement: { style: { setProperty: mockSetProperty } },
+        head: {
+          appendChild: vi.fn((el: { id?: string; textContent?: string }) => {
+            const entry = el as { id: string; textContent: string; remove: () => void }
+            entry.remove = () => {
+              stylesById.delete(entry.id)
+              const idx = headChildren.indexOf(entry)
+              if (idx >= 0) headChildren.splice(idx, 1)
+            }
+            if (entry.id) stylesById.set(entry.id, entry)
+            headChildren.push(entry)
+            return entry
+          }),
+        },
+        querySelector: vi.fn().mockReturnValue(null),
+        getElementById: vi.fn((id: string) => stylesById.get(id) ?? null),
+        createElement: vi.fn((tag: string) => ({ tagName: tag })),
+      })
+
+      const localSerif: FontDefinition = {
+        family: 'Newsreader',
+        role: 'serif',
+        fallbacks: ['Georgia', 'serif'],
+        source: {
+          type: 'local',
+          faces: [{ file: 'Newsreader-VariableFont.woff2', weight: '200 800', format: 'woff2' }],
+        },
+      }
+      const localMono: FontDefinition = {
+        family: 'JetBrains Mono',
+        role: 'mono',
+        fallbacks: ['monospace'],
+        source: {
+          type: 'local',
+          faces: [{ file: 'JetBrainsMono-Variable.woff2', weight: '100 800', format: 'woff2' }],
+        },
+      }
+
+      setFont(localFont)
+      setFont(localSerif)
+      setFont(localMono)
+      setFont(iconFont)
+      // Re-registering the same role updates its single style element rather than duplicating it.
+      setFont(localSerif)
+
+      expect(getFont('sans')).toBe(localFont)
+      expect(getFont('serif')).toBe(localSerif)
+      expect(getFont('mono')).toBe(localMono)
+      expect(getFont('icon')).toBe(iconFont)
+      expect(headChildren).toHaveLength(4)
+      expect(stylesById.get('mol-font-sans')?.textContent).toContain("font-family: 'Arimo'")
+      expect(stylesById.get('mol-font-serif')?.textContent).toContain("font-family: 'Newsreader'")
+      expect(stylesById.get('mol-font-mono')?.textContent).toContain(
+        "font-family: 'JetBrains Mono'",
+      )
+      expect(stylesById.get('mol-font-icon')?.textContent).toContain(
+        "font-family: 'Material Symbols Outlined'",
+      )
+      expect(mockSetProperty).toHaveBeenCalledWith(
+        '--mol-font-sans',
+        'Arimo, system-ui, -apple-system, sans-serif',
+      )
+      expect(mockSetProperty).toHaveBeenCalledWith('--mol-font-serif', 'Newsreader, Georgia, serif')
+      expect(mockSetProperty).toHaveBeenCalledWith('--mol-font-mono', "'JetBrains Mono', monospace")
+    })
+
+    it('removes stale local @font-face style tag when switching a role to a system font', () => {
+      const remove = vi.fn()
+      const stylesById = new Map<string, { id: string; remove: () => void }>()
+      vi.stubGlobal('document', {
+        documentElement: { style: { setProperty: mockSetProperty } },
+        head: {
+          appendChild: vi.fn((el: { id?: string }) => {
+            if (el.id) stylesById.set(el.id, { id: el.id, remove })
+            return el
+          }),
+        },
+        querySelector: vi.fn().mockReturnValue(null),
+        getElementById: vi.fn((id: string) => stylesById.get(id) ?? null),
+        createElement: vi.fn((tag: string) => ({ tagName: tag })),
+      })
+
+      setFont(localFont)
+      expect(stylesById.has('mol-font-sans')).toBe(true)
+
+      setFont(systemFont)
+      expect(remove).toHaveBeenCalledTimes(1)
+    })
+
+    it('deduplicates shared preconnect links across multiple CDN font families', () => {
+      const links: Array<{ rel?: string; href?: string }> = []
+      vi.stubGlobal('document', {
+        documentElement: { style: { setProperty: mockSetProperty } },
+        head: {
+          appendChild: vi.fn((el: { rel?: string; href?: string }) => {
+            links.push(el)
+            return el
+          }),
+        },
+        querySelector: vi.fn((selector: string) => {
+          const preconnectMatch = selector.match(/^link\[rel="preconnect"\]\[href="(.+)"\]$/)
+          if (preconnectMatch) {
+            return (
+              links.find((l) => l.rel === 'preconnect' && l.href === preconnectMatch[1]) ?? null
+            )
+          }
+          const hrefMatch = selector.match(/^link\[href="(.+)"\]$/)
+          if (hrefMatch) {
+            return links.find((l) => l.href === hrefMatch[1]) ?? null
+          }
+          return null
+        }),
+        getElementById: vi.fn().mockReturnValue(null),
+        createElement: vi.fn((tag: string) => ({ tagName: tag })),
+      })
+
+      setFont(arimoFont)
+      setFont(jetbrainsFont)
+
+      const preconnects = links.filter((l) => l.rel === 'preconnect')
+      const stylesheets = links.filter((l) => l.rel === 'stylesheet')
+      expect(preconnects.map((l) => l.href)).toEqual([
+        'https://fonts.googleapis.com',
+        'https://fonts.gstatic.com',
+      ])
+      expect(stylesheets.map((l) => l.href)).toEqual([
+        arimoFont.source.url,
+        jetbrainsFont.source.url,
+      ])
+    })
   })
 })

@@ -89,11 +89,16 @@ export function resolveFontFaceUrl(file: string, basePath = '/'): string {
 }
 
 /**
- * Registers a font definition for a specific role (`sans`, `serif`, or `mono`).
+ * Registers a font definition for a specific role (`sans`, `serif`, `mono`, or `icon`).
  *
- * Bonds the font via the named provider system, sets the
- * `--mol-font-{role}` CSS variable, and injects font loading
- * into the document head (CDN `<link>` tags or `@font-face` declarations).
+ * Bonds the font via the named provider system, sets the `--mol-font-{role}`
+ * CSS variable, and injects font loading into the document head (CDN `<link>`
+ * tags or `<style id="mol-font-{role}">` `@font-face` declarations).
+ *
+ * Call `setFont()` once per distinct role (for example, `sans`, `serif`, and
+ * `mono`) to register multiple font families side-by-side without clobbering
+ * each other or writing duplicate `@font-face` rules in CSS. Calling `setFont()`
+ * again for the same role replaces that role's font and style tag idempotently.
  *
  * @param font - The font definition including family, role, and source configuration.
  * @param options - `basePath`: the public base the app is served under (pass
@@ -107,13 +112,20 @@ export function setFont(font: FontDefinition, options: SetFontOptions = {}): voi
     // Apply CSS variable
     document.documentElement.style.setProperty(`--mol-font-${font.role}`, buildFontFamily(font))
 
+    const styleId = `mol-font-${font.role}`
+    if (font.source.type !== 'local' || !font.source.faces) {
+      const staleStyle = document.getElementById(styleId)
+      if (staleStyle) staleStyle.remove()
+    }
+
     if (font.source.type === 'system') return
 
-    // CDN fonts: inject <link> tags
+    // CDN fonts: inject <link> tags without duplicating preconnects or stylesheets
     if (font.source.url) {
       const existing = document.querySelector(`link[href="${font.source.url}"]`)
       if (!existing) {
         for (const origin of font.source.preconnect ?? []) {
+          if (document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) continue
           const pc = document.createElement('link')
           pc.rel = 'preconnect'
           pc.href = origin
@@ -130,7 +142,6 @@ export function setFont(font: FontDefinition, options: SetFontOptions = {}): voi
 
     // Local fonts: inject @font-face declarations
     if (font.source.type === 'local' && font.source.faces) {
-      const styleId = `mol-font-${font.role}`
       const existing = document.getElementById(styleId)
       if (existing) existing.remove()
 
@@ -150,7 +161,7 @@ export function setFont(font: FontDefinition, options: SetFontOptions = {}): voi
         .join('\n')
 
       // Icon fonts (e.g. Material Symbols) ship a utility class alongside the
-      // @font-face — inject it here so the font is fully self-contained locally
+      // @font-face; inject it here so the font is fully self-contained locally
       // (Google's CSS used to provide both; we no longer load it).
       const styleEl = document.createElement('style')
       styleEl.id = styleId

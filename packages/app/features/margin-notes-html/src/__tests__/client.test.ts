@@ -484,7 +484,63 @@ describe('the phone bar reserves its space at the end of the page', () => {
     expect(ioInstances).toHaveLength(2)
     expect(ioInstances[0]!.disconnected).toBe(true)
     expect(ioInstances[1]!.options?.rootMargin).toBe('-44px 0px -52px 0px')
+
+    // Complex CSS expressions (calc() + nested custom properties) resolve via the hidden fixed
+    // probe element and rebuild when the resolved offset changes on resize even if the raw
+    // --mn-sticky-top expression stays unchanged.
+    root.style.setProperty('--header-height', '3.5rem')
+    root.style.setProperty('--mn-sticky-top', 'calc(var(--header-height) + 1.25rem)')
+    window.dispatchEvent(new Event('resize'))
+    expect(ioInstances).toHaveLength(3)
+    expect(ioInstances[2]!.options?.rootMargin).toBe('-76px 0px -52px 0px')
+
+    root.style.setProperty('--header-height', '4.5rem')
+    window.dispatchEvent(new Event('resize'))
+    expect(ioInstances).toHaveLength(4)
+    expect(ioInstances[3]!.options?.rootMargin).toBe('-92px 0px -52px 0px')
+
+    // clamp() and viewport-relative lengths (vh) also resolve cleanly through the layout probe.
+    root.style.setProperty('--mn-sticky-top', 'clamp(48px, 10vh, 96px)')
+    window.dispatchEvent(new Event('resize'))
+    expect(ioInstances).toHaveLength(5)
+    expect(ioInstances[4]!.options?.rootMargin).toBe('-77px 0px -52px 0px')
+
+    // Probe element is always cleaned up after measuring.
+    expect(root.querySelectorAll('[aria-hidden="true"][style*="position: fixed"]')).toHaveLength(0)
     vi.unstubAllGlobals()
+  })
+
+  it('does not pin a block or display Hide notes when zero notes qualify for display', () => {
+    const followOnly = renderMarginNotes({
+      blocks: [
+        { id: 'f0', section: 'sec-0', html: '<p>Lead.</p>', noteIds: ['fs0'] },
+        { id: 'f1', section: 'sec-1', html: '<p>Hidden follow only.</p>', noteIds: ['fp1'] },
+      ],
+      notes: [
+        { id: 'fs0', kind: 'summary', label: 'TL;DR', html: '<p>Lead sum.</p>' },
+        { id: 'fp1', kind: 'prompt', label: 'Prompt', html: '<p>Off follow prompt.</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
+        { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'follow' },
+      ],
+    })
+    document.body.innerHTML = `<header>${followOnly.switchesHtml}</header>${followOnly.html}`
+    setViewportWidth(390)
+    attachMarginNotes(document)
+
+    // Tapping f1 (whose only kind is OFF and not a tap kind) must not pin f1 or show Hide notes.
+    $('#f1').click()
+    expect($('#f1').hasAttribute('data-mn-pinned')).toBe(false)
+    expect($<HTMLElement>('[data-mn-dismiss]').hidden).toBe(true)
+    expect(panelVisible()).toEqual(['fs0'])
+
+    // Turning Summaries OFF and tapping f1 leaves the panel closed and Hide notes hidden.
+    $('[data-mn-switches="bar"] [data-mn-kind="summary"]').click()
+    $('#f1').click()
+    expect($('#f1').hasAttribute('data-mn-pinned')).toBe(false)
+    expect($('[data-mn-panel]').hasAttribute('data-mn-open')).toBe(false)
+    expect($<HTMLElement>('[data-mn-dismiss]').hidden).toBe(true)
   })
 
   it('selects a short final section when scrolled to the bottom of the page', async () => {

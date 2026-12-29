@@ -5,8 +5,8 @@ import type { MarginNote, MarginNoteKind, MarginNotesBlock, MarginNotesRow } fro
  *
  * A row runs for as long as its blocks are covered by a note it OPENED with: a
  * section's summary (every block of the section refers to it) keeps the whole
- * section in one row, and a note that first appears mid-row — a prompt behind
- * one of the section's paragraphs — joins that row's gutter but does not
+ * section in one row, and a note that first appears mid-row (such as a prompt
+ * behind one of the section's paragraphs) joins that row's gutter but does not
  * extend the row. (A prompt that produced paragraphs in several sections once
  * carried a row across the next heading, and that section's summary was drawn
  * beside the previous section.) A sticky note is
