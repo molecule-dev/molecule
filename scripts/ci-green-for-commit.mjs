@@ -36,6 +36,68 @@ import { isMainModule } from './lib/is-main.mjs'
 const WITHDRAWN = new Set(['cancelled', 'skipped', 'stale'])
 
 /**
+ * Whether a completed `*-macos` Apple Silicon job failed before executing any workflow step
+ * (e.g. GitHub runner-acquisition timeout `steps: []`, or built-in `Set up job` failure).
+ * Real build/test failures on Apple Silicon always have workflow steps and return `false`.
+ */
+function isAppleSiliconRunnerFailure(job) {
+  if (!job || typeof job.name !== 'string' || !job.name.endsWith('-macos')) return false
+  if (job.status !== 'completed') return false
+  if (job.conclusion !== 'cancelled' && job.conclusion !== 'failure') return false
+  if (!Array.isArray(job.steps)) return false
+  return job.steps.every((step) => step.name === 'Set up job')
+}
+
+/**
+ * Whether a failed `ci.yml` attempt is fully covered by a paired `*-macos-intel` fallback job:
+ * at least one `*-macos` job failed before executing any workflow step, its paired
+ * `*-macos-intel` job succeeded in the same attempt, and every other job succeeded or was skipped.
+ *
+ * @param jobs - Jobs belonging to the run attempt.
+ * @returns Names of passing Intel fallback jobs when covered, or `[]` when not.
+ */
+export function macosIntelFallbackJobs(jobs) {
+  if (!Array.isArray(jobs) || jobs.length === 0) return []
+  const byName = new Map()
+  for (const job of jobs) {
+    if (!job || typeof job.name !== 'string') return []
+    const list = byName.get(job.name) ?? []
+    list.push(job)
+    byName.set(job.name, list)
+  }
+  const covered = new Set()
+  const fallbacks = []
+  for (const job of jobs) {
+    if (!isAppleSiliconRunnerFailure(job)) continue
+    const fallbackName = `${job.name}-intel`
+    const matches = byName.get(fallbackName)
+    if (
+      !matches ||
+      matches.length !== 1 ||
+      matches[0].status !== 'completed' ||
+      matches[0].conclusion !== 'success'
+    ) {
+      return []
+    }
+    covered.add(job)
+    fallbacks.push(fallbackName)
+  }
+  if (fallbacks.length === 0) return []
+  for (const job of jobs) {
+    if (covered.has(job)) continue
+    if (job.status !== 'completed') return []
+    if (job.conclusion !== 'success' && job.conclusion !== 'skipped') return []
+  }
+  return fallbacks
+}
+
+/** The newest conclusive run attempt for one commit, if any. */
+const decisiveAttempt = (runs, sha) =>
+  runs
+    .filter((run) => run.head_sha === sha && conclusive(run))
+    .sort((a, b) => startedAt(b) - startedAt(a))[0]
+
+/**
  * The CI verdict for one commit from its `ci.yml` workflow runs.
  *
  * @param runs - Workflow runs as the GitHub API returns them.
@@ -43,9 +105,7 @@ const WITHDRAWN = new Set(['cancelled', 'skipped', 'stale'])
  * @returns The verdict and why.
  */
 export function ciVerdict(runs, sha) {
-  const decisive = runs
-    .filter((run) => run.head_sha === sha && conclusive(run))
-    .sort((a, b) => startedAt(b) - startedAt(a))[0]
+  const decisive = decisiveAttempt(runs, sha)
   if (!decisive) {
     const pending = runs.filter((run) => run.head_sha === sha && run.status !== 'completed').length
     return {
@@ -57,13 +117,24 @@ export function ciVerdict(runs, sha) {
   }
   const which =
     decisive.run_attempt > 1 ? `${decisive.id} attempt ${decisive.run_attempt}` : decisive.id
-  return decisive.conclusion === 'success'
-    ? { passed: true, reason: `CI run ${which} passed for ${sha}`, runId: decisive.id }
-    : {
-        passed: false,
-        reason: `CI run ${which} for ${sha} ended ${decisive.conclusion}`,
+  if (decisive.conclusion === 'success') {
+    return { passed: true, reason: `CI run ${which} passed for ${sha}`, runId: decisive.id }
+  }
+  if (decisive.conclusion === 'failure') {
+    const fallback = macosIntelFallbackJobs(decisive.jobs)
+    if (fallback.length > 0) {
+      return {
+        passed: true,
+        reason: `CI run ${which} passed for ${sha} (macOS Intel fallback: ${fallback.join(', ')})`,
         runId: decisive.id,
       }
+    }
+  }
+  return {
+    passed: false,
+    reason: `CI run ${which} for ${sha} ended ${decisive.conclusion}`,
+    runId: decisive.id,
+  }
 }
 
 /** Whether a run attempt finished with a verdict on the commit. */
@@ -76,6 +147,9 @@ const startedAt = (run) => Date.parse(run.run_started_at ?? run.created_at ?? ''
  * Every `ci.yml` run attempt for one commit that can carry its verdict, read through
  * the GitHub CLI: each run's latest attempt, plus — for a run whose latest attempt is
  * still running or was withdrawn — its earlier attempts back to the newest conclusive one.
+ * When the newest conclusive attempt ended `failure`, its attempt jobs are read too so a
+ * macOS Apple Silicon runner-acquisition failure covered by a passing Mac Intel fallback
+ * job can be verified fail-closed.
  *
  * @param repo - `owner/repo`.
  * @param sha - The commit.
@@ -104,7 +178,21 @@ export async function readCiRuns(repo, sha, options = {}) {
       if (conclusive(previous)) break
     }
   }
-  return [...runs, ...earlier]
+  const all = [...runs, ...earlier]
+  const decisive = decisiveAttempt(all, sha)
+  if (decisive && decisive.conclusion === 'failure' && !Array.isArray(decisive.jobs)) {
+    const attempt = decisive.run_attempt ?? 1
+    const jobs = await ghLines(
+      [
+        `repos/${repo}/actions/runs/${decisive.id}/attempts/${attempt}/jobs?per_page=100`,
+        '.jobs[]',
+      ],
+      options,
+    )
+    const index = all.indexOf(decisive)
+    all[index] = { ...decisive, jobs }
+  }
+  return all
 }
 
 /**

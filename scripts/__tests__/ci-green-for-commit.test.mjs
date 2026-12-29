@@ -8,7 +8,7 @@ import process from 'node:process'
 import { load } from 'js-yaml'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ciVerdict, readCiRuns } from '../ci-green-for-commit.mjs'
+import { ciVerdict, macosIntelFallbackJobs, readCiRuns } from '../ci-green-for-commit.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const SHA = '337f85363d4aaecd544a434039574700dd2bca5e'
@@ -122,11 +122,16 @@ describe('re-runs', () => {
     expect(ciVerdict([rerunGreen, scheduledFailed], SHA)).toMatchObject({ passed: true, runId: 7 })
   })
 
-  /** A fake `gh api` serving the run list and individual earlier attempts. */
-  const ghServing = (runs, attempts) => {
+  /** A fake `gh api` serving the run list, individual earlier attempts, and attempt jobs. */
+  const ghServing = (runs, attempts, jobsByAttempt = {}) => {
     const calls = []
     const exec = (_cmd, args, _options, done) => {
       calls.push(args[2])
+      const jobsMatch = /actions\/runs\/(\d+)\/attempts\/(\d+)\/jobs(?:\?.*)?$/.exec(args[2])
+      if (jobsMatch) {
+        const list = jobsByAttempt[`${jobsMatch[1]}:${jobsMatch[2]}`] ?? []
+        return done(null, list.map((j) => JSON.stringify(j)).join('\n'))
+      }
       const match = /actions\/runs\/(\d+)\/attempts\/(\d+)$/.exec(args[2])
       if (!match) return done(null, runs.map((r) => JSON.stringify(r)).join('\n'))
       const found = attempts.find(
@@ -166,6 +171,100 @@ describe('re-runs', () => {
       'repos/molecule-dev/molecule/actions/runs/7/attempts/1',
     ])
     expect(ciVerdict(runs, SHA)).toMatchObject({ passed: true, runId: 7 })
+  })
+
+  it('fetches attempt jobs for a decisive failure and passes when covered by a passing Mac Intel fallback', async () => {
+    const { exec, calls } = ghServing([pushFailed], [], {
+      '7:1': [
+        { name: 'lint', status: 'completed', conclusion: 'success', steps: [] },
+        { name: 'swift-parity-macos', status: 'completed', conclusion: 'cancelled', steps: [] },
+        {
+          name: 'swift-parity-macos-intel',
+          status: 'completed',
+          conclusion: 'success',
+          steps: [{ name: 'Build SwiftUI and test Apple providers', conclusion: 'success' }],
+        },
+        { name: 'ruby-parity', status: 'completed', conclusion: 'skipped', steps: [] },
+      ],
+    })
+    const runs = await readCiRuns('molecule-dev/molecule', SHA, { exec })
+    expect(calls).toContain(
+      'repos/molecule-dev/molecule/actions/runs/7/attempts/1/jobs?per_page=100',
+    )
+    expect(ciVerdict(runs, SHA)).toEqual({
+      passed: true,
+      reason: `CI run 7 passed for ${SHA} (macOS Intel fallback: swift-parity-macos-intel)`,
+      runId: 7,
+    })
+  })
+
+  it('fails closed on real Apple Silicon workflow failures, failed Intel fallbacks, or other red jobs', () => {
+    expect(
+      macosIntelFallbackJobs([
+        {
+          name: 'swift-parity-macos',
+          status: 'completed',
+          conclusion: 'failure',
+          steps: [{ name: 'Set up job', conclusion: 'failure' }],
+        },
+        {
+          name: 'swift-parity-macos-intel',
+          status: 'completed',
+          conclusion: 'success',
+          steps: [{ name: 'Build SwiftUI and test Apple providers', conclusion: 'success' }],
+        },
+      ]),
+    ).toEqual(['swift-parity-macos-intel'])
+
+    // Real workflow step failure on Apple Silicon must stay red even if Intel passes.
+    expect(
+      ciVerdict(
+        [
+          {
+            ...pushFailed,
+            jobs: [
+              { name: 'lint', status: 'completed', conclusion: 'success', steps: [] },
+              {
+                name: 'swift-parity-macos',
+                status: 'completed',
+                conclusion: 'failure',
+                steps: [
+                  { name: 'Set up job', conclusion: 'success' },
+                  { name: 'Build SwiftUI and test Apple providers', conclusion: 'failure' },
+                ],
+              },
+              {
+                name: 'swift-parity-macos-intel',
+                status: 'completed',
+                conclusion: 'success',
+                steps: [{ name: 'Build SwiftUI and test Apple providers', conclusion: 'success' }],
+              },
+            ],
+          },
+        ],
+        SHA,
+      ).passed,
+    ).toBe(false)
+
+    // Intel skipped/failed or another job failed must stay red.
+    for (const badJobs of [
+      [],
+      [
+        { name: 'swift-parity-macos', status: 'completed', conclusion: 'cancelled', steps: [] },
+        { name: 'swift-parity-macos-intel', status: 'completed', conclusion: 'skipped', steps: [] },
+      ],
+      [
+        { name: 'swift-parity-macos', status: 'completed', conclusion: 'cancelled', steps: [] },
+        { name: 'swift-parity-macos-intel', status: 'completed', conclusion: 'failure', steps: [] },
+      ],
+      [
+        { name: 'tests (3)', status: 'completed', conclusion: 'failure', steps: [] },
+        { name: 'swift-parity-macos', status: 'completed', conclusion: 'cancelled', steps: [] },
+        { name: 'swift-parity-macos-intel', status: 'completed', conclusion: 'success', steps: [] },
+      ],
+    ]) {
+      expect(ciVerdict([{ ...pushFailed, jobs: badJobs }], SHA).passed).toBe(false)
+    }
   })
 
   it('does not read earlier attempts of a run whose latest attempt is conclusive', async () => {
@@ -221,12 +320,13 @@ describe('Release workflow guard step', () => {
     )
 
   /** Run a guard step's shell with a fake `gh` serving `runs` (newest first). */
-  function runGuard(guard, runs, { ghExit = 0, attempts = [] } = {}) {
+  function runGuard(guard, runs, { ghExit = 0, attempts = [], jobsByAttempt = {} } = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-guard-'))
     dirs.push(dir)
     fs.mkdirSync(path.join(dir, 'bin'))
     fs.writeFileSync(path.join(dir, 'runs.json'), JSON.stringify(runs))
     fs.writeFileSync(path.join(dir, 'attempts.json'), JSON.stringify(attempts))
+    fs.writeFileSync(path.join(dir, 'jobs.json'), JSON.stringify(jobsByAttempt))
     // --paginate --jq '.workflow_runs[]' prints one run per line; the original
     // guard's per_page=1 query printed the newest run's conclusion, or "none".
     fs.writeFileSync(
@@ -235,11 +335,20 @@ describe('Release workflow guard step', () => {
 const runs = JSON.parse(require('fs').readFileSync(${JSON.stringify(path.join(dir, 'runs.json'))}, 'utf8'))
 if (${ghExit}) process.exit(${ghExit})
 const attempts = JSON.parse(require('fs').readFileSync(${JSON.stringify(path.join(dir, 'attempts.json'))}, 'utf8'))
-const parts = (process.argv[4] ?? '').split('/')
-const one = parts.at(-2) === 'attempts' ? [Number(parts.at(-3)), Number(parts.at(-1))] : null
-if (one) console.log(JSON.stringify(attempts.find((a) => a.id === one[0] && a.run_attempt === one[1]) ?? null))
-else if (process.argv.includes('--paginate')) for (const r of runs) console.log(JSON.stringify(r))
-else console.log(runs[0]?.conclusion ?? 'none')
+const jobsByAttempt = JSON.parse(require('fs').readFileSync(${JSON.stringify(path.join(dir, 'jobs.json'))}, 'utf8'))
+const endpoint = (process.argv[4] ?? '').split('?')[0]
+const parts = endpoint.split('/')
+if (parts.at(-1) === 'jobs' && parts.at(-3) === 'attempts') {
+  const list = jobsByAttempt[parts.at(-4) + ':' + parts.at(-2)] ?? []
+  for (const job of list) console.log(JSON.stringify(job))
+} else if (parts.at(-2) === 'attempts') {
+  const one = [Number(parts.at(-3)), Number(parts.at(-1))]
+  console.log(JSON.stringify(attempts.find((a) => a.id === one[0] && a.run_attempt === one[1]) ?? null))
+} else if (process.argv.includes('--paginate')) {
+  for (const r of runs) console.log(JSON.stringify(r))
+} else {
+  console.log(runs[0]?.conclusion ?? 'none')
+}
 `,
       { mode: 0o755 },
     )
@@ -277,6 +386,26 @@ fi`,
     const result = runGuard(current, [schedulePending, pushGreen])
     expect(result.status).toBe(0)
     expect(result.stdout).toContain(`CI passed for ${SHA}`)
+  })
+
+  it('publishes when Apple Silicon failed runner acquisition and the paired Mac Intel fallback passed', () => {
+    const failed = run(10, '2026-10-30T14:00:00Z', 'completed', 'failure')
+    const result = runGuard(current, [failed], {
+      jobsByAttempt: {
+        '10:1': [
+          { name: 'lint', status: 'completed', conclusion: 'success', steps: [] },
+          { name: 'swift-parity-macos', status: 'completed', conclusion: 'cancelled', steps: [] },
+          {
+            name: 'swift-parity-macos-intel',
+            status: 'completed',
+            conclusion: 'success',
+            steps: [{ name: 'Build SwiftUI and test Apple providers', conclusion: 'success' }],
+          },
+        ],
+      },
+    })
+    expect(result.status).toBe(0)
+    expect(result.stdout).toContain('macOS Intel fallback: swift-parity-macos-intel')
   })
 
   it('refuses when a cancelled retry would hide the failed attempt before it', () => {
