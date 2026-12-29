@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.12.1
+
+### Patch Changes
+
+- Document mounted HTTP routes, query parameters, and response payload shapes in the package overview reference.
+
 ## 1.12.0
 
 ### Minor Changes

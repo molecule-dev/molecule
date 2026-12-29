@@ -1,5 +1,11 @@
 # @molecule/app-e2e-playwright
 
+## 1.2.2
+
+### Patch Changes
+
+- Resolve Playwright browser launchers lazily from playwright-core instead of importing @playwright/test at runtime, preventing dual-load runner errors in monorepo setups.
+
 ## 1.2.1
 
 ### Patch Changes

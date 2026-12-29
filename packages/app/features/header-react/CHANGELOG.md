@@ -1,5 +1,11 @@
 # @molecule/app-header-react
 
+## 4.5.2
+
+### Patch Changes
+
+- Default the AppHeader navigation link list to a horizontal flex row while preserving custom listClassName classes.
+
 ## 4.5.1
 
 ### Patch Changes

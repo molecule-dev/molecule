@@ -1,5 +1,11 @@
 # @molecule/api-ai-moonshot
 
+## 1.4.1
+
+### Patch Changes
+
+- Sends the medium and xhigh reasoning effort levels of kimi-k3.2-flash, and sends message text as content parts on the Responses API so a web search can run.
+
 ## 1.4.0
 
 ### Minor Changes

@@ -154,7 +154,7 @@
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/pi",
-      "version": "1.0.16",
+      "version": "1.0.17",
       "sourceSha256": "5795133dd2a47798b38976bb055fd1bf1ed9869e2db6561343e114a633315a9b",
       "dependencies": [
         "@molecule/api-agent-run",
@@ -1157,7 +1157,7 @@
     "@molecule/api-ai-moonshot": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/moonshot",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "sourceSha256": "42330ba943fcf9db54ad4b1066d4ee834aa5cf2b009eb78d901068496ed7c643",
       "dependencies": [
         "@molecule/api-ai",
@@ -9076,7 +9076,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.33.3",
+      "version": "1.34.0",
       "sourceSha256": "2b3eea4cbb3d1d4961c741045d50fa63cfd308f7a0a5408702c652321cf7affd",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",
@@ -9120,8 +9120,8 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.12.0",
-      "sourceSha256": "3df2cddea967265321e827433c83701770b7f6d454fcefb3e4f9b677295adcae",
+      "version": "1.12.1",
+      "sourceSha256": "429055ea0fda141df47c9e5653cf3c79784f89793d68ef67ade43be3706d662b",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9212,8 +9212,8 @@
     "@molecule/api-resource-comment": {
       "group": "resources",
       "source": "packages/api/resources/comment",
-      "version": "1.8.0",
-      "sourceSha256": "f310ded11b5e86472c588de0f8f0d3aa7d8339c702d9910fcb88c7119440ff7c",
+      "version": "1.8.1",
+      "sourceSha256": "c87098f5be9734cef9035c52d1a2e7ac1ec48c4a482c9cc78be9908d9607997e",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9979,8 +9979,8 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.15.3",
-      "sourceSha256": "5182fc0dc83cf3ae840efe21282581beb9e85f9e3fa796a301b6bd37bd9e58c9",
+      "version": "1.15.4",
+      "sourceSha256": "cb3ba492328d464a1f753abe46557da52652c3336fabef828a59b91e93d7aa69",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -11022,7 +11022,7 @@
     "@molecule/api-static-verify": {
       "group": "utilities",
       "source": "packages/api/utilities/static-verify",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "sourceSha256": "5064e70f5b99ab6960b742dc80023b9c231797f77659f7ef599b3b6a51515d8c",
       "dependencies": [],
       "status": "unported"
@@ -11690,7 +11690,7 @@
     "@molecule/api-wallet-pass": {
       "group": "utilities",
       "source": "packages/api/utilities/wallet-pass",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "sourceSha256": "76df7685b890201e0ca6595b8876d048903d31df0e321e6c1b324921569e4191",
       "dependencies": [],
       "status": "verified",

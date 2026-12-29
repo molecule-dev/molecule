@@ -142,7 +142,7 @@
     "@molecule/api-agent-runtime-pi": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-runtime/pi",
-      "version": "1.0.16",
+      "version": "1.0.17",
       "dependencies": [
         "@molecule/api-agent-run",
         "@molecule/api-ai-tools",
@@ -1123,7 +1123,7 @@
     "@molecule/api-ai-moonshot": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/moonshot",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -8681,7 +8681,7 @@
     "@molecule/api-resource-ai-models": {
       "group": "resources",
       "source": "packages/api/resources/ai-models",
-      "version": "1.33.3",
+      "version": "1.34.0",
       "dependencies": ["@molecule/api-bond", "@molecule/api-i18n", "@molecule/api-resource"],
       "status": "verified",
       "evidence": [
@@ -8716,7 +8716,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.12.0",
+      "version": "1.12.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -8818,7 +8818,7 @@
     "@molecule/api-resource-comment": {
       "group": "resources",
       "source": "packages/api/resources/comment",
-      "version": "1.8.0",
+      "version": "1.8.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9583,7 +9583,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.15.3",
+      "version": "1.15.4",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -10531,7 +10531,7 @@
     "@molecule/api-static-verify": {
       "group": "utilities",
       "source": "packages/api/utilities/static-verify",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [],
       "status": "unported"
     },
@@ -11158,7 +11158,7 @@
     "@molecule/api-wallet-pass": {
       "group": "utilities",
       "source": "packages/api/utilities/wallet-pass",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "dependencies": [],
       "status": "verified",
       "evidence": [

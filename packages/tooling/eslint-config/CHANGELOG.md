@@ -1,5 +1,11 @@
 # @molecule/eslint-config
 
+## 2.0.5
+
+### Patch Changes
+
+- Include concrete one-line fix patterns in the prefer-generated-client and effects-preserve-form-edits lint diagnostics.
+
 ## 2.0.4
 
 ### Patch Changes

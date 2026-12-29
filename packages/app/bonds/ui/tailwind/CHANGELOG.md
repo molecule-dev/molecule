@@ -1,5 +1,11 @@
 # @molecule/app-ui-tailwind
 
+## 1.9.2
+
+### Patch Changes
+
+- Hide the visual required asterisk in label and inside-field label pseudo-elements from browser accessible-name computation using empty CSS alternative text.
+
 ## 1.9.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-wallet-pass
 
+## 1.0.8
+
+### Patch Changes
+
+- Update node-forge to 1.6.0 to address high-severity security advisories.
+
 ## 1.0.7
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.6.1
+
+### Patch Changes
+
+- Document all CSS custom properties, data-mn-* DOM hooks, hover tint placement, and alignment mode selection in the package reference.
+
 ## 1.6.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.15.4
+
+### Patch Changes
+
+- Document mounted HTTP routes, query parameters, and response payload shapes in the package overview reference.
+
 ## 1.15.3
 
 ### Patch Changes

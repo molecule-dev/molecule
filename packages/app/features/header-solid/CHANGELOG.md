@@ -1,5 +1,11 @@
 # @molecule/app-header-solid
 
+## 1.4.1
+
+### Patch Changes
+
+- Default the AppHeader navigation link list to a horizontal flex row while preserving custom listClassName classes.
+
 ## 1.4.0
 
 ### Minor Changes

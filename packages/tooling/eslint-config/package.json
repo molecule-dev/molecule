@@ -1,6 +1,6 @@
 {
   "name": "@molecule/eslint-config",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "The ESLint flat config every Molecule workspace runs: TypeScript, import order, accessibility and the molecule-local rules, switched on by the workspace's own package.json.",
   "homepage": "https://www.molecule.dev/packages/eslint-config",
   "type": "module",

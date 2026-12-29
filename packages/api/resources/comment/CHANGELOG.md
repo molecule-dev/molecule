@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.8.1
+
+### Patch Changes
+
+- Document mounted HTTP routes, query parameters, and response payload shapes in the package overview reference.
+
 ## 1.8.0
 
 ### Minor Changes
