@@ -107,7 +107,7 @@ describe('createApplePass', () => {
     const require = createRequire(import.meta.url)
     const resolved = require.resolve('node-forge/package.json')
     const installed = JSON.parse(readFileSync(resolved, 'utf8'))
-    expect(declared.dependencies['node-forge']).toBe('1.4.3')
+    expect(declared.dependencies['node-forge']).toBe('1.6.0')
     expect(installed.version).toBe(declared.dependencies['node-forge'])
     expect(forge).toBe(require('node-forge'))
   })
