@@ -29,7 +29,7 @@
  *       h(MarginNotes, {
  *         blocks: [{ id: 'b1', content: h('p', 'Opening paragraph.'), noteIds: ['s1'] }],
  *         notes: [{ id: 's1', kind: 'summary', content: h('p', 'Section summary.') }],
- *         kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+ *         kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true, markLabel: 'S' }],
  *       })
  *   },
  * })

@@ -73,9 +73,21 @@ function initGitRepo(root) {
 }
 
 function runGate(root, extraArgs = [], envOverrides) {
+  const baseEnv = { ...process.env }
+  for (const key of [
+    'CI',
+    'GITHUB_ACTIONS',
+    'GITHUB_EVENT_NAME',
+    'GITHUB_EVENT_BEFORE',
+    'GITHUB_BASE_REF',
+    'GITHUB_SHA',
+    'MOL_INDEX_REPO',
+  ]) {
+    delete baseEnv[key]
+  }
   return spawnSync('node', [SCRIPT, '--root', root, ...extraArgs], {
     encoding: 'utf8',
-    ...(envOverrides ? { env: { ...process.env, ...envOverrides } } : {}),
+    env: envOverrides ? { ...baseEnv, ...envOverrides } : baseEnv,
   })
 }
 

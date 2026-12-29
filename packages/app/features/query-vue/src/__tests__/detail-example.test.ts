@@ -44,8 +44,10 @@ const sourcePath = process.env.MOL_QUERY_VUE_DOC_SOURCE ?? join(here, '../index.
 const source = readFileSync(sourcePath, 'utf8')
 const doc = source.slice(source.indexOf('/**'), source.indexOf('*/')).replace(/^ \* ?/gm, '')
 const snippets = [...doc.matchAll(/```ts\n([\s\S]*?)```/g)].map((match) => match[1])
-const snippet = snippets[0]
+const snippet = snippets.find((block) => block.includes('PackagePage'))
 if (!snippet) throw new Error('Missing query-vue detail example')
+const mutationSnippet = snippets.find((block) => block.includes('setFollowing'))
+if (!mutationSnippet) throw new Error('Missing query-vue mutation example')
 
 const http = createFetchClient({ baseURL: 'https://catalog.example', retry: { maxRetries: 0 } })
 
@@ -282,7 +284,7 @@ describe.each([
 
   it('rejects an adjacent retry-example HTTP failure instead of caching an error body', async () => {
     fetchMock.mockResolvedValue(response(500, { error: 'unavailable' }))
-    const mutation = compileSnippet<MutationExample>(snippets[2], [
+    const mutation = compileSnippet<MutationExample>(mutationSnippet, [
       'feedKey',
       'feedOptions',
       'setFollowing',
@@ -296,7 +298,7 @@ describe.each([
     'does not overwrite cache after a failed mutation (follow=%s)',
     async (follow) => {
       fetchMock.mockResolvedValue(response(500, { feed: 'error response document' }))
-      const mutation = compileSnippet<MutationExample>(snippets[2], [
+      const mutation = compileSnippet<MutationExample>(mutationSnippet, [
         'feedKey',
         'feedOptions',
         'setFollowing',
@@ -312,7 +314,7 @@ describe.each([
 
   it.each([true, false])('paints a successful mutation response (follow=%s)', async (follow) => {
     fetchMock.mockResolvedValue(response(200, { feed: 'saved document' }))
-    const mutation = compileSnippet<MutationExample>(snippets[2], [
+    const mutation = compileSnippet<MutationExample>(mutationSnippet, [
       'feedKey',
       'feedOptions',
       'setFollowing',

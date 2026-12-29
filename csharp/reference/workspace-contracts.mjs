@@ -5,10 +5,12 @@ import { stripTypeScriptTypes } from 'node:module'
 // package imports on the same lockfile as every other reference program.
 function source(path, local = {}) {
   const ts = readFileSync(new URL('../../packages/api/' + path, import.meta.url), 'utf8')
-  const js = stripTypeScriptTypes(ts).replace(
-    /from '([^']+)'/g,
-    (_, name) => "from '" + (local[name] ?? import.meta.resolve(name)) + "'",
-  )
+  const js = stripTypeScriptTypes(ts)
+    .replace(/(?:^|\n)[ \t]*\/\*\*[\s\S]*?\*\//g, '\n')
+    .replace(
+      /from '([^']+)'/g,
+      (_, name) => "from '" + (local[name] ?? import.meta.resolve(name)) + "'",
+    )
   return 'data:text/javascript;base64,' + Buffer.from(js).toString('base64')
 }
 export const { provider } = await import(source('bonds/rate-limit/memory/src/provider.ts'))

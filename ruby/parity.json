@@ -5025,7 +5025,7 @@
     "group": "core",
     "source": "packages/api/core/uploads",
     "version": "1.5.0",
-    "sha256": "b4aa8884fdd473049006d64cd2afc5d0c1c45b392cfbb24ed4886158614cf1e7",
+    "sha256": "faff0e18b5fff7f3c7f64efe447da1a11b091415d012324c8ddd4478a3d2ddd7",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-i18n",

@@ -38,7 +38,7 @@
  * export class EssayBody {
  *   readonly blocks = [{ id: 'b1', content: '<p>Opening paragraph.</p>', noteIds: ['s1'] }]
  *   readonly notes = [{ id: 's1', kind: 'summary', content: 'Section summary.' }]
- *   readonly kinds = [{ id: 'summary', label: 'Summaries', defaultOn: true }]
+ *   readonly kinds = [{ id: 'summary', label: 'Summaries', defaultOn: true, markLabel: 'S' }]
  * }
  * ```
  *

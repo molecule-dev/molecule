@@ -25,7 +25,7 @@
  *
  *   const blocks = [{ id: 'b1', content: 'Opening paragraph.', noteIds: ['s1'] }]
  *   const notes = [{ id: 's1', kind: 'summary', content: 'Section summary.' }]
- *   const kinds = [{ id: 'summary', label: 'Summaries', defaultOn: true }]
+ *   const kinds = [{ id: 'summary', label: 'Summaries', defaultOn: true, markLabel: 'S' }]
  * </script>
  *
  * <MarginNotes {blocks} {notes} {kinds} />

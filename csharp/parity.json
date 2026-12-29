@@ -11341,7 +11341,7 @@
       "group": "core",
       "source": "packages/api/core/uploads",
       "version": "1.5.0",
-      "sourceSha256": "ee8127ed9656552b43adf95d41bcda66bedbb57d8b3067032c07fb330e96892e",
+      "sourceSha256": "84d18ae54daf1e56a72179789e029eb8f0e86b6bec5baef16bd9125134f1ba7a",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

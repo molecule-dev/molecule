@@ -27,7 +27,7 @@
  *     <MarginNotes
  *       blocks={[{ id: 'b1', content: <p>Opening paragraph.</p>, noteIds: ['s1'] }]}
  *       notes={[{ id: 's1', kind: 'summary', content: <p>Section summary.</p> }]}
- *       kinds={[{ id: 'summary', label: 'Summaries', defaultOn: true }]}
+ *       kinds={[{ id: 'summary', label: 'Summaries', defaultOn: true, markLabel: 'S' }]}
  *     />
  *   )
  * }

@@ -13259,7 +13259,7 @@
       "group": "core",
       "source": "packages/api/core/uploads",
       "version": "1.5.0",
-      "digest": "71203a65fab91c56e9a69bb28ed3f38582ef2fa82d1e0e618afac33526ea4dcb",
+      "digest": "360ec29340b932d54557c126c0717f7693541cfd006975d3a193416b4ab9b3c0",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

@@ -37,8 +37,10 @@ const sourcePath = process.env.MOL_QUERY_DETAIL_DOC_SOURCE ?? join(__dirname, '.
 const source = readFileSync(sourcePath, 'utf8')
 const doc = source.slice(source.indexOf('/**'), source.indexOf('*/')).replace(/^ \* ?/gm, '')
 const snippets = [...doc.matchAll(/```tsx\n([\s\S]*?)```/g)].map((match) => match[1])
-const snippet = snippets[0]
+const snippet = snippets.find((block) => block.includes('PackagePage'))
 if (!snippet) throw new Error('Missing query-react detail example')
+const mutationSnippet = snippets.find((block) => block.includes('setFollowing'))
+if (!mutationSnippet) throw new Error('Missing query-react mutation example')
 
 /** Compile the actual fenced example; only its imports and old illustrative leaf views are bound. */
 function compileSnippet<T>(code: string, names: string[]): T {
@@ -257,7 +259,7 @@ describe.each([
 
   it('rejects an adjacent retry-example HTTP failure instead of caching an error body', async () => {
     fetchMock.mockResolvedValue(response(500, { error: 'unavailable' }))
-    const mutation = compileSnippet<MutationExample>(snippets[2], [
+    const mutation = compileSnippet<MutationExample>(mutationSnippet, [
       'feedKey',
       'feedOptions',
       'setFollowing',
@@ -271,7 +273,7 @@ describe.each([
     'does not overwrite cache after a failed mutation (follow=%s)',
     async (follow) => {
       fetchMock.mockResolvedValue(response(500, { feed: 'error response document' }))
-      const mutation = compileSnippet<MutationExample>(snippets[2], [
+      const mutation = compileSnippet<MutationExample>(mutationSnippet, [
         'feedKey',
         'feedOptions',
         'setFollowing',
@@ -287,7 +289,7 @@ describe.each([
 
   it.each([true, false])('paints a successful mutation response (follow=%s)', async (follow) => {
     fetchMock.mockResolvedValue(response(200, { feed: 'saved document' }))
-    const mutation = compileSnippet<MutationExample>(snippets[2], [
+    const mutation = compileSnippet<MutationExample>(mutationSnippet, [
       'feedKey',
       'feedOptions',
       'setFollowing',

@@ -65,7 +65,7 @@ const source = readFileSync(join(here, '../index.ts'), 'utf8')
 const doc = source.slice(source.indexOf('/**'), source.indexOf('*/')).replace(/^ \* ?/gm, '')
 /** The published ```svelte examples, in JSDoc order. */
 const snippets = [...doc.matchAll(/```svelte\n([\s\S]*?)```/g)].map((match) => match[1])
-const mutationSnippet = snippets[2]
+const mutationSnippet = snippets.find((block) => block.includes('setFollowing'))
 if (!mutationSnippet) throw new Error('Missing query-svelte mutation example')
 
 /** The published mutation example's exports. */
