@@ -1301,7 +1301,7 @@ enum ClassCatalogData {
             {
               "name": "required",
               "choices": {
-                "true": "after:content-['*'] after:ml-0.5 after:text-error",
+                "true": "after:content-['*'_/_''] after:ml-0.5 after:text-error",
                 "false": ""
               }
             }
@@ -1365,7 +1365,7 @@ enum ClassCatalogData {
             {
               "name": "required",
               "choices": {
-                "true": "after:content-['*'] after:ml-0.5 after:text-error",
+                "true": "after:content-['*'_/_''] after:ml-0.5 after:text-error",
                 "false": ""
               }
             }

@@ -5452,7 +5452,7 @@
       "Sources/MoleculeFeatures/DriverContracts.swift",
       "Sources/MoleculeFeatures/PlaywrightInstallation.swift"
     ],
-    "sourceSha256": "2026f90f5ad3852b7c14b2718eae3ded4756eddfbce847e7f7e8cfa3966c3340",
+    "sourceSha256": "1a163bce12dd26e732f813ac48bd331c64abf6e4d76928526f3d8c3d6cc6541b",
     "status": "verified"
   },
   "@molecule/app-e2e-preview": {
@@ -7686,7 +7686,7 @@
     "implementation": [
       "Sources/MoleculeCore/Fonts.swift"
     ],
-    "sourceSha256": "458528e5ea294111eeafc078e325a0208aaa7e0368f44e0622b0541f08912e7e",
+    "sourceSha256": "d14241114adca60e17480dc12b54cdf3a57c5075615fcebbff93f9fc2f3ea561",
     "status": "verified"
   },
   "@molecule/app-fonts-arimo": {
@@ -8750,7 +8750,7 @@
       "Sources/MoleculeFeatures/FrameworkCatalog.swift",
       "Sources/MoleculeFeatures/AssistantServices.swift"
     ],
-    "sourceSha256": "3c1af93d1d843ebb3d176125960e18aa87ee204b3a3d1065b775bd831c662e9d",
+    "sourceSha256": "f739615ee887cb167636977337509577d6173e97f90cb81f096ce40070e0fea4",
     "status": "partial"
   },
   "@molecule/app-gallery": {
@@ -8980,7 +8980,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Layouts.swift"
     ],
-    "sourceSha256": "e266792537c90e2dc9841950fc49fa57e407817e4da4b54a3583f348049f07cb",
+    "sourceSha256": "3e6de4405bbc5baf5c03c81ddb5f55efed68a77431fd72271469b72e38742db7",
     "status": "partial"
   },
   "@molecule/app-header-react": {
@@ -8994,7 +8994,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Layouts.swift"
     ],
-    "sourceSha256": "db0c8a3c47850d4a3dbe2841dbb17749b4a906e38c25e50c8645a561d047c8c8",
+    "sourceSha256": "8f12613dc730b577a7f455ad52c3c52b3804fcfe52835e1627cfad03b86163e7",
     "status": "partial"
   },
   "@molecule/app-header-solid": {
@@ -9008,7 +9008,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Layouts.swift"
     ],
-    "sourceSha256": "2451a643dd394e8d3169ed8e7643f0a00759223fc2236596c5549f2214480603",
+    "sourceSha256": "0570138ee028cf24c9c5ff3023094d52c59cbede9b6b6333054a185d52e0fc7a",
     "status": "partial"
   },
   "@molecule/app-header-svelte": {
@@ -9022,7 +9022,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Layouts.swift"
     ],
-    "sourceSha256": "929ef1218f5c59f75dfaffe7d794e7a62eadc988e57a038b075e03105aff4563",
+    "sourceSha256": "877eb92e7472316e15fc18f285112270706e2d1d204a614a061cb513810d6084",
     "status": "partial"
   },
   "@molecule/app-header-vue": {
@@ -9036,7 +9036,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Layouts.swift"
     ],
-    "sourceSha256": "17056dd2f186c9cd19e2fd9c63dc906965bad8f249c7b8f9395feed82992372b",
+    "sourceSha256": "773e3e632155f4f8f06278b4803ce817b554d2fbea57f7957bfd818127667e1c",
     "status": "partial"
   },
   "@molecule/app-health": {
@@ -15454,7 +15454,7 @@
     "implementation": [
       "Sources/MoleculeFeatures/Spatial.swift"
     ],
-    "sourceSha256": "26dfca1819528923194865f5e622543266e7df24654459a8093058a6db7fcafa",
+    "sourceSha256": "608dbb31581543258c5b517e488c1e60d17769b25188880fdc3dcd8c8c6f0af5",
     "status": "verified"
   },
   "@molecule/app-margin-notes-react": {
@@ -24774,7 +24774,7 @@
       "Sources/MoleculeUI/ClassCatalog.swift",
       "Sources/MoleculeUI/ClassCatalogData.swift"
     ],
-    "sourceSha256": "223c9d44655ab8f30baaa7ebde73c1a6c59ede5e934cc7afc802c51737f7bd7d",
+    "sourceSha256": "fc47296f18ee6657cf3af7f37ca55d86710b7482c448503f8abdb9c662f63be1",
     "status": "partial"
   },
   "@molecule/app-ui-tailwind-glass": {
