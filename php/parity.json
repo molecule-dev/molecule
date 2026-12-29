@@ -10811,7 +10811,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "version": "1.8.1",
-      "digest": "8207a757dbc708183d18983591ef60fa8ec2f24d33e18f6996588a37e8ed7663",
+      "digest": "5ce39d18910d974b1b825877853ae0578c23d85245b977673ec9119a30ebfc7f",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",

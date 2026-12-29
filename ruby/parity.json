@@ -5887,7 +5887,7 @@
     "group": "resources",
     "source": "packages/api/resources/comment",
     "version": "1.8.1",
-    "sha256": "11f182d348c9ef603b07bda9a4d23b506867cc53e69fa4b4eb3fc02ca99d5fe2",
+    "sha256": "16e2127f4184cdf11c0e07c0cae3877fbdb2179e89387c9415f4a114936354d2",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
