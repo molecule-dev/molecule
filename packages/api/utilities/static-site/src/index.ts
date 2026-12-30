@@ -30,6 +30,21 @@
  * @remarks
  * ### Behavioral Guarantees
  *
+ * - **Config defaults, routes, and ordering:** `resolveSiteConfig()` defaults
+ *   `siteUrl` to `SITE_URL` (`'https://example.com'`), `basePath` to `BASE_PATH`
+ *   (`'/'`), `mountBasePath` to `MOUNT_BASE_PATH === '1' || 'true'` (`false`),
+ *   `postsPerPage` to `POSTS_PER_PAGE` (`10`, floored >= 1), and directories to
+ *   `posts`, `public`, and `dist` under `rootDir`. `DEFAULT_SITE_ROUTES` maps
+ *   `postPath` to `posts/<slug>/`, `postMarkdownPath` to `posts/<slug>.md`, and
+ *   `tagPath` to `tags/<tag>/` (URL-encoded). `buildSite()` preserves the exact
+ *   post order returned by `loadPosts()` / `hooks.enrichPosts()` without
+ *   re-sorting (sort in `loadPosts` if newest-first is desired), passes
+ *   `{ newer: posts[i - 1], older: posts[i + 1] }` neighbors to `postPage`,
+ *   paginates to `index.html` and `page/<N>/index.html`, emits raw Markdown
+ *   copies whenever `post.rawMarkdown !== undefined` (unless
+ *   `emitMarkdownCopies: false` or `outputs.markdownCopies: false`), and emits
+ *   `sitemap.xml`, `rss.xml`, `atom.xml`, `llms.txt`, and `posts.json` unless
+ *   explicitly set to `false` in `outputs`.
  * - **Config, output path safety, and URL normalization:** `resolveSiteConfig()`
  *   and `buildSite()` load `.env` into one isolated merged environment map
  *   (never mutating `process.env`) and pass that same map into secret
@@ -68,12 +83,15 @@
  *   swap failures leave the prior `outDir` intact and remove `.dist-staging-*`.
  * - **Dev preview server (`@molecule/api-static-site/dev`):**
  *   `createStaticPreviewServer()` and `startStaticDevServer()` bind `127.0.0.1`
- *   by default, enforce lexical plus realpath/symlink path-traversal rejection
- *   (`403`), retry transient filesystem errors during atomic swaps (`503` with
- *   `Retry-After: 1` if still rebuilding), coalesce rapid file edits via
- *   debounced serialized `createRebuildQueue()`, isolate SSE live-reload client
- *   sets per server instance, and drain in-flight builds cleanly on
- *   `SIGTERM`/`SIGINT`.
+ *   by default (`startStaticDevServer()` defaults `port` to
+ *   `Number(process.env.PORT ?? 4173) || 4173`, `watch: true`,
+ *   `watchDirs: [site.postsDir, site.publicDir]`, `debounceMs: 120`, and
+ *   `liveReload: true` at `<basePath>__molecule_reload`), enforce lexical plus
+ *   realpath/symlink path-traversal rejection (`403`), retry transient
+ *   filesystem errors during atomic swaps (`503` with `Retry-After: 1` if
+ *   still rebuilding), coalesce rapid file edits via debounced serialized
+ *   `createRebuildQueue()`, isolate SSE live-reload client sets per server
+ *   instance, and drain in-flight builds cleanly on `SIGTERM`/`SIGINT`.
  * - **Server-only runtime:** uses Node `fs`/`http` and throws in browser bundles.
  *
  * @module
