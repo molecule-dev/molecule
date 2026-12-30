@@ -42,7 +42,6 @@ const marginNotesStyleTag = r'''<style data-mn-style>
 [data-mn-sticky] {
   position: sticky; top: var(--mn-sticky-top);
   display: flex; flex-direction: column; gap: 0.75rem;
-  margin-top: var(--mn-offset, 0px);
 }
 [data-mn-note] {
   position: relative;
@@ -157,7 +156,7 @@ const marginNotesStyleTag = r'''<style data-mn-style>
     grid-template-columns: minmax(0, var(--mn-measure)) var(--mn-gutter);
     column-gap: var(--mn-gap);
   }
-  [data-mn-gutter] { display: block; }
+  [data-mn-gutter] { display: block; margin-top: var(--mn-offset, 0px); }
   [data-mn-root][data-mn-align="first-target"] [data-mn-sticky] [data-mn-note] {
     margin-top: var(--mn-note-offset, 0px);
   }
@@ -270,6 +269,16 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
     const clearCssProp = (el             , prop        )       => {
       if (el.style.getPropertyValue(prop)) el.style.removeProperty(prop)
+    }
+    const setRowOffset = (row             , sticky             , value        )       => {
+      const gutter = row.querySelector             ('[data-mn-gutter]')
+      if (gutter) setCssProp(gutter, '--mn-offset', value)
+      setCssProp(sticky, '--mn-offset', value)
+    }
+    const clearRowOffset = (row             , sticky             )       => {
+      const gutter = row.querySelector             ('[data-mn-gutter]')
+      if (gutter) clearCssProp(gutter, '--mn-offset')
+      clearCssProp(sticky, '--mn-offset')
     }
     const clearTargetSpacing = (scope            )       => {
       for (const spaced of Array.from(
@@ -391,7 +400,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         const sticky = row.querySelector             ('[data-mn-sticky]')
         if (sticky) {
           restoreStickyHomeOrder(sticky)
-          clearCssProp(sticky, '--mn-offset')
+          clearRowOffset(row, sticky)
         }
       }
       for (const block of blocks) {
@@ -611,15 +620,29 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
 
     let aligning = false
-    // Align notes beside the prose they cover. In default `'row'` mode, each
-    // row's sticky note stack aligns with the first content element of the row.
-    // In `'first-target'` mode, each visible desktop note aligns beside the
-    // first matching target element in its row with collision-aware downward
-    // stacking, and narrow/mobile viewports reset all per-note offsets.
+    // Align notes beside the prose they cover. On narrow/mobile viewports,
+    // reset all row, note, and target offsets in both alignment modes. In
+    // default `'row'` mode, each row's gutter/sticky stack aligns with the
+    // first content element of the row. In `'first-target'` mode, each visible
+    // desktop note aligns beside the first matching target element in its row
+    // with collision-aware downward stacking.
     const align = ()       => {
       if (aligning || cleanupIfDetached()) return
       aligning = true
       try {
+        if (isPhone()) {
+          clearTargetSpacing(root)
+          for (const row of rows) {
+            const sticky = row.querySelector             ('[data-mn-sticky]')
+            if (sticky) {
+              clearRowOffset(row, sticky)
+              restoreStickyHomeOrder(sticky)
+            }
+          }
+          for (const note of noteById.values()) clearCssProp(note, '--mn-note-offset')
+          return
+        }
+
         if (!isFirstTarget) {
           for (const row of rows) {
             const sticky = row.querySelector             ('[data-mn-sticky]')
@@ -630,21 +653,8 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
               0,
               Math.round(target.getBoundingClientRect().top - row.getBoundingClientRect().top),
             )
-            setCssProp(sticky, '--mn-offset', `${offset}px`)
+            setRowOffset(row, sticky, `${offset}px`)
           }
-          return
-        }
-
-        if (isPhone()) {
-          clearTargetSpacing(root)
-          for (const row of rows) {
-            const sticky = row.querySelector             ('[data-mn-sticky]')
-            if (sticky) {
-              clearCssProp(sticky, '--mn-offset')
-              restoreStickyHomeOrder(sticky)
-            }
-          }
-          for (const note of noteById.values()) clearCssProp(note, '--mn-note-offset')
           return
         }
 
@@ -712,7 +722,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
             }
           }
           if (visibleNotes.length === 0) {
-            clearCssProp(sticky, '--mn-offset')
+            clearRowOffset(row, sticky)
             continue
           }
 
@@ -789,7 +799,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
           let prevTarget                     = null
           for (const { note, target, desired, noteHeight } of measured) {
             if (prevBottom === null) {
-              setCssProp(sticky, '--mn-offset', `${desired}px`)
+              setRowOffset(row, sticky, `${desired}px`)
               setCssProp(note, '--mn-note-offset', '0px')
               prevBottom = desired + noteHeight
               prevTarget = target
