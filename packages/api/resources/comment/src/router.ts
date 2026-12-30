@@ -251,6 +251,15 @@ function validateUpdateInvariants(value: unknown): InvariantResult<UpdateComment
  * - `DELETE /comments/:commentId`
  * - `GET /comments/:commentId/replies`
  *
+ * Contract defaults:
+ * - List and replies routes return `{ data: Comment[], total, limit, offset }` (`limit` default `20`,
+ *   max `100`; `offset` default `0`; `order` defaults to `'desc'` for top-level comments and `'asc'` for replies).
+ * - `allowGuestComments` defaults to `false` (`401` on unauthenticated `POST`); when `true`, guests require
+ *   `authorName` (`1..120` chars) and signed-in callers strip client `authorName`.
+ * - `PUT /comments/:commentId` requires the authenticated comment author (guest comments cannot be edited).
+ * - `DELETE /comments/:commentId` allows the comment author OR a parent-resource moderator (`action: 'moderate'`),
+ *   returning `204` (`401` signed out, `403` unauthorized, `404` missing or parent-unreadable).
+ *
  * @param options - Optional router configuration (guest posting, policy enforcement, resource type allowlist, schemas, pagination, rate limiting).
  * @returns The configured Express router.
  */

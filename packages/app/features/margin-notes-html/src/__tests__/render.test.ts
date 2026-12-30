@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { escapeHtml, marginNotesTargetAttrs, renderMarginNotes } from '../render.js'
+import {
+  buildMarginNotesTargetAttrs,
+  escapeHtml,
+  marginNotesTargetAttrs,
+  mergeMarginNotesTargetAttrs,
+  renderMarginNotes,
+  serializeMarginNotesTargetAttrs,
+} from '../render.js'
 import type { MarginNoteKind, RenderMarginNotesOptions } from '../types.js'
 
 const kinds: MarginNoteKind[] = [
@@ -209,6 +216,133 @@ describe('renderMarginNotes', () => {
     expect(marginNotesTargetAttrs({ noteIds: ['p0'] })).toBe(
       'data-mn-target data-mn-notes="p0" tabindex="0"',
     )
+  })
+
+  it('builds, idempotently merges, and serializes composite inner-target attributes without duplicates or double-escaping', () => {
+    const summaryGroup = buildMarginNotesTargetAttrs({ noteIds: ['s1', 'shared'] })
+    const noteGroup = buildMarginNotesTargetAttrs({
+      noteIds: ['shared', 'p1', 's1'],
+      marked: true,
+      markLabel: 'Annotated "quote" & <context>',
+    })
+
+    // Repeated merges stay idempotent and preserve first-seen note ID order.
+    const mergedOnce = mergeMarginNotesTargetAttrs(summaryGroup, noteGroup)
+    const mergedTwice = mergeMarginNotesTargetAttrs(mergedOnce, noteGroup, summaryGroup)
+    expect(mergedTwice).toEqual(mergedOnce)
+    expect(mergedOnce).toEqual({
+      'data-mn-target': true,
+      'data-mn-notes': 's1 shared p1',
+      tabindex: '0',
+      'data-mn-marked': true,
+      'aria-description': 'Annotated "quote" & <context>',
+    })
+
+    // Reverse merge order preserves marked state even when an unmarked group merges last.
+    const reverseMerged = mergeMarginNotesTargetAttrs(noteGroup, {
+      noteIds: ['s1'],
+      marked: false,
+    })
+    expect(reverseMerged['data-mn-marked']).toBe(true)
+    expect(reverseMerged['data-mn-notes']).toBe('shared p1 s1')
+    expect(reverseMerged['aria-description']).toBe('Annotated "quote" & <context>')
+
+    // Preserves unrelated attributes and explicit a11y settings regardless of merge order.
+    const withExistingFirst = mergeMarginNotesTargetAttrs(
+      {
+        id: 'quote-item-1',
+        class: 'lead-quote',
+        role: 'note',
+        tabindex: '-1',
+        'aria-label': 'Quotation & "source"',
+        'aria-describedby': 'fn-1',
+        'data-mol-id': 'quote-line',
+      },
+      summaryGroup,
+      noteGroup,
+      { class: 'lead-quote highlighted', 'aria-describedby': 'fn-1 fn-2' },
+    )
+    const withExistingLast = mergeMarginNotesTargetAttrs(summaryGroup, noteGroup, {
+      id: 'quote-item-1',
+      class: 'lead-quote highlighted',
+      role: 'note',
+      tabindex: '-1',
+      'aria-label': 'Quotation & "source"',
+      'aria-describedby': 'fn-1 fn-2',
+      'data-mol-id': 'quote-line',
+    })
+    expect(withExistingFirst).toEqual(withExistingLast)
+    expect(withExistingFirst.tabindex).toBe('-1')
+    expect(withExistingFirst.role).toBe('note')
+    expect(withExistingFirst.class).toBe('lead-quote highlighted')
+    expect(withExistingFirst['aria-describedby']).toBe('fn-1 fn-2')
+
+    // Escapes values exactly once on final serialization and emits single data-mn-target and data-mn-notes.
+    const serialized = serializeMarginNotesTargetAttrs(withExistingFirst)
+    expect(serialized.match(/\bdata-mn-target\b/g)).toHaveLength(1)
+    expect(serialized.match(/\bdata-mn-notes=/g)).toHaveLength(1)
+    expect(serialized).toContain('data-mn-notes="s1 shared p1"')
+    expect(serialized).toContain('tabindex="-1"')
+    expect(serialized).toContain(
+      'aria-description="Annotated &quot;quote&quot; &amp; &lt;context&gt;"',
+    )
+    expect(serialized).toContain('aria-label="Quotation &amp; &quot;source&quot;"')
+    expect(serialized).not.toContain('&amp;quot;')
+    expect(serialized).not.toContain('&amp;amp;')
+
+    // Distinct accessible descriptions combine without duplication and stay idempotent.
+    const combinedDesc = mergeMarginNotesTargetAttrs(
+      { 'aria-description': 'Footnote source' },
+      { noteIds: ['p1'], marked: true, markLabel: 'Annotated passage' },
+    )
+    expect(combinedDesc['aria-description']).toBe('Footnote source; Annotated passage')
+    expect(
+      mergeMarginNotesTargetAttrs(combinedDesc, {
+        noteIds: ['p1'],
+        marked: true,
+        markLabel: 'Annotated passage',
+      })['aria-description'],
+    ).toBe('Footnote source; Annotated passage')
+
+    // Invalid HTML attribute names throw TypeError instead of emitting broken markup.
+    expect(() => serializeMarginNotesTargetAttrs({ 'bad name': '1' })).toThrow(TypeError)
+
+    // Integrates cleanly with renderMarginNotes when two note kinds attach to one inner target
+    // and the owning block's noteIds includes every linked inner-note ID.
+    const { html, hasNotes } = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        {
+          id: 'composite-quote',
+          section: 'sec-quote',
+          targetsInHtml: true,
+          noteIds: ['s1', 'p1'],
+          html: `<blockquote><p>Context line.</p><p ${serializeMarginNotesTargetAttrs(
+            mergeMarginNotesTargetAttrs(
+              { id: 'dual-kind-target', 'aria-label': 'Dual annotated quote' },
+              { noteIds: ['s1'] },
+              { noteIds: ['p1'], marked: true, markLabel: 'Annotated passage' },
+            ),
+          )}>Dual annotated line.</p></blockquote>`,
+        },
+      ],
+      notes: [
+        { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Section summary.</p>' },
+        { id: 'p1', kind: 'prompt', label: 'Prompt', html: '<p>Prompt detail.</p>' },
+      ],
+      kinds,
+    })
+    expect(hasNotes).toBe(true)
+    const doc = parse(html)
+    const target = doc.querySelector('#dual-kind-target')
+    expect(target?.hasAttribute('data-mn-target')).toBe(true)
+    expect(target?.getAttribute('data-mn-notes')).toBe('s1 p1')
+    expect(target?.hasAttribute('data-mn-marked')).toBe(true)
+    expect(target?.getAttribute('aria-label')).toBe('Dual annotated quote')
+    expect(target?.getAttribute('aria-description')).toBe('Annotated passage')
+    expect(target?.getAttribute('tabindex')).toBe('0')
+    expect(doc.querySelector('[data-mn-note="s1"]')).not.toBeNull()
+    expect(doc.querySelector('[data-mn-note="p1"]')).not.toBeNull()
   })
 
   it('defaults to row alignment (no data-mn-align) and emits data-mn-align="first-target" when requested', () => {

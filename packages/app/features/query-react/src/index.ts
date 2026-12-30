@@ -33,6 +33,15 @@
  * drafts remain local until saved. Prefer {@link createQueryResource} for a complete resource;
  * its writes already publish the response and refresh its tracked collections.
  *
+ * ### Compact `QueryResource` Contract
+ *
+ * - **`createQueryResource<T, Create, Update>(config)`** returns `QueryResource<T, Create, Update>`:
+ *   - `list(viewer, params?) => QueryOptions<T[]>` (passes directly to `useQuery`).
+ *   - `listPage<Page>(viewer, params, readPage, path?, removeFromPage?) => QueryOptions<Page>` (passes directly to `useQuery` for paginated envelopes like `{ data, total, limit, offset }`, sharing mutation refresh and viewer isolation).
+ *   - `detail(viewer, id) => QueryOptions<T | null> | null` (returns `null` when `id` is `null`, `undefined`, or `''` so `useQuery(null)` stays disabled; HTTP 404 resolves to `null`).
+ *   - **Viewer identity:** pass `viewer` (`user ? String(user.id) : 'anonymous'`) on every read and write so keys and `principal` isolate cached data per account. Pass `null` to `useQuery` while auth is still `'loading'`.
+ *   - **Promise-returning writes and invalidation:** `create(viewer, input): Promise<T>`, `update(viewer, id, input): Promise<T>`, `remove(viewer, id): Promise<void>`, `toggle(viewer, id, action, on): Promise<T>`, and `refresh(viewer): Promise<void>` update detail cache, apply `removeFromPage` on deletion, invalidate `[name, viewer, 'list']`, and refetch up to 4 most recent tracked lists for `viewer`.
+ *
  * @example
  * ```tsx
  * import { getClient } from '@molecule/app-http'

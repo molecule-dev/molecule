@@ -106,6 +106,13 @@
  *
  * `Article` payload: `{ id, slug, title, description, body, tagList, authorId, author?, status, publishedAt, metadata?, createdAt, updatedAt, favoritesCount, favorited }`.
  *
+ * ## Compact Contract
+ *
+ * - **`Article` fields:** `tagList: string[]` is decoded in submission order; `status: 'draft' | 'published'` (defaults to `'published'`); `publishedAt: string | null` (`null` while in draft); `author?: ArticleAuthor | null` is optional and nullable (hydrated when `@molecule/api-resource-user` is loaded); `favoritesCount: number`; `favorited: boolean` (`false` when signed out).
+ * - **Slug update policy (`preserveSlug`):** `UpdateArticleInput.preserveSlug` accepts `boolean | 'published'`. `createArticleRouter()` defaults `PUT /articles/:slug` to `'published'` (keeps published slugs stable on title edits, re-slugs unpublished drafts); direct `updateArticle()` regenerates the slug unless `preserveSlug` is `true` or `'published'`.
+ * - **Pagination envelope (`PaginatedArticles`):** `GET /articles`, `GET /articles/feed`, `listArticles()`, and `getFeed()` return `{ data: Article[], total: number, limit: number, offset: number }` (default `limit: 20`, max `100`, default `offset: 0`, newest first). `GET /articles/tags` returns a bare `TagCount[]` array (`Array<{ tag: string, count: number }>`).
+ * - **Access policy and draft privacy:** `createArticleRouter()`, `createArticleHandlers()`, or `registerArticleResourceAccess()` registers the `'article'` access policy, slug-to-UUID resolver, and `'articles' -> 'article'` alias. Drafts are author-only (`404` to non-authors on single read/update/delete, `401`/`403` on `status=draft|all` lists, excluded from tags/feed/favorites/comments); published updates/deletes by non-authors return `403`.
+ *
  * @module
  * @example
  * ```typescript

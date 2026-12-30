@@ -24,7 +24,7 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, '&#39;')
 }
 
-/** Options for {@link marginNotesTargetAttrs}. */
+/** Options for {@link marginNotesTargetAttrs} and {@link buildMarginNotesTargetAttrs}. */
 export interface MarginNotesTargetAttrsOptions {
   /** Note IDs associated with this inner target element (must also appear in the owning block's `noteIds`). */
   noteIds: readonly string[]
@@ -32,30 +32,325 @@ export interface MarginNotesTargetAttrsOptions {
   marked?: boolean
   /**
    * Optional accessible description for a marked inner target (for example,
-   * `"Written with AI"`). Emitted as `aria-description` so assistive technology
+   * `"Annotated passage"`). Emitted as `aria-description` so assistive technology
    * receives the same meaning as `markLabel` without altering visible text.
    */
   markLabel?: string
 }
 
+/** Attribute value accepted in a {@link MarginNotesTargetAttrMap}. */
+export type MarginNotesTargetAttrValue = string | boolean | number | null | undefined
+
 /**
- * Formats `data-mn-target`, `data-mn-notes`, `tabindex="0"`, `data-mn-marked`, and `aria-description` attrs for inner elements inside `targetsInHtml` blocks.
+ * Typed HTML attribute map for an inner target element inside a `targetsInHtml` block.
+ *
+ * Attribute values are stored raw (unescaped) and escaped once by
+ * {@link serializeMarginNotesTargetAttrs}. Use {@link buildMarginNotesTargetAttrs}
+ * and {@link mergeMarginNotesTargetAttrs} to attach multiple note groups or combine
+ * margin-note attributes with unrelated and accessibility attributes without emitting
+ * duplicate `data-mn-target` or `data-mn-notes` attributes.
+ */
+export interface MarginNotesTargetAttrMap {
+  'data-mn-target'?: boolean | string
+  'data-mn-notes'?: string
+  tabindex?: string | number
+  'data-mn-marked'?: boolean | string
+  'aria-description'?: string
+  [attr: string]: MarginNotesTargetAttrValue
+}
+
+/** Input accepted by {@link mergeMarginNotesTargetAttrs}. */
+export type MarginNotesTargetAttrsSource =
+  MarginNotesTargetAttrMap | MarginNotesTargetAttrsOptions | null | undefined
+
+/** Forbidden punctuation/whitespace characters in HTML attribute names. */
+const INVALID_HTML_ATTR_CHAR_RE = /[\s"'<>/=]/
+
+/** Validates an HTML attribute name, rejecting empty names, control chars, whitespace, and markup delimiters. */
+function isValidHtmlAttrName(name: string): boolean {
+  if (!name || INVALID_HTML_ATTR_CHAR_RE.test(name)) return false
+  for (let i = 0; i < name.length; i += 1) {
+    const code = name.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return false
+  }
+  return true
+}
+
+/** Canonical margin-notes attributes emitted in stable order during serialization. */
+const CANONICAL_TARGET_ATTR_ORDER = [
+  'data-mn-target',
+  'data-mn-notes',
+  'tabindex',
+  'data-mn-marked',
+  'aria-description',
+] as const
+
+/** Tracks maps whose `tabindex: '0'` came from the builder default rather than explicit caller configuration. */
+const autoDefaultTabIndexMaps = new WeakSet<object>()
+
+/** Splits raw note ID inputs (array or whitespace-delimited string) into trimmed non-empty tokens. */
+function parseNoteTokens(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    const out: string[] = []
+    for (const item of value) {
+      if (typeof item !== 'string') continue
+      for (const token of item.trim().split(/\s+/)) {
+        if (token) out.push(token)
+      }
+    }
+    return out
+  }
+  if (typeof value === 'string') {
+    return value.trim().split(/\s+/).filter(Boolean)
+  }
+  return []
+}
+
+/** Appends tokens into `target` while preserving first-seen order and eliminating duplicates. */
+function appendUniqueTokens(target: string[], tokens: readonly string[]): void {
+  for (const token of tokens) {
+    if (!target.includes(token)) target.push(token)
+  }
+}
+
+/** Appends semicolon-delimited accessible description segments while preserving order and idempotence. */
+function appendUniqueDescriptions(target: string[], raw: string): void {
+  for (const segment of raw.split('; ')) {
+    const trimmed = segment.trim()
+    if (trimmed && !target.includes(trimmed)) target.push(trimmed)
+  }
+}
+
+/** Type guard distinguishing {@link MarginNotesTargetAttrsOptions} from a raw attribute map. */
+function isTargetAttrsOptions(
+  source: MarginNotesTargetAttrMap | MarginNotesTargetAttrsOptions,
+): source is MarginNotesTargetAttrsOptions {
+  return Array.isArray((source as MarginNotesTargetAttrsOptions).noteIds)
+}
+
+/**
+ * Builds a typed {@link MarginNotesTargetAttrMap} for an inner target element inside a
+ * `targetsInHtml` block.
+ *
+ * Values are stored unescaped so maps can be merged repeatedly with
+ * {@link mergeMarginNotesTargetAttrs} before escaping once in
+ * {@link serializeMarginNotesTargetAttrs}. Remember to include every linked inner
+ * `noteIds` entry in the owning block's `noteIds` so {@link renderMarginNotes}
+ * places those notes in the gutter and wires mobile panel behavior.
+ *
+ * @param options - Note links and optional margin-mark metadata.
+ * @returns A typed attribute map for the inner target element.
+ */
+export function buildMarginNotesTargetAttrs(
+  options: MarginNotesTargetAttrsOptions,
+): MarginNotesTargetAttrMap {
+  const ids: string[] = []
+  appendUniqueTokens(ids, parseNoteTokens(options.noteIds))
+  const attrs: MarginNotesTargetAttrMap = { 'data-mn-target': true }
+  let defaultedTabIndex = false
+  if (ids.length > 0) {
+    attrs['data-mn-notes'] = ids.join(' ')
+    attrs.tabindex = '0'
+    defaultedTabIndex = true
+  }
+  if (options.marked) {
+    attrs['data-mn-marked'] = true
+    const label = options.markLabel?.trim()
+    if (label) attrs['aria-description'] = label
+  }
+  if (defaultedTabIndex) autoDefaultTabIndexMaps.add(attrs)
+  return attrs
+}
+
+/**
+ * Idempotently merges any number of {@link MarginNotesTargetAttrMap} objects and/or
+ * {@link MarginNotesTargetAttrsOptions} inputs into one {@link MarginNotesTargetAttrMap}.
+ *
+ * Merge guarantees:
+ * - Note IDs combine as an ordered union (deduplicated, preserving first-seen order).
+ * - Emits at most one `data-mn-target` and one `data-mn-notes` attribute.
+ * - Preserves unrelated attributes (such as `id`, `class`, `data-*`) and explicit
+ *   accessibility attributes (`tabindex`, `role`, `aria-label`, `aria-describedby`,
+ *   `aria-description`). An explicit `tabindex` always overrides the default `'0'`.
+ * - Combines marked state as a union: if any source marks the element, `data-mn-marked`
+ *   remains `true` and distinct `aria-description` / `markLabel` segments are preserved
+ *   without duplication.
+ * - Stores unescaped values so repeated merges never double-escape; call
+ *   {@link serializeMarginNotesTargetAttrs} once when rendering HTML.
+ *
+ * @param sources - Attribute maps and/or target attribute option objects to merge in order.
+ * @returns One normalized, merged attribute map.
+ */
+export function mergeMarginNotesTargetAttrs(
+  ...sources: readonly MarginNotesTargetAttrsSource[]
+): MarginNotesTargetAttrMap {
+  const noteIds: string[] = []
+  const ariaDescriptions: string[] = []
+  const classTokens: string[] = []
+  let hasClassAttr = false
+  const describedByTokens: string[] = []
+  let hasDescribedByAttr = false
+  let isTarget = false
+  let isMarked = false
+  let explicitTabIndex: string | number | undefined
+  let hadAutoTabIndex = false
+  const extras = new Map<string, { name: string; value: MarginNotesTargetAttrValue }>()
+
+  for (const source of sources) {
+    if (!source || typeof source !== 'object') continue
+    if (isTargetAttrsOptions(source)) {
+      isTarget = true
+      appendUniqueTokens(noteIds, parseNoteTokens(source.noteIds))
+      if (source.marked) {
+        isMarked = true
+        const label = source.markLabel?.trim()
+        if (label) appendUniqueDescriptions(ariaDescriptions, label)
+      }
+      continue
+    }
+
+    const sourceHasAutoTabIndex = autoDefaultTabIndexMaps.has(source)
+    for (const [rawKey, value] of Object.entries(source)) {
+      if (value === undefined || value === null) continue
+      const key = rawKey.toLowerCase()
+      if (key === 'data-mn-target') {
+        if (value !== false) isTarget = true
+        continue
+      }
+      if (key === 'data-mn-notes') {
+        const tokens = parseNoteTokens(value)
+        if (tokens.length > 0) {
+          isTarget = true
+          appendUniqueTokens(noteIds, tokens)
+        }
+        continue
+      }
+      if (key === 'data-mn-marked') {
+        if (value !== false) isMarked = true
+        continue
+      }
+      if (key === 'aria-description') {
+        if (typeof value === 'string' && value.trim()) {
+          appendUniqueDescriptions(ariaDescriptions, value)
+        }
+        continue
+      }
+      if (key === 'tabindex') {
+        if (typeof value === 'boolean') continue
+        if (sourceHasAutoTabIndex && String(value) === '0') {
+          hadAutoTabIndex = true
+        } else {
+          explicitTabIndex = value
+        }
+        continue
+      }
+      if (key === 'class') {
+        if (typeof value === 'string') {
+          hasClassAttr = true
+          appendUniqueTokens(classTokens, value.trim().split(/\s+/).filter(Boolean))
+        }
+        continue
+      }
+      if (key === 'aria-describedby') {
+        if (typeof value === 'string') {
+          hasDescribedByAttr = true
+          appendUniqueTokens(describedByTokens, value.trim().split(/\s+/).filter(Boolean))
+        }
+        continue
+      }
+      if (value === false) {
+        extras.delete(key)
+      } else {
+        extras.set(key, { name: rawKey, value })
+      }
+    }
+  }
+
+  const result: MarginNotesTargetAttrMap = {}
+  if (isTarget) result['data-mn-target'] = true
+  if (noteIds.length > 0) result['data-mn-notes'] = noteIds.join(' ')
+  let defaultedTabIndex = false
+  if (explicitTabIndex !== undefined) {
+    result.tabindex = explicitTabIndex
+  } else if (noteIds.length > 0 || hadAutoTabIndex) {
+    result.tabindex = '0'
+    defaultedTabIndex = true
+  }
+  if (isMarked) result['data-mn-marked'] = true
+  if (ariaDescriptions.length > 0) result['aria-description'] = ariaDescriptions.join('; ')
+  if (hasClassAttr && classTokens.length > 0) result.class = classTokens.join(' ')
+  if (hasDescribedByAttr && describedByTokens.length > 0) {
+    result['aria-describedby'] = describedByTokens.join(' ')
+  }
+  for (const { name, value } of extras.values()) {
+    result[name] = value
+  }
+  if (defaultedTabIndex) autoDefaultTabIndexMaps.add(result)
+  return result
+}
+
+/**
+ * Serializes a {@link MarginNotesTargetAttrMap} into an HTML attribute string,
+ * escaping every attribute value once.
+ *
+ * Boolean `true` values (and empty strings on `data-mn-target` / `data-mn-marked`)
+ * serialize as bare boolean attributes; `false`, `null`, and `undefined` values
+ * are omitted. Duplicate case-variant keys are deduplicated before serialization,
+ * and invalid HTML attribute names throw a `TypeError`.
+ *
+ * @param attrs - Attribute map produced by {@link buildMarginNotesTargetAttrs} or {@link mergeMarginNotesTargetAttrs}.
+ * @returns An HTML attribute string suitable for embedding in an opening tag.
+ */
+export function serializeMarginNotesTargetAttrs(attrs: MarginNotesTargetAttrMap): string {
+  const normalized = mergeMarginNotesTargetAttrs(attrs)
+  const parts: string[] = []
+  const emitted = new Set<string>()
+
+  const pushAttr = (name: string, value: MarginNotesTargetAttrValue): void => {
+    if (value === undefined || value === null || value === false) return
+    if (!isValidHtmlAttrName(name)) {
+      throw new TypeError(`Invalid HTML attribute name: "${name}"`)
+    }
+    const lower = name.toLowerCase()
+    if (emitted.has(lower)) return
+    emitted.add(lower)
+    if (value === true) {
+      parts.push(name)
+      return
+    }
+    if ((lower === 'data-mn-target' || lower === 'data-mn-marked') && value === '') {
+      parts.push(lower)
+      return
+    }
+    parts.push(`${name}="${escapeHtml(String(value))}"`)
+  }
+
+  for (const canonical of CANONICAL_TARGET_ATTR_ORDER) {
+    if (canonical in normalized) {
+      pushAttr(canonical, normalized[canonical])
+    }
+  }
+  for (const [name, value] of Object.entries(normalized)) {
+    if (emitted.has(name.toLowerCase())) continue
+    pushAttr(name, value)
+  }
+  return parts.join(' ')
+}
+
+/**
+ * Convenience string-rendering API that formats `data-mn-target`, `data-mn-notes`,
+ * `tabindex="0"`, `data-mn-marked`, and `aria-description` attributes for a single
+ * inner target element inside a `targetsInHtml` block.
+ *
+ * When attaching multiple note groups or preserving existing attributes on one
+ * element, use {@link buildMarginNotesTargetAttrs}, {@link mergeMarginNotesTargetAttrs},
+ * and {@link serializeMarginNotesTargetAttrs} instead of concatenating two strings.
  *
  * @param options - Note links and optional margin-mark metadata.
  * @returns An HTML attribute string suitable for embedding in an opening tag.
  */
 export function marginNotesTargetAttrs(options: MarginNotesTargetAttrsOptions): string {
-  const ids = [...new Set(options.noteIds.map((id) => id.trim()).filter(Boolean))]
-  const parts: string[] = ['data-mn-target']
-  if (ids.length > 0) {
-    parts.push(`data-mn-notes="${escapeHtml(ids.join(' '))}"`, 'tabindex="0"')
-  }
-  if (options.marked) {
-    parts.push('data-mn-marked')
-    const label = options.markLabel?.trim()
-    if (label) parts.push(`aria-description="${escapeHtml(label)}"`)
-  }
-  return parts.join(' ')
+  return serializeMarginNotesTargetAttrs(buildMarginNotesTargetAttrs(options))
 }
 
 /**

@@ -52,11 +52,11 @@ type WithNodes<Props, Slots extends string> = {
   [Key in Exclude<Slots, keyof Props>]?: ReactNode
 }
 
-/** Content accepted by the React renderer. */
+/** Content accepted by the React renderer (`ReactNode`). */
 export type Children = ReactNode
-/** Badge with React children. */
+/** Badge with React `children?: ReactNode`, `color`, `variant`, `size`, `rounded`, and `HTMLElementProps`. */
 export type BadgeProps = WithNodes<Core.BadgeProps, 'children'>
-/** Button content, icons and shared activation handlers. */
+/** Button content, icons (`ReactNode`) and shared activation handlers. */
 export type ButtonProps = WithNodes<Core.ButtonProps, 'children' | 'leftIcon' | 'rightIcon'>
 /** Card with React children. */
 export type CardProps = WithNodes<Core.CardProps, 'children'>
@@ -72,13 +72,25 @@ export type DropdownProps<T = string> = WithNodes<Core.DropdownProps<T>, 'childr
 export type FlexProps = WithNodes<Core.FlexProps, 'children'>
 /** Labeled wrapper for a field and its validation message. */
 export type FormFieldProps = WithNodes<Core.FormFieldProps, 'children'>
-/** Form with React children and shared submit handlers. */
+/**
+ * Form with React `children?: ReactNode`, `submitting?: boolean`, and shared submit handlers:
+ * `onFormSubmit(data: Record<string, unknown>, meta?: FormSubmitMeta)` (including clicked named
+ * submitter in `data` and `meta?.submitter`) plus `onSubmit` / `onReset`. `Form` also accepts
+ * `submitError?: unknown` via `ReactFormProps`.
+ */
 export type FormProps = WithNodes<Core.FormProps, 'children'>
 /** Grid layout with React children. */
 export type GridProps = WithNodes<Core.GridProps, 'children'>
-/** Text input with React adornments and typed field events. */
+/**
+ * Text input with React `leftElement?: ReactNode` and `rightElement?: ReactNode`, typed field
+ * change events (`onChange?: EventHandler<KitFieldChangeEvent>` where `event.target.value` is
+ * `string`), and direct value callbacks (`onValueChange?: (value: string) => void`).
+ */
 export type InputProps = WithNodes<Core.InputProps, 'leftElement' | 'rightElement'>
-/** Page header with a React action slot. */
+/**
+ * Page header with React `actions?: ReactNode` and `children?: ReactNode`, plus `title?: string`,
+ * `description?: string`, and `breadcrumbs?: Array<{ label: string; href?: string }>`.
+ */
 export type PageHeaderProps = WithNodes<Core.PageHeaderProps, 'actions' | 'children'>
 /** Page shell with sidebar, top bar and main content. */
 export type PageShellProps = WithNodes<Core.PageShellProps, 'children' | 'sidebar' | 'topbar'>

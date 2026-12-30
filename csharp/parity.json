@@ -1481,7 +1481,7 @@
       "group": "core",
       "source": "packages/api/core/ai-summarization",
       "version": "1.5.0",
-      "sourceSha256": "0439f36704bf5db813f5d5559e423720894e10872ebeb067cdbced4a49c013a0",
+      "sourceSha256": "24afc948076c1e7aa66afa53399b81f868e22951baa5b456dc14d9180aa88175",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -1497,7 +1497,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
       "version": "1.7.0",
-      "sourceSha256": "433e60055448e66976485a09400d9d5776694f55c0000bc709b7dc27eb80637e",
+      "sourceSha256": "b9320e1b23c6f4de9c56722e03e6f0c7b2455bbb806c038ba1c79c2448c9951f",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -9121,7 +9121,7 @@
       "group": "resources",
       "source": "packages/api/resources/article",
       "version": "1.12.3",
-      "sourceSha256": "96bf32b67f3e53e839ebc48424ae60aab6f4455158b36c20ea1864ffd6719ab2",
+      "sourceSha256": "3b438c5aeb9412ad7c2618b99e1c40c1b077fb0b69ddeb4357a00fff60809cec",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -9213,7 +9213,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "version": "1.8.3",
-      "sourceSha256": "d2fa7059da762fb7acf607d1f910ae7928a00bb1ee03372c161901ef94c3df34",
+      "sourceSha256": "e72849f154a7a576ef10af60f289b79586f4665cc0c5f93ea7aa1b453d8df16b",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",

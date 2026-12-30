@@ -90,8 +90,10 @@ function normalizePositiveInt(value: number | undefined): number | undefined {
  *
  * `maxLength` remains a soft word target hint. Setting any hard cap
  * (`maxWords`, `maxCharacters`, `sentences`, or `format: 'tldr'`) activates
- * capped mode with complete-sentence enforcement, defaulting `sentences` to `1`
- * and `maxAttempts` to `3` (minimum `1`).
+ * capped mode with complete-sentence enforcement: `sentences` defaults to `1`
+ * (at most 1 complete sentence; when explicitly supplied, `sentences: N` allows
+ * `1..N` complete sentences with no trailing fragment) and `maxAttempts`
+ * defaults to `3` (minimum `1`).
  *
  * @param input - The summarize request (or its constraint fields).
  * @returns Effective normalized constraints.
@@ -153,12 +155,13 @@ function segmentSentences(s: string): string[] {
 }
 
 /**
- * The first `n` complete sentences of a text. A trailing fragment with no
- * terminal punctuation is dropped, never kept or given a full stop.
+ * Up to the first `n` complete sentences (`1..n`) of a text. A trailing
+ * fragment with no terminal punctuation is dropped, never kept or given a full
+ * stop.
  *
  * @param s - Cleaned summary text.
- * @param n - How many sentences to keep.
- * @returns Those sentences, or `''` when the text holds no complete sentence.
+ * @param n - Maximum number of complete sentences to keep.
+ * @returns Up to `n` complete sentences, or `''` when the text holds no complete sentence.
  */
 export function firstSentences(s: string, n: number): string {
   if (!s.trim() || n <= 0) return ''
@@ -191,7 +194,10 @@ export function meetsCap(s: string, maxWords?: number, maxCharacters?: number): 
 
 /**
  * Checks whether a summary satisfies the requested word, character, and
- * sentence caps (preserving complete sentences with no trailing fragments).
+ * sentence caps (at least 1 and at most `sentences` complete sentences, with
+ * terminal punctuation, a non-function final word, and no trailing fragments).
+ * Any capped request (`maxWords`, `maxCharacters`, `sentences`, or
+ * `format: 'tldr'`) defaults `sentences` to `1`.
  *
  * @param summary - Candidate summary text.
  * @param input - Cap-relevant fields from the summarization request.
@@ -415,11 +421,14 @@ function resolveCandidateSummarizers(options: SummarizeStrictOptions): AISummari
  * Unlike best-effort `provider.summarize()`, `summarizeStrict()` never returns
  * an over-cap sentence, trailing fragment, or unvalidated provider claim. Every
  * candidate is revalidated against immutable original `maxWords`,
- * `maxCharacters`, and `sentences` constraints before returning
- * `{ available: true, summary, model?, prompt? }`. Missing providers, missing
- * keys, exhausted retries, invalid provider claims, and provider errors return
- * `{ available: false, reason }` instead of throwing; caller cancellation via
- * `input.signal` is preserved and never triggers fallback providers.
+ * `maxCharacters` (trimmed Unicode code points), and `sentences` (up to `N`
+ * complete sentences, defaulting to `1` in capped mode) constraints before
+ * returning `{ available: true, summary, model?, prompt? }`. Missing providers,
+ * missing keys, exhausted retries, invalid provider claims, and provider errors
+ * return `{ available: false, reason }` (`'empty-input'`, `'provider-missing'`,
+ * `'cap-exceeded'`, `'invalid-output'`, or `'provider-error'`) instead of
+ * throwing; caller cancellation via `input.signal` is preserved and never
+ * triggers fallback providers.
  *
  * Pass `options.summarizers` to try an explicit ordered list of providers in
  * caller-specified order without ever silently falling back to unconfigured

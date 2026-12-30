@@ -20,8 +20,12 @@ import type { ListRouteOptions, ListRouteResult } from './list-types.js'
  * queries; changing filters or views resets the page atomically. Protected views wait for
  * auth and redirect only a confirmed signed-out session, with `state.returnTo` set.
  *
- * @param options - App-owned filter sources, view paths, pagination and optional auth readiness.
- * @returns Reactive list state plus link builders and navigation actions. Gate data queries with `canLoad`.
+ * Returns {@link ListRouteResult}: `{ page, pageSize, offset, filters, selection, params,
+ * canLoad, status, redirectTo, href, navigate, setPage, setFilters, select }`. Pass `null`
+ * to `useQuery` whenever `!canLoad` (or auth `status === 'loading'`).
+ *
+ * @param options - {@link ListRouteOptions}: app-owned `filters`, `selections`, `pageSize` (default `20`), `pageParam` (default `'page'`), `path`, and optional `auth`.
+ * @returns Reactive {@link ListRouteResult} with link builders and navigation actions. Gate data queries with `canLoad`.
  */
 export function useListRoute<Filter extends string = string, Selection extends string = string>(
   options: ListRouteOptions<Filter, Selection> = {},

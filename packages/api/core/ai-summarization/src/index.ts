@@ -43,8 +43,9 @@
  *   remains available when a caller explicitly wants best-effort fallback output
  *   (`withinCap: false`).
  * - **Length controls:** `maxLength` is a soft word hint to the model;
- *   `maxWords`, `maxCharacters`, and `sentences` (defaulting to `1` for
- *   `format: 'tldr'` or when a hard cap is set) are hard ceilings enforced in
+ *   `maxWords`, `maxCharacters` (trimmed Unicode code points), and `sentences`
+ *   (up to `N` complete sentences with no trailing fragments, defaulting to `1`
+ *   for `format: 'tldr'` or when a hard cap is set) are hard ceilings enforced in
  *   code without slicing sentences mid-phrase. Effective normalized limits are
  *   echoed on `constraints` and inspectable via `resolveEffectiveConstraints()`.
  * - **Bond isolation:** this core imports `@molecule/api-ai` only as a type

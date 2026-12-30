@@ -30,6 +30,13 @@
  *
  * `Comment` payload: `{ id, number?, resourceType, resourceId, userId, authorName?, author?, parentId, body, editedAt, createdAt, updatedAt }`.
  *
+ * ## Compact Contract
+ *
+ * - **`Comment` fields:** immutable UUID `id`, optional sequential integer `number?: number` (set on create and paginated reads), canonical `(resourceType, resourceId)`, nullable `parentId: string | null` (`null` for top-level comments; same-resource UUID for replies), nullable `userId: string | null` (`null` for guests), optional nullable `authorName?: string | null` (guests only; stripped for signed-in users), optional nullable `author?: CommentAuthor | null` (hydrated when `@molecule/api-resource-user` is loaded), `body: string`, nullable `editedAt: string | null`, `createdAt`, `updatedAt`.
+ * - **Pagination envelope (`PaginatedResult<Comment>`):** `GET /:resourceType/:resourceId/comments`, `GET /comments/:commentId/replies`, `getCommentsByResource()`, and `getReplies()` return `{ data: Comment[], total: number, limit: number, offset: number }` (default `limit: 20`, max `100` in `createCommentRouter` / `500` in portable handlers, default `offset: 0`, `order` default `'desc'` on top-level and `'asc'` on replies). Count endpoint returns `{ count: number }`.
+ * - **Guest policy (`allowGuestComments`):** defaults to `false` (unauthenticated `POST` returns `401`); pass `allowGuestComments: true` to allow guests with required `authorName` (`1..120` chars). Signed-in users always post under `userId` with client `authorName` stripped.
+ * - **Resource access policy and moderation:** parent policies resolve canonical `(resourceType, resourceId)` once (for example `'articles' -> 'article'` and slug -> UUID) and return `404` when denied (failing closed once any policy is registered, or always when `requireAccessPolicy: true`). `PUT` requires the authenticated comment author (guest comments cannot be edited); `DELETE` allows the comment author OR a parent moderator (`action: 'moderate'`), returning `204` (`401` signed out, `403` unauthorized, `404` missing or parent-unreadable).
+ *
  * @module
  * @example
  * ```typescript

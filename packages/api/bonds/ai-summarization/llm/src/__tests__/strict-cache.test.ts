@@ -902,4 +902,305 @@ describe('summarizeCachedStrict', () => {
       cached: true,
     })
   })
+
+  it('treats explicit summarizers: [] as cache-first and network-free by default without consulting any globally bonded provider', async () => {
+    const file = tempCacheFile()
+    const warmCache = createFileSummaryCache(file)
+    const vendorAi = makeAiProvider(['Warm cached section summary.'], 'vendor-v2', 'vendor-alpha')
+    const warmRes = await summarizeCachedStrict(
+      { text: 'Architecture overview section.', format: 'tldr', maxWords: 12 },
+      {
+        cache: warmCache,
+        summarizers: [createProvider({ aiProvider: vendorAi.ai, model: 'vendor-v2' })],
+        prompt: 'section-tldr-v1',
+      },
+    )
+    expect(warmRes).toMatchObject({
+      available: true,
+      summary: 'Warm cached section summary.',
+      model: 'vendor-v2',
+      prompt: 'section-tldr-v1',
+      cached: false,
+    })
+    warmCache.save()
+
+    // Bond an unrelated global AI provider + summarizer with a model to prove summarizers: []
+    // NEVER calls it and NEVER leaks its model/provider into offline identity or results.
+    const bondedAi = makeAiProvider(['Bonded provider should never run.'], 'bonded-m1', 'bonded')
+    setAIProvider(bondedAi.ai)
+    setSummarizerProvider(createProvider({ model: 'bonded-m1' }))
+
+    // 1. Keyless process passes summarizers: [] directly (no offline flag) -> returns cached hit!
+    const reopened = createFileSummaryCache(file)
+    const hit = await summarizeCachedStrict(
+      { text: 'Architecture overview section.', format: 'tldr', maxWords: 12 },
+      { cache: reopened, summarizers: [] },
+    )
+    expect(hit).toMatchObject({
+      available: true,
+      summary: 'Warm cached section summary.',
+      model: 'vendor-v2',
+      prompt: 'section-tldr-v1',
+      cached: true,
+    })
+    expect(bondedAi.calls).toBe(0)
+
+    // Non-strict summarizeCached also honors cache hits for summarizers: [] without calling the bond.
+    const nonStrictHit = await summarizeCached(
+      { text: 'Architecture overview section.', format: 'tldr', maxWords: 12 },
+      { cache: reopened, summarizers: [], strictCap: true },
+    )
+    expect(nonStrictHit).toMatchObject({
+      summary: 'Warm cached section summary.',
+      model: 'vendor-v2',
+      prompt: 'section-tldr-v1',
+      cached: true,
+    })
+    expect(bondedAi.calls).toBe(0)
+
+    // 2. Cache miss with summarizers: [] returns deterministic provider-missing without leaking bonded model.
+    const miss = await summarizeCachedStrict(
+      { text: 'Uncached new section.', format: 'tldr', maxWords: 12 },
+      { cache: reopened, summarizers: [] },
+    )
+    expect(miss).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+    expect(miss.model).toBeUndefined()
+    expect(miss.key).toBe(
+      summaryKey({ text: 'Uncached new section.', format: 'tldr', maxWords: 12 }),
+    )
+    expect(bondedAi.calls).toBe(0)
+
+    // Blank input with summarizers: [] also resolves offline identity without leaking bonded model.
+    const blank = await summarizeCachedStrict(
+      { text: '   ', format: 'tldr', maxWords: 12 },
+      { cache: reopened, summarizers: [] },
+    )
+    expect(blank).toMatchObject({ available: false, reason: 'empty-input', cached: false })
+    expect(blank.model).toBeUndefined()
+
+    // 3. Explicit online-only override (offline: false) with summarizers: [] skips offline cache lookup.
+    const onlineOnly = await summarizeCachedStrict(
+      { text: 'Architecture overview section.', format: 'tldr', maxWords: 12 },
+      { cache: reopened, summarizers: [], offline: false },
+    )
+    expect(onlineOnly).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+    expect(onlineOnly.model).toBeUndefined()
+    expect(bondedAi.calls).toBe(0)
+
+    // 4. Conflicting multi-model cache entries are rejected as ambiguous with summarizers: [].
+    const conflictCache = createFileSummaryCache(tempCacheFile())
+    const popAlpha = await summarizeCachedStrict(
+      { text: 'Contested section.', format: 'tldr', maxWords: 10, model: 'model-a' },
+      {
+        cache: conflictCache,
+        summarizer: createProvider({
+          aiProvider: makeAiProvider(['Summary from alpha.'], 'model-a', 'alpha').ai,
+        }),
+      },
+    )
+    const popBeta = await summarizeCachedStrict(
+      { text: 'Contested section.', format: 'tldr', maxWords: 10, model: 'model-b' },
+      {
+        cache: conflictCache,
+        summarizer: createProvider({
+          aiProvider: makeAiProvider(['Summary from beta.'], 'model-b', 'beta').ai,
+        }),
+      },
+    )
+    expect(popAlpha.available).toBe(true)
+    expect(popBeta.available).toBe(true)
+    const ambiguousEmpty = await summarizeCachedStrict(
+      { text: 'Contested section.', format: 'tldr', maxWords: 10 },
+      { cache: conflictCache, summarizers: [] },
+    )
+    expect(ambiguousEmpty).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+    expect(bondedAi.calls).toBe(0)
+
+    // 5. Invalid/over-cap/incomplete cached entries are rejected with summarizers: [].
+    const invalidCache = createFileSummaryCache(tempCacheFile())
+    const invalidInput = { text: 'Corrupt cached section.', format: 'tldr' as const, maxWords: 4 }
+    invalidCache.set(summaryKey({ ...invalidInput, model: 'old-m', provider: 'old-p' }), {
+      summary: 'Incomplete fragment without punctuation',
+      withinCap: true,
+      model: 'old-m',
+      provider: 'old-p',
+      contentKey: summaryContentKey(invalidInput),
+    })
+    const rejectedInvalid = await summarizeCachedStrict(invalidInput, {
+      cache: invalidCache,
+      summarizers: [],
+    })
+    expect(rejectedInvalid).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+    expect(bondedAi.calls).toBe(0)
+  })
+
+  it('supports a consumer summary wrapper with no early empty-summarizers guard across online warm-up, keyless reuse, Unicode, focus, sentences, fallback, retries, and cancellation', async () => {
+    const cacheFile = tempCacheFile()
+
+    // Realistic consumer wrapper: constructs an ordered provider list from available
+    // credentials (yielding [] in keyless builds) and passes it straight through to
+    // summarizeCachedStrict with NO early `if (!summarizers.length)` guard.
+    async function summarizeForBuild(
+      input: {
+        text: string
+        maxWords?: number
+        maxCharacters?: number
+        sentences?: number
+        focus?: string
+        signal?: AbortSignal
+      },
+      opts: {
+        cache: ReturnType<typeof createFileSummaryCache>
+        providers: AIProvider[]
+        prompt?: string
+        offline?: boolean
+      },
+    ) {
+      const summarizers = opts.providers.map((aiProvider) => createProvider({ aiProvider }))
+      return summarizeCachedStrict(
+        {
+          text: input.text,
+          format: 'tldr',
+          maxWords: input.maxWords ?? 12,
+          ...(input.maxCharacters !== undefined ? { maxCharacters: input.maxCharacters } : {}),
+          ...(input.sentences !== undefined ? { sentences: input.sentences } : {}),
+          ...(input.focus !== undefined ? { focus: input.focus } : {}),
+          ...(input.signal !== undefined ? { signal: input.signal } : {}),
+        },
+        {
+          cache: opts.cache,
+          summarizers,
+          ...(opts.prompt !== undefined ? { prompt: opts.prompt } : {}),
+          ...(opts.offline !== undefined ? { offline: opts.offline } : {}),
+        },
+      )
+    }
+
+    // 1. Online build: primary fails -> falls back to secondary; secondary retries over-cap -> succeeds;
+    // Unicode code-point ceiling and up-to-N sentence limits both enforce accurately.
+    const failingPrimary: AIProvider = {
+      name: 'primary-outage',
+      async *chat() {
+        yield { type: 'error' as const, message: '503 overloaded' }
+      },
+    }
+    const retryingSecondary = makeAiProvider(
+      [
+        'This opening draft has way too many words to ever satisfy the strict limit.',
+        'Concise build summary.',
+      ],
+      'secondary-v1',
+      'secondary-vendor',
+    )
+    const onlineCache = createFileSummaryCache(cacheFile)
+    const warmed = await summarizeForBuild(
+      { text: 'Build pipeline section text.', maxWords: 5, focus: 'pipeline reliability' },
+      {
+        cache: onlineCache,
+        providers: [failingPrimary, retryingSecondary.ai],
+        prompt: 'build-tldr-v1',
+      },
+    )
+    expect(warmed).toMatchObject({
+      available: true,
+      summary: 'Concise build summary.',
+      model: 'secondary-v1',
+      prompt: 'build-tldr-v1',
+      cached: false,
+      attempts: 2,
+    })
+
+    // Unicode character limit counts code points (surrogate-pair emoji + accented char = 1 each,
+    // so UTF-16 .length is 14 while Unicode code-point count is 13).
+    const unicodeSummary = `Caf${String.fromCodePoint(0x00e9)} ${String.fromCodePoint(0x1f680)} ready!`
+    expect(unicodeSummary.length).toBe(14)
+    const unicodeAi = makeAiProvider([unicodeSummary], 'unicode-v1', 'unicode-vendor')
+    const unicodeRes = await summarizeForBuild(
+      { text: 'Unicode prose.', maxWords: 5, maxCharacters: 13 },
+      { cache: onlineCache, providers: [unicodeAi.ai], prompt: 'unicode-v1' },
+    )
+    expect(unicodeRes).toMatchObject({
+      available: true,
+      summary: unicodeSummary,
+      model: 'unicode-v1',
+      cached: false,
+    })
+
+    // sentences: 2 permits BOTH 1 complete sentence and 2 complete sentences, rejecting incomplete fragments.
+    const oneOfTwoAi = makeAiProvider(['Single complete sentence.'], 'sent-v1', 'sent-vendor')
+    const oneOfTwo = await summarizeForBuild(
+      { text: 'Two sentence cap text.', maxWords: 10, sentences: 2 },
+      { cache: onlineCache, providers: [oneOfTwoAi.ai], prompt: 'sent-v1' },
+    )
+    expect(oneOfTwo).toMatchObject({
+      available: true,
+      summary: 'Single complete sentence.',
+      cached: false,
+    })
+
+    const incompleteAi = makeAiProvider(['Cut off without terminal mark'], 'inc-v1', 'inc-vendor')
+    const incomplete = await summarizeForBuild(
+      { text: 'Incomplete prose.', maxWords: 10, sentences: 2 },
+      { cache: onlineCache, providers: [incompleteAi.ai] },
+    )
+    expect(incomplete).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+      cached: false,
+    })
+
+    onlineCache.save()
+
+    // 2. Keyless process (`providers: []` -> `summarizers: []`) reuses the warmed cache automatically.
+    const keylessCache = createFileSummaryCache(cacheFile)
+    const keylessHit = await summarizeForBuild(
+      { text: 'Build pipeline section text.', maxWords: 5, focus: 'pipeline reliability' },
+      { cache: keylessCache, providers: [], prompt: 'different-non-key-prompt-id' },
+    )
+    expect(keylessHit).toMatchObject({
+      available: true,
+      summary: 'Concise build summary.',
+      model: 'secondary-v1',
+      // Cached read returns the stored prompt provenance that produced the entry.
+      prompt: 'build-tldr-v1',
+      cached: true,
+    })
+
+    // Changing input.focus hashes to a distinct contentKey and misses cleanly.
+    const focusChanged = await summarizeForBuild(
+      { text: 'Build pipeline section text.', maxWords: 5, focus: 'cost optimization' },
+      { cache: keylessCache, providers: [] },
+    )
+    expect(focusChanged).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+
+    // Pre-aborted signal still rejects immediately even with empty providers.
+    const aborted = new AbortController()
+    aborted.abort()
+    await expect(
+      summarizeForBuild(
+        { text: 'Build pipeline section text.', maxWords: 5, signal: aborted.signal },
+        { cache: keylessCache, providers: [] },
+      ),
+    ).rejects.toThrow()
+  })
 })

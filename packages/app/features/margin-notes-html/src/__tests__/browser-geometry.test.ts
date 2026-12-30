@@ -14,7 +14,14 @@ import { type Browser, chromium, type Page } from '@playwright/test'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { marginNotesScriptTag } from '../client.js'
-import { escapeHtml, marginNotesTargetAttrs, renderMarginNotes } from '../render.js'
+import {
+  buildMarginNotesTargetAttrs,
+  escapeHtml,
+  marginNotesTargetAttrs,
+  mergeMarginNotesTargetAttrs,
+  renderMarginNotes,
+  serializeMarginNotesTargetAttrs,
+} from '../render.js'
 import { marginNotesStyleTag } from '../styles.js'
 import type { RenderMarginNotesOptions } from '../types.js'
 
@@ -1657,6 +1664,196 @@ describe('margin-notes-html real browser computed geometry', () => {
           noteHidden: false,
           trackBg: 'rgb(180, 83, 9)',
           labelColor: 'rgb(180, 83, 9)',
+        })
+      } finally {
+        await page.close()
+      }
+    },
+  )
+
+  it(
+    'preserves merged two-kind inner targets and transitions cleanly across the 767px/768px breakpoint with single-node restoration',
+    { timeout: 20_000 },
+    async () => {
+      const mergedInner = serializeMarginNotesTargetAttrs(
+        mergeMarginNotesTargetAttrs(
+          {
+            id: 'merged-quote',
+            class: 'lead-quote',
+            'aria-label': 'Quoted & "annotated"',
+            'data-mol-id': 'merged-inner-target',
+          },
+          buildMarginNotesTargetAttrs({ noteIds: ['s1'] }),
+          buildMarginNotesTargetAttrs({
+            noteIds: ['s1', 'p1'],
+            marked: true,
+            markLabel: 'Annotated passage',
+          }),
+        ),
+      )
+
+      const options: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'b-composite',
+            section: 'sec-1',
+            targetsInHtml: true,
+            noteIds: ['s1', 'p1'],
+            html:
+              '<blockquote>' +
+              '<p>Unannotated intro line.</p>' +
+              `<p ${mergedInner}>Dual-kind annotated quote line.</p>` +
+              '</blockquote>',
+          },
+          {
+            id: 'b-follow',
+            section: 'sec-1',
+            html: '<p>Follow-up prose with a long note to verify collision spacing at 768px.</p>',
+            noteIds: ['s1', 'p2'],
+            marked: true,
+          },
+        ],
+        notes: [
+          {
+            id: 's1',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Concise section summary explaining both passages.</p>',
+          },
+          {
+            id: 'p1',
+            kind: 'prompt',
+            label: 'Note',
+            html: '<p>Detailed context for the quoted passage that spans multiple wrapped lines inside the desktop margin column.</p>',
+          },
+          {
+            id: 'p2',
+            kind: 'prompt',
+            label: 'Note',
+            html: '<p>Second detailed note on the follow-up paragraph verifying zero vertical overlap after viewport and font shifts.</p>',
+          },
+        ],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
+          { id: 'prompt', label: 'Notes', defaultOn: false, panel: 'tap' },
+        ],
+        markLabel: 'Annotated passage',
+      }
+
+      const page = await browser!.newPage({ viewport: { width: 768, height: 800 } })
+      try {
+        await page.setContent(buildPageHtml(options), { waitUntil: 'load' })
+        await page.waitForTimeout(80)
+
+        // At exact 768px desktop breakpoint: side switches visible, phone bar hidden,
+        // inner target retains merged note IDs and explicit a11y attributes.
+        const at768 = await page.evaluate(() => {
+          const target = document.querySelector<HTMLElement>('#merged-quote')!
+          const side = document.querySelector<HTMLElement>('[data-mn-switches="side"]')!
+          const bar = document.querySelector<HTMLElement>('[data-mn-bar]')!
+          return {
+            notes: target.getAttribute('data-mn-notes'),
+            marked: target.hasAttribute('data-mn-marked'),
+            ariaLabel: target.getAttribute('aria-label'),
+            ariaDesc: target.getAttribute('aria-description'),
+            sideDisplay: getComputedStyle(side).display,
+            barDisplay: getComputedStyle(bar).display,
+            canonicalS1Count: document.querySelectorAll('[data-mn-note="s1"]').length,
+            canonicalP1Count: document.querySelectorAll('[data-mn-note="p1"]').length,
+          }
+        })
+        expect(at768).toEqual({
+          notes: 's1 p1',
+          marked: true,
+          ariaLabel: 'Quoted & "annotated"',
+          ariaDesc: 'Annotated passage',
+          sideDisplay: 'flex',
+          barDisplay: 'none',
+          canonicalS1Count: 1,
+          canonicalP1Count: 1,
+        })
+
+        // Enable Notes switch at 768px and check zero vertical overlap between all visible notes.
+        await page.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        await page.waitForTimeout(100)
+        const desktopGeometry = await page.evaluate(() => {
+          const rects = ['s1', 'p1', 'p2'].map((id) =>
+            document.querySelector<HTMLElement>(`[data-mn-note="${id}"]`)!.getBoundingClientRect(),
+          )
+          return {
+            s1AboveP1: rects[0].bottom <= rects[1].top + 0.5,
+            p1AboveP2: rects[1].bottom <= rects[2].top + 0.5,
+          }
+        })
+        expect(desktopGeometry).toEqual({ s1AboveP1: true, p1AboveP2: true })
+
+        // Switch Notes back OFF, then cross to exact 767px mobile breakpoint.
+        await page.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        await page.setViewportSize({ width: 767, height: 800 })
+        await page.waitForTimeout(150)
+
+        const at767BeforeTap = await page.evaluate(() => {
+          const side = document.querySelector<HTMLElement>('[data-mn-switches="side"]')!
+          const bar = document.querySelector<HTMLElement>('[data-mn-bar]')!
+          const panel = document.querySelector<HTMLElement>('[data-mn-panel]')!
+          return {
+            sideDisplay: getComputedStyle(side).display,
+            barDisplay: getComputedStyle(bar).display,
+            panelOpen: panel.hasAttribute('data-mn-open'),
+            s1InPanel: Boolean(panel.querySelector('[data-mn-note="s1"]')),
+            p1InPanel: Boolean(panel.querySelector('[data-mn-note="p1"]')),
+            totalS1: document.querySelectorAll('[data-mn-note="s1"]').length,
+            totalP1: document.querySelectorAll('[data-mn-note="p1"]').length,
+          }
+        })
+        expect(at767BeforeTap).toEqual({
+          sideDisplay: 'none',
+          barDisplay: 'block',
+          panelOpen: true,
+          s1InPanel: true,
+          p1InPanel: false,
+          totalS1: 1,
+          totalP1: 1,
+        })
+
+        // Tapping the merged inner target reveals tap-kind note p1 alongside follow-kind s1 using single nodes.
+        await page.click('#merged-quote')
+        await page.waitForTimeout(100)
+        const at767AfterTap = await page.evaluate(() => {
+          const panel = document.querySelector<HTMLElement>('[data-mn-panel]')!
+          return {
+            s1InPanel: Boolean(panel.querySelector('[data-mn-note="s1"]')),
+            p1InPanel: Boolean(panel.querySelector('[data-mn-note="p1"]')),
+            totalS1: document.querySelectorAll('[data-mn-note="s1"]').length,
+            totalP1: document.querySelectorAll('[data-mn-note="p1"]').length,
+          }
+        })
+        expect(at767AfterTap).toEqual({
+          s1InPanel: true,
+          p1InPanel: true,
+          totalS1: 1,
+          totalP1: 1,
+        })
+
+        // Return to 768px desktop: single canonical nodes restore into their original gutter slot and order.
+        await page.setViewportSize({ width: 768, height: 800 })
+        await page.waitForTimeout(150)
+        const restoredDesktop = await page.evaluate(() => {
+          const panel = document.querySelector<HTMLElement>('[data-mn-panel]')!
+          const gutterIds = [...document.querySelectorAll('[data-mn-sticky] [data-mn-note]')].map(
+            (el) => el.getAttribute('data-mn-note'),
+          )
+          return {
+            panelNoteCount: panel.querySelectorAll('[data-mn-note]').length,
+            gutterIds,
+            totalNotes: document.querySelectorAll('[data-mn-note]').length,
+          }
+        })
+        expect(restoredDesktop).toEqual({
+          panelNoteCount: 0,
+          gutterIds: ['s1', 'p1', 'p2'],
+          totalNotes: 3,
         })
       } finally {
         await page.close()

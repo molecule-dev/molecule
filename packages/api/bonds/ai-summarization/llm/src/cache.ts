@@ -91,16 +91,25 @@ export interface SummarizeCachedOptions {
    * caller-specified order. When both `summarizer` and `summarizers` are
    * supplied, `summarizer` is tried first followed by `summarizers`
    * (deduplicating identical references). Never silently falls back to
-   * unconfigured or globally bonded vendors.
+   * unconfigured or globally bonded vendors. An explicitly empty list (`[]`,
+   * with no `summarizer` and `offline` not set to `false`) still performs a
+   * cache-first, network-free lookup using safe offline matching rules.
    */
   summarizers?: readonly AISummarizationProvider[]
   /**
    * Optional safe provenance metadata recording the reusable instruction/prompt
    * text or prompt identifier (never raw source text, credentials, retry
-   * transcripts, or error payloads).
+   * transcripts, or error payloads). Not hashed into cache keys (use
+   * `input.focus` when prompt steering should produce a distinct cache entry).
    */
   prompt?: string
-  /** Return cache hits only; never call a provider on miss. */
+  /**
+   * Controls cache-only offline lookup:
+   * - `true`: return validated cache hits only; never call a provider on miss.
+   * - `undefined` (default): online with configured providers, or cache-first
+   *   and network-free when an explicitly empty `summarizers: []` is supplied.
+   * - `false`: explicitly disables the empty-`summarizers` offline cache lookup.
+   */
   offline?: boolean
   /**
    * Validate both cached entries on read and fresh provider outputs on write
@@ -247,7 +256,7 @@ function resolveBondedAIProviderIdentity(): string | undefined {
  */
 function resolveCacheKeyIdentity(
   input: SummarizeInput,
-  options: { summarizer?: AISummarizationProvider; offline?: boolean },
+  options: { summarizer?: AISummarizationProvider; offline?: boolean; allowBonded?: boolean },
 ): {
   callModel: string | undefined
   callProvider: string | undefined
@@ -256,8 +265,9 @@ function resolveCacheKeyIdentity(
 } {
   const callModel = normalizeModel(input.model)
   const callProvider = normalizeProvider(input.provider)
+  const allowBonded = options.allowBonded ?? !options.offline
   const activeSummarizer =
-    options.summarizer ?? (options.offline ? undefined : (getSummarizerProvider() ?? undefined))
+    options.summarizer ?? (allowBonded ? (getSummarizerProvider() ?? undefined) : undefined)
   const llmConfig = getLlmProviderConfig(activeSummarizer)
 
   const cacheModel = callModel ?? normalizeModel(llmConfig?.model)
@@ -429,6 +439,7 @@ export async function summarizeCached(
   const buildIdentityFor = (
     summarizer: AISummarizationProvider | undefined,
     offline: boolean,
+    allowBonded = !hasExplicit && !offline,
   ): {
     callModel: string | undefined
     callProvider: string | undefined
@@ -437,7 +448,7 @@ export async function summarizeCached(
     cacheKeyInput: SummarizeInput
     key: string
   } => {
-    const identity = resolveCacheKeyIdentity(input, { summarizer, offline })
+    const identity = resolveCacheKeyIdentity(input, { summarizer, offline, allowBonded })
     const cacheKeyInput: SummarizeInput = {
       ...baseCallInput,
       ...(identity.cacheModel !== undefined
@@ -468,12 +479,19 @@ export async function summarizeCached(
     }
   }
 
-  if (options.offline) {
+  const implicitEmptyOffline =
+    hasExplicit && explicitSummarizers.length === 0 && options.offline !== false
+
+  if (options.offline || implicitEmptyOffline) {
     const offlineTargets: Array<AISummarizationProvider | undefined> =
       explicitSummarizers.length > 0 ? explicitSummarizers : [undefined]
     let fallbackKey = ''
     for (const target of offlineTargets) {
-      const { cacheModel, cacheProvider, cacheKeyInput, key } = buildIdentityFor(target, true)
+      const { cacheModel, cacheProvider, cacheKeyInput, key } = buildIdentityFor(
+        target,
+        true,
+        false,
+      )
       if (!fallbackKey) fallbackKey = key
       if (!cacheModel || !cacheProvider) {
         const matched = findOfflineCachedEntry(
@@ -489,12 +507,14 @@ export async function summarizeCached(
       const hit = options.cache.get(key)
       if (isUsable(hit)) return hitResult(hit, key, cacheModel)
     }
-    return {
-      summary: '',
-      withinCap: false,
-      constraints: { ...originalConstraints },
-      cached: false,
-      key: fallbackKey,
+    if (options.offline) {
+      return {
+        summary: '',
+        withinCap: false,
+        constraints: { ...originalConstraints },
+        cached: false,
+        key: fallbackKey,
+      }
     }
   }
 
@@ -630,15 +650,32 @@ export interface SummarizeCachedStrictOptions {
    * supplied, `summarizer` is tried first followed by `summarizers`
    * (deduplicating identical references). Passing `summarizers` disables
    * silent fallback to unconfigured or globally bonded providers.
+   *
+   * Passing an explicitly empty list (`summarizers: []`, with no `summarizer`
+   * and `offline` not set to `false`) is cache-first and network-free by
+   * default: it resolves offline identity without consulting any globally
+   * bonded provider, reuses a unique validated cached summary via safe offline
+   * matching rules (rejecting ambiguous conflicting entries), and returns
+   * `{ available: false, reason: 'provider-missing' }` on miss or ambiguity.
    */
   summarizers?: readonly AISummarizationProvider[]
   /**
    * Optional safe provenance metadata recording the reusable instruction/prompt
    * text or prompt identifier (never raw source text, credentials, retry
-   * transcripts, or error payloads).
+   * transcripts, or error payloads). Not hashed into cache keys (use
+   * `input.focus` when prompt steering should produce a distinct cache entry).
    */
   prompt?: string
-  /** Return validated cache hits only; never call a provider on miss. */
+  /**
+   * Controls cache-only offline lookup:
+   * - `true`: return validated cache hits only; never call a provider on miss
+   *   (returns `'offline-cache-miss'` on miss or conflicting entries).
+   * - `undefined` (default): online with configured providers, or cache-first
+   *   and network-free when an explicitly empty `summarizers: []` is supplied
+   *   (returns `'provider-missing'` on miss or conflicting entries).
+   * - `false`: explicitly requests online-only mode, disabling the
+   *   empty-`summarizers` offline cache lookup.
+   */
   offline?: boolean
 }
 
@@ -719,14 +756,24 @@ function findOfflineCachedEntry(
 /**
  * Strict cached summarization returning a discriminated {@link StrictSummary}.
  *
- * Enforces `maxWords`, `maxCharacters`, and `sentences` uniformly across every
- * cache read (including keyless offline `contentKey` lookups), every retry,
- * every explicit fallback in `options.summarizers`, and the final returned
- * value. Stale or over-cap cache entries are rejected on read and never served;
- * invalid or over-cap provider outputs are never cached and return
- * `{ available: false, reason }` instead of an overlong string or an uncaught
- * error. Caller cancellation via `input.signal` is preserved and never falls
- * through to subsequent providers or writes to cache.
+ * Enforces `maxWords`, `maxCharacters` (trimmed Unicode code points), and
+ * `sentences` (up to `N` complete sentences, defaulting to `1` in capped mode)
+ * uniformly across every cache read (including keyless offline `contentKey`
+ * lookups), every retry, every explicit fallback in `options.summarizers`, and
+ * the final returned value. Stale or over-cap cache entries are rejected on
+ * read and never served; invalid or over-cap provider outputs are never cached
+ * and return `{ available: false, reason }` instead of an overlong string or an
+ * uncaught error. Caller cancellation via `input.signal` is preserved and never
+ * falls through to subsequent providers or writes to cache.
+ *
+ * An explicitly empty `options.summarizers: []` (with no `summarizer` and
+ * `options.offline` not set to `false`) is cache-first and network-free by
+ * default: it resolves offline identity without consulting any globally bonded
+ * provider, returns a unique validated cached summary when present, rejects
+ * ambiguous conflicting entries, and returns `{ available: false, reason:
+ * 'provider-missing' }` on miss or ambiguity. Pass `offline: true` to force
+ * cache-only lookup returning `'offline-cache-miss'` on miss, or pass
+ * `offline: false` with `summarizers: []` to opt out of offline cache fallback.
  *
  * Each provider in `options.summarizers` uses its own isolated `summaryKey()`
  * (incorporating provider and model identity) and records optional safe
@@ -745,6 +792,10 @@ export async function summarizeCachedStrict(
 
   const hasExplicit = options.summarizer !== undefined || options.summarizers !== undefined
   const explicitSummarizers = hasExplicit ? resolveExplicitSummarizers(options) : []
+  const implicitEmptyOffline =
+    hasExplicit && explicitSummarizers.length === 0 && options.offline !== false
+  const isOfflineLookup = options.offline === true || implicitEmptyOffline
+  const allowBondedFallback = !hasExplicit && !options.offline
   const callModel = normalizeModel(input.model)
   const callProvider = normalizeProvider(input.provider)
   const callInput: SummarizeInput = {
@@ -764,6 +815,7 @@ export async function summarizeCachedStrict(
   const buildIdentityFor = (
     summarizer: AISummarizationProvider | undefined,
     offline: boolean,
+    allowBonded = allowBondedFallback,
   ): {
     callModel: string | undefined
     callProvider: string | undefined
@@ -772,7 +824,7 @@ export async function summarizeCachedStrict(
     cacheKeyInput: SummarizeInput
     key: string
   } => {
-    const identity = resolveCacheKeyIdentity(input, { summarizer, offline })
+    const identity = resolveCacheKeyIdentity(input, { summarizer, offline, allowBonded })
     const cacheKeyInput: SummarizeInput = {
       ...callInput,
       ...(identity.cacheModel !== undefined
@@ -785,7 +837,12 @@ export async function summarizeCachedStrict(
     return { ...identity, cacheKeyInput, key: summaryKey(cacheKeyInput) }
   }
 
-  const primaryIdentity = buildIdentityFor(explicitSummarizers[0], Boolean(options.offline))
+  // Resolve offline/explicit identity BEFORE ever consulting a globally bonded provider.
+  const primaryIdentity = buildIdentityFor(
+    explicitSummarizers[0],
+    isOfflineLookup,
+    allowBondedFallback,
+  )
 
   if (typeof callInput.text !== 'string' || !callInput.text.trim()) {
     return {
@@ -823,13 +880,17 @@ export async function summarizeCachedStrict(
     }
   }
 
-  if (options.offline) {
+  if (isOfflineLookup) {
     const offlineTargets: Array<AISummarizationProvider | undefined> =
       explicitSummarizers.length > 0 ? explicitSummarizers : [undefined]
     let fallbackKey = primaryIdentity.key
     let fallbackModel = primaryIdentity.cacheModel
     for (const target of offlineTargets) {
-      const { cacheModel, cacheProvider, cacheKeyInput, key } = buildIdentityFor(target, true)
+      const { cacheModel, cacheProvider, cacheKeyInput, key } = buildIdentityFor(
+        target,
+        true,
+        false,
+      )
       if (!fallbackKey) {
         fallbackKey = key
         fallbackModel = cacheModel
@@ -851,7 +912,7 @@ export async function summarizeCachedStrict(
 
     return {
       available: false,
-      reason: 'offline-cache-miss',
+      reason: options.offline ? 'offline-cache-miss' : 'provider-missing',
       ...(fallbackModel ? { model: fallbackModel } : {}),
       cached: false,
       key: fallbackKey,

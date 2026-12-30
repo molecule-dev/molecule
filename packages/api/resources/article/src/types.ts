@@ -34,7 +34,7 @@ export interface ArticleRow {
   title: string
   /** Short summary shown in lists. */
   description: string
-  /** Full body (markdown or plain text — the app decides how to render it). */
+  /** Full body (markdown or plain text; the app decides how to render it). */
   body: string
   /** Tag names, JSON-encoded. */
   tagList: string
@@ -67,8 +67,12 @@ export interface ArticleAuthor {
 }
 
 /**
- * An article as the service returns it: tags decoded, favorites counted, and
- * whether the viewing user favorited it.
+ * An article as the service and HTTP endpoints return it.
+ *
+ * `tagList` is already decoded as `string[]` in submission order (not raw JSON),
+ * `publishedAt` is nullable (`string | null`, `null` while in draft), `author`
+ * is optional and nullable (`ArticleAuthor | null | undefined`, hydrated when
+ * `@molecule/api-resource-user` is loaded), and `status` is `'draft' | 'published'`.
  */
 export interface Article {
   /** Unique article identifier. */
@@ -122,8 +126,13 @@ export interface CreateArticleInput {
 }
 
 /**
- * Input for updating an article. A changed title gives the article a new slug
- * unless `preserveSlug: true` is passed to keep existing public permalinks stable.
+ * Input for updating an article.
+ *
+ * `preserveSlug` controls whether a title edit keeps the current `slug`
+ * (`'published'` is the default on HTTP `PUT /articles/:slug`, keeping published
+ * permalinks stable while still re-slugging unpublished drafts; direct
+ * `updateArticle()` defaults to regenerating the slug unless `preserveSlug` is
+ * `true` or `'published'`).
  */
 export interface UpdateArticleInput {
   /** New title. */
@@ -193,16 +202,17 @@ export interface ListArticlesOptions {
 export type ArticleListQuery = Omit<ListArticlesOptions, 'viewerId' | 'requireFavoritesStorage'>
 
 /**
- * A page of articles.
+ * Paginated article list envelope (`{ data, total, limit, offset }`) returned by
+ * `listArticles()`, `getFeed()`, `GET /articles`, and `GET /articles/feed`.
  */
 export interface PaginatedArticles {
-  /** The articles on this page, newest first. */
+  /** The articles on this page, newest first (`Article[]`). */
   data: Article[]
-  /** Articles matching the filters across all pages. */
+  /** Total articles matching the filters across all pages. */
   total: number
-  /** Page size used. */
+  /** Page size used (default `20`, max `100`). */
   limit: number
-  /** Rows skipped. */
+  /** Rows skipped (default `0`). */
   offset: number
 }
 

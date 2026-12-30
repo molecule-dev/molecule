@@ -19,9 +19,17 @@
  * ```ts
  * import { expect, test } from '@molecule/app-e2e-fixtures-default'
  *
- * test('renders home and handles an expected expired-session probe', async ({ page, expectHttpResponse }) => {
+ * // Quick Start: handle an expected unauthenticated 401 probe cleanly with scoped
+ * // expectHttpResponse() while keeping unexpected 401s, other paths, and 500s fatal.
+ * test('renders home and handles an expected unauth session probe', async ({ page, expectHttpResponse }) => {
  *   await expectHttpResponse(
- *     { method: 'GET', path: '/api/users/me', status: 401, phase: 'expired-session-restore', count: 1 },
+ *     {
+ *       method: 'GET',
+ *       path: '/api/users/me',
+ *       status: 401,
+ *       phase: 'unauth-session-check',
+ *       count: 1, // exact positive integer or { min, max }
+ *     },
  *     async () => {
  *       await page.goto('/')
  *       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -30,7 +38,29 @@
  * })
  * ```
  *
+ * @example
+ * ```ts
+ * // Standalone helper form (same signature when using a custom page instance):
+ * import { expect, expectHttpResponse, test } from '@molecule/app-e2e-fixtures-default'
+ *
+ * test('standalone expectHttpResponse helper', async ({ page }) => {
+ *   await expectHttpResponse(
+ *     page,
+ *     { method: 'GET', path: '/api/users/me', status: 401, phase: 'initial-load', count: { min: 1, max: 1 } },
+ *     async () => {
+ *       await page.goto('/')
+ *     },
+ *   )
+ * })
+ * ```
+ *
  * @remarks
+ * ### Compact Contract (`expectHttpResponse`)
+ *
+ * - **Fixture or standalone helper:** destructure `expectHttpResponse` from the `test` fixture (`async ({ page, expectHttpResponse }) => ...`) or import `expectHttpResponse(page, options, run)` directly.
+ * - **Exact scope (`ExpectedHttpResponseOptions`):** `{ method, path, status, phase, count?, origin? }`. `method` is exact (e.g. `'GET'`), `path` is same-origin (e.g. `'/api/users/me'`), `status` is exact (e.g. `401`), `phase` names the step in diagnostics, and `count` defaults to `1` (exact positive integer or `{ min, max }`).
+ * - **Strict correlation:** active ONLY while `run()` executes. Correlates matching browser resource `console.error` events to observed `(origin, URL, status)` responses so expected unauth 401s pass while unexpected 401s, other endpoints/methods/queries, excess occurrences, out-of-phase errors, 500s, and `pageerror`/application `console.error` events still fail the test.
+ *
  * ### Behavioral Guarantees
  *
  * - **Console-error guard (`withConsoleGuard`):** subscribes to `pageerror` and

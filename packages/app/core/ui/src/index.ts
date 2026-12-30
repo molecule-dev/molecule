@@ -43,6 +43,11 @@
  * `cm.when({ on: 'disabled' }).opacity(50)`. A member that relies on something the web has and a
  * native platform may lack says so in its documentation, and what that platform does instead.
  *
+ * - **Compact component prop contracts (framework-agnostic core; React narrows `Children` slots to `ReactNode` in `@molecule/app-ui-react`):**
+ *   - `InputProps`: extends `InputElementProps` + `onValueChange?: (value: string) => void`; `onChange?: EventHandler<KitFieldChangeEvent>` (`event.target.value: string`); `type?: InputType`, `size?: Size`, `align?: FieldAlign` (default `'left'`), `label?: string`, `labelPosition?: 'inside' | 'outside'` (default `'inside'`), `error?`, `hint?`, `leftElement?`, `rightElement?`, `clearable?`, `onClear?`, `clearLabel?`.
+ *   - `FormProps`: extends `FormElementProps` (`action`, `method`, `noValidate`, `onSubmit`, `onReset`); `children?`, `submitting?: boolean`, `onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>` where `data` includes the clicked named submitter and `meta?.submitter` exposes `{ name?, value? }`.
+ *   - `BadgeProps`: extends `HTMLElementProps`; `children?`, `color?: ColorVariant`, `variant?: 'solid' | 'outline' | 'subtle'`, `size?: Size`, `rounded?: boolean`.
+ *   - `PageHeaderProps`: extends `BaseProps`; `title?: string`, `description?: string`, `actions?`, `breadcrumbs?: Array<{ label: string; href?: string }>`, `children?`.
  * - **Read a field's text with `onChange={(e) => setVal(e.target.value)}`.** Input, Textarea
  *   and Select expose a string value. Use `onValueChange={setVal}` to receive the value directly.
  *   To annotate a shared handler, import `KitFieldChangeEvent` from `@molecule/app-ui`.

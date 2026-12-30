@@ -35,7 +35,14 @@ export interface ListRouteAuth {
   redirectTo: string
 }
 
-/** URL-backed list state configuration; it neither invents nor rewrites the app's route contract. */
+/**
+ * URL-backed list state configuration for `useListRoute` / `resolveListRoute`.
+ *
+ * Configures `pageSize` (default `20`), `pageParam` (default `'page'`, omitted on page 1),
+ * optional `path` for path-backed filters, `filters` (`{ query?, param?, defaultValue? }`),
+ * `selections` (`{ path, query?, requiresAuth? }`), `defaultSelection`, and `auth`
+ * (`{ status, redirectTo }`). Neither invents nor rewrites the app's route contract.
+ */
 export interface ListRouteOptions<
   Filter extends string = string,
   Selection extends string = string,
@@ -71,7 +78,16 @@ export interface ListRouteChange<
   params?: RouteParams
 }
 
-/** List state and navigation, derived directly from the current location. */
+/**
+ * Reactive URL-backed list state and navigation actions derived directly from the current location.
+ *
+ * Key fields and actions:
+ * - `page` (1-indexed, defaults to `1`), `pageSize`, `offset` (`(page - 1) * pageSize`)
+ * - `filters: Record<Filter, string | undefined>`, `selection`, `params`
+ * - `canLoad: boolean` (`false` while a protected selection is loading, signed out, or unavailable; always `true` for public views), `status`, `redirectTo`
+ * - `setFilters(filters, options?)` (patches filters and resets to page 1), `setPage(page, options?)` (updates page, keeps filters/view), `select(selection, options?)`
+ * - `href(change?)` (builds link preserving unrelated queries/hash), `navigate(change, options?)` (atomic URL navigation)
+ */
 export interface ListRouteResult<
   Filter extends string = string,
   Selection extends string = string,

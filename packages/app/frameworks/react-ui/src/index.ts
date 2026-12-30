@@ -4,12 +4,21 @@
  * Provides React implementations of the `@molecule/app-ui` component
  * interfaces using the UIClassMap abstraction from `@molecule/app-ui`.
  *
- * `Form` awaits `onFormSubmit(data)` or `onSubmit` (including a `useForm().handleSubmit`
+ * `Form` awaits `onFormSubmit(data, meta)` or `onSubmit` (including a `useForm().handleSubmit`
  * handler), disables its fieldset while pending, and renders rejected submissions as an
  * accessible error list. Auth `body`, HTTP `response.data`, `data.errors` and ordinary
  * errors are supported; entered values stay in place for retry. Handlers that catch their
  * own failure can pass `submitError={formState.submitError}`. Key the form by record when
  * switching records so an old pending submit cannot affect the new form.
+ *
+ * ### Compact React Prop Contracts
+ *
+ * React overrides framework-neutral `Children` slots from `@molecule/app-ui` to `ReactNode`
+ * while preserving the shared field-event and submission contracts:
+ * - **`InputProps`:** `type?`, `size?`, `align?` (`'left'` default), `label?`, `labelPosition?` (`'inside' | 'outside'`), `error?`, `hint?`, `leftElement?: ReactNode`, `rightElement?: ReactNode`, `clearable?`, `onClear?`, `clearLabel?`, `onChange?: EventHandler<KitFieldChangeEvent>` (`e.target.value: string`), `onValueChange?: (value: string) => void`.
+ * - **`FormProps` / `ReactFormProps`:** `children?: ReactNode`, `submitting?: boolean`, `submitError?: unknown`, `onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>` (`data` includes the clicked named submitter via `FormData(form, submitter)`, and `meta?.submitter` carries `{ name?, value? }`), plus native `onSubmit`/`onReset`/`action`/`method`/`noValidate`.
+ * - **`BadgeProps`:** `children?: ReactNode`, `color?: ColorVariant`, `variant?: 'solid' | 'outline' | 'subtle'`, `size?: Size`, `rounded?: boolean`.
+ * - **`PageHeaderProps`:** `title?: string`, `description?: string`, `actions?: ReactNode`, `breadcrumbs?: Array<{ label: string; href?: string }>`, `children?: ReactNode`.
  *
  * Server-backed boolean actions use `OptimisticToggleButton`: pass a loaded `value`, a
  * `commit(desired)` returning the confirmed boolean, and translated `activeLabel` and

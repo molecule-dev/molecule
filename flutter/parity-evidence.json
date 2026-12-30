@@ -6530,7 +6530,7 @@
         "case": "Shared fixtures install the synced runtime, enforce strict targets and recover after reload"
       }
     ],
-    "sourceSha256": "b76f40508798fef9e36f8071464ddae18c2636adc2dedc7c230dfd3a92ba790d"
+    "sourceSha256": "5a2fa9163b467f17d1bb0407166a9fc716fc7fdd7ff51ecc7beaa9cab2bd2c80"
   },
   "@molecule/app-e2e-playwright": {
     "status": "verified",
@@ -16879,7 +16879,7 @@
         "case": "HTML margin notes merge repeated content and separate tap-only notes without losing section references"
       }
     ],
-    "sourceSha256": "e893410ae5f7b607fd04b06ef66a51b2c16a90848815ffe082121a2ed4164302",
+    "sourceSha256": "9c33d4fd55d8dae1b2f170c39eb92de52dd709e416f3a0a4ba3a064699563629",
     "browserEvidence": [
       {
         "path": "packages/molecule_ui/test/margin_chrome.dart",
@@ -20038,7 +20038,7 @@
         "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
       }
     ],
-    "sourceSha256": "fa70b2deaed5919cc0259e375962ff6817c6cab98a6da6f38cc97a064c3618d5"
+    "sourceSha256": "ad749ee66e6c6e4021a8a0458f03ace7f84ca6ec93da3a8c90f5fa35e29bd518"
   },
   "@molecule/app-query-angular": {
     "status": "partial",
@@ -20162,7 +20162,7 @@
         "case": "query cache canonicalizes, deduplicates, expires, and fences stale responses"
       }
     ],
-    "sourceSha256": "3360572081077e1d3318888bc0628a02292f063328b19173aae9a28462e84949"
+    "sourceSha256": "5c9ea5e155ef77fb7ca87c8f58c28e042d06e6fa95c5e683b114a0da7330812e"
   },
   "@molecule/app-query-solid": {
     "status": "partial",
@@ -21846,7 +21846,7 @@
         "case": "routing redirect reevaluates when authentication changes"
       }
     ],
-    "sourceSha256": "59e0d037ba123bbb11d8ecf87cda4074e674d1649486dba1a46162494d73b11b"
+    "sourceSha256": "0a641b483885109c494a14f0df054d648d13788a829295df22a179dfa46d7341"
   },
   "@molecule/app-routing-angular-router": {
     "status": "verified",
@@ -21968,7 +21968,7 @@
         "case": "Framework adapter factories wire AppRouter with guards, basePath, scroll restoration and query sync"
       }
     ],
-    "sourceSha256": "4947fffaf9f3819d31f3a19be396d402a4060a9158583b5aa62da8f32697ddf9"
+    "sourceSha256": "fac56df0a74a4eb33f9cc45b5aa64fb3009e79c6c131d831433b37cd9093568a"
   },
   "@molecule/app-routing-solid-router": {
     "status": "verified",
@@ -27013,7 +27013,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "311f0e275f12deb192efbce16596290b3827c2b3d5813e6785f90cbc5781137a"
+    "sourceSha256": "5f5f82f30b8931f2089a6401ff24bb07602ad0ca0ea14c160e489bc765572eb7"
   },
   "@molecule/app-ui-angular": {
     "status": "partial",
@@ -27265,7 +27265,7 @@
         "case": "PanelCloseScope no-op default, SidebarUserCard auth fallback and UserMenuPopover dismiss flows work"
       }
     ],
-    "sourceSha256": "a6b4c910dd5d93f29e628f062c8cfb354856fa6eea84503e1dd2cdb5dca2c953"
+    "sourceSha256": "bf90e378e7015c4a9189d7d4ca1d64a1b322ea407ccdf5ab1a0a533dd7c978d5"
   },
   "@molecule/app-ui-react-native": {
     "status": "partial",

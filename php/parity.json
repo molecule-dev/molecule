@@ -1778,7 +1778,7 @@
       "group": "core",
       "source": "packages/api/core/ai-summarization",
       "version": "1.5.0",
-      "digest": "130d6f5025b40a60e5dbafadf7140eab8e9e5119e534d2cebec363a3ba4bb738",
+      "digest": "daae81f8c12fa800c7df62b3a907a41232bb9942633134883913965da4c27ca0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1802,7 +1802,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
       "version": "1.7.0",
-      "digest": "9fe7c11045f6c3e586aa1c86b400f367fe3c6ff76e75b2872fd200564f01609f",
+      "digest": "a41053c8cee4f7c6e1ca29fefd31f105eed022b9dfa32a3d2cd735debdf40df7",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -10711,7 +10711,7 @@
       "group": "resources",
       "source": "packages/api/resources/article",
       "version": "1.12.3",
-      "digest": "258a04e2fcd1ecee52af25fb0818b967bf3f4305802790a7a07ff2200fc2029c",
+      "digest": "d6de104b1b0acb729a00a9e26aa43506a06a5c071d1d473cdbd0a27eaa01a257",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10811,7 +10811,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "version": "1.8.3",
-      "digest": "ac89e91044c2c762817d42cb956eedf4ae824598011def15ce549e46708a1977",
+      "digest": "700d878a2f8b3f3cd9450c3497e58784a0482d9e2e8ec19b7b2eb29d7c8314bd",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",

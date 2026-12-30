@@ -23,7 +23,7 @@ export interface SummarizeConstraints {
   maxWords?: number
   /** Hard cap in characters (trimmed Unicode code points) enforced in code, if supplied. */
   maxCharacters?: number
-  /** Hard sentence count cap enforced in code, if active. */
+  /** Hard sentence ceiling (`1..sentences` complete sentences) enforced in code, if active. */
   sentences?: number
   /** Maximum model calls allowed to satisfy active hard caps. */
   maxAttempts?: number
@@ -54,7 +54,11 @@ export interface SummarizeInput {
    * is never truncated mid-sentence to fit.
    */
   maxCharacters?: number
-  /** How many sentences the summary may have. Defaults to 1 for `'tldr'` or when a hard length cap is set. */
+  /**
+   * Maximum number of complete sentences allowed (`1..sentences`, with no
+   * trailing fragments). Defaults to `1` for `'tldr'` or when a hard length
+   * cap (`maxWords` or `maxCharacters`) is set.
+   */
   sentences?: number
   /** Model calls allowed to reach the caps (default 3). */
   attempts?: number

@@ -422,6 +422,13 @@ export type FieldLabelPosition = 'inside' | 'outside'
 /**
  * Props for the Input component (text field, email, password, etc.).
  *
+ * Field events and value callbacks: `onChange` receives `KitFieldChangeEvent`
+ * (`event.target.value: string` and `event.currentTarget.value: string`), and
+ * `onValueChange` receives `(value: string) => void` directly on web and native.
+ * `leftElement` and `rightElement` use framework-neutral `Children` (`ReactNode`
+ * in `@molecule/app-ui-react`). `label` renders inside at the top-left by default
+ * (`labelPosition="inside"`) or above with `labelPosition="outside"`.
+ *
  * Ref element: the native `<input>`.
  */
 export interface InputProps extends InputElementProps, Pick<TextFieldProps, 'onValueChange'> {
@@ -974,6 +981,10 @@ export interface AvatarProps extends HTMLElementProps {
 
 /**
  * Props for the Badge component (status labels, counts, tags).
+ *
+ * Accepts `children` (`ReactNode` in `@molecule/app-ui-react`), `color`
+ * (`ColorVariant`), `variant` (`'solid' | 'outline' | 'subtle'`), `size` (`Size`),
+ * `rounded`, and `HTMLElementProps`.
  */
 export interface BadgeProps extends HTMLElementProps {
   /**
@@ -1205,6 +1216,13 @@ export interface SpacerProps extends BaseProps {
 
 /**
  * Props for the Form component (wraps inputs with submission handling and validation).
+ *
+ * Submission shape: `onFormSubmit(data, meta)` receives `data: Record<string, unknown>`
+ * collected via `new FormData(form, submitter)` (so a clicked `<Button type="submit"
+ * name="..." value="...">` is included in `data`) and optional `meta?: FormSubmitMeta`
+ * (`{ submitter?: { name?: string; value?: string } }`). Returning a Promise keeps
+ * submission pending until settled. Native `onSubmit` / `onReset` remain available
+ * from `FormElementProps`. `children` is `ReactNode` in `@molecule/app-ui-react`.
  */
 export interface FormProps extends FormElementProps {
   /**
@@ -1867,7 +1885,13 @@ export interface EmptyStateProps extends BaseProps {
 // PAGE HEADER
 // ============================================================================
 
-/** Props for the PageHeader component — consistent page title area. */
+/**
+ * Props for the PageHeader component (consistent page title area).
+ *
+ * Accepts `title?: string`, `description?: string`, `actions?: Children` (`ReactNode`
+ * in `@molecule/app-ui-react`), `breadcrumbs?: Array<{ label: string; href?: string }>`,
+ * `children?: Children` (`ReactNode` in React), and `BaseProps`.
+ */
 export interface PageHeaderProps extends BaseProps {
   /** Custom content displayed inside the header. */
   children?: Children

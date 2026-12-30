@@ -185,8 +185,11 @@ describe('summarizeStrict and cap validators', () => {
     expect(countCharacters('Hi 🚀.')).toBe(5)
     expect(firstSentences('Use e.g. caches. Next sentence.', 1)).toBe('Use e.g. caches.')
     expect(meetsCap('Short summary.', 5, 20)).toBe(true)
+    // sentences: N is an upper bound (1..N complete sentences, zero trailing fragments).
+    expect(satisfiesSummaryCaps('One.', { sentences: 2 })).toBe(true)
     expect(satisfiesSummaryCaps('One. Two.', { sentences: 2 })).toBe(true)
     expect(satisfiesSummaryCaps('One. Two. Three.', { sentences: 2 })).toBe(false)
+    expect(satisfiesSummaryCaps('One. Trailing cut', { sentences: 2 })).toBe(false)
     expect(resolveEffectiveConstraints({ format: 'tldr', maxWords: 25 })).toEqual({
       maxWords: 25,
       sentences: 1,

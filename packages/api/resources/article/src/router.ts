@@ -527,6 +527,15 @@ function buildArticleRouter(options: CreateArticleRouterOptions = {}): Router {
  * (requires `@molecule/api-resource-reaction`). Use `beforeSlugRoutes` to mount custom static
  * `/articles/*` routes before `/articles/:slug`.
  *
+ * Contract defaults:
+ * - List endpoints (`GET /articles`, `GET /articles/feed`) return `{ data: Article[], total, limit, offset }`
+ *   (`limit` default `20`, max `100`; `offset` default `0`). `GET /articles/tags` returns bare `TagCount[]`.
+ * - `PUT /articles/:slug` defaults `preserveSlug` to `'published'` (keeps published slugs stable on title edits,
+ *   re-slugs unpublished drafts).
+ * - `registerAccessPolicy` defaults to `true`, registering the `'article'` access policy, slug-to-UUID
+ *   resolver, and `'articles' -> 'article'` alias so drafts remain author-only (`404` to non-authors,
+ *   commenting blocked on drafts, author moderation enabled).
+ *
  * @param options - Optional router configuration (metadata allowlist, schemas, slug policy, features, custom route hook, rate limiting).
  * @returns The configured Express router.
  */

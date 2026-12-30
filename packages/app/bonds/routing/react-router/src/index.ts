@@ -50,6 +50,10 @@
  * survive. Add `path` when changing path params, or `selections` when linking views.
  * It works under ordinary `BrowserRouter` without a data router or an extra provider.
  *
+ * **Compact `useListRoute` contract:**
+ * - `ListRouteOptions<Filter, Selection>`: `{ pageSize?: number (default 20), pageParam?: string (default 'page'), path?: string, filters?: Record<Filter, { query?, param?, defaultValue? }>, selections?: Record<Selection, { path, query?, requiresAuth? }>, defaultSelection?, auth?: { status, redirectTo } }`.
+ * - `ListRouteResult<Filter, Selection>`: `{ page (1-indexed), pageSize, offset ((page - 1) * pageSize), filters: Record<Filter, string | undefined>, selection, params, canLoad (false until auth resolves for requiresAuth selections), status, redirectTo, href(change?), navigate(change, opts?), setFilters(patch, opts?) (resets page to 1), setPage(page, opts?), select(selection, opts?) }`.
+ *
  * **URL-selected tabs or filters? Render `ListRouteNav`.** Declare each view's label,
  * path and query together. It renders every declared choice on every route, builds
  * each destination through `useListRoute`, resets pagination on selection, and derives

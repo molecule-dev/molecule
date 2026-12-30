@@ -31,6 +31,14 @@
  * ```
  *
  * @remarks
+ * ### Compact Contract
+ *
+ * - **`targetsInHtml` and inner target composition:** for composite wrappers (`<blockquote>`, `<ul>`), set `targetsInHtml: true` on the block and stamp inner elements with `marginNotesTargetAttrs(options)` (single call) or compose multiple note groups and unrelated/a11y attributes with `buildMarginNotesTargetAttrs()`, `mergeMarginNotesTargetAttrs()`, and `serializeMarginNotesTargetAttrs()` (ordered deduplicated union of note IDs, one `data-mn-target` and one `data-mn-notes`, explicit `tabindex`/`aria-*`/`role` preserved, marked state combined as a union, values escaped once on final serialization). The owning block's `noteIds` MUST include every linked inner-note ID so `renderMarginNotes()` places each note in the gutter and wires mobile panel behavior.
+ * - **Alignment and collision modes (`>= 768px`):** `align: 'row'` (default) aligns each row's sticky note stack with its opening block (`--mn-offset`). `align: 'first-target'` aligns each visible note beside its first matching `[data-mn-target]` or `[data-mn-block]` and recomputes on `document.fonts.ready`, resize, visibility change, switch toggles, and `ResizeObserver`. Under `align: 'first-target'`, `collision: 'space-targets'` (default) applies temporary `--mn-target-offset` spacing on distinct colliding targets so notes never overlap; `collision: 'stack'` keeps prose spacing untouched and stacks colliding notes downward via `--mn-note-offset`.
+ * - **768px breakpoint and single-canonical-node mobile panel (`< 768px`):** each referenced note renders once in the HTML. At `>= 768px`, annotated roots center prose plus gutter at `calc(var(--mn-measure) + var(--mn-gap) + var(--mn-gutter))`, note-free roots center prose at `--mn-measure`, side switches show, and `[data-mn-bar]` is hidden. At `< 768px` with JS attached (`[data-mn-attached]`), `kinds[].panel: 'follow'` (default) tracks the active section on scroll via `IntersectionObserver`, while `panel: 'tap'` reveals a note only when its target is tapped; the runtime moves the single canonical note DOM node into `[data-mn-panel]` and restores its exact gutter slot and order on dismissal (second tap, `[data-mn-dismiss]`, or `Escape`) or resize to `>= 768px`.
+ * - **No-JS behavior (`:not([data-mn-attached])`):** on `< 768px`, default-on notes display inline beneath each section's prose and `[data-mn-bar]` stays hidden.
+ * - **Styling and CSS custom properties:** include `marginNotesStyleTag()` (or `marginNotesCss`) BEFORE site CSS on every reading page. Override `--mn-measure` (`36rem`), `--mn-gutter` (`18rem`), `--mn-gap` (`2.5rem`), `--mn-sticky-top` (`1rem`, supports `calc()`, `clamp()`, `vh`), `--mn-prose-size` / `--mn-prose-size-phone`, `--mn-line-height`, `--mn-note-scale` / `--mn-panel-scale`, `--mn-accent-1`..`3`, and `--mn-surface` on `:root` or `[data-mn-root]`. Runtime-owned variables (`--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, and `--mn-bar-space` on `document.documentElement` for automatic mobile `body::after` bottom clearance) are maintained by `attachMarginNotes()`. Do NOT add redundant bottom padding to `[data-mn-root]` or build a second bottom bar.
+ *
  * ### Behavioral Guarantees
  *
  * - **Renderer inputs and automatic switch filtering:** `renderMarginNotes({ blocks, notes?, kinds, align?, collision?, markLabel?, id? })`
@@ -45,10 +53,10 @@
  * - **Dismissal and controls:** desktop (`side`) and mobile (`bar`) `role="switch"` controls stay synchronized and initialize from `kinds[].defaultOn`. On phones, tapping the active pinned target again, activating `[data-mn-dismiss]` ("Hide notes"), or pressing `Escape` dismisses the panel and restores notes to the gutter. `attachMarginNotes()` is idempotent, returns a disposer, and auto-disposes when the root detaches.
  * - **Trusted HTML handling:** `block.html` and `note.html` are inserted as trusted HTML; always pass untrusted or plain text through `escapeHtml()` before interpolation. Note labels and switch labels are escaped automatically by the renderer.
  *
- * ### Layout Geometry & Custom Properties
+ * ### Styling
  *
  * `marginNotesCss` selects exclusively on `data-mn-*` attributes (breakpoint
- * fixed at `768px`) and exposes these `:root` / `[data-mn-root]` variables:
+ * fixed at `768px`) and exposes these `:root` / `[data-mn-root]` custom properties:
  *
  * | property | default | purpose |
  * |---|---|---|
@@ -67,7 +75,10 @@
  *
  * - Pass `section` on blocks for explicit section boundaries (including note-free sections).
  * - For mixed child elements inside one wrapper (`<blockquote>`, `<ul>`), set
- *   `targetsInHtml: true` and stamp children with `marginNotesTargetAttrs()`.
+ *   `targetsInHtml: true`, include every linked inner-note ID in the owning block's
+ *   `noteIds`, and stamp children with `marginNotesTargetAttrs()` or compose
+ *   multiple note groups onto one element with `buildMarginNotesTargetAttrs()`,
+ *   `mergeMarginNotesTargetAttrs()`, and `serializeMarginNotesTargetAttrs()`.
  * - UI chrome translates via `@molecule/app-i18n` (`@molecule/app-locales-margin-notes`).
  *   For React apps, use `@molecule/app-margin-notes-react`.
  *
@@ -85,12 +96,24 @@
  *
  * ### Extended Examples
  *
- * Composite block with `targetsInHtml: true` and `marginNotesTargetAttrs()`:
+ * Composite block with `targetsInHtml: true`, merging two note kinds and custom attributes onto one inner element:
  *
  * ```typescript
- * import { escapeHtml, marginNotesTargetAttrs, renderMarginNotes } from '@molecule/app-margin-notes-html'
+ * import {
+ *   buildMarginNotesTargetAttrs,
+ *   escapeHtml,
+ *   mergeMarginNotesTargetAttrs,
+ *   renderMarginNotes,
+ *   serializeMarginNotesTargetAttrs,
+ * } from '@molecule/app-margin-notes-html'
  *
- * const aiAttrs = marginNotesTargetAttrs({ noteIds: ['p1'], marked: true, markLabel: 'Annotated passage' })
+ * const mergedTargetAttrs = serializeMarginNotesTargetAttrs(
+ *   mergeMarginNotesTargetAttrs(
+ *     { id: 'quoted-line', class: 'lead-quote', 'aria-label': 'Annotated quotation' },
+ *     buildMarginNotesTargetAttrs({ noteIds: ['s1'] }),
+ *     buildMarginNotesTargetAttrs({ noteIds: ['p1'], marked: true, markLabel: 'Annotated passage' }),
+ *   ),
+ * )
  * const layout = renderMarginNotes({
  *   align: 'first-target',
  *   blocks: [{
@@ -98,7 +121,7 @@
  *     section: 'sec-1',
  *     targetsInHtml: true,
  *     noteIds: ['s1', 'p1'],
- *     html: `<blockquote><p>Primary quote.</p><p ${aiAttrs}>Annotated quote.</p></blockquote>`,
+ *     html: `<blockquote><p>Primary quote.</p><p ${mergedTargetAttrs}>Annotated quote.</p></blockquote>`,
  *   }],
  *   notes: [
  *     { id: 's1', kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml('Section summary.')}</p>` },

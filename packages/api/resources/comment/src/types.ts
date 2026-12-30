@@ -22,7 +22,13 @@ export interface CommentAuthor {
 }
 
 /**
- * A comment attached to a resource, with optional threading via `parentId`.
+ * A polymorphic comment attached to `(resourceType, resourceId)` with optional
+ * threading via nullable `parentId` and optional sequential integer `number`.
+ *
+ * `userId` is `null` for guest comments; `authorName` is set for guests (and
+ * `null`/stripped for authenticated users); `author` is optional and nullable
+ * (`CommentAuthor | null | undefined`, hydrated when `@molecule/api-resource-user`
+ * is loaded); `parentId` and `editedAt` are nullable (`string | null`).
  */
 export interface Comment {
   /** Unique comment identifier. */
@@ -84,15 +90,17 @@ export interface PaginationOptions {
 }
 
 /**
- * A paginated result set.
+ * Paginated comment list envelope (`{ data, total, limit, offset }`) returned by
+ * `getCommentsByResource()`, `getReplies()`, `GET /:resourceType/:resourceId/comments`,
+ * and `GET /comments/:commentId/replies`.
  */
 export interface PaginatedResult<T> {
-  /** The result items for the current page. */
+  /** The result items for the current page (`Comment[]`). */
   data: T[]
   /** Total number of matching items across all pages. */
   total: number
-  /** Maximum number of results per page. */
+  /** Maximum number of results per page (default `20`; max `100` in `createCommentRouter`, `500` in portable handlers). */
   limit: number
-  /** Number of results skipped. */
+  /** Number of results skipped (default `0`). */
   offset: number
 }
