@@ -156,7 +156,7 @@ const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 const RFC3339_RE =
   /^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([Zz]|[+-](\d{2}):(\d{2}))$/
 const YMD_ANY_RE = /(?:^|[\s,])(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[Tt\s,])/
-const MDY_SLASH_RE = /(?:^|[\s,])(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|\s)/
+const MDY_SLASH_RE = /(?:^|[\s,])(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|[\s,])/
 const MONTH_NAMES: Readonly<Record<string, number>> = {
   jan: 1,
   feb: 2,

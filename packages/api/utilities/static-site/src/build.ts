@@ -304,7 +304,7 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
           fileName,
           buildPostsJson({
             site,
-            posts,
+            posts: postsJsonOpts.mapItem ? posts : emittedHtmlPosts,
             routes,
             mapItem: postsJsonOpts.mapItem,
           }),

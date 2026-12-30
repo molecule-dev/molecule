@@ -967,6 +967,7 @@ describe('buildSite orchestration', () => {
       '2026/02/30',
       '2026/4/31',
       '02/30/2026',
+      '02/30/2026, 12:00:00 GMT',
       '4/31/2026',
       '2026-02-29T00:00:00Z',
       '2026-02-30T12:00:00Z',
@@ -1063,6 +1064,8 @@ describe('buildSite orchestration', () => {
     expect(rss1).not.toContain('/posts/with-md/')
     const atom1 = await readFile(join(outDir1, 'atom.xml'), 'utf8')
     expect(atom1).not.toContain('/posts/with-md/')
+    const postsJson1 = JSON.parse(await readFile(join(outDir1, 'posts.json'), 'utf8')) as unknown[]
+    expect(postsJson1).toEqual([])
 
     // With both post HTML pages and markdownCopies disabled, llms.txt emits zero broken links.
     const outDir2 = join(root, 'dist-no-post-outputs')
