@@ -86,15 +86,15 @@ RenderedMarginNotes renderMarginNotes(
     return 'var(--mn-accent-${index < 0 ? 1 : index + 1})';
   }
 
-  String switches(String placement) {
-    if (kinds.isEmpty) return '';
+  String switches(String placement, List<MarginKind> activeKinds) {
+    if (activeKinds.isEmpty) return '';
     final label = esc(
       t('marginNotes.aria.toggles', defaultValue: 'Show or hide notes'),
     );
     final output = StringBuffer(
       '<div role="group" aria-label="$label" data-mn-switches="$placement" data-mn-for="$root" data-mol-id="margin-notes-switches-$placement">',
     );
-    for (final kind in kinds) {
+    for (final kind in activeKinds) {
       final key = esc(kind.id);
       output.write(
         '<button type="button" role="switch" aria-checked="${kind.defaultOn}" data-mn-switch data-mn-kind="$key" data-mn-for="$root" data-mol-id="margin-notes-switch-$placement-$key" style="--mn-note-accent: ${accent(kind.id)}"><span data-mn-track aria-hidden="true"><span data-mn-knob></span></span><span data-mn-switch-label>${esc(kind.label)}</span></button>',
@@ -160,8 +160,20 @@ RenderedMarginNotes renderMarginNotes(
     row.blocks.write('${block.body.html}</div>');
   }
   final has = placed.isNotEmpty;
+  final placedKinds = {
+    for (final row in rows)
+      for (final n in row.notes) n.kind,
+  };
+  final activeKinds = [
+    for (final k in kinds)
+      if (placedKinds.contains(k.id)) k,
+  ];
+  final activeTap = {
+    for (final k in activeKinds)
+      if (k.tapOnly) k.id,
+  };
   final out = StringBuffer(
-    '<div data-mn-root id="$root"${has ? ' data-mn-has-notes' : ''} data-mn-kinds="${esc(kinds.map((k) => k.id).join(' '))}" data-mn-tap-kinds="${esc(tap.join(' '))}" data-mol-id="margin-notes"><div data-mn-rows>',
+    '<div data-mn-root id="$root"${has ? ' data-mn-has-notes' : ''} data-mn-kinds="${esc(activeKinds.map((k) => k.id).join(' '))}" data-mn-tap-kinds="${esc(activeTap.join(' '))}" data-mol-id="margin-notes"><div data-mn-rows>',
   );
   for (final row in rows) {
     final sec = row.section;
@@ -183,12 +195,12 @@ RenderedMarginNotes renderMarginNotes(
   out.write('</div>');
   if (has) {
     out.write(
-      '<div data-mn-bar data-mol-id="margin-notes-bar"><div data-mn-panel role="region" aria-live="polite" aria-label="${esc(t('marginNotes.aria.panel', defaultValue: 'Notes for this section'))}" data-mol-id="margin-notes-panel"><button type="button" data-mn-dismiss hidden data-mol-id="margin-notes-dismiss">${esc(t('marginNotes.dismiss', defaultValue: 'Hide notes'))}</button></div>${switches('bar')}</div>',
+      '<div data-mn-bar data-mol-id="margin-notes-bar"><div data-mn-panel role="region" aria-live="polite" aria-label="${esc(t('marginNotes.aria.panel', defaultValue: 'Notes for this section'))}" data-mol-id="margin-notes-panel"><button type="button" data-mn-dismiss hidden data-mol-id="margin-notes-dismiss">${esc(t('marginNotes.dismiss', defaultValue: 'Hide notes'))}</button></div>${switches('bar', activeKinds)}</div>',
     );
   }
   return (
     html: '$out</div>',
-    switchesHtml: has ? switches('side') : '',
+    switchesHtml: has ? switches('side', activeKinds) : '',
     hasNotes: has,
   );
 }

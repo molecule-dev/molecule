@@ -1778,7 +1778,7 @@
       "group": "core",
       "source": "packages/api/core/ai-summarization",
       "version": "1.4.0",
-      "digest": "d0f96c77fef613d9ca4e3d22eec003787b0d72da37fe06c47c2f2bd22414fe3d",
+      "digest": "c4db175aebee7e0893e37baa827eda420427c6d9512f440452bf2b462b283e1f",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1802,7 +1802,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
       "version": "1.6.0",
-      "digest": "d073bd52fe903dcf13fa3f11a8865caf60a29e84a69ed9876ee1e9a6c6d282ca",
+      "digest": "05d202a06804a8c3603f1ca8ab615fbd477f40a769c864e8002d67605d229e50",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -11667,7 +11667,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "version": "1.15.6",
-      "digest": "79fb3dd84aff62a54251a16a5ce7a9635e5259a235b5ba792654075bc6afd755",
+      "digest": "53037a3accce1da69ee629e5c514c58835779bc741ec7a376307b66298394283",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -12876,7 +12876,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/static-site",
       "version": "1.0.1",
-      "digest": "2ea50396719914f0251e6752e2bcf40a6acd30ce8c644a66ef325e139ab34df6",
+      "digest": "a64329be062bb1f4f2bbfa3df3cc4ebaf7a373b809eac7911771821e5ea967c6",
       "dependencies": [
         "@molecule/api-sitemap",
         "@molecule/api-sitemap-xml",

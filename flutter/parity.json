@@ -7483,8 +7483,8 @@
     "@molecule/app-e2e-fixtures-default": {
       "group": "features",
       "source": "packages/app/features/e2e-fixtures-default",
-      "sourceSha256": "de977abbe0cb7b2394acdf6d4237c182e07eea0c7f0c9cad0b6c02815142c2e0",
-      "version": "1.2.10",
+      "sourceSha256": "b76f40508798fef9e36f8071464ddae18c2636adc2dedc7c230dfd3a92ba790d",
+      "version": "1.3.0",
       "status": "verified",
       "browserEvidence": [
         {
@@ -13423,7 +13423,7 @@
     "@molecule/app-ide-angular": {
       "group": "features",
       "source": "packages/app/features/ide-angular",
-      "sourceSha256": "825719c020a5646b00b3b14434df528354d8058acc5618aef19c3709496162da",
+      "sourceSha256": "949b1ad2435a05f03197a2260102c147f001f3236511ec615ec71fabaa58962e",
       "version": "1.7.2",
       "status": "partial",
       "implementation": [
@@ -13618,7 +13618,7 @@
     "@molecule/app-ide-react": {
       "group": "features",
       "source": "packages/app/features/ide-react",
-      "sourceSha256": "b44511b7fa83304fb73e566e4ef6a16ec0b62cc6ad13f5095f667a753dcf9f00",
+      "sourceSha256": "a75cf267473cb999eeec446f7fec9352cde00d026cb939288bca1cd1a4a01446",
       "version": "4.11.2",
       "status": "partial",
       "implementation": [
@@ -13713,7 +13713,7 @@
     "@molecule/app-ide-solid": {
       "group": "features",
       "source": "packages/app/features/ide-solid",
-      "sourceSha256": "d9e82eb5938b3e84ad88c569d3107448b6f7d28b92425c1a0ac561ea4c8c48ef",
+      "sourceSha256": "61abdb612ae61d400e62b6fc05a9ffa9745674184f95c400676daf3d1cc8c08d",
       "version": "1.7.2",
       "status": "partial",
       "implementation": [
@@ -13808,7 +13808,7 @@
     "@molecule/app-ide-svelte": {
       "group": "features",
       "source": "packages/app/features/ide-svelte",
-      "sourceSha256": "291e713242da4d1732caa8c68bcb725d4d517dffe4e0acba22afffd4151e5149",
+      "sourceSha256": "2bbc1e36862b6d54ed1de67829956569ae1505790c28ac3d52e081c933a2f303",
       "version": "2.6.2",
       "status": "partial",
       "implementation": [
@@ -13903,7 +13903,7 @@
     "@molecule/app-ide-vue": {
       "group": "features",
       "source": "packages/app/features/ide-vue",
-      "sourceSha256": "2acd98831dcb86f367cab8298ab9cbceb0638b151ea7e34c105733b9212be6c6",
+      "sourceSha256": "22c6585977b7c4f47c62b517a8b60a0cfd7f08f7556ea56cc85bad6f25bf5d14",
       "version": "1.7.2",
       "status": "partial",
       "implementation": [
@@ -19629,8 +19629,8 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "fc5ffcbdfc2bc8614851ddf412ab04a677c5ad6d79f8ad2db05f0b90c461735b",
-      "version": "1.6.3",
+      "sourceSha256": "e893410ae5f7b607fd04b06ef66a51b2c16a90848815ffe082121a2ed4164302",
+      "version": "1.6.4",
       "status": "verified",
       "browserEvidence": [
         {
