@@ -560,8 +560,8 @@
   "@molecule/api-ai-summarization-llm": {
     "group": "bonds",
     "source": "packages/api/bonds/ai-summarization/llm",
-    "version": "1.6.0",
-    "sha256": "f63261d623c14da30f6e1430117f043c4718a640020a04751aaccffa0ab6e70a",
+    "version": "1.7.0",
+    "sha256": "5fd2cede9240ad2b98194302b782c414002471cef452e2e74452603da0b79811",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -569,7 +569,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-summarization/molecule",
     "version": "1.1.3",
-    "sha256": "950fd783c6102dec7b99f0d3e9f13948444bfd775b8f6038516dff2ca94b90fc",
+    "sha256": "4e4232f28ae3187f4658b7aec9e00c157159d7c5762b8844b1c1ff92554391a7",
     "dependencies": ["@molecule/api-ai-summarization", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -4139,8 +4139,8 @@
   "@molecule/api-ai-summarization": {
     "group": "core",
     "source": "packages/api/core/ai-summarization",
-    "version": "1.4.0",
-    "sha256": "ab5895138e24bd9526f9e2724a20ade9eb086dd5f22aa89970f0cca03fb39637",
+    "version": "1.5.0",
+    "sha256": "093730e891bed2942fd72fe8e33a7193169d1c74ab9c9f2cbd635eb9563e570b",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -5125,7 +5125,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-express",
     "version": "1.3.2",
-    "sha256": "ac6823bc72accd26ecac980d94a15ba69dc62fa08b43f5c02b3f45bdb3e87cee",
+    "sha256": "4b0fdaa2c716dde84c4467ce832b2c4ce9483f8893ee6abbd41154dfb712a20d",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-anthropic",
@@ -5232,7 +5232,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-fastify",
     "version": "1.1.0",
-    "sha256": "d1073a3bc5578a1711a883708fdac37c7392f2bd1aefedc73f87101ca281f7a2",
+    "sha256": "b21b475b4bfd3b75a0030afb50feb381e1f39674a2143c99b5d1e0150a7fc99e",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5264,7 +5264,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-hono",
     "version": "1.0.0",
-    "sha256": "b673e2805de69f1ff8cd29392e11f65c25c41fe7c009f1be392cd4fbdc883d40",
+    "sha256": "e9cfdf61fb6182d901bb8bae54aa4060ea87a259be0cb412d3e8b267415f3172",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5296,7 +5296,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-nestjs",
     "version": "1.1.0",
-    "sha256": "d9fb251e7eadd868ed5cd106bf85e19ff7b8c46a489e24ca7fcfb91fcd6e6dcc",
+    "sha256": "f00f0f35150b450589fd3883af0026bb4a1912db095a2cbc407ed3a8dc3ca06b",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5887,7 +5887,7 @@
     "group": "resources",
     "source": "packages/api/resources/comment",
     "version": "1.8.3",
-    "sha256": "6567c4ee8e12c9c4175570a9c30e62a129d6714589e97a30d0112f6488ebef56",
+    "sha256": "4b22568ecf36b858f15f6bc8ee7e664fee007592744910ced0e31dfa3eeb1341",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -6401,8 +6401,8 @@
   "@molecule/api-resource-user": {
     "group": "resources",
     "source": "packages/api/resources/user",
-    "version": "1.15.6",
-    "sha256": "2b2a210fa8483db69d9fa6a8eca55865ab0e1a02d88e97522fad3bea31c4df3f",
+    "version": "1.15.7",
+    "sha256": "294ca5e5095c133d8fef16fcff55ac05ac3ee6a80a638d0604b37ee58c3fbc6c",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -6764,8 +6764,8 @@
   "@molecule/api-static-site": {
     "group": "utilities",
     "source": "packages/api/utilities/static-site",
-    "version": "1.0.1",
-    "sha256": "015eeaa6420318c3e2070977ca4b7677d1d32a1e3b55e6c4b8361b1929ba6b66",
+    "version": "1.0.2",
+    "sha256": "ac781dd38e3c66fc32faa5ee3614dd5b079a80c6b311910c833074c9d1e5e428",
     "dependencies": [
       "@molecule/api-sitemap",
       "@molecule/api-sitemap-xml",

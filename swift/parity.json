@@ -11503,7 +11503,7 @@
       "group": "features",
       "source": "packages/app/features/ide-angular",
       "sourceSha256": "949b1ad2435a05f03197a2260102c147f001f3236511ec615ec71fabaa58962e",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -11913,7 +11913,7 @@
       "group": "features",
       "source": "packages/app/features/ide-react",
       "sourceSha256": "a75cf267473cb999eeec446f7fec9352cde00d026cb939288bca1cd1a4a01446",
-      "version": "4.11.2",
+      "version": "4.11.3",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -12104,7 +12104,7 @@
       "group": "features",
       "source": "packages/app/features/ide-solid",
       "sourceSha256": "61abdb612ae61d400e62b6fc05a9ffa9745674184f95c400676daf3d1cc8c08d",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -12295,7 +12295,7 @@
       "group": "features",
       "source": "packages/app/features/ide-svelte",
       "sourceSha256": "2bbc1e36862b6d54ed1de67829956569ae1505790c28ac3d52e081c933a2f303",
-      "version": "2.6.2",
+      "version": "2.6.3",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -12486,7 +12486,7 @@
       "group": "features",
       "source": "packages/app/features/ide-vue",
       "sourceSha256": "22c6585977b7c4f47c62b517a8b60a0cfd7f08f7556ea56cc85bad6f25bf5d14",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "status": "partial",
       "implementation": [
         "Sources/MoleculeFeatures/WorkspaceIDE.swift",
@@ -18211,7 +18211,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "e893410ae5f7b607fd04b06ef66a51b2c16a90848815ffe082121a2ed4164302",
-      "version": "1.6.4",
+      "version": "1.6.5",
       "status": "verified",
       "implementation": [
         "Sources/MoleculeFeatures/Spatial.swift"

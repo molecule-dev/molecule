@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.15.7
+
+### Patch Changes
+
+- Fix desktop gutter offset alignment and omit empty note kind switches in margin-notes-html, add ordered fallback providers, prompt provenance, and AbortSignal cancellation to strict summarization, and document built-in user auth status codes.
+
 ## 1.15.6
 
 ### Patch Changes

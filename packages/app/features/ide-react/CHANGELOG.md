@@ -1,5 +1,11 @@
 # @molecule/app-ide-react
 
+## 4.11.3
+
+### Patch Changes
+
+- Support word-boundary underscore italic and bold formatting in chat MarkdownContent while preserving snake_case identifiers.
+
 ## 4.11.2
 
 ### Patch Changes

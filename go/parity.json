@@ -3652,7 +3652,7 @@
       "group": "core",
       "source": "packages/api/core/ai-summarization",
       "sourceSha256": "0439f36704bf5db813f5d5559e423720894e10872ebeb067cdbced4a49c013a0",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -3685,7 +3685,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
       "sourceSha256": "433e60055448e66976485a09400d9d5776694f55c0000bc709b7dc27eb80637e",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -31351,7 +31351,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "sourceSha256": "8a65a81299f25b29ab0be1597ec59e887894f3d1d442e7975e2413e9108465a8",
-      "version": "1.15.6",
+      "version": "1.15.7",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -35643,7 +35643,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/static-site",
       "sourceSha256": "12d915c326c9e1b2f0cbe7563bbd67ccec3c7c464a9a0c96b830d477df235b8c",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "dependencies": [
         "@molecule/api-sitemap",
         "@molecule/api-sitemap-xml",

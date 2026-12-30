@@ -1,5 +1,11 @@
 # @molecule/api-static-site
 
+## 1.0.2
+
+### Patch Changes
+
+- Document default configuration values, route templates, post ordering, and dev server port defaults in package JSDoc and README.
+
 ## 1.0.1
 
 ### Patch Changes

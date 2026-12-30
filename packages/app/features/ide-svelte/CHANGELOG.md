@@ -1,5 +1,11 @@
 # @molecule/app-ide-svelte
 
+## 2.6.3
+
+### Patch Changes
+
+- Support word-boundary underscore italic and bold formatting in chat MarkdownContent while preserving snake_case identifiers.
+
 ## 2.6.2
 
 ### Patch Changes

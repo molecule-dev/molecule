@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.6.5
+
+### Patch Changes
+
+- Fix desktop gutter offset alignment and omit empty note kind switches in margin-notes-html, add ordered fallback providers, prompt provenance, and AbortSignal cancellation to strict summarization, and document built-in user auth status codes.
+
 ## 1.6.4
 
 ### Patch Changes

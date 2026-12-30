@@ -1906,7 +1906,7 @@
     "@molecule/api-ai-summarization": {
       "group": "core",
       "source": "packages/api/core/ai-summarization",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1928,7 +1928,7 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -12616,7 +12616,7 @@
     "@molecule/api-resource-user": {
       "group": "resources",
       "source": "packages/api/resources/user",
-      "version": "1.15.6",
+      "version": "1.15.7",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -14703,7 +14703,7 @@
     "@molecule/api-static-site": {
       "group": "utilities",
       "source": "packages/api/utilities/static-site",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "dependencies": [
         "@molecule/api-sitemap",
         "@molecule/api-sitemap-xml",
