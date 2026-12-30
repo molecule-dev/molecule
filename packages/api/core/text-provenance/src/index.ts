@@ -1,39 +1,68 @@
 /**
- * Which paragraphs of a document an AI wrote — and the prompt and model behind each.
+ * Which paragraphs of a document an AI wrote, and the prompt and model behind each.
  *
- * Give it the document's blocks and the coding-agent sessions that wrote them
- * (read with `@molecule/api-agent-transcript`); it returns each block as
- * `human` or `ai`, the person's message each AI block answered (as typed),
- * the model that wrote it, and the document's AI word share. The example is
- * the whole build step for a blog or docs site: a post's markdown file and its
- * folder of transcript exports in, `provenance.json` out — per-block
- * `{ origin, prompt, model }` plus `aiShare`. `@molecule/api-text-provenance-overlap`
- * is the provider.
+ * Give it the document's original blocks and the coding-agent sessions that
+ * wrote them (read with `@molecule/api-agent-transcript`); it returns each
+ * block as `human` or `ai`, the person's message each AI block answered, the
+ * model that wrote it, and the document's AI word share. Use
+ * `createAttributionProjection()` to derive an immutable projection once from
+ * original document units and store auxiliary generated content (such as
+ * summaries or margin notes) separately. `@molecule/api-text-provenance-overlap`
+ * is the standard provider.
  *
  * @example
  * ```typescript
- * import { setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
- * import {
- *   provider as anyTranscript,
- *   readTranscriptFiles,
- * } from '@molecule/api-agent-transcript-autodetect'
- * import { attributeText, setProvider as setAttribution } from '@molecule/api-text-provenance'
- * import { provider as wordOverlap } from '@molecule/api-text-provenance-overlap'
+ * import { setProvider as setReader } from '@molecule/api-agent-transcript'
+ * import { provider as autodetect, readTranscriptFiles } from '@molecule/api-agent-transcript-autodetect'
+ * import { createAttributionProjection, setProvider } from '@molecule/api-text-provenance'
+ * import { provider as overlap } from '@molecule/api-text-provenance-overlap'
  *
- * setTranscriptReader(anyTranscript)
- * setAttribution(wordOverlap)
- *
+ * setReader(autodetect)
+ * setProvider(overlap)
  * const loaded = readTranscriptFiles('/path/to/transcripts', ['session.jsonl'])
- * const result = attributeText({
+ * const proj = createAttributionProjection({
  *   paragraphs: ['First paragraph.', 'Second paragraph drafted by AI.'],
  *   sessions: loaded.map((f) => f.session),
+ *   auxiliary: [{ id: 's0', kind: 'summary', text: 'Overview.', unitIndex: 0 }],
  * })
- * console.log(result.aiShare, result.paragraphs)
+ * console.log(proj.aiShare, proj.auxiliary)
  * ```
+ *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * - **3-word n-gram overlap and user-overlap exclusion:** providers such as
+ *   `@molecule/api-text-provenance-overlap` compare normalized 3-word sequences
+ *   (`SHINGLE = 3`) from assistant replies and written files against user turns.
+ *   Any word covered by a user sequence is excluded from AI credit, so headings
+ *   or passages the person typed remain `'human'`.
+ * - **50% paragraph threshold:** a paragraph is classified `'ai'` when
+ *   `paragraph.aiWords / paragraph.words >= minAiShare` (default `0.5`) and at
+ *   least one assistant turn matched; below threshold, it remains `'human'` and
+ *   omits `prompt`, `model`, and `source`.
+ * - **Aggregate `aiWords` vs paragraph `aiWords`:** `paragraph.aiWords` is the
+ *   number of matched AI words within that paragraph (even when below threshold).
+ *   Top-level `attribution.aiWords` is the sum of WHOLE `paragraph.words` across
+ *   paragraphs classified `origin === 'ai'`, and `attribution.aiShare` is
+ *   `words ? aiWords / words : 0`.
+ * - **Immutable projection and separate auxiliary content:** derive
+ *   `createAttributionProjection()` ONCE from the original document text units
+ *   only. Store auxiliary generated content (summaries, margin notes, callouts)
+ *   in `projection.auxiliary` via `auxiliary` / `withAuxiliaryContent()` /
+ *   `appendAuxiliaryContent()`. Auxiliary items are deeply frozen outside the
+ *   document units and can NEVER alter `words`, `aiWords`, `aiShare`, `prompts`,
+ *   or `units`.
+ * - **Safe file loading and build-time execution:** always load declared
+ *   transcript files via `readTranscriptFiles(dir, declaredFiles)` so symlinks
+ *   stay contained and missing files fail loudly. Server-only (throws in browser
+ *   bundles); run at build time and emit `provenance.json` after or inside the
+ *   build. Do not look a span's prompt up in `prompts` by index; read `unit.prompt`
+ *   and `unit.model` directly. No declared transcripts means all units are
+ *   `'human'` and `aiShare` is `0`.
  *
  * @example
  * ```typescript
- * // provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
+ * // provenance.ts: runs in Node at build time (a build script or a Vite plugin), never in the page.
  * import { mkdirSync, writeFileSync } from 'node:fs'
  * import { dirname } from 'node:path'
  *
@@ -102,37 +131,10 @@
  * }
  * ```
  *
- * @remarks
- * - **Do NOT write your own transcript parser, paragraph matcher or prompt
- *   pairing.** Bond the packages exactly as the example does, and install all
- *   four:
- *   `npm install @molecule/api-agent-transcript @molecule/api-agent-transcript-autodetect @molecule/api-text-provenance @molecule/api-text-provenance-overlap`.
- * - **Use `readTranscriptFiles(dir, declaredFiles)`** so front-matter filenames
- *   are realpath-contained, unlisted files are never published accidentally,
- *   and missing or unreadable declared transcripts fail loudly instead of
- *   silently turning AI prose into human prose.
- * - **Do NOT import these from page or client code.** They are server-only and
- *   throw in a browser bundle. Run the example at build time; the page reads
- *   its output (the file, or the spans handed to the prerender).
- * - **Do NOT write into `dist/` before the site's own build** — Vite empties
- *   it. Write after the build, or emit the JSON from a Vite plugin:
- *   `this.emitFile({ type: 'asset', fileName: 'my-post/provenance.json', source: JSON.stringify(map) })`.
- * - **Do NOT look a span's prompt up in `prompts` by position.** Every `ai`
- *   span carries its own `prompt` and `model`; `prompts` is the distinct list,
- *   for the count ("from 3 prompts").
- * - Extract blocks from the same Markdown parser/HTML structure that renders
- *   the page so reference links, footnotes, and loose lists stay intact and
- *   the page and map always agree.
- * - A block made of words the person typed — a heading copied from the prompt,
- *   a paragraph pasted into it — is `human`. That is correct, not a miss.
- * - A light human edit keeps a block `ai`; a rewrite that keeps less than
- *   `minAiShare` (default 0.5) of the AI's words makes it `human`. The share
- *   counts words, and a block counts wholly one way.
- * - No declared transcripts means every span is `human` and `aiShare` is 0.
- *
  * @module
  */
 
 export * from './browser-guard.js'
+export * from './projection.js'
 export * from './provider.js'
 export * from './types.js'

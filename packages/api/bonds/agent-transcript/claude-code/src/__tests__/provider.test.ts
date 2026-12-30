@@ -414,27 +414,28 @@ describe('documented JSDoc examples', () => {
       const session = mod.exports.session!
       expect(session.format).toBe('claude-code')
       if (i === 0) {
-        expect(session.model).toBe('Haiku 4.5')
+        expect(examples[0]!.length).toBeLessThanOrEqual(650)
+        expect(session.model).toBe('claude-haiku-4-5')
         expect(session.turns[0]).toEqual({
           role: 'user',
-          text: 'Create notes.md with a short heading.',
+          text: 'Write notes.md.',
           files: [],
         })
         expect(session.turns[1]).toMatchObject({
           role: 'assistant',
-          model: 'Haiku 4.5',
-          text: 'Created notes.md.',
+          model: 'claude-haiku-4-5',
+          text: 'Done.',
           files: [
             {
               path: 'notes.md',
               kind: 'create',
-              text: '# Notes\n\nRead logs before code.',
+              text: '# Notes',
               complete: true,
             },
           ],
         })
       } else {
-        expect(session.model).toBe('claude-haiku-4-5-20251001')
+        expect(session.model).toBe('claude-haiku-4-5')
         expect(session.turns[1]?.files[0]).toEqual({
           path: 'notes.md',
           kind: 'create',

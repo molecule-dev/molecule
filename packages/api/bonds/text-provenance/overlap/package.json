@@ -31,7 +31,7 @@
   "author": "Molecule Dev, Inc. (https://molecule.dev)",
   "peerDependencies": {
     "@molecule/api-agent-transcript": "^1.0.0",
-    "@molecule/api-text-provenance": "^1.0.0"
+    "@molecule/api-text-provenance": "^1.1.0"
   },
   "devDependencies": {
     "@molecule/api-agent-transcript": "1.0.6",

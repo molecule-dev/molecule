@@ -1,0 +1,323 @@
+/**
+ * Deterministic cap validation and strict summarization contract enforcement.
+ *
+ * Enforces word, character, and sentence ceilings uniformly on any bonded or
+ * injected `AISummarizationProvider` and returns a discriminated
+ * {@link StrictSummary} so over-cap, truncated, or invalid provider outputs
+ * can never leak through as publishable summaries.
+ *
+ * @module
+ */
+
+import { getProvider, getProviderByName } from './provider.js'
+import type {
+  StrictSummary,
+  SummarizeConstraints,
+  SummarizeInput,
+  SummarizeStrictOptions,
+  SummaryUnavailableReason,
+} from './types.js'
+
+/** Words that never end a finished sentence: a summary ending on one was cut off. */
+const FUNCTION_WORDS = new Set(
+  'a an the and or but nor of to in on at by for with from into onto as than that which who whose whom is are was were be been its their his her our your my each every this these those so if then'.split(
+    ' ',
+  ),
+)
+
+/** Common abbreviations that introduce a continuation rather than ending a sentence. */
+const NON_TERMINAL_ABBREVIATION =
+  /(?:^|[\s(])(?:(?:[Ee]\.[Gg]|[Ii]\.[Ee]|[Vv][Ss])|(?:Dr|Mr|Mrs|Ms|Prof))\.$/
+
+/** Non-ASCII terminal sentence punctuation (CJK/Devanagari/Arabic) built via code points. */
+const EXTRA_TERMINAL_PUNCT = String.fromCodePoint(0x3002, 0xff01, 0xff1f, 0x0964, 0x061f)
+/** Non-ASCII closing quotes/brackets that may trail terminal punctuation. */
+const EXTRA_CLOSING_CHARS = String.fromCodePoint(0x201d, 0x2019, 0x300d, 0x300f, 0x3011, 0xff09)
+const TERMINAL_PUNCT_END_RE = new RegExp(
+  `[.!?${EXTRA_TERMINAL_PUNCT}]["')\\]${EXTRA_CLOSING_CHARS}]*$`,
+)
+const TRAILING_PUNCT_RE = new RegExp(`[.!?"')\\]${EXTRA_TERMINAL_PUNCT}${EXTRA_CLOSING_CHARS}]+$`)
+const FALLBACK_SENTENCE_SPLIT_RE = new RegExp(
+  `(?<=[.!?${EXTRA_TERMINAL_PUNCT}]["')\\]${EXTRA_CLOSING_CHARS}]*)\\s+(?=["'(${String.fromCodePoint(0x201c, 0x2018)}]?[A-Z0-9])`,
+)
+
+const sentenceSegmenter =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('en', { granularity: 'sentence' })
+    : null
+
+/**
+ * Words in a string, counted as whitespace-separated tokens.
+ *
+ * @param s - Any text.
+ * @returns The number of whitespace-separated words.
+ */
+export function countWords(s: string): number {
+  const trimmed = s.trim()
+  return trimmed ? trimmed.split(/\s+/).length : 0
+}
+
+/**
+ * Characters in a string, counted as trimmed Unicode code points (so multibyte
+ * UTF-8 text and surrogate-pair emoji each count as one character).
+ *
+ * @param s - Any text.
+ * @returns The number of Unicode code points after trimming outer whitespace.
+ */
+export function countCharacters(s: string): number {
+  const trimmed = s.trim()
+  return trimmed ? Array.from(trimmed).length : 0
+}
+
+/**
+ * Normalizes a positive finite numeric cap to a whole integer.
+ *
+ * @param value - Optional numeric cap.
+ * @returns Positive integer cap, or `undefined`.
+ */
+function normalizePositiveInt(value: number | undefined): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.floor(value)
+    : undefined
+}
+
+/**
+ * Resolves the effective soft and hard constraints for a summarize request.
+ *
+ * `maxLength` remains a soft word target hint. Setting any hard cap
+ * (`maxWords`, `maxCharacters`, `sentences`, or `format: 'tldr'`) activates
+ * capped mode with complete-sentence enforcement, defaulting `sentences` to `1`
+ * and `maxAttempts` to `3` (minimum `1`).
+ *
+ * @param input - The summarize request (or its constraint fields).
+ * @returns Effective normalized constraints.
+ */
+export function resolveEffectiveConstraints(
+  input: Pick<
+    SummarizeInput,
+    'maxLength' | 'maxWords' | 'maxCharacters' | 'sentences' | 'attempts' | 'format'
+  >,
+): SummarizeConstraints {
+  const maxLength = normalizePositiveInt(input.maxLength)
+  const maxWords = normalizePositiveInt(input.maxWords)
+  const maxCharacters = normalizePositiveInt(input.maxCharacters)
+  const explicitSentences = normalizePositiveInt(input.sentences)
+  const hasHardCap = Boolean(
+    maxWords || maxCharacters || explicitSentences || input.format === 'tldr',
+  )
+  const sentences = hasHardCap ? (explicitSentences ?? 1) : undefined
+  const maxAttempts = hasHardCap
+    ? Math.max(
+        1,
+        typeof input.attempts === 'number' && Number.isFinite(input.attempts)
+          ? Math.floor(input.attempts)
+          : 3,
+      )
+    : 1
+  return {
+    ...(maxLength !== undefined ? { maxLength } : {}),
+    ...(maxWords !== undefined ? { maxWords } : {}),
+    ...(maxCharacters !== undefined ? { maxCharacters } : {}),
+    ...(sentences !== undefined ? { sentences } : {}),
+    maxAttempts,
+  }
+}
+
+/**
+ * Splits text into candidate sentence segments while rejoining non-terminal
+ * abbreviations such as `e.g.` and `Dr.`.
+ *
+ * @param s - Trimmed candidate summary text.
+ * @returns Ordered sentence segments.
+ */
+function segmentSentences(s: string): string[] {
+  const rawParts = sentenceSegmenter
+    ? Array.from(sentenceSegmenter.segment(s), (entry) => entry.segment)
+    : s.split(FALLBACK_SENTENCE_SPLIT_RE)
+  const merged: string[] = []
+  for (const part of rawParts) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const prev = merged[merged.length - 1]
+    if (prev && NON_TERMINAL_ABBREVIATION.test(prev)) {
+      merged[merged.length - 1] = `${prev} ${trimmed}`
+    } else {
+      merged.push(trimmed)
+    }
+  }
+  return merged
+}
+
+/**
+ * The first `n` complete sentences of a text. A trailing fragment with no
+ * terminal punctuation is dropped, never kept or given a full stop.
+ *
+ * @param s - Cleaned summary text.
+ * @param n - How many sentences to keep.
+ * @returns Those sentences, or `''` when the text holds no complete sentence.
+ */
+export function firstSentences(s: string, n: number): string {
+  if (!s.trim() || n <= 0) return ''
+  const parts = segmentSentences(s)
+  const out: string[] = []
+  for (const p of parts) {
+    if (!TERMINAL_PUNCT_END_RE.test(p) || out.length === n) break
+    out.push(p)
+  }
+  return out.join(' ')
+}
+
+/**
+ * Whether a summary meets the active caps and reads as finished: at most
+ * `maxWords` words, at most `maxCharacters` Unicode code points, terminal
+ * punctuation, and a last word that is not a function word.
+ *
+ * @param s - Candidate summary.
+ * @param maxWords - The hard word cap, if any.
+ * @param maxCharacters - The hard character cap (trimmed Unicode code points), if any.
+ * @returns `true` when the summary can be published as is.
+ */
+export function meetsCap(s: string, maxWords?: number, maxCharacters?: number): boolean {
+  if (!s || !TERMINAL_PUNCT_END_RE.test(s)) return false
+  if (maxWords && countWords(s) > maxWords) return false
+  if (maxCharacters && countCharacters(s) > maxCharacters) return false
+  const last = s.replace(TRAILING_PUNCT_RE, '').split(/\s+/).pop()?.toLowerCase()
+  return !!last && !FUNCTION_WORDS.has(last)
+}
+
+/**
+ * Checks whether a summary satisfies the requested word, character, and
+ * sentence caps (preserving complete sentences with no trailing fragments).
+ *
+ * @param summary - Candidate summary text.
+ * @param input - Cap-relevant fields from the summarization request.
+ * @returns `true` when the summary satisfies every requested cap.
+ */
+export function satisfiesSummaryCaps(
+  summary: string,
+  input: Pick<SummarizeInput, 'maxWords' | 'maxCharacters' | 'sentences' | 'format'>,
+): boolean {
+  const trimmed = summary.trim().replace(/\s+/g, ' ')
+  if (!trimmed) return false
+  const constraints = resolveEffectiveConstraints(input)
+  if (!constraints.maxWords && !constraints.maxCharacters && !constraints.sentences) return true
+  if (!meetsCap(trimmed, constraints.maxWords, constraints.maxCharacters)) return false
+  if (constraints.sentences) {
+    const kept = firstSentences(trimmed, constraints.sentences)
+    if (!kept || kept !== trimmed) return false
+  }
+  return true
+}
+
+/**
+ * Classifies why a candidate summary failed strict validation against active constraints.
+ */
+export function classifySummaryFailure(
+  summary: string,
+  withinCap: boolean | undefined,
+  constraints: SummarizeConstraints,
+): SummaryUnavailableReason {
+  const trimmed = summary.trim().replace(/\s+/g, ' ')
+  if (!trimmed) {
+    return withinCap === false ? 'cap-exceeded' : 'invalid-output'
+  }
+  if (withinCap === false) return 'cap-exceeded'
+  if (constraints.maxWords && countWords(trimmed) > constraints.maxWords) {
+    return 'cap-exceeded'
+  }
+  if (constraints.maxCharacters && countCharacters(trimmed) > constraints.maxCharacters) {
+    return 'cap-exceeded'
+  }
+  if (constraints.sentences) {
+    const segments = segmentSentences(trimmed)
+    const completeSegments = segments.filter((seg) => TERMINAL_PUNCT_END_RE.test(seg))
+    if (completeSegments.length > constraints.sentences) {
+      return 'cap-exceeded'
+    }
+  }
+  return 'invalid-output'
+}
+
+const MISSING_PROVIDER_ERROR_RE =
+  /not bonded|not configured|no (?:ai|summarization) provider|missing.*api[\s_-]?key|api[\s_-]?key.*(?:missing|required|not set|empty)/i
+
+/**
+ * Summarize strictly with uniform cap enforcement and a discriminated result.
+ *
+ * Unlike best-effort `provider.summarize()`, `summarizeStrict()` never returns
+ * an over-cap sentence, trailing fragment, or unvalidated provider claim. Every
+ * candidate is revalidated against all active `maxWords`, `maxCharacters`, and
+ * `sentences` constraints before returning `{ available: true, summary, model? }`.
+ * Missing providers, missing keys, exhausted retries, invalid provider claims,
+ * and provider errors return `{ available: false, reason }` instead of throwing.
+ *
+ * @param input - The source text and shape/cap controls.
+ * @param options - Optional explicit provider override.
+ * @returns Discriminated {@link StrictSummary}.
+ */
+export async function summarizeStrict(
+  input: SummarizeInput,
+  options: SummarizeStrictOptions = {},
+): Promise<StrictSummary> {
+  const constraints = resolveEffectiveConstraints(input)
+  if (typeof input.text !== 'string' || !input.text.trim()) {
+    return { available: false, reason: 'empty-input', constraints }
+  }
+
+  const summarizer =
+    options.summarizer ?? (input.provider ? getProviderByName(input.provider) : getProvider())
+  if (!summarizer) {
+    return { available: false, reason: 'provider-missing', constraints }
+  }
+
+  const requestedModel = input.model?.trim() || undefined
+  const callInput: SummarizeInput = {
+    ...input,
+    ...(requestedModel !== undefined ? { model: requestedModel } : { model: undefined }),
+    onCapFailure: 'empty',
+  }
+
+  let result
+  try {
+    result = await summarizer.summarize(callInput)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    const reason: SummaryUnavailableReason = MISSING_PROVIDER_ERROR_RE.test(message)
+      ? 'provider-missing'
+      : 'provider-error'
+    return {
+      available: false,
+      reason,
+      ...(requestedModel ? { model: requestedModel } : {}),
+      constraints,
+      error: message,
+    }
+  }
+
+  const effectiveModel =
+    (typeof result?.model === 'string' ? result.model.trim() : '') || requestedModel
+  const effectiveConstraints = result?.constraints ?? constraints
+  const rawSummary =
+    typeof result?.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
+
+  if (!rawSummary || result?.withinCap === false || !satisfiesSummaryCaps(rawSummary, callInput)) {
+    const reason = classifySummaryFailure(rawSummary, result?.withinCap, constraints)
+    return {
+      available: false,
+      reason,
+      ...(effectiveModel ? { model: effectiveModel } : {}),
+      ...(result?.attempts !== undefined ? { attempts: result.attempts } : {}),
+      constraints: effectiveConstraints,
+      ...(result?.usage ? { usage: result.usage } : {}),
+    }
+  }
+
+  return {
+    available: true,
+    summary: rawSummary,
+    ...(effectiveModel ? { model: effectiveModel } : {}),
+    ...(result?.attempts !== undefined ? { attempts: result.attempts } : {}),
+    constraints: effectiveConstraints,
+    ...(result?.usage ? { usage: result.usage } : {}),
+  }
+}

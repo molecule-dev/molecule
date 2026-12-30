@@ -240,12 +240,40 @@ describe('renderMarginNotes', () => {
   })
 })
 
-describe('phone bar space', () => {
-  it('is reserved after everything on the page at phone width', async () => {
-    const { marginNotesCss } = await import('../styles.js')
+describe('phone bar space and exported CSS declaration', () => {
+  it('reserves space via body::after and --mn-bar-space at phone width without redundant root padding', async () => {
+    const { marginNotesCss, marginNotesStyleTag } = await import('../styles.js')
     expect(marginNotesCss).toMatch(
-      /@media \(max-width: 767\.98px\)[\s\S]*body::after[\s\S]*var\(--mn-bar-space/,
+      /@media \(max-width: 767\.98px\)[\s\S]*html:has\(\[data-mn-root\]\[data-mn-has-notes\]\[data-mn-attached\] \[data-mn-bar\]\) body::after\s*\{[\s\S]*height:\s*var\(--mn-bar-space,\s*9rem\);/,
     )
+    expect(marginNotesCss).not.toMatch(/\[data-mn-root\][^{]*\{[^}]*padding-bottom/)
+    expect(marginNotesStyleTag()).toBe(`<style data-mn-style>${marginNotesCss}</style>`)
+  })
+
+  it('widens marginNotesCss to string so generated declarations do not inline the full CSS literal', async () => {
+    const { existsSync, readFileSync } = await import('node:fs')
+    const { dirname, resolve } = await import('node:path')
+    const { fileURLToPath } = await import('node:url')
+    const pkgDir = import.meta.url.startsWith('file:')
+      ? resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+      : process.cwd()
+    const stylesSrc = readFileSync(resolve(pkgDir, 'src/styles.ts'), 'utf8')
+    expect(stylesSrc).toMatch(/export const marginNotesCss:\s*string\s*=/)
+
+    const dtsPath = resolve(pkgDir, 'dist/styles.d.ts')
+    if (existsSync(dtsPath)) {
+      const dts = readFileSync(dtsPath, 'utf8')
+      expect(dts).toContain('export declare const marginNotesCss: string;')
+      expect(dts.length).toBeLessThan(2_500)
+    }
+
+    const { marginNotesCss } = await import('../styles.js')
+    // Runtime check plus compile-time check that string is assignable to typeof marginNotesCss
+    // (would fail type-checking if marginNotesCss narrowed to a string literal type).
+    const wider: typeof marginNotesCss = '/* custom */'
+    expect(typeof marginNotesCss).toBe('string')
+    expect(marginNotesCss.length).toBeGreaterThan(500)
+    expect(wider).toBe('/* custom */')
   })
 })
 

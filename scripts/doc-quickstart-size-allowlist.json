@@ -1,7 +1,5 @@
 {
   "packages/api/bonds/accounting/xero": 1478,
-  "packages/api/bonds/agent-transcript/claude-code": 1013,
-  "packages/api/bonds/agent-transcript/molecule-ide": 946,
   "packages/api/bonds/ai-agents/llm": 918,
   "packages/api/bonds/ai-embeddings/embeddinggemma": 1005,
   "packages/api/bonds/ai-image-generation/fal": 964,
@@ -115,7 +113,6 @@
   "packages/app/features/data-table-ui-angular": 951,
   "packages/app/features/data-table-ui-vue": 946,
   "packages/app/features/detail-page-layout-angular": 1059,
-  "packages/app/features/e2e-fixtures-default": 909,
   "packages/app/features/faceted-search-angular": 1154,
   "packages/app/features/feature-audio-effects-rack-angular": 989,
   "packages/app/features/feature-image-canvas-angular": 904,
@@ -137,7 +134,6 @@
   "packages/app/features/legal-pages-angular": 974,
   "packages/app/features/listing-card-angular": 1418,
   "packages/app/features/listing-card-vue": 1200,
-  "packages/app/features/margin-notes-html": 902,
   "packages/app/features/moderation-queue-angular": 959,
   "packages/app/features/node-editor-panel-react": 1020,
   "packages/app/features/node-editor-panel-solid": 1083,

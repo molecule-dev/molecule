@@ -3,7 +3,7 @@
  *
  * Composes the swappable `ai` chat bond (`@molecule/api-ai`) with a summarizer
  * system prompt built from the requested format / length / focus. It has no
- * vendor of its own — whatever LLM the app bonds under `ai` powers it, so
+ * vendor of its own: whatever LLM the app bonds under `ai` powers it, so
  * summarization is prompt orchestration over the bonded model, not a separate
  * vendor integration.
  *
@@ -17,13 +17,20 @@ import {
   requireProvider as requireAIProvider,
   type TokenUsage,
 } from '@molecule/api-ai'
-import type {
-  AISummarizationProvider,
-  SummarizeConstraints,
-  SummarizeInput,
-  SummarizeResult,
+import {
+  type AISummarizationProvider,
+  countCharacters,
+  countWords,
+  firstSentences,
+  meetsCap,
+  resolveEffectiveConstraints,
+  type SummarizeConstraints,
+  type SummarizeInput,
+  type SummarizeResult,
 } from '@molecule/api-ai-summarization'
 import { t } from '@molecule/api-i18n'
+
+export { countCharacters, countWords, firstSentences, meetsCap, resolveEffectiveConstraints }
 
 /**
  * Collects a non-streaming chat completion into a single string, usage, and
@@ -172,97 +179,12 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
 /**
  * Default AI summarization provider.
  *
- * Composes the bonded `ai` chat provider (`@molecule/api-ai`) — an AI provider
+ * Composes the bonded `ai` chat provider (`@molecule/api-ai`): an AI provider
  * MUST be bonded first (`bond('ai', <provider>)`), or `summarize()` throws. Bond
  * it with `bond('ai-summarization', provider)`; swap in a custom
  * `AISummarizationProvider` to replace it without touching call sites.
  */
 export const provider: AISummarizationProvider = createProvider()
-
-/** Words that never end a finished sentence — a summary ending on one was cut. */
-const FUNCTION_WORDS = new Set(
-  'a an the and or but nor of to in on at by for with from into onto as than that which who whose whom is are was were be been its their his her our your my each every this these those so if then'.split(
-    ' ',
-  ),
-)
-
-/**
- * Words in a string, the way a reader counts them.
- *
- * @param s - Any text.
- * @returns The number of whitespace-separated words.
- */
-export function countWords(s: string): number {
-  const t = s.trim()
-  return t ? t.split(/\s+/).length : 0
-}
-
-/**
- * Characters in a string, counted as trimmed Unicode code points (so multibyte
- * UTF-8 text and surrogate-pair emoji each count as one character, not UTF-8
- * bytes or UTF-16 code units).
- *
- * @param s - Any text.
- * @returns The number of Unicode code points after trimming outer whitespace.
- */
-export function countCharacters(s: string): number {
-  const trimmed = s.trim()
-  return trimmed ? Array.from(trimmed).length : 0
-}
-
-/**
- * Normalizes a positive finite numeric limit to an integer, or `undefined` when omitted/non-positive.
- *
- * @param value - Optional numeric limit.
- * @returns Positive integer limit, or `undefined`.
- */
-function normalizePositiveInt(value: number | undefined): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0
-    ? Math.floor(value)
-    : undefined
-}
-
-/**
- * Resolves the effective soft and hard constraints for a summarize request.
- *
- * `maxLength` remains a soft word target hint. Setting any hard cap
- * (`maxWords`, `maxCharacters`, `sentences`, or `format: 'tldr'`) activates
- * capped mode with complete-sentence enforcement, defaulting `sentences` to `1`
- * and `maxAttempts` to `3` (minimum `1`).
- *
- * @param input - The summarize request (or its constraint fields).
- * @returns Effective normalized constraints.
- */
-export function resolveEffectiveConstraints(
-  input: Pick<
-    SummarizeInput,
-    'maxLength' | 'maxWords' | 'maxCharacters' | 'sentences' | 'attempts' | 'format'
-  >,
-): SummarizeConstraints {
-  const maxLength = normalizePositiveInt(input.maxLength)
-  const maxWords = normalizePositiveInt(input.maxWords)
-  const maxCharacters = normalizePositiveInt(input.maxCharacters)
-  const explicitSentences = normalizePositiveInt(input.sentences)
-  const hasHardCap = Boolean(
-    maxWords || maxCharacters || explicitSentences || input.format === 'tldr',
-  )
-  const sentences = hasHardCap ? (explicitSentences ?? 1) : undefined
-  const maxAttempts = hasHardCap
-    ? Math.max(
-        1,
-        typeof input.attempts === 'number' && Number.isFinite(input.attempts)
-          ? Math.floor(input.attempts)
-          : 3,
-      )
-    : 1
-  return {
-    ...(maxLength !== undefined ? { maxLength } : {}),
-    ...(maxWords !== undefined ? { maxWords } : {}),
-    ...(maxCharacters !== undefined ? { maxCharacters } : {}),
-    ...(sentences !== undefined ? { sentences } : {}),
-    maxAttempts,
-  }
-}
 
 /**
  * Strips what models wrap a summary in: reasoning blocks, a "TL;DR:" or
@@ -286,91 +208,6 @@ export function cleanSummary(raw: string): string {
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/`/g, '')
   return s.trim()
-}
-
-/** Common abbreviations that introduce a continuation rather than ending a sentence. */
-const NON_TERMINAL_ABBREVIATION =
-  /(?:^|[\s(])(?:(?:[Ee]\.[Gg]|[Ii]\.[Ee]|[Vv][Ss])|(?:Dr|Mr|Mrs|Ms|Prof))\.$/
-
-/** Non-ASCII terminal sentence punctuation (CJK/Devanagari/Arabic) built via code points. */
-const EXTRA_TERMINAL_PUNCT = String.fromCodePoint(0x3002, 0xff01, 0xff1f, 0x0964, 0x061f)
-/** Non-ASCII closing quotes/brackets that may trail terminal punctuation. */
-const EXTRA_CLOSING_CHARS = String.fromCodePoint(0x201d, 0x2019, 0x300d, 0x300f, 0x3011, 0xff09)
-const TERMINAL_PUNCT_END_RE = new RegExp(
-  `[.!?${EXTRA_TERMINAL_PUNCT}]["')\\]${EXTRA_CLOSING_CHARS}]*$`,
-)
-const TRAILING_PUNCT_RE = new RegExp(`[.!?"')\\]${EXTRA_TERMINAL_PUNCT}${EXTRA_CLOSING_CHARS}]+$`)
-const FALLBACK_SENTENCE_SPLIT_RE = new RegExp(
-  `(?<=[.!?${EXTRA_TERMINAL_PUNCT}]["')\\]${EXTRA_CLOSING_CHARS}]*)\\s+(?=["'(${String.fromCodePoint(0x201c, 0x2018)}]?[A-Z0-9])`,
-)
-
-const sentenceSegmenter =
-  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter('en', { granularity: 'sentence' })
-    : null
-
-/**
- * Splits text into candidate sentence segments using `Intl.Segmenter` when
- * available (falling back to a punctuation regex otherwise), and rejoins
- * non-terminal abbreviations such as `e.g.` or `Dr.` with the following segment.
- *
- * @param s - Cleaned summary text.
- * @returns Trimmed sentence segments in order.
- */
-function segmentSentences(s: string): string[] {
-  const rawParts = sentenceSegmenter
-    ? Array.from(sentenceSegmenter.segment(s), (entry) => entry.segment)
-    : s.split(FALLBACK_SENTENCE_SPLIT_RE)
-  const merged: string[] = []
-  for (const part of rawParts) {
-    const trimmed = part.trim()
-    if (!trimmed) continue
-    const prev = merged[merged.length - 1]
-    if (prev && NON_TERMINAL_ABBREVIATION.test(prev)) {
-      merged[merged.length - 1] = `${prev} ${trimmed}`
-    } else {
-      merged.push(trimmed)
-    }
-  }
-  return merged
-}
-
-/**
- * The first `n` complete sentences of a text. A trailing fragment with no
- * terminal punctuation is dropped, never kept or given a full stop.
- *
- * @param s - Cleaned summary text.
- * @param n - How many sentences to keep.
- * @returns Those sentences, or `''` when the text holds no complete sentence.
- */
-export function firstSentences(s: string, n: number): string {
-  if (!s.trim() || n <= 0) return ''
-  const parts = segmentSentences(s)
-  // Only the leading run of complete sentences counts: a fragment ends it.
-  const out: string[] = []
-  for (const p of parts) {
-    if (!TERMINAL_PUNCT_END_RE.test(p) || out.length === n) break
-    out.push(p)
-  }
-  return out.join(' ')
-}
-
-/**
- * Whether a summary meets the active caps and reads as finished: at most
- * `maxWords` words, at most `maxCharacters` Unicode code points, terminal
- * punctuation, and a last word that is not a function word.
- *
- * @param s - Candidate summary.
- * @param maxWords - The hard word cap, if any.
- * @param maxCharacters - The hard character cap (trimmed Unicode code points), if any.
- * @returns `true` when the summary can be published as is.
- */
-export function meetsCap(s: string, maxWords?: number, maxCharacters?: number): boolean {
-  if (!s || !TERMINAL_PUNCT_END_RE.test(s)) return false
-  if (maxWords && countWords(s) > maxWords) return false
-  if (maxCharacters && countCharacters(s) > maxCharacters) return false
-  const last = s.replace(TRAILING_PUNCT_RE, '').split(/\s+/).pop()?.toLowerCase()
-  return !!last && !FUNCTION_WORDS.has(last)
 }
 
 /**

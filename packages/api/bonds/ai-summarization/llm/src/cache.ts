@@ -13,37 +13,25 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
-import type {
-  AISummarizationProvider,
-  SummarizeInput,
-  SummarizeResult,
+import {
+  type AISummarizationProvider,
+  requireProvider,
+  resolveEffectiveConstraints,
+  satisfiesSummaryCaps,
+  type StrictSummary,
+  type SummarizeInput,
+  type SummarizeResult,
+  summarizeStrict,
+  type SummarizeStrictOptions,
+  type SummaryUnavailableReason,
 } from '@molecule/api-ai-summarization'
-import { requireProvider } from '@molecule/api-ai-summarization'
 
-import { firstSentences, meetsCap, resolveEffectiveConstraints } from './provider.js'
-
-/**
- * Checks whether a summary satisfies the requested word, character, and
- * sentence caps (preserving complete sentences with no trailing fragments).
- *
- * @param summary - Candidate summary text.
- * @param input - Cap-relevant fields from the summarization request.
- * @returns `true` when the summary satisfies every requested cap.
- */
-export function satisfiesSummaryCaps(
-  summary: string,
-  input: Pick<SummarizeInput, 'maxWords' | 'maxCharacters' | 'sentences' | 'format'>,
-): boolean {
-  const trimmed = summary.trim().replace(/\s+/g, ' ')
-  if (!trimmed) return false
-  const constraints = resolveEffectiveConstraints(input)
-  if (!constraints.maxWords && !constraints.maxCharacters && !constraints.sentences) return true
-  if (!meetsCap(trimmed, constraints.maxWords, constraints.maxCharacters)) return false
-  if (constraints.sentences) {
-    const kept = firstSentences(trimmed, constraints.sentences)
-    if (!kept || kept !== trimmed) return false
-  }
-  return true
+export {
+  satisfiesSummaryCaps,
+  type StrictSummary,
+  summarizeStrict,
+  type SummarizeStrictOptions,
+  type SummaryUnavailableReason,
 }
 
 /** One cached summary. */
@@ -341,6 +329,164 @@ export async function summarizeCached(
     ...result,
     withinCap: effectiveWithinCap,
     constraints: effectiveConstraints,
+    ...(effectiveModel ? { model: effectiveModel } : {}),
+    cached: false,
+    key,
+  }
+}
+
+/** Options for {@link summarizeCachedStrict}. */
+export interface SummarizeCachedStrictOptions {
+  /** The cache to read and populate. */
+  cache: SummaryCache
+  /** Optional provider instance to use instead of the bonded default. */
+  summarizer?: AISummarizationProvider
+  /** Return validated cache hits only; never call a provider on miss. */
+  offline?: boolean
+}
+
+/**
+ * Finds a unique strictly usable cached summary matching `contentKey` (or
+ * multiple entries with identical summary text) for keyless offline builds.
+ *
+ * @param normalizedInput - Summarization input with normalized model field.
+ * @param contentKey - Model-agnostic content hash key.
+ * @param cache - Summary cache to inspect.
+ * @param isUsable - Validation predicate applied to every candidate entry.
+ * @returns Matched `[key, entry]` pair, or `undefined` on miss or ambiguity.
+ */
+function findOfflineCachedEntry(
+  normalizedInput: SummarizeInput,
+  contentKey: string,
+  cache: SummaryCache,
+  isUsable: (entry: CachedSummary | undefined) => entry is CachedSummary,
+): [string, CachedSummary] | undefined {
+  const matches: Array<[string, CachedSummary]> = []
+  for (const [entryKey, entry] of Object.entries(cache.entries())) {
+    if (!isUsable(entry)) continue
+    const matchesContent =
+      entry.contentKey === contentKey ||
+      (entry.model !== undefined &&
+        summaryKey({ ...normalizedInput, model: entry.model }) === entryKey)
+    if (matchesContent) {
+      matches.push([entryKey, entry])
+    }
+  }
+  if (matches.length === 1) return matches[0]
+  if (matches.length > 1) {
+    const distinctSummaries = new Set(matches.map(([, m]) => m.summary.trim().replace(/\s+/g, ' ')))
+    if (distinctSummaries.size === 1) return matches[0]
+  }
+  return undefined
+}
+
+/**
+ * Strict cached summarization returning a discriminated {@link StrictSummary}.
+ *
+ * Enforces `maxWords`, `maxCharacters`, and `sentences` uniformly across every
+ * cache read (including keyless offline `contentKey` lookups), every retry,
+ * every fallback, and the final returned value. Stale or over-cap cache
+ * entries are rejected on read and never served; invalid or over-cap provider
+ * outputs are never cached and return `{ available: false, reason }` instead
+ * of an overlong string or an uncaught error.
+ *
+ * @param input - The summarize request.
+ * @param options - Cache, optional provider override, and offline flag.
+ * @returns Discriminated {@link StrictSummary} with `cached` and `key` metadata.
+ */
+export async function summarizeCachedStrict(
+  input: SummarizeInput,
+  options: SummarizeCachedStrictOptions,
+): Promise<StrictSummary> {
+  const model = normalizeModel(input.model)
+  const normalizedInput = model === input.model ? input : { ...input, model }
+  const key = summaryKey(normalizedInput)
+  const contentKey = summaryContentKey(normalizedInput)
+  const constraints = resolveEffectiveConstraints(normalizedInput)
+
+  if (typeof normalizedInput.text !== 'string' || !normalizedInput.text.trim()) {
+    return {
+      available: false,
+      reason: 'empty-input',
+      ...(model ? { model } : {}),
+      cached: false,
+      key,
+      constraints,
+    }
+  }
+
+  const isStrictlyUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
+    if (!entry || typeof entry.summary !== 'string' || !entry.summary.trim()) return false
+    if (entry.withinCap === false) return false
+    return satisfiesSummaryCaps(entry.summary, normalizedInput)
+  }
+
+  const hit = options.cache.get(key)
+  if (isStrictlyUsable(hit)) {
+    const normalizedSummary = hit.summary.trim().replace(/\s+/g, ' ')
+    const hitModel = normalizeModel(hit.model) ?? model
+    return {
+      available: true,
+      summary: normalizedSummary,
+      ...(hitModel ? { model: hitModel } : {}),
+      cached: true,
+      key,
+      constraints,
+    }
+  }
+
+  if (options.offline) {
+    if (!model) {
+      const matched = findOfflineCachedEntry(
+        normalizedInput,
+        contentKey,
+        options.cache,
+        isStrictlyUsable,
+      )
+      if (matched) {
+        const [matchedKey, entry] = matched
+        const normalizedSummary = entry.summary.trim().replace(/\s+/g, ' ')
+        const matchedModel = normalizeModel(entry.model)
+        return {
+          available: true,
+          summary: normalizedSummary,
+          ...(matchedModel ? { model: matchedModel } : {}),
+          cached: true,
+          key: matchedKey,
+          constraints,
+        }
+      }
+    }
+    return {
+      available: false,
+      reason: 'offline-cache-miss',
+      ...(model ? { model } : {}),
+      cached: false,
+      key,
+      constraints,
+    }
+  }
+
+  const strictResult = await summarizeStrict(normalizedInput, {
+    summarizer: options.summarizer,
+  })
+  if (!strictResult.available) {
+    return {
+      ...strictResult,
+      cached: false,
+      key,
+    }
+  }
+
+  const effectiveModel = normalizeModel(strictResult.model) ?? model
+  options.cache.set(key, {
+    summary: strictResult.summary,
+    withinCap: true,
+    ...(effectiveModel ? { model: effectiveModel } : {}),
+    contentKey,
+  })
+  return {
+    ...strictResult,
     ...(effectiveModel ? { model: effectiveModel } : {}),
     cached: false,
     key,

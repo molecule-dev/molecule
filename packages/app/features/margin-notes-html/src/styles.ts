@@ -1,28 +1,9 @@
 /**
- * Plain CSS string (include BEFORE site CSS, 768px breakpoint) selecting `data-mn-*` with `--mn-measure`/`gutter`/`gap`/`prose-size`/`line-height`/`note-scale`/`sticky-top`.
+ * Plain CSS string (include BEFORE site CSS, 768px breakpoint) selecting exclusively on `data-mn-*` attributes.
  *
- * It selects only on the `data-mn-*` attributes the renderer writes (no class
- * names), and every size and colour is a custom property you can override on
- * `:root` or on `[data-mn-root]`:
- *
- * | property | default | what |
- * |---|---|---|
- * | `--mn-measure` | `36rem` | prose column width |
- * | `--mn-gutter` | `18rem` | notes column width |
- * | `--mn-gap` | `2.5rem` | space between the columns |
- * | `--mn-prose-size` / `--mn-prose-size-phone` | `1.25rem` / `1.125rem` | prose font size |
- * | `--mn-line-height` | `1.6` | prose line height |
- * | `--mn-note-scale` | `0.75` | note size / prose size (desktop) |
- * | `--mn-panel-scale` | `0.8` | note size / prose size (phone panel) |
- * | `--mn-accent-1`, `--mn-accent-2`, `--mn-accent-3` | blue, amber, emerald | each kind's colour, by position |
- * | `--mn-sticky-top` | `1rem` | how far below the viewport top a note sticks (your header's height) |
- * | `--mn-surface` | `Canvas` | the phone bar's background |
- * | `--mn-offset` | `0px` | runtime top offset set on `[data-mn-sticky]` by `attachMarginNotes` |
- * | `--mn-note-offset` | `0px` | runtime per-note extra vertical offset set in `align: 'first-target'` mode |
- * | `--mn-target-offset` | unset | runtime top spacing set on `[data-mn-target-spaced]` blocks in `collision: 'space-targets'` mode |
- * | `--mn-breakpoint` | `768px` | fixed at 768px (media queries cannot read custom properties) |
+ * Customize via `:root` / `[data-mn-root]` custom properties (`--mn-measure`, `--mn-gutter`, `--mn-gap`, `--mn-prose-size`, `--mn-prose-size-phone`, `--mn-line-height`, `--mn-note-scale`, `--mn-panel-scale`, `--mn-accent-1`..`3`, `--mn-sticky-top`, `--mn-surface`). Runtime offsets (`--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, `--mn-bar-space`) are maintained by `attachMarginNotes()`.
  */
-export const marginNotesCss = `
+export const marginNotesCss: string = `
 :where(:root) {
   --mn-measure: 36rem;
   --mn-gutter: 18rem;

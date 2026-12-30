@@ -132,3 +132,62 @@ export interface AISummarizationProvider {
 export interface AISummarizationConfig {
   [key: string]: unknown
 }
+
+/**
+ * Machine-readable reason why strict summarization could not produce a
+ * compliant summary.
+ */
+export type SummaryUnavailableReason =
+  | 'empty-input'
+  | 'offline-cache-miss'
+  | 'provider-missing'
+  | 'cap-exceeded'
+  | 'invalid-output'
+  | 'provider-error'
+
+/**
+ * A compliant summary returned by strict summarization helpers.
+ */
+export interface StrictSummaryAvailable {
+  available: true
+  summary: string
+  model?: string
+  cached?: boolean
+  key?: string
+  attempts?: number
+  constraints?: SummarizeConstraints
+  usage?: TokenUsage
+}
+
+/**
+ * An explicit unavailable result returned when strict summarization cannot
+ * satisfy all active caps or obtain a valid summary.
+ */
+export interface StrictSummaryUnavailable {
+  available: false
+  reason: SummaryUnavailableReason
+  model?: string
+  cached?: false
+  key?: string
+  attempts?: number
+  constraints?: SummarizeConstraints
+  usage?: TokenUsage
+  error?: string
+}
+
+/**
+ * Discriminated result returned by strict summarization operations.
+ *
+ * Callers narrow on `result.available`: `true` guarantees a non-empty summary
+ * that passed every active word, character, and sentence constraint; `false`
+ * returns a machine-readable `reason` instead of an over-cap or empty string.
+ */
+export type StrictSummary = StrictSummaryAvailable | StrictSummaryUnavailable
+
+/**
+ * Options for {@link summarizeStrict}.
+ */
+export interface SummarizeStrictOptions {
+  /** Optional provider instance to use instead of the bonded default. */
+  summarizer?: AISummarizationProvider
+}

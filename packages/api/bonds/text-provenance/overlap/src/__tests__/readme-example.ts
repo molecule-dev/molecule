@@ -1,4 +1,4 @@
-// provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
+// provenance.ts: runs in Node at build time (a build script or a Vite plugin), never in the page.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 

@@ -2,26 +2,10 @@
  * The transcript reader to bond when files can come from more than one harness.
  *
  * Implements `@molecule/api-agent-transcript` by trying each bundled reader's
- * `detect()` in order and delegating to the first that recognizes the file:
- *
- * | Harness | `format` | Package | Files |
- * |---|---|---|---|
- * | Claude Code | `'claude-code'` | `@molecule/api-agent-transcript-claude-code` | `/export` text (`.txt` / `.md`), session `.jsonl` |
- * | Codex CLI | `'codex'` | `@molecule/api-agent-transcript-codex` | Markdown export (`.md`), rollout `.jsonl` |
- * | Molecule IDE | `'molecule-ide'` | `@molecule/api-agent-transcript-molecule-ide` | Markdown export (`.md`), stored conversation JSON |
- * | Gemini CLI | `'gemini-cli'` | `@molecule/api-agent-transcript-gemini-cli` | session `.jsonl` / `.json`, `/chat save` checkpoint |
- * | Cline / Roo Code | `'cline'` | `@molecule/api-agent-transcript-cline` | a task's `ui_messages.json` |
- * | OpenCode | `'opencode'` | `@molecule/api-agent-transcript-opencode` | `opencode export` JSON |
- * | Pi (optional peer) | `'pi'` | `@molecule/api-agent-transcript-pi` | session `.jsonl`, `pi --mode json` output (loaded when installed) |
- * | GitHub Copilot Chat | `'copilot-chat'` | `@molecule/api-agent-transcript-copilot-chat` | VS Code "Export Chat..." `chat.json` |
- * | Cursor | `'cursor'` | `@molecule/api-agent-transcript-cursor` | "Export Chat" Markdown |
- * | Aider | `'aider'` | `@molecule/api-agent-transcript-aider` | `.aider.chat.history.md` |
- * | Generic Markdown chat (tried last) | `'markdown-chat'` | `@molecule/api-agent-transcript-markdown-chat` | Markdown / text chat with `## User`, `**User:**`, or `User:` markers |
- *
- * `createReader(readers)` composes any custom list of `AgentTranscriptReader`
- * instances; `harnessReaders` is the ordered harness-only list without
- * `@molecule/api-agent-transcript-markdown-chat`. The example below shows the
- * standard build-time provenance pipeline with `@molecule/api-text-provenance`.
+ * `detect()` in order and delegating to the first that recognizes the input:
+ * Claude Code, Codex CLI, Molecule IDE, Gemini CLI, Cline/Roo Code, OpenCode,
+ * optional Pi peer, GitHub Copilot Chat, Cursor, Aider, and finally generic
+ * Markdown chat (`'markdown-chat'`).
  *
  * @example
  * ```typescript
@@ -36,9 +20,42 @@
  * console.log(claude.format, codex.format, ide.format, harnessOnly.format, harnessOnly.label)
  * ```
  *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * - **Detection order:** `provider` tries `harnessReaders` in fixed order
+ *   (`claude-code`, `codex`, `molecule-ide`, `gemini-cli`, `cline`, `opencode`,
+ *   optional `@molecule/api-agent-transcript-pi` when installed, `copilot-chat`,
+ *   `cursor`, `aider`) and tries `@molecule/api-agent-transcript-markdown-chat`
+ *   LAST so generic speaker headings never claim a real harness export.
+ * - **Supported inputs and safe file loading:** accepts `{ text, fileName? }`
+ *   via `readTranscript()` or explicit file lists via
+ *   `readTranscriptFiles(dir, files, { reader?, strict? })`. Returns `[]` when
+ *   `files` is empty; otherwise verifies `dir` realpath containment and rejects
+ *   empty names, NUL bytes, backslashes, absolute/drive paths, `.`/`..` segments,
+ *   duplicates, missing/non-regular files, and escaping symlinks. Unrecognized
+ *   files throw when `strict: true` (default) or skip when `strict: false`.
+ * - **Role filtering and merged turns:** `session.turns` contains normalized
+ *   `{ role: 'user' | 'assistant', text, timestamp?, model?, files }`. User turns
+ *   hold only human-typed text (`files: []`); injected context, system cards,
+ *   tool outputs, and hidden/meta rows are stripped by each reader. Consecutive
+ *   assistant messages with the same model fold into one turn; distinct models
+ *   stay separate.
+ * - **File edits and completeness:** assistant file writes populate
+ *   `turn.files` as `{ path, kind: 'create' | 'edit', text, complete }`. Whole
+ *   files/diffs yield `complete: true`; elided or truncated terminal previews
+ *   yield `complete: false`.
+ * - **Missing models:** `session.model` and `turn.model` are `undefined` when
+ *   absent from the source export (never fabricated).
+ * - **Generic fallback vs harness-only:** plain Markdown/text chats with
+ *   `## User` / `**User:**` / `User:` markers resolve as `format: 'markdown-chat'`.
+ *   To require real harness exports only, bond `createReader(harnessReaders)` or
+ *   reject `session.format === 'markdown-chat'`.
+ * - **Server-only runtime:** uses Node `fs` and throws in browser bundles.
+ *
  * @example
  * ```typescript
- * // provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
+ * // provenance.ts: runs in Node at build time (a build script or a Vite plugin), never in the page.
  * import { mkdirSync, writeFileSync } from 'node:fs'
  * import { dirname } from 'node:path'
  *
@@ -106,39 +123,6 @@
  *   writeFileSync(outFile, `${JSON.stringify(provenance, null, 2)}\n`)
  * }
  * ```
- *
- * @remarks
- * - **`readTranscriptFiles(dir, files, options?)` path resolution and return shape:**
- *   Returns `[]` immediately when `files` is empty (without checking `dir`).
- *   Otherwise verifies `dir` exists, resolves `realpathSync(dir)`, and validates every
- *   declared relative path: rejects empty strings, NUL bytes, backslashes, absolute or
- *   drive-prefixed paths, empty / `.` / `..` segments, duplicate names, missing files,
- *   non-regular files, and symlinks resolving outside `dir`. Reads UTF-8 text and parses
- *   with `options.reader ?? provider`; throws on unrecognized formats by default
- *   (`strict: true`), or skips them when `strict: false`. Returns `LoadedTranscriptFile[]`
- *   in declaration order: `{ fileName, path, text, session }` (`path` is the resolved
- *   realpath). Never do an unchecked `join(dir, name)` or sweep unlisted files with
- *   `readdirSync()`.
- * - **Returned `session` shape (`AgentSession` from `@molecule/api-agent-transcript`):**
- *   `{ format, harness, harnessVersion?, model?, startedAt?, turns }`. Each `AgentTurn`
- *   in `turns` is `{ role: 'user' | 'assistant', text, timestamp?, model?, files }`,
- *   where `user` turns carry only what the person typed (`files: []`), consecutive
- *   assistant messages fold into one turn, and each `AgentFileWrite` in `files` is
- *   `{ path, kind: 'create' | 'edit', text, complete }`.
- * - **Do NOT parse an export yourself or bond a single-format reader "to be
- *   safe".** This bond already bundles every format above; a user turn contains only
- *   what the person typed.
- * - **Generic Markdown chats (`'markdown-chat'`) vs harness exports:** a plain chat
- *   with speaker markers is accepted last as `format: 'markdown-chat'`, never as a
- *   harness. When only a real harness export may count, check
- *   `session.format !== 'markdown-chat'` or bond `createReader(harnessReaders)`.
- * - **Server-only:** do NOT import this from page or client code; it uses Node `fs`
- *   and throws in a browser bundle.
- * - Install all four packages for provenance:
- *   `npm install @molecule/api-agent-transcript @molecule/api-agent-transcript-autodetect @molecule/api-text-provenance @molecule/api-text-provenance-overlap`.
- * - Detection order: harness readers accept disjoint formats; `@molecule/api-agent-transcript-pi`
- *   is resolved dynamically as an optional peer when installed; `@molecule/api-agent-transcript-markdown-chat`
- *   is tried last so it never claims a harness export.
  *
  * @module
  */

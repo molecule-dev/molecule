@@ -71,3 +71,104 @@ export interface TextProvenanceProvider {
    */
   attribute(input: AttributionInput): Attribution
 }
+
+/**
+ * One original document unit projected with its frozen authorship.
+ */
+export type DocumentAttributionUnit =
+  | {
+      readonly index: number
+      readonly text: string
+      readonly origin: 'human'
+      readonly words: number
+      readonly aiWords: number
+    }
+  | {
+      readonly index: number
+      readonly text: string
+      readonly origin: 'ai'
+      readonly words: number
+      readonly aiWords: number
+      readonly prompt?: string
+      readonly model?: string
+      readonly source?: Readonly<{ session: number; turn: number }>
+    }
+
+/**
+ * Auxiliary generated content (such as section summaries, margin notes, or
+ * metadata blurbs) recorded alongside a document without participating in
+ * the document's original authorship totals (`words`, `aiWords`, `aiShare`,
+ * `prompts`).
+ */
+export interface AuxiliaryProvenanceItem {
+  /** Stable identifier (for example a section id or note id). */
+  readonly id: string
+  /** Caller-defined kind (for example `'summary'`, `'note'`, `'callout'`). */
+  readonly kind: string
+  /** Generated text, when available. */
+  readonly text?: string
+  /** Model id that produced this auxiliary item, when known. */
+  readonly model?: string
+  /** Optional prompt or instruction behind this auxiliary item. */
+  readonly prompt?: string
+  /** Optional anchor index into `units` that this auxiliary item relates to. */
+  readonly unitIndex?: number
+  /** Whether the auxiliary content was available (`true` when `text` is present). */
+  readonly available: boolean
+}
+
+/** Input shape for attaching an auxiliary generated item to a projection. */
+export interface AuxiliaryProvenanceInput {
+  id: string
+  kind: string
+  text?: string
+  model?: string
+  prompt?: string
+  unitIndex?: number
+  available?: boolean
+}
+
+/**
+ * Immutable attribution projection derived once from the original document's
+ * text units.
+ *
+ * Original authorship totals (`units`, `words`, `aiWords`, `aiShare`,
+ * `prompts`) are frozen at derivation time and isolated from `auxiliary`
+ * generated content. Adding, replacing, or clearing auxiliary items never
+ * recomputes or alters the original document's authorship totals.
+ */
+export interface DocumentAttributionProjection {
+  /** Frozen per-unit authorship in original document order. */
+  readonly units: readonly DocumentAttributionUnit[]
+  /** Total words across the original document units only. */
+  readonly words: number
+  /** Total words in original document units classified as `origin: 'ai'`. */
+  readonly aiWords: number
+  /** `aiWords / words` across the original document units only (`0` when empty). */
+  readonly aiShare: number
+  /** Distinct prompts behind original AI-attributed units, in first-appearance order. */
+  readonly prompts: readonly string[]
+  /** Auxiliary generated content stored strictly outside document authorship totals. */
+  readonly auxiliary: readonly AuxiliaryProvenanceItem[]
+}
+
+/** Input for {@link createAttributionProjection}. */
+export interface CreateAttributionProjectionInput {
+  /** Original document text units in page order. */
+  paragraphs: readonly string[]
+  /** Precomputed attribution for `paragraphs` (mutually optional with `sessions`). */
+  attribution?: Attribution
+  /** Agent sessions used to attribute `paragraphs` when `attribution` is omitted. */
+  sessions?: readonly AgentSession[]
+  /** Attribution tuning passed when computing attribution from `sessions`. */
+  options?: AttributionOptions
+  /** Optional explicit provider override instead of the bonded default. */
+  provider?: TextProvenanceProvider
+  /**
+   * When `true`, throw if any AI-attributed original unit lacks a non-empty
+   * `prompt` or `model`.
+   */
+  requireMetadata?: boolean
+  /** Optional auxiliary generated items kept strictly separate from document totals. */
+  auxiliary?: readonly AuxiliaryProvenanceInput[]
+}

@@ -57,6 +57,45 @@
  * ```
  *
  * @remarks
+ * ### Behavioral Guarantees
+ *
+ * - **Express router import and mounting (`@molecule/api-resource-comment/express`):**
+ *   import `createCommentRouter` from `@molecule/api-resource-comment/express` so
+ *   the root entry stays free of Express runtime imports. Options:
+ *   `allowGuestComments` (default `false`), `allowedResourceTypes`,
+ *   `resourceTypePattern` (default `/^[a-z][a-z0-9_-]{0,63}$/i`), `defaultLimit`
+ *   (integer `1..100`, default `20`), `requireAccessPolicy` (default `false`),
+ *   `rateLimit` (default `true`), and `createSchema`/`updateSchema` overrides.
+ * - **Authentication and guest policy:** `POST /:resourceType/:resourceId/comments`
+ *   requires authentication by default (`401` when signed out). With
+ *   `allowGuestComments: true`, guests must send non-empty `authorName` (`1..120`
+ *   chars, else `400`); signed-in callers always post under their session `userId`
+ *   and any client `authorName` is stripped. `PUT /comments/:commentId` requires the
+ *   authenticated comment author (guest comments cannot be edited). `DELETE
+ *   /comments/:commentId` requires either the comment author or an authorized
+ *   parent-resource moderator.
+ * - **IDs vs slugs and sequential numbers:** comments are stored by immutable UUID
+ *   `comments.id` and numbered sequentially in `comment_numbers` (`comment.number`,
+ *   readable via `getCommentByNumber(n)`). When a parent resource registers a
+ *   canonical ID resolver or type alias (for example `@molecule/api-resource-article`
+ *   mapping `'articles' -> 'article'` and slug -> UUID), each request resolves to
+ *   canonical `(resourceType, resourceId)` once before authorization and storage.
+ * - **Query parameters:** `GET /:resourceType/:resourceId/comments` and
+ *   `GET /comments/:commentId/replies` accept `?limit=` (default `20`, max `100` in
+ *   `createCommentRouter`, `500` in portable handlers), `?offset=` (default `0`), and
+ *   `?order=asc|desc` (default `desc` on top-level comments, `asc` on replies).
+ * - **Exact response shapes:**
+ *   - `GET /:resourceType/:resourceId/comments` and `GET /comments/:commentId/replies` return `{ data: Comment[], total, limit, offset }`.
+ *   - `GET /:resourceType/:resourceId/comments/count` returns `{ count: number }` (includes replies).
+ *   - `POST` returns `201` with `Comment`; `GET`/`PUT /comments/:commentId` return `200` with `Comment`; `DELETE /comments/:commentId` returns `204` empty.
+ * - **HTTP error statuses and access policy:** `400` validation failure (`body` `1..10_000`
+ *   chars, `authorName` `1..120` chars, or cross-resource `parentId`); `401` signed out
+ *   on protected routes; `403` unauthorized update/delete; `404` missing comment or
+ *   denied/unregistered parent access policy. Once ANY policy is registered in the
+ *   process, unregistered resource types fail closed with `404` unless a `'*'` wildcard
+ *   policy permits them; set `requireAccessPolicy: true` to fail closed even when zero
+ *   policies are registered.
+ *
  * - **Express router factory (`@molecule/api-resource-comment/express`):**
  *   Import `createCommentRouter` from the dedicated `/express` subpath so the root
  *   `@molecule/api-resource-comment` entry point stays free of runtime Express imports.

@@ -1439,4 +1439,55 @@ describe('align: "first-target" desktop alignment mode', () => {
     expect(document.querySelectorAll('[data-mn-target-spaced]')).toHaveLength(0)
     disposeStack()
   })
+
+  it('updates --mn-bar-space on mobile bar resize and transitionend, and restores prior value on dispose', () => {
+    setViewportWidth(390)
+    document.documentElement.style.setProperty('--mn-bar-space', '4rem')
+    const roInstances: Array<{ cb: () => void; observed: Element[] }> = []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        entry: (typeof roInstances)[number]
+        constructor(cb: () => void) {
+          this.entry = { cb, observed: [] }
+          roInstances.push(this.entry)
+        }
+        observe(el: Element): void {
+          this.entry.observed.push(el)
+        }
+        disconnect(): void {}
+      },
+    )
+
+    const mobile = renderMarginNotes({
+      blocks: [{ id: 'mb0', html: '<p>Mobile prose.</p>', noteIds: ['ms0'] }],
+      notes: [{ id: 'ms0', kind: 'summary', label: 'TL;DR', html: '<p>Summary.</p>' }],
+      kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+    })
+    document.body.innerHTML = mobile.html
+    const bar = $<HTMLElement>('[data-mn-bar]')
+    let currentHeight = 53
+    Object.defineProperty(bar, 'offsetHeight', {
+      configurable: true,
+      get: () => currentHeight,
+    })
+
+    const dispose = attachMarginNotes(document)
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('69px')
+
+    // Panel expands on mobile -> ResizeObserver and transitionend update --mn-bar-space.
+    currentHeight = 201
+    const barRo = roInstances.find((r) => r.observed.includes(bar))
+    expect(barRo).toBeDefined()
+    barRo!.cb()
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('217px')
+
+    currentHeight = 120
+    bar.dispatchEvent(new Event('transitionend'))
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('136px')
+
+    dispose()
+    expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('4rem')
+    document.documentElement.style.removeProperty('--mn-bar-space')
+  })
 })

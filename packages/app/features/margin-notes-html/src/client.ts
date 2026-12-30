@@ -1196,7 +1196,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
  * bundle; it attaches to every layout on the page when it runs, so place it
  * after the layout (end of `<body>`), or give the tag `defer`.
  */
-export const marginNotesScript = `(${attachMarginNotes.toString()})(document);`
+export const marginNotesScript: string = `(${attachMarginNotes.toString()})(document);`
 
 /**
  * Returns `<script data-mn-script>` wrapping {@link marginNotesScript}; place once at end of `<body>` when `layout.hasNotes` is true (no custom JS needed).

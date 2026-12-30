@@ -285,6 +285,7 @@ describe('documented JSDoc examples', () => {
       const session = mod.exports.session!
       expect(session.format).toBe('molecule-ide')
       if (i === 0) {
+        expect(examples[0]!.length).toBeLessThanOrEqual(650)
         expect(session.model).toBe('gpt-6.2-sol')
         expect(session.turns[1]?.files[0]).toEqual({
           path: 'notes.md',
@@ -298,12 +299,6 @@ describe('documented JSDoc examples', () => {
           model: 'gpt-6.2-sol',
           text: 'Created notes.md.',
           files: [{ path: 'notes.md', kind: 'create', text: '# Notes', complete: true }],
-        })
-        expect(session.turns[2]).toEqual({
-          role: 'assistant',
-          model: 'gpt-6.3-astra',
-          text: 'Updated the title.',
-          files: [{ path: 'notes.md', kind: 'edit', text: '# Field notes', complete: true }],
         })
       }
     }

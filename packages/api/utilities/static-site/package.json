@@ -1,0 +1,63 @@
+{
+  "name": "@molecule/api-static-site",
+  "version": "1.0.0",
+  "description": "Static site build orchestration, config and URL normalization, feed/sitemap/manifest emission, and live-reload preview server for Node static generators.",
+  "homepage": "https://www.molecule.dev/packages/api-static-site",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./dev": {
+      "types": "./dist/dev.d.ts",
+      "import": "./dist/dev.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "static-site",
+    "ssg",
+    "build",
+    "sitemap",
+    "rss",
+    "atom",
+    "preview",
+    "live-reload"
+  ],
+  "author": "Molecule Dev, Inc. (https://molecule.dev)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/utilities/static-site"
+  },
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@molecule/api-sitemap-xml": "1.1.1",
+    "@molecule/api-static-verify": "1.1.1"
+  },
+  "peerDependencies": {
+    "@molecule/api-sitemap": "^1.1.0"
+  },
+  "devDependencies": {
+    "@molecule/api-sitemap": "1.1.0",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  }
+}

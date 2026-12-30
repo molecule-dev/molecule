@@ -494,7 +494,8 @@ describe('documented JSDoc examples', () => {
           .trim(),
       )
     }
-    expect(examples).toHaveLength(3)
+    expect(examples).toHaveLength(2)
+    expect(examples[0]!.length).toBeLessThanOrEqual(650)
 
     const options: ts.CompilerOptions = {
       target: ts.ScriptTarget.ES2022,
@@ -527,7 +528,6 @@ describe('documented JSDoc examples', () => {
         .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
       expect(diags, `example ${i} diagnostics`).toEqual([])
 
-      if (i === 0) continue // Reads 'codex-session.md' from disk; typechecked above.
       const { outputText } = ts.transpileModule(`${examples[i]!}\nmodule.exports = { session }\n`, {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
       })
@@ -541,18 +541,12 @@ describe('documented JSDoc examples', () => {
       const session = mod.exports.session!
       expect(session.format).toBe('codex')
       expect(session.model).toBe('gpt-6.2-sol')
-      if (i === 1) {
+      if (i === 0) {
         expect(session.turns[1]).toEqual({
           role: 'assistant',
           model: 'gpt-6.2-sol',
           text: 'Created notes.md.',
           files: [{ path: 'notes.md', kind: 'create', text: '# Notes', complete: true }],
-        })
-        expect(session.turns[2]).toEqual({
-          role: 'assistant',
-          model: 'gpt-6.3-astra',
-          text: 'Updated the heading.',
-          files: [{ path: 'notes.md', kind: 'edit', text: '# Field notes', complete: true }],
         })
       } else {
         expect(session.turns[1]?.files[0]).toEqual({

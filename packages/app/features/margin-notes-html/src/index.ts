@@ -2,31 +2,14 @@
  * Long-form reading layout with margin notes beside each paragraph as plain
  * HTML, for static sites and server-rendered pages without React.
  *
- * On desktop (`>= 768px`), the layout centers the prose column and visible
- * gutter together (`margin-inline: auto`, `max-width: calc(var(--mn-measure) +
- * var(--mn-gap) + var(--mn-gutter))`). Note-free pages center prose alone at
- * `--mn-measure`. Customize proportions via `--mn-measure`, `--mn-gap`, and
- * `--mn-gutter`; do NOT add compensating left padding or a second gutter.
- * Align page headers and `switchesHtml` independently of the reading columns.
- *
  * Include `marginNotesStyleTag()` (or `marginNotesCss`) BEFORE site CSS on
  * every reading page (annotated and plain) so both share one type scale; gate
  * only `marginNotesScriptTag()` on `layout.hasNotes`. `block.html` and
  * `note.html` are trusted HTML; escape plain text with `escapeHtml()`.
  *
- * Defaults: `align: 'row'` (use `'first-target'` for per-note target
- * alignment), `collision: 'space-targets'` (use `'stack'` to leave prose
- * spacing untouched), and `kinds[].panel: 'follow'` (use `'tap'` for notes
- * revealed individually on mobile tap).
- *
  * @example
  * ```typescript
- * import {
- *   escapeHtml,
- *   marginNotesScriptTag,
- *   marginNotesStyleTag,
- *   renderMarginNotes,
- * } from '@molecule/app-margin-notes-html'
+ * import { escapeHtml, marginNotesScriptTag, marginNotesStyleTag, renderMarginNotes } from '@molecule/app-margin-notes-html'
  *
  * const layout = renderMarginNotes({
  *   align: 'first-target',
@@ -36,123 +19,32 @@
  *   ],
  *   notes: [
  *     { id: 's0', kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml('Summary.')}</p>` },
- *     { id: 'p0', kind: 'prompt', label: 'Prompt', html: `<p>${escapeHtml('Draft intro.')}</p>` },
+ *     { id: 'p0', kind: 'note', label: 'Note', html: `<p>${escapeHtml('Context.')}</p>` },
  *   ],
  *   kinds: [
  *     { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
- *     { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+ *     { id: 'note', label: 'Notes', defaultOn: false, panel: 'tap' },
  *   ],
  * })
- *
  * const head = marginNotesStyleTag()
  * const body = `${layout.switchesHtml}${layout.html}${layout.hasNotes ? marginNotesScriptTag() : ''}`
  * ```
  *
- * @example
- * ```typescript
- * // Composite block with `targetsInHtml: true` and `marginNotesTargetAttrs()` plus `align: 'first-target'`.
- * import {
- *   escapeHtml,
- *   marginNotesTargetAttrs,
- *   renderMarginNotes,
- * } from '@molecule/app-margin-notes-html'
- *
- * const aiAttrs = marginNotesTargetAttrs({
- *   noteIds: ['p1'],
- *   marked: true,
- *   markLabel: 'Written with AI',
- * })
- *
- * const layout = renderMarginNotes({
- *   align: 'first-target',
- *   blocks: [
- *     {
- *       id: 'sec-1-quote',
- *       section: 'sec-1',
- *       targetsInHtml: true,
- *       noteIds: ['s1', 'p1'],
- *       html: `<blockquote><p>Human quote.</p><p ${aiAttrs}>AI quote.</p></blockquote>`,
- *     },
- *   ],
- *   notes: [
- *     { id: 's1', kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml('Section summary.')}</p>` },
- *     { id: 'p1', kind: 'prompt', label: 'Prompt', html: `<p>${escapeHtml('Write the quote.')}</p>` },
- *   ],
- *   kinds: [
- *     { id: 'summary', label: 'Summaries', defaultOn: true },
- *     { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
- *   ],
- * })
- * void layout
- * ```
- *
- * @example
- * ```typescript
- * // Full static-site build helper: one post page with section summaries and provenance prompts.
- * import {
- *   escapeHtml,
- *   marginNotesCss,
- *   marginNotesScriptTag,
- *   renderMarginNotes,
- *   type MarginNote,
- *   type MarginNotesBlock,
- * } from '@molecule/app-margin-notes-html'
- *
- * interface Span { text: string; origin: 'human' | 'ai'; prompt?: string; model?: string }
- *
- * export function postBody(
- *   spans: Span[],
- *   summaries: Record<number, string>,
- *   renderBlock: (markdown: string) => string,
- * ): { body: string; switches: string } {
- *   const notes: MarginNote[] = []
- *   const promptIds = new Map<string, string>()
- *   let summaryId: string | undefined
- *   const blocks: MarginNotesBlock[] = spans.map((span, i) => {
- *     if (/^#{1,6}\s/.test(span.text) || i === 0) {
- *       summaryId = summaries[i] ? `summary-${i}` : undefined
- *       if (summaryId) {
- *         notes.push({
- *           id: summaryId,
- *           kind: 'summary',
- *           label: 'TL;DR',
- *           html: `<p>${escapeHtml(summaries[i])}</p>`,
- *         })
- *       }
- *     }
- *     const noteIds = summaryId ? [summaryId] : []
- *     if (span.origin === 'ai' && span.prompt) {
- *       let id = promptIds.get(span.prompt)
- *       if (!id) {
- *         id = `prompt-${promptIds.size}`
- *         promptIds.set(span.prompt, id)
- *         notes.push({
- *           id,
- *           kind: 'prompt',
- *           label: `Prompt · ${span.model ?? ''}`,
- *           html: `<p>${escapeHtml(span.prompt)}</p>`,
- *         })
- *       }
- *       noteIds.push(id)
- *     }
- *     return { id: `block-${i}`, html: renderBlock(span.text), noteIds, marked: span.origin === 'ai' }
- *   })
- *   const { html, switchesHtml } = renderMarginNotes({
- *     blocks,
- *     notes,
- *     kinds: [
- *       { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true },
- *       { id: 'prompt', label: 'Prompts', barLabel: 'Prompt', defaultOn: false, panel: 'tap' },
- *     ],
- *     markLabel: 'Written with AI',
- *   })
- *   void marginNotesCss
- *   void marginNotesScriptTag
- *   return { body: html, switches: switchesHtml }
- * }
- * ```
- *
  * @remarks
+ * ### Behavioral Guarantees
+ *
+ * - **Renderer inputs:** `renderMarginNotes({ blocks, notes?, kinds, align?, collision?, markLabel?, id? })`
+ *   returns `{ html, switchesHtml, hasNotes }`. Each block provides `{ id, html, noteIds?, marked?, section?, targetsInHtml? }`;
+ *   each note provides `{ id, kind, label, html }`; each kind provides `{ id, label, barLabel?, defaultOn?, panel? }`.
+ *   Unreferenced notes are omitted, each referenced canonical note renders once in the HTML, and `switchesHtml` is `''` when `hasNotes` is `false`.
+ * - **Required HTML, CSS, and client order:** emit `marginNotesStyleTag()` (or `marginNotesCss`) BEFORE site CSS on every reading page (both annotated and plain) so prose shares one scale and site CSS overrides custom properties cleanly. Render `layout.switchesHtml` and `layout.html` directly without wrapping or duplicating note nodes, and emit `marginNotesScriptTag()` (or call `attachMarginNotes()`) once after the layout when `layout.hasNotes` is `true`.
+ * - **Automatic mobile bottom-bar clearance:** on viewports `< 768px`, once `attachMarginNotes()` marks the root `[data-mn-attached]`, `marginNotesCss` automatically reserves bottom-of-page clearance via `html:has([data-mn-root][data-mn-has-notes][data-mn-attached] [data-mn-bar]) body::after` using `height: var(--mn-bar-space, 9rem)`. The runtime measures the tallest active `[data-mn-bar]` (including open panel height across `ResizeObserver` and `transitionend`) and writes `--mn-bar-space` as `maxHeight + 16px` on `document.documentElement`, restoring any prior value on disposal. Do NOT add redundant bottom padding to `[data-mn-root]` or build a second bottom bar. Without JS (`:not([data-mn-attached])`), default-on notes display inline beneath prose and `[data-mn-bar]` stays hidden.
+ * - **Desktop layout and alignment modes:** on viewports `>= 768px`, annotated roots center prose plus gutter together (`max-width: calc(var(--mn-measure) + var(--mn-gap) + var(--mn-gutter))`); note-free roots center prose alone at `--mn-measure`. `align: 'row'` (default) aligns each row's sticky note stack with its opening block. `align: 'first-target'` aligns each visible note beside its first matching `[data-mn-target]` or `[data-mn-block]` and recomputes on `document.fonts.ready`, resize, visibility change, switch toggles, and `ResizeObserver`.
+ * - **Collision handling:** in `align: 'first-target'` mode, `collision: 'space-targets'` (default) adds temporary `--mn-target-offset` spacing on distinct colliding targets so notes never overlap; `collision: 'stack'` leaves prose spacing untouched and stacks colliding notes downward via `--mn-note-offset`.
+ * - **Panel modes and single-node movement:** `kinds[].panel` defaults to `'follow'` (active section notes move into `[data-mn-panel]` on phones as the reader scrolls via `IntersectionObserver`). `panel: 'tap'` reveals a note on mobile only when its target block is tapped. On `< 768px`, the runtime moves the single canonical note DOM node into `[data-mn-panel]` and restores its exact gutter slot and order on dismissal or viewport resize.
+ * - **Dismissal and controls:** desktop (`side`) and mobile (`bar`) `role="switch"` controls stay synchronized and initialize from `kinds[].defaultOn`. On phones, tapping the active pinned target again, activating `[data-mn-dismiss]` ("Hide notes"), or pressing `Escape` dismisses the panel and restores notes to the gutter. `attachMarginNotes()` is idempotent, returns a disposer, and auto-disposes when the root detaches.
+ * - **Trusted HTML handling:** `block.html` and `note.html` are inserted as trusted HTML; always pass untrusted or plain text through `escapeHtml()` before interpolation. Note labels and switch labels are escaped automatically by the renderer.
+ *
  * ### Layout Geometry & Custom Properties
  *
  * `marginNotesCss` selects exclusively on `data-mn-*` attributes (breakpoint
@@ -171,40 +63,15 @@
  * | `--mn-surface` | `Canvas` | phone bottom bar background |
  * | `--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, `--mn-bar-space` | runtime | computed automatically by `attachMarginNotes()` |
  *
- * ### Runtime, Alignment & Single-Node Contract
+ * ### Composite Targets & Translations
  *
- * - **Complete built-in runtime:** `marginNotesCss` and `marginNotesScript` own
- *   the desktop grid, sticky gutters, bidirectional hover/focus emphasis and
- *   tinting (`[data-mn-emphasis]` / `[data-mn-tint]`), synchronized desktop
- *   (`side`) and mobile (`bar`) `role="switch"` buttons, `IntersectionObserver`
- *   section tracking, deep-jump recovery, bottom-of-page clearance
- *   (`--mn-bar-space`), `prefers-reduced-motion`, and no-JS inline phone
- *   fallback. Do not build a parallel grid, observer, or bottom bar.
- * - **Single canonical note node:** every referenced note renders ONCE in the
- *   HTML. On phones (`< 768px`), `marginNotesScript` moves that node into
- *   `[data-mn-panel]` when active and restores its exact gutter slot on
- *   dismissal or resize. Never wrap, duplicate, or rewrite `renderMarginNotes()`
- *   output.
- * - **Alignment modes:** `align: 'row'` (default) aligns each row's sticky note
- *   stack with its opening block. `align: 'first-target'` aligns each visible
- *   note beside its first matching `[data-mn-target]` or `[data-mn-block]` and
- *   resolves collisions via `collision: 'space-targets'` (default, temporary
- *   `--mn-target-offset` spacing on distinct colliding targets) or `'stack'`
- *   (leaves prose spacing untouched and stacks colliding notes downward).
- *   Recomputes on `document.fonts.ready`, resize, visibility, switch toggles,
- *   and `ResizeObserver`; `attachMarginNotes()` returns a disposer and
- *   auto-disposes when detached.
- * - **Explicit sections & composite targets:** pass `section` on blocks for
- *   explicit section boundaries (including note-free sections). For mixed child
- *   elements inside one wrapper (`<blockquote>`, `<ul>`), set
+ * - Pass `section` on blocks for explicit section boundaries (including note-free sections).
+ * - For mixed child elements inside one wrapper (`<blockquote>`, `<ul>`), set
  *   `targetsInHtml: true` and stamp children with `marginNotesTargetAttrs()`.
- * - **Defaults & safety:** set initial visibility via `kinds[].defaultOn` (never
- *   CSS/JS). `switchesHtml` is `''` when `hasNotes` is `false`. UI chrome
- *   translates via `@molecule/app-i18n` (`@molecule/app-locales-margin-notes`);
- *   escape untrusted text with `escapeHtml()`. For React apps, use
- *   `@molecule/app-margin-notes-react`.
+ * - UI chrome translates via `@molecule/app-i18n` (`@molecule/app-locales-margin-notes`).
+ *   For React apps, use `@molecule/app-margin-notes-react`.
  *
- * ### Selectors for tests
+ * ### Selectors for Tests
  *
  * | Element | `data-mol-id` | also |
  * |---|---|---|
@@ -215,6 +82,86 @@
  * | inner target | (caller element) | `[data-mn-target]`, `[data-mn-notes]`, `[data-mn-marked]` |
  * | note | `margin-note-<gutter\|panel>-<noteId>` | `[data-mn-note]`, `hidden` when off |
  * | mobile bar / panel / dismiss | `margin-notes-bar` / `margin-notes-panel` / `margin-notes-dismiss` | `[data-mn-open]` |
+ *
+ * ### Extended Examples
+ *
+ * Composite block with `targetsInHtml: true` and `marginNotesTargetAttrs()`:
+ *
+ * ```typescript
+ * import { escapeHtml, marginNotesTargetAttrs, renderMarginNotes } from '@molecule/app-margin-notes-html'
+ *
+ * const aiAttrs = marginNotesTargetAttrs({ noteIds: ['p1'], marked: true, markLabel: 'Annotated passage' })
+ * const layout = renderMarginNotes({
+ *   align: 'first-target',
+ *   blocks: [{
+ *     id: 'sec-1-quote',
+ *     section: 'sec-1',
+ *     targetsInHtml: true,
+ *     noteIds: ['s1', 'p1'],
+ *     html: `<blockquote><p>Primary quote.</p><p ${aiAttrs}>Annotated quote.</p></blockquote>`,
+ *   }],
+ *   notes: [
+ *     { id: 's1', kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml('Section summary.')}</p>` },
+ *     { id: 'p1', kind: 'note', label: 'Note', html: `<p>${escapeHtml('Context for the quote.')}</p>` },
+ *   ],
+ *   kinds: [
+ *     { id: 'summary', label: 'Summaries', defaultOn: true },
+ *     { id: 'note', label: 'Notes', defaultOn: false, panel: 'tap' },
+ *   ],
+ * })
+ * ```
+ *
+ * Build-time helper mapping content spans into sections and margin notes:
+ *
+ * ```typescript
+ * import {
+ *   escapeHtml,
+ *   renderMarginNotes,
+ *   type MarginNote,
+ *   type MarginNotesBlock,
+ * } from '@molecule/app-margin-notes-html'
+ *
+ * interface Span { text: string; annotated?: boolean; note?: string; label?: string }
+ *
+ * export function renderAnnotatedBody(
+ *   spans: Span[],
+ *   summaries: Record<number, string>,
+ *   renderBlock: (markdown: string) => string,
+ * ): { body: string; switches: string } {
+ *   const notes: MarginNote[] = []
+ *   const noteIdsByText = new Map<string, string>()
+ *   let summaryId: string | undefined
+ *   const blocks: MarginNotesBlock[] = spans.map((span, i) => {
+ *     if (/^#{1,6}\s/.test(span.text) || i === 0) {
+ *       summaryId = summaries[i] ? `summary-${i}` : undefined
+ *       if (summaryId) {
+ *         notes.push({ id: summaryId, kind: 'summary', label: 'TL;DR', html: `<p>${escapeHtml(summaries[i])}</p>` })
+ *       }
+ *     }
+ *     const noteIds = summaryId ? [summaryId] : []
+ *     if (span.annotated && span.note) {
+ *       let id = noteIdsByText.get(span.note)
+ *       if (!id) {
+ *         id = `note-${noteIdsByText.size}`
+ *         noteIdsByText.set(span.note, id)
+ *         notes.push({ id, kind: 'note', label: span.label ?? 'Note', html: `<p>${escapeHtml(span.note)}</p>` })
+ *       }
+ *       noteIds.push(id)
+ *     }
+ *     return { id: `block-${i}`, html: renderBlock(span.text), noteIds, marked: Boolean(span.annotated) }
+ *   })
+ *   const { html, switchesHtml } = renderMarginNotes({
+ *     blocks,
+ *     notes,
+ *     kinds: [
+ *       { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true },
+ *       { id: 'note', label: 'Notes', barLabel: 'Note', defaultOn: false, panel: 'tap' },
+ *     ],
+ *     markLabel: 'Annotated passage',
+ *   })
+ *   return { body: html, switches: switchesHtml }
+ * }
+ * ```
  *
  * @module
  */

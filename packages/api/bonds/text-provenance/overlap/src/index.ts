@@ -1,38 +1,76 @@
 /**
- * Text provenance by word overlap, for `@molecule/api-text-provenance`.
+ * Text provenance by 3-word n-gram overlap, for `@molecule/api-text-provenance`.
  *
- * Indexes every three-word sequence the assistant produced in the sessions
- * (its replies and the files it wrote) and every sequence the user typed,
- * then marks a paragraph `ai` when at least `minAiShare` (default 0.5) of its
- * words are covered by assistant sequences and by no user sequence. The turn
- * that contributed the most sequences is the paragraph's source; its prompt
- * is the user message just before it, and its model is the turn's. The
- * example is the whole build step: a post's markdown file and its folder of
- * transcript exports in, `provenance.json` out.
+ * Indexes every 3-word sequence (`SHINGLE = 3`) the assistant produced in the
+ * sessions (replies and written files) and every sequence the user typed, then
+ * marks a paragraph `'ai'` when at least `minAiShare` (default `0.5`) of its
+ * words are covered by assistant sequences and zero user sequences. Use
+ * `createAttributionProjection()` to freeze original document authorship once
+ * and store auxiliary generated content (such as summaries or margin notes)
+ * strictly separately.
  *
  * @example
  * ```typescript
  * import { readTranscript, setProvider as setReader } from '@molecule/api-agent-transcript'
  * import { provider as autodetect } from '@molecule/api-agent-transcript-autodetect'
- * import { attributeText, setProvider as setAttribution } from '@molecule/api-text-provenance'
- * import { createProvider } from '@molecule/api-text-provenance-overlap'
+ * import { createAttributionProjection, createProvider } from '@molecule/api-text-provenance-overlap'
  *
  * setReader(autodetect)
- * setAttribution(createProvider())
- *
  * const session = readTranscript({
  *   text: '## User\nUse: Why logs first.\n\n## Assistant (gpt-5.4)\nWhy logs first.\n\nLogs show what really ran.\n',
  * })
- * const res = attributeText({
+ * const res = createAttributionProjection({
  *   paragraphs: ['My lead.', 'Why logs first.', 'Logs show what really ran.'],
  *   sessions: [session],
+ *   provider: createProvider(),
  * })
  * console.log(res.aiShare, res.aiWords, res.words) // 0.5 5 10
  * ```
  *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * - **3-word n-gram overlap (`SHINGLE = 3`):** `words(text)` normalizes Unicode
+ *   NFKC, unwraps markdown links/images (`!?[label](url)` -> `label`), strips
+ *   `http(s)://` URLs, lowercases, and extracts `/[\p{L}\p{N}]+/gu` tokens.
+ *   Every 3-word shingle from assistant turns (`turn.text` plus
+ *   `turn.files[].text`) and user turns (`turn.text`) is indexed. Pass raw
+ *   markdown or plain-text paragraphs in page order.
+ * - **User-overlap exclusion:** a paragraph word counts toward
+ *   `paragraph.aiWords` only when covered by at least one assistant shingle and
+ *   ZERO user shingles. Headings or prose typed by the user stay `'human'`
+ *   (`aiWords: 0`), even if echoed by the assistant. Paragraphs shorter than 3
+ *   words match only when the exact space-padded phrase appears in an assistant
+ *   text and in zero user texts.
+ * - **50% paragraph threshold (`minAiShare: 0.5`):** a paragraph is classified
+ *   `'ai'` when `paragraph.aiWords / paragraph.words >= minAiShare` and at least
+ *   one assistant turn voted. Below threshold, it stays `'human'` with its
+ *   partial `paragraph.aiWords`, contributes `0` to top-level `result.aiWords`,
+ *   and omits `prompt`, `model`, and `source`. When multiple turns match, the
+ *   turn with the most matching shingles wins; ties break by latest `session`,
+ *   then latest `turn`. `prompt` is the nearest preceding `user` turn's `text`;
+ *   `model` is `turn.model ?? session.model`.
+ * - **Aggregate `aiWords` vs paragraph `aiWords`:** `paragraph.aiWords` counts
+ *   ONLY the matched words inside that paragraph, whereas top-level
+ *   `result.aiWords` sums WHOLE `paragraph.words` across paragraphs classified
+ *   `origin === 'ai'` (a lightly edited AI paragraph counts wholly toward
+ *   `result.aiWords`). `result.aiShare` is `result.words ? result.aiWords / result.words : 0`,
+ *   and `result.prompts` is the deduplicated list of AI prompts in
+ *   first-appearance order.
+ * - **Keep auxiliary generated content separate:** derive
+ *   `createAttributionProjection()` ONCE from original document paragraphs only.
+ *   Store auxiliary generated content (summaries, margin notes, callouts) via
+ *   `auxiliary` / `withAuxiliaryContent()` / `appendAuxiliaryContent()` so
+ *   adding, removing, or changing auxiliary content or providers can NEVER alter
+ *   original document authorship totals.
+ * - **Safe file loading and server-only runtime:** load explicitly declared
+ *   transcripts with `readTranscriptFiles(dir, declaredFiles)` (symlink-safe).
+ *   Server-only (throws in browser bundles); emit `provenance.json` at build time.
+ *   Passing `sessions: []` marks every paragraph `'human'` with `aiShare: 0`.
+ *
  * @example
  * ```typescript
- * // provenance.ts — runs in Node at build time (a build script or a Vite plugin), never in the page.
+ * // provenance.ts: runs in Node at build time (a build script or a Vite plugin), never in the page.
  * import { mkdirSync, writeFileSync } from 'node:fs'
  * import { dirname } from 'node:path'
  *
@@ -101,66 +139,19 @@
  * }
  * ```
  *
- * @remarks
- * - **`attributeText` inputs (`AttributionInput` from `@molecule/api-text-provenance`):**
- *   `attributeText({ paragraphs, sessions, options?: { minAiShare?: number } })`
- *   (or `provider.attribute(input)` / `createProvider().attribute(input)`).
- *   `paragraphs` is an ordered array of raw markdown or plain-text blocks (do not
- *   strip or render markdown first). `sessions` is the `AgentSession[]` array from
- *   `@molecule/api-agent-transcript` (passing `[]` marks every paragraph `'human'`
- *   with `aiShare: 0`). `options.minAiShare` defaults to `0.5`.
- * - **Output shape (`Attribution`, `ParagraphAttribution`, and projected `spans`):**
- *   Returns `{ paragraphs, words, aiWords, aiShare, prompts }`.
- *   Each item in `paragraphs` is `{ index, origin: 'human' | 'ai', words, aiWords, prompt?, model?, source?: { session, turn } }`.
- *   Callers project `result.paragraphs` with `blocks[p.index]` into `spans` (as in
- *   the example above) where each `'ai'` span carries `{ text, origin: 'ai', prompt, model }`
- *   and each `'human'` span carries `{ text, origin: 'human' }`.
- *   Top-level `result.words` sums every `p.words`, `result.aiWords` sums whole `p.words`
- *   across paragraphs classified `origin === 'ai'`, `result.aiShare` is
- *   `result.words ? result.aiWords / result.words : 0` (`0..1`), and `result.prompts`
- *   is the deduplicated list of AI prompts in first-appearance order.
- *   On an `'ai'` entry, `prompt` is the nearest preceding `user` turn's `text` in the
- *   winning session and `model` is `turn.model ?? session.model` (either is `undefined`
- *   when absent from the transcript).
- * - **Matching semantics (`SHINGLE = 3`, `words`, `shingles`):**
- *   `words(text)` normalizes Unicode NFKC, unwraps markdown links/images
- *   (`!?[label](url)` -> `label`), strips `http(s)://` URLs, lowercases, and extracts
- *   `/[\p{L}\p{N}]+/gu` tokens (letters and digits only), so markdown formatting and
- *   terminal line wrapping match published prose.
- *   Every 3-word shingle from assistant turns (`turn.text` plus `turn.files[].text`)
- *   and user turns (`turn.text`) is indexed. A paragraph word counts toward
- *   `paragraph.aiWords` only when covered by an assistant shingle and by ZERO user
- *   shingles, so user-echoed headings or pasted prose stay `'human'` (`aiWords: 0`).
- *   Paragraphs shorter than 3 words are `'ai'` only when the exact space-padded phrase
- *   appears in an assistant text and in no user text.
- *   A paragraph is `'ai'` when `paragraph.aiWords / paragraph.words >= minAiShare`
- *   (default `0.5`) and at least one assistant turn voted; below threshold, it stays
- *   `'human'` with its partial `paragraph.aiWords`, contributes `0` to top-level
- *   `result.aiWords`, and omits `prompt`, `model`, and `source`. Lightly edited AI
- *   paragraphs stay `'ai'` because changing one word breaks at most three shingles.
- *   When multiple turns match, the turn with the most matching shingles wins; ties
- *   break by latest `session` index, then latest `turn` index (later revision wins).
- * - **Do NOT write your own transcript parser, paragraph matcher or prompt
- *   pairing.** Bond the packages as shown and install all four:
- *   `npm install @molecule/api-agent-transcript @molecule/api-agent-transcript-autodetect @molecule/api-text-provenance @molecule/api-text-provenance-overlap`.
- * - **Use `readTranscriptFiles(dir, declaredFiles)`** so front-matter filenames
- *   are realpath-contained, unlisted files are never published accidentally,
- *   and missing or unreadable declared transcripts fail loudly instead of
- *   silently turning AI prose into human prose.
- * - **Server-only:** do NOT import this package from page or client code; it throws
- *   in a browser bundle. Run attribution at build time and hand `provenance.json` or
- *   spans to the client/prerender.
- * - **Do NOT write into `dist/` before the site's own build:** Vite empties
- *   it. Write after the build, or emit the JSON from a Vite plugin:
- *   `this.emitFile({ type: 'asset', fileName: 'my-post/provenance.json', source: JSON.stringify(map) })`.
- * - **Do NOT look a span's prompt up in `prompts` by position.** Every `ai`
- *   span carries its own `prompt` and `model`; `prompts` is the distinct list,
- *   for counts ("from 3 prompts"). `spans[i]` corresponds to block `i` of
- *   `markdownBlocks(file)`.
- *
  * @module
  */
 
 export * from './browser-guard.js'
 export * from './provider.js'
 export * from './words.js'
+export {
+  appendAuxiliaryContent,
+  type AuxiliaryProvenanceInput,
+  type AuxiliaryProvenanceItem,
+  createAttributionProjection,
+  type CreateAttributionProjectionInput,
+  type DocumentAttributionProjection,
+  type DocumentAttributionUnit,
+  withAuxiliaryContent,
+} from '@molecule/api-text-provenance'
