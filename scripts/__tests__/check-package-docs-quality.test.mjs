@@ -361,12 +361,16 @@ export const Demo = () => null
     expect(res.stderr).toContain('packages/app/features/jsx-in-ts-fence/src/index.ts')
   })
 
-  it('enforces the 900-char size cap and shrink-only allowlist ratchet', () => {
-    const longBody = Array.from(
-      { length: 30 },
-      (_, i) => `const value${i} = 'item-${i}-payload'`,
-    ).join('\n * ')
-    const bigSource = `/**
+  // Spawns multiple node check-package-docs-quality subprocesses against temp workspaces (~2.7s on CI).
+  it(
+    'enforces the 900-char size cap and shrink-only allowlist ratchet',
+    { timeout: 20_000 },
+    () => {
+      const longBody = Array.from(
+        { length: 30 },
+        (_, i) => `const value${i} = 'item-${i}-payload'`,
+      ).join('\n * ')
+      const bigSource = `/**
  * Oversized example package.
  *
  * @example
@@ -378,7 +382,7 @@ export const Demo = () => null
  */
 export const ok = true
 `
-    const smallSource = `/**
+      const smallSource = `/**
  * Compact example package.
  *
  * @example
@@ -391,52 +395,53 @@ export const ok = true
  */
 export const ok = true
 `
-    const bigChars = analyzePackageIndex(bigSource, {
-      pkgRel: 'packages/api/core/big',
-    }).firstExampleChars
-    expect(bigChars).toBeGreaterThan(DEFAULT_MAX_EXAMPLE_CHARS)
+      const bigChars = analyzePackageIndex(bigSource, {
+        pkgRel: 'packages/api/core/big',
+      }).firstExampleChars
+      expect(bigChars).toBeGreaterThan(DEFAULT_MAX_EXAMPLE_CHARS)
 
-    // 1. Oversized package NOT on allowlist fails.
-    const rootUnlisted = makeWorkspace([
-      { rel: 'packages/api/core/big', name: '@molecule/api-big', indexSource: bigSource },
-    ])
-    expect(runGate(rootUnlisted, ['--check']).status).toBe(1)
+      // 1. Oversized package NOT on allowlist fails.
+      const rootUnlisted = makeWorkspace([
+        { rel: 'packages/api/core/big', name: '@molecule/api-big', indexSource: bigSource },
+      ])
+      expect(runGate(rootUnlisted, ['--check']).status).toBe(1)
 
-    // 2. Oversized package ON allowlist at exact size passes.
-    const rootListed = makeWorkspace(
-      [{ rel: 'packages/api/core/big', name: '@molecule/api-big', indexSource: bigSource }],
-      { sizeAllowlist: { 'packages/api/core/big': bigChars } },
-    )
-    expect(runGate(rootListed, ['--check']).status).toBe(0)
+      // 2. Oversized package ON allowlist at exact size passes.
+      const rootListed = makeWorkspace(
+        [{ rel: 'packages/api/core/big', name: '@molecule/api-big', indexSource: bigSource }],
+        { sizeAllowlist: { 'packages/api/core/big': bigChars } },
+      )
+      expect(runGate(rootListed, ['--check']).status).toBe(0)
 
-    // 3. Oversized package that GREW beyond allowlist cap fails.
-    const rootGrew = makeWorkspace(
-      [{ rel: 'packages/api/core/big', name: '@molecule/api-big', indexSource: bigSource }],
-      { sizeAllowlist: { 'packages/api/core/big': bigChars - 1 } },
-    )
-    const grewRes = runGate(rootGrew, ['--check'])
-    expect(grewRes.status).toBe(1)
-    expect(grewRes.stderr).toContain('grew from')
+      // 3. Oversized package that GREW beyond allowlist cap fails.
+      const rootGrew = makeWorkspace(
+        [{ rel: 'packages/api/core/big', name: '@molecule/api-big', indexSource: bigSource }],
+        { sizeAllowlist: { 'packages/api/core/big': bigChars - 1 } },
+      )
+      const grewRes = runGate(rootGrew, ['--check'])
+      expect(grewRes.status).toBe(1)
+      expect(grewRes.stderr).toContain('grew from')
 
-    // 4. Allowlist bloat: package already <= 900 chars still listed fails.
-    const rootBloat = makeWorkspace(
-      [{ rel: 'packages/api/core/small', name: '@molecule/api-small', indexSource: smallSource }],
-      { sizeAllowlist: { 'packages/api/core/small': 1100 } },
-    )
-    const bloatRes = runGate(rootBloat, ['--check'])
-    expect(bloatRes.status).toBe(1)
-    expect(bloatRes.stderr).toContain('allowlist bloat')
+      // 4. Allowlist bloat: package already <= 900 chars still listed fails.
+      const rootBloat = makeWorkspace(
+        [{ rel: 'packages/api/core/small', name: '@molecule/api-small', indexSource: smallSource }],
+        { sizeAllowlist: { 'packages/api/core/small': 1100 } },
+      )
+      const bloatRes = runGate(rootBloat, ['--check'])
+      expect(bloatRes.status).toBe(1)
+      expect(bloatRes.stderr).toContain('allowlist bloat')
 
-    // 5. Invalid allowlist entry (<= 900) and stale allowlist entry fail.
-    const rootInvalid = makeWorkspace(
-      [{ rel: 'packages/api/core/small', name: '@molecule/api-small', indexSource: smallSource }],
-      { sizeAllowlist: { 'packages/api/core/small': 850, 'packages/api/core/deleted': 1200 } },
-    )
-    const invalidRes = runGate(rootInvalid, ['--check'])
-    expect(invalidRes.status).toBe(1)
-    expect(invalidRes.stderr).toContain('invalid entry')
-    expect(invalidRes.stderr).toContain('stale entry')
-  })
+      // 5. Invalid allowlist entry (<= 900) and stale allowlist entry fail.
+      const rootInvalid = makeWorkspace(
+        [{ rel: 'packages/api/core/small', name: '@molecule/api-small', indexSource: smallSource }],
+        { sizeAllowlist: { 'packages/api/core/small': 850, 'packages/api/core/deleted': 1200 } },
+      )
+      const invalidRes = runGate(rootInvalid, ['--check'])
+      expect(invalidRes.status).toBe(1)
+      expect(invalidRes.stderr).toContain('invalid entry')
+      expect(invalidRes.stderr).toContain('stale entry')
+    },
+  )
 
   it('rejects em-dashes in module summaries and @example blocks and enforces shrink-only em-dash baseline', () => {
     const withEmDash = `/**
@@ -749,10 +754,16 @@ export const ok = true
     expect(res.stderr).toContain('@remarks')
   })
 
-  it('enforces monotonic allowlist shrinking against git base revision (no growth or re-entry)', () => {
-    const longBody = (count) =>
-      Array.from({ length: count }, (_, i) => `const value${i} = 'item-${i}-payload'`).join('\n * ')
-    const makeBig = (count) => `/**
+  // Initializes temp git repos and spawns multiple check-package-docs-quality --base subprocesses (~3.4s on CI).
+  it(
+    'enforces monotonic allowlist shrinking against git base revision (no growth or re-entry)',
+    { timeout: 20_000 },
+    () => {
+      const longBody = (count) =>
+        Array.from({ length: count }, (_, i) => `const value${i} = 'item-${i}-payload'`).join(
+          '\n * ',
+        )
+      const makeBig = (count) => `/**
  * Oversized example package.
  *
  * @example
@@ -764,7 +775,7 @@ export const ok = true
  */
 export const ok = true
 `
-    const smallSource = `/**
+      const smallSource = `/**
  * Small clean package.
  *
  * @example
@@ -777,90 +788,91 @@ export const ok = true
  */
 export const ok = true
 `
-    const big30 = makeBig(30)
-    const big30Chars = analyzePackageIndex(big30, {
-      pkgRel: 'packages/api/core/big',
-    }).firstExampleChars
-    expect(big30Chars).toBeGreaterThan(DEFAULT_MAX_EXAMPLE_CHARS)
+      const big30 = makeBig(30)
+      const big30Chars = analyzePackageIndex(big30, {
+        pkgRel: 'packages/api/core/big',
+      }).firstExampleChars
+      expect(big30Chars).toBeGreaterThan(DEFAULT_MAX_EXAMPLE_CHARS)
 
-    const root = makeWorkspace(
-      [
-        { rel: 'packages/api/core/big', name: '@molecule/api-big', indexSource: big30 },
-        { rel: 'packages/api/core/other', name: '@molecule/api-other', indexSource: smallSource },
-      ],
-      {
-        sizeAllowlist: { 'packages/api/core/big': big30Chars },
-        emDashAllowlist: {},
-      },
-    )
-    initGitRepo(root)
+      const root = makeWorkspace(
+        [
+          { rel: 'packages/api/core/big', name: '@molecule/api-big', indexSource: big30 },
+          { rel: 'packages/api/core/other', name: '@molecule/api-other', indexSource: smallSource },
+        ],
+        {
+          sizeAllowlist: { 'packages/api/core/big': big30Chars },
+          emDashAllowlist: {},
+        },
+      )
+      initGitRepo(root)
 
-    // Baseline passes with auto-detected HEAD.
-    expect(runGate(root, ['--check']).status).toBe(0)
+      // Baseline passes with auto-detected HEAD.
+      expect(runGate(root, ['--check']).status).toBe(0)
 
-    // 1. Raising an existing cap in doc-quickstart-size-allowlist.json fails vs HEAD.
-    const big35 = makeBig(35)
-    const big35Chars = analyzePackageIndex(big35, {
-      pkgRel: 'packages/api/core/big',
-    }).firstExampleChars
-    writeFileSync(join(root, 'packages/api/core/big/src/index.ts'), big35)
-    writeFileSync(
-      join(root, 'scripts/doc-quickstart-size-allowlist.json'),
-      JSON.stringify({ 'packages/api/core/big': big35Chars }, null, 2) + '\n',
-    )
-    const grewCapRes = runGate(root, ['--check', '--base', 'HEAD'])
-    expect(grewCapRes.status).toBe(1)
-    expect(grewCapRes.stderr).toContain('allowlist growth vs HEAD')
-    expect(grewCapRes.stderr).toContain('cap increased')
+      // 1. Raising an existing cap in doc-quickstart-size-allowlist.json fails vs HEAD.
+      const big35 = makeBig(35)
+      const big35Chars = analyzePackageIndex(big35, {
+        pkgRel: 'packages/api/core/big',
+      }).firstExampleChars
+      writeFileSync(join(root, 'packages/api/core/big/src/index.ts'), big35)
+      writeFileSync(
+        join(root, 'scripts/doc-quickstart-size-allowlist.json'),
+        JSON.stringify({ 'packages/api/core/big': big35Chars }, null, 2) + '\n',
+      )
+      const grewCapRes = runGate(root, ['--check', '--base', 'HEAD'])
+      expect(grewCapRes.status).toBe(1)
+      expect(grewCapRes.stderr).toContain('allowlist growth vs HEAD')
+      expect(grewCapRes.stderr).toContain('cap increased')
 
-    // 2. Adding a previously-unlisted package into either allowlist fails vs HEAD.
-    writeFileSync(join(root, 'packages/api/core/big/src/index.ts'), big30)
-    writeFileSync(join(root, 'packages/api/core/other/src/index.ts'), big30)
-    writeFileSync(
-      join(root, 'scripts/doc-quickstart-size-allowlist.json'),
-      JSON.stringify(
-        { 'packages/api/core/big': big30Chars, 'packages/api/core/other': big30Chars },
-        null,
-        2,
-      ) + '\n',
-    )
-    const addedKeyRes = runGate(root, ['--check', '--base=HEAD'])
-    expect(addedKeyRes.status).toBe(1)
-    expect(addedKeyRes.stderr).toContain(
-      'allowlist growth vs HEAD: added "packages/api/core/other"',
-    )
+      // 2. Adding a previously-unlisted package into either allowlist fails vs HEAD.
+      writeFileSync(join(root, 'packages/api/core/big/src/index.ts'), big30)
+      writeFileSync(join(root, 'packages/api/core/other/src/index.ts'), big30)
+      writeFileSync(
+        join(root, 'scripts/doc-quickstart-size-allowlist.json'),
+        JSON.stringify(
+          { 'packages/api/core/big': big30Chars, 'packages/api/core/other': big30Chars },
+          null,
+          2,
+        ) + '\n',
+      )
+      const addedKeyRes = runGate(root, ['--check', '--base=HEAD'])
+      expect(addedKeyRes.status).toBe(1)
+      expect(addedKeyRes.stderr).toContain(
+        'allowlist growth vs HEAD: added "packages/api/core/other"',
+      )
 
-    // 3. Adding an em-dash entry into doc-emdash-allowlist.json also fails vs HEAD.
-    writeFileSync(join(root, 'packages/api/core/other/src/index.ts'), smallSource)
-    writeFileSync(
-      join(root, 'scripts/doc-quickstart-size-allowlist.json'),
-      JSON.stringify({ 'packages/api/core/big': big30Chars }, null, 2) + '\n',
-    )
-    writeFileSync(
-      join(root, 'packages/api/core/other/src/index.ts'),
-      smallSource.replace('Small clean package.', 'Small package \u2014 with dash.'),
-    )
-    writeFileSync(
-      join(root, 'scripts/doc-emdash-allowlist.json'),
-      JSON.stringify({ 'packages/api/core/other': 1 }, null, 2) + '\n',
-    )
-    const addedEmRes = runGate(root, ['--check', '--base=HEAD'])
-    expect(addedEmRes.status).toBe(1)
-    expect(addedEmRes.stderr).toContain('doc-emdash-allowlist.json: allowlist growth vs HEAD')
+      // 3. Adding an em-dash entry into doc-emdash-allowlist.json also fails vs HEAD.
+      writeFileSync(join(root, 'packages/api/core/other/src/index.ts'), smallSource)
+      writeFileSync(
+        join(root, 'scripts/doc-quickstart-size-allowlist.json'),
+        JSON.stringify({ 'packages/api/core/big': big30Chars }, null, 2) + '\n',
+      )
+      writeFileSync(
+        join(root, 'packages/api/core/other/src/index.ts'),
+        smallSource.replace('Small clean package.', 'Small package \u2014 with dash.'),
+      )
+      writeFileSync(
+        join(root, 'scripts/doc-emdash-allowlist.json'),
+        JSON.stringify({ 'packages/api/core/other': 1 }, null, 2) + '\n',
+      )
+      const addedEmRes = runGate(root, ['--check', '--base=HEAD'])
+      expect(addedEmRes.status).toBe(1)
+      expect(addedEmRes.stderr).toContain('doc-emdash-allowlist.json: allowlist growth vs HEAD')
 
-    // 4. Shrinking/removing an entry passes vs HEAD.
-    writeFileSync(join(root, 'packages/api/core/big/src/index.ts'), smallSource)
-    writeFileSync(join(root, 'packages/api/core/other/src/index.ts'), smallSource)
-    writeFileSync(join(root, 'scripts/doc-quickstart-size-allowlist.json'), '{}\n')
-    writeFileSync(join(root, 'scripts/doc-emdash-allowlist.json'), '{}\n')
-    const shrunkRes = runGate(root, ['--check', '--base=HEAD'])
-    expect(shrunkRes.status, shrunkRes.stderr).toBe(0)
+      // 4. Shrinking/removing an entry passes vs HEAD.
+      writeFileSync(join(root, 'packages/api/core/big/src/index.ts'), smallSource)
+      writeFileSync(join(root, 'packages/api/core/other/src/index.ts'), smallSource)
+      writeFileSync(join(root, 'scripts/doc-quickstart-size-allowlist.json'), '{}\n')
+      writeFileSync(join(root, 'scripts/doc-emdash-allowlist.json'), '{}\n')
+      const shrunkRes = runGate(root, ['--check', '--base=HEAD'])
+      expect(shrunkRes.status, shrunkRes.stderr).toBe(0)
 
-    // 5. Explicit invalid --base fails closed.
-    const badBaseRes = runGate(root, ['--check', '--base=nonexistent-commit-ref'])
-    expect(badBaseRes.status).toBe(1)
-    expect(badBaseRes.stderr).toContain('names no commit')
-  })
+      // 5. Explicit invalid --base fails closed.
+      const badBaseRes = runGate(root, ['--check', '--base=nonexistent-commit-ref'])
+      expect(badBaseRes.status).toBe(1)
+      expect(badBaseRes.stderr).toContain('names no commit')
+    },
+  )
 
   it('rejects fabricated .js subpath aliases and nonexistent wildcard targets against package.json exports', () => {
     const root = makeWorkspace([
@@ -1092,8 +1104,12 @@ export const ok = true
     ).toBe(true)
   })
 
-  it('fails closed under --base=ci on missing or unresolvable base while permitting explicit initial push', () => {
-    const smallSource = `/**
+  // Initializes temp git repos and spawns multiple --base=ci subprocesses (~2.7s on CI).
+  it(
+    'fails closed under --base=ci on missing or unresolvable base while permitting explicit initial push',
+    { timeout: 20_000 },
+    () => {
+      const smallSource = `/**
  * Clean package.
  *
  * @example
@@ -1106,55 +1122,56 @@ export const ok = true
  */
 export const ok = true
 `
-    const root = makeWorkspace(
-      [
-        {
-          rel: 'packages/api/core/ci-base',
-          name: '@molecule/api-ci-base',
-          indexSource: smallSource,
-        },
-      ],
-      { sizeAllowlist: {}, emDashAllowlist: {} },
-    )
-    const git = initGitRepo(root)
-    const initialSha = git('rev-parse', 'HEAD').trim()
+      const root = makeWorkspace(
+        [
+          {
+            rel: 'packages/api/core/ci-base',
+            name: '@molecule/api-ci-base',
+            indexSource: smallSource,
+          },
+        ],
+        { sizeAllowlist: {}, emDashAllowlist: {} },
+      )
+      const git = initGitRepo(root)
+      const initialSha = git('rev-parse', 'HEAD').trim()
 
-    // 1. Push CI with missing GITHUB_EVENT_BEFORE MUST fail closed (not silently skip).
-    const missingBefore = runGate(root, ['--check', '--base=ci'], {
-      GITHUB_EVENT_NAME: 'push',
-      GITHUB_EVENT_BEFORE: '',
-    })
-    expect(missingBefore.status).toBe(1)
-    expect(missingBefore.stderr).toContain('push event has no GITHUB_EVENT_BEFORE')
+      // 1. Push CI with missing GITHUB_EVENT_BEFORE MUST fail closed (not silently skip).
+      const missingBefore = runGate(root, ['--check', '--base=ci'], {
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_EVENT_BEFORE: '',
+      })
+      expect(missingBefore.status).toBe(1)
+      expect(missingBefore.stderr).toContain('push event has no GITHUB_EVENT_BEFORE')
 
-    // 2. Push CI with unresolvable GITHUB_EVENT_BEFORE MUST fail closed.
-    const badBefore = runGate(root, ['--check', '--base=ci'], {
-      GITHUB_EVENT_NAME: 'push',
-      GITHUB_EVENT_BEFORE: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
-    })
-    expect(badBefore.status).toBe(1)
-    expect(badBefore.stderr).toContain('is not an available commit')
+      // 2. Push CI with unresolvable GITHUB_EVENT_BEFORE MUST fail closed.
+      const badBefore = runGate(root, ['--check', '--base=ci'], {
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_EVENT_BEFORE: 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
+      })
+      expect(badBefore.status).toBe(1)
+      expect(badBefore.stderr).toContain('is not an available commit')
 
-    // 3. Pull request CI with missing GITHUB_BASE_REF MUST fail closed.
-    const missingPrBase = runGate(root, ['--check', '--base=ci'], {
-      GITHUB_EVENT_NAME: 'pull_request',
-      GITHUB_BASE_REF: '',
-    })
-    expect(missingPrBase.status).toBe(1)
-    expect(missingPrBase.stderr).toContain('pull_request event has no GITHUB_BASE_REF')
+      // 3. Pull request CI with missing GITHUB_BASE_REF MUST fail closed.
+      const missingPrBase = runGate(root, ['--check', '--base=ci'], {
+        GITHUB_EVENT_NAME: 'pull_request',
+        GITHUB_BASE_REF: '',
+      })
+      expect(missingPrBase.status).toBe(1)
+      expect(missingPrBase.stderr).toContain('pull_request event has no GITHUB_BASE_REF')
 
-    // 4. Explicit initial branch push (40 zeros) is allowed.
-    const initialPush = runGate(root, ['--check', '--base=ci'], {
-      GITHUB_EVENT_NAME: 'push',
-      GITHUB_EVENT_BEFORE: '0000000000000000000000000000000000000000',
-    })
-    expect(initialPush.status, initialPush.stderr).toBe(0)
+      // 4. Explicit initial branch push (40 zeros) is allowed.
+      const initialPush = runGate(root, ['--check', '--base=ci'], {
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_EVENT_BEFORE: '0000000000000000000000000000000000000000',
+      })
+      expect(initialPush.status, initialPush.stderr).toBe(0)
 
-    // 5. Valid push GITHUB_EVENT_BEFORE enforces monotonic shrinking.
-    const validPush = runGate(root, ['--check', '--base=ci'], {
-      GITHUB_EVENT_NAME: 'push',
-      GITHUB_EVENT_BEFORE: initialSha,
-    })
-    expect(validPush.status, validPush.stderr).toBe(0)
-  })
+      // 5. Valid push GITHUB_EVENT_BEFORE enforces monotonic shrinking.
+      const validPush = runGate(root, ['--check', '--base=ci'], {
+        GITHUB_EVENT_NAME: 'push',
+        GITHUB_EVENT_BEFORE: initialSha,
+      })
+      expect(validPush.status, validPush.stderr).toBe(0)
+    },
+  )
 })

@@ -21725,7 +21725,7 @@
   },
   "@molecule/app-ui": {
     "status": "partial",
-    "sourceSha256": "2b2b42dd0662bd061bf0b74d93cef0678fdea99446718bd39c3e971bea835d4f",
+    "sourceSha256": "311f0e275f12deb192efbce16596290b3827c2b3d5813e6785f90cbc5781137a",
     "implementation": [
       "src/commonMain/kotlin/App.kt",
       "src/commonMain/kotlin/Components.kt",

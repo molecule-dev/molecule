@@ -178,25 +178,30 @@ function publishBoxVersions() {
   }
 }
 
-it('rejects a JSX prop behind an unchanged export and finds its first published fix', async () => {
-  publishBoxVersions()
-  createFeature({ [elements]: '^4.3.0' })
+// Fetches/extracts four fixture tarballs and runs full TypeScript peer-floor scans (~2.7s on CI).
+it(
+  'rejects a JSX prop behind an unchanged export and finds its first published fix',
+  { timeout: 20_000 },
+  async () => {
+    publishBoxVersions()
+    createFeature({ [elements]: '^4.3.0' })
 
-  const rows = await scanPeerFloorTypes(root, new Set([feature]))
+    const rows = await scanPeerFloorTypes(root, new Set([feature]))
 
-  expect(rows).toHaveLength(1)
-  expect(rows[0].diagnostics).toEqual([
-    expect.objectContaining({
-      file: `${feature}/src/Example.tsx`,
-      line: 3,
-      column: 37,
-      code: 2322,
-      message: expect.stringContaining("Property 'onPressOutside' does not exist"),
-      fixes: [{ peer: elements, floor: '4.4.0', version: '4.5.0' }],
-    }),
-  ])
-  expect(fetches.filter((path) => path.endsWith('.tgz'))).toHaveLength(4)
-})
+    expect(rows).toHaveLength(1)
+    expect(rows[0].diagnostics).toEqual([
+      expect.objectContaining({
+        file: `${feature}/src/Example.tsx`,
+        line: 3,
+        column: 37,
+        code: 2322,
+        message: expect.stringContaining("Property 'onPressOutside' does not exist"),
+        fixes: [{ peer: elements, floor: '4.4.0', version: '4.5.0' }],
+      }),
+    ])
+    expect(fetches.filter((path) => path.endsWith('.tgz'))).toHaveLength(4)
+  },
+)
 
 it('accepts the raised floor and accepts older props at 4.4.0, and reuses extracted tarballs', async () => {
   publishBoxVersions()

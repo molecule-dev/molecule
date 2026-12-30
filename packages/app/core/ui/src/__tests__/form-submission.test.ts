@@ -240,45 +240,50 @@ describe('collectFormSubmission', () => {
     ])
   })
 
-  it('exports DOM-free types so an ES2022 consumer without lib: ["DOM"] compiles with zero TS2304 diagnostics', () => {
-    const virtualPath = join(__dirname, '..', '__es2022_consumer_probe.ts')
-    const source = [
-      "import { collectFormSubmission, type CollectedFormSubmission, type FormSubmissionTarget, type FormSubmitterTarget } from './index.js'",
-      'export function run(form: FormSubmissionTarget | null, submitter: FormSubmitterTarget | null): CollectedFormSubmission {',
-      '  return collectFormSubmission(form, submitter)',
-      '}',
-    ].join('\n')
+  // Runs a full TypeScript program with skipLibCheck: false over lib.es2022.d.ts and @types/node (~2.5s on CI).
+  it(
+    'exports DOM-free types so an ES2022 consumer without lib: ["DOM"] compiles with zero TS2304 diagnostics',
+    { timeout: 20_000 },
+    () => {
+      const virtualPath = join(__dirname, '..', '__es2022_consumer_probe.ts')
+      const source = [
+        "import { collectFormSubmission, type CollectedFormSubmission, type FormSubmissionTarget, type FormSubmitterTarget } from './index.js'",
+        'export function run(form: FormSubmissionTarget | null, submitter: FormSubmitterTarget | null): CollectedFormSubmission {',
+        '  return collectFormSubmission(form, submitter)',
+        '}',
+      ].join('\n')
 
-    const options: ts.CompilerOptions = {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      lib: ['lib.es2022.d.ts'],
-      types: ['node'],
-      strict: true,
-      noEmit: true,
-      skipLibCheck: false,
-    }
-    const baseHost = ts.createCompilerHost(options)
-    const host: ts.CompilerHost = {
-      ...baseHost,
-      fileExists: (f) => f === virtualPath || baseHost.fileExists(f),
-      readFile: (f) => (f === virtualPath ? source : baseHost.readFile(f)),
-      getSourceFile: (f, lang) =>
-        f === virtualPath
-          ? ts.createSourceFile(f, source, lang, true)
-          : baseHost.getSourceFile(f, lang),
-    }
-    const program = ts.createProgram([virtualPath], options, host)
-    const diags = ts
-      .getPreEmitDiagnostics(program)
-      .filter((d) => !d.file || d.file.fileName.includes('packages/app/core/ui/src/'))
-      .map(
-        (d) =>
-          `${d.file?.fileName ?? ''}: TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`,
-      )
-    expect(diags).toEqual([])
-  })
+      const options: ts.CompilerOptions = {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        lib: ['lib.es2022.d.ts'],
+        types: ['node'],
+        strict: true,
+        noEmit: true,
+        skipLibCheck: false,
+      }
+      const baseHost = ts.createCompilerHost(options)
+      const host: ts.CompilerHost = {
+        ...baseHost,
+        fileExists: (f) => f === virtualPath || baseHost.fileExists(f),
+        readFile: (f) => (f === virtualPath ? source : baseHost.readFile(f)),
+        getSourceFile: (f, lang) =>
+          f === virtualPath
+            ? ts.createSourceFile(f, source, lang, true)
+            : baseHost.getSourceFile(f, lang),
+      }
+      const program = ts.createProgram([virtualPath], options, host)
+      const diags = ts
+        .getPreEmitDiagnostics(program)
+        .filter((d) => !d.file || d.file.fileName.includes('packages/app/core/ui/src/'))
+        .map(
+          (d) =>
+            `${d.file?.fileName ?? ''}: TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`,
+        )
+      expect(diags).toEqual([])
+    },
+  )
 
   it('never lets an unnamed input with dirname consume a later control entry or invert submitter order', () => {
     const NativeFormData = globalThis.FormData
