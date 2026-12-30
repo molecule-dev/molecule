@@ -773,6 +773,7 @@ export async function startStaticDevServer<TBuildResult = unknown>(
 
   const watchers = new Set<FSWatcher>()
   let server: StaticPreviewServer | null = null
+  let initialBuildPromise: Promise<void> | null = null
   let closed = false
   let closePromise: Promise<void> | null = null
 
@@ -787,14 +788,27 @@ export async function startStaticDevServer<TBuildResult = unknown>(
     },
   })
 
+  const waitForInitialBuild = (): Promise<void> => {
+    const active = initialBuildPromise
+    if (!active) return Promise.resolve()
+    return new Promise((resolveWait) => {
+      let settled = false
+      const done = (): void => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolveWait()
+      }
+      const timer = setTimeout(done, shutdownDrainMs)
+      timer.unref()
+      void active.finally(done)
+    })
+  }
+
   const close = (): Promise<void> => {
     if (closePromise) return closePromise
     closed = true
     queue.stop()
-    if (registerSignals) {
-      process.off('SIGTERM', onSignal)
-      process.off('SIGINT', onSignal)
-    }
     for (const watcher of watchers) {
       try {
         watcher.close()
@@ -804,9 +818,18 @@ export async function startStaticDevServer<TBuildResult = unknown>(
     }
     watchers.clear()
     const serverClosed = server ? server.closeGracefully() : Promise.resolve()
-    closePromise = Promise.all([serverClosed, queue.waitForIdle(shutdownDrainMs)]).then(
-      () => undefined,
-    )
+    closePromise = Promise.all([
+      serverClosed,
+      waitForInitialBuild(),
+      queue.waitForIdle(shutdownDrainMs),
+    ])
+      .then(() => undefined)
+      .finally(() => {
+        if (registerSignals) {
+          process.off('SIGTERM', onSignal)
+          process.off('SIGINT', onSignal)
+        }
+      })
     return closePromise
   }
 
@@ -829,10 +852,17 @@ export async function startStaticDevServer<TBuildResult = unknown>(
   if (watchEnabled || !existsSync(serveRoot)) {
     let initialError: unknown
     let failed = false
-    const initialBuild = options.build().catch((err) => {
-      initialError = err
-      failed = true
-    })
+    const initialBuild = options
+      .build()
+      .then(() => undefined)
+      .catch((err) => {
+        initialError = err
+        failed = true
+      })
+      .finally(() => {
+        if (initialBuildPromise === initialBuild) initialBuildPromise = null
+      })
+    initialBuildPromise = initialBuild
     await initialBuild
     if (failed) {
       await close()

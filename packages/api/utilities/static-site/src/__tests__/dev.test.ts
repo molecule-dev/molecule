@@ -378,4 +378,59 @@ describe('startStaticDevServer', () => {
     await handle.close()
     expect(handle.server.sseClientCount).toBe(0)
   })
+
+  it('drains an in-flight initial build before completing SIGTERM shutdown', async () => {
+    const root = await makeTempDir()
+    const site = resolveSiteConfig({
+      rootDir: root,
+      outDir: join(root, 'dist'),
+      title: 'Drain Test Site',
+      loadDotEnv: false,
+      env: {},
+    })
+
+    let buildFinished = false
+    let shutdownCompleted = false
+    let shutdownSawBuildFinished = false
+    let resolveBuild!: () => void
+    let notifyBuildStarted!: () => void
+    const startedPromise = new Promise<void>((r) => {
+      notifyBuildStarted = r
+    })
+    const shutdownPromise = new Promise<void>((resolveShutdown) => {
+      const startPromise = startStaticDevServer({
+        site,
+        port: 0,
+        watch: true,
+        registerSignalHandlers: true,
+        shutdownDrainMs: 2_000,
+        onSignalShutdownComplete: () => {
+          shutdownCompleted = true
+          shutdownSawBuildFinished = buildFinished
+          resolveShutdown()
+        },
+        build: async () => {
+          notifyBuildStarted()
+          await new Promise<void>((r) => {
+            resolveBuild = r
+          })
+          buildFinished = true
+        },
+      })
+      void startPromise.catch((_error) => {
+        // Expected rejection when SIGTERM closes the server before listen.
+      })
+    })
+
+    await startedPromise
+    process.emit('SIGTERM', 'SIGTERM')
+    process.emit('SIGTERM', 'SIGTERM')
+    await new Promise((r) => setTimeout(r, 40))
+    expect(shutdownCompleted).toBe(false)
+
+    resolveBuild()
+    await shutdownPromise
+    expect(shutdownCompleted).toBe(true)
+    expect(shutdownSawBuildFinished).toBe(true)
+  })
 })
