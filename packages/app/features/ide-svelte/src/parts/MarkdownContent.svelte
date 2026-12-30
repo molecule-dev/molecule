@@ -64,7 +64,8 @@
 
   // Order matters: link `[text](url)` is matched before bold/italic so a label/url containing
   // `*` isn't mis-split. The url stops at whitespace or the closing paren.
-  const INLINE_RE = /(`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|\*\*(?:[^*]|\*(?!\*))+\*\*|\*[^*\n]+\*)/g
+  const INLINE_RE =
+    /(`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|\*\*(?:[^*]|\*(?!\*))+\*\*|(?<![\p{L}\p{N}_])__(?!\s)(?:[^_\n]|_(?!_))+(?<!\s)__(?![\p{L}\p{N}_])|\*[^*\n]+\*|(?<![\p{L}\p{N}_])_(?!\s|_)(?:[^_\n]|(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}]))+(?<!\s)_(?![\p{L}\p{N}_]))/gu
 
   /** One inline node: plain text, an inline element, or a resolved link. */
   type InlineNode =
@@ -141,7 +142,7 @@
         // [label](href)
         const lm = tok.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/)
         out.push(lm ? resolveLink(lm[1], lm[2], onNavigatePreview) : { kind: 'text', text: tok })
-      } else if (tok.startsWith('**')) {
+      } else if (tok.startsWith('**') || tok.startsWith('__')) {
         out.push({ kind: 'strong', text: tok.slice(2, -2) })
       } else {
         out.push({ kind: 'em', text: tok.slice(1, -1) })

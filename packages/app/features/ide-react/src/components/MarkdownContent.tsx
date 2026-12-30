@@ -178,9 +178,10 @@ function splitSegments(text: string): Segment[] {
 // Inline rendering — bold, italic, inline code
 // ---------------------------------------------------------------------------
 
-// Order matters: link `[text](url)` is matched before bold/italic so a label/url containing
-// `*` isn't mis-split. The url stops at whitespace or the closing paren.
-const INLINE_RE = /(`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|\*\*(?:[^*]|\*(?!\*))+\*\*|\*[^*\n]+\*)/g
+// Order matters: code and links are matched before emphasis so `_` or `*` inside code/URLs
+// stay literal; underscore emphasis uses Unicode word boundaries so `snake_case_names` never italicize.
+const INLINE_RE =
+  /(`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)|\*\*(?:[^*]|\*(?!\*))+\*\*|(?<![\p{L}\p{N}_])__(?!\s)(?:[^_\n]|_(?!_))+(?<!\s)__(?![\p{L}\p{N}_])|\*[^*\n]+\*|(?<![\p{L}\p{N}_])_(?!\s|_)(?:[^_\n]|(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}]))+(?<!\s)_(?![\p{L}\p{N}_]))/gu
 
 /**
  * Renders inline markdown formatting (bold, italic, inline code, links) as React nodes.
@@ -221,7 +222,7 @@ function renderInline(text: string, onNavigatePreview?: (path: string) => void):
       } else {
         parts.push(tok)
       }
-    } else if (tok.startsWith('**')) {
+    } else if (tok.startsWith('**') || tok.startsWith('__')) {
       parts.push(<strong key={k++}>{tok.slice(2, -2)}</strong>)
     } else {
       parts.push(<em key={k++}>{tok.slice(1, -1)}</em>)

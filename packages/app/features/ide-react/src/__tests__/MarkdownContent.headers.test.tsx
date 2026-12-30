@@ -42,4 +42,22 @@ describe('MarkdownContent headers', () => {
     expect(texts).toContain('Two')
     expect(container.textContent).not.toContain('##')
   })
+
+  it('renders underscore emphasis and bold while preserving snake_case identifiers', () => {
+    const { container } = render(
+      <MarkdownContent
+        text={
+          '_Verifying the feature actually works…_ and _Checking build_step_1_ (__pass 1/3__) with snake_case_var and `_literal_`'
+        }
+      />,
+    )
+    const ems = [...container.querySelectorAll('em')].map((el) => el.textContent)
+    const strongs = [...container.querySelectorAll('strong')].map((el) => el.textContent)
+    const codes = [...container.querySelectorAll('code')].map((el) => el.textContent)
+    expect(ems).toEqual(['Verifying the feature actually works…', 'Checking build_step_1'])
+    expect(strongs).toEqual(['pass 1/3'])
+    expect(codes).toEqual(['_literal_'])
+    expect(container.textContent).toContain('snake_case_var')
+    expect(container.textContent).not.toContain('_Verifying')
+  })
 })
