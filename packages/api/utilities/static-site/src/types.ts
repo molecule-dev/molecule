@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { ChangeFrequency, SitemapUrl } from '@molecule/api-sitemap'
+import type { AtomAuthor, ChangeFrequency, SitemapUrl } from '@molecule/api-sitemap'
 import type { SecretEnvMap, StagedPublishContext } from '@molecule/api-static-verify'
 
 /** Resolved build and preview configuration for a static site. */
@@ -32,8 +32,8 @@ export interface SiteConfigOverrides extends Partial<SiteConfig> {
   /** Fallback description when neither `description` nor `SITE_DESCRIPTION` is set. */
   defaultDescription?: string
   /**
-   * Optional isolated environment map (defaults to `process.env`).
-   * Supplying a plain object avoids reading or mutating `process.env` in tests.
+   * Optional isolated environment map (defaults to a shallow copy of `process.env`).
+   * Neither `process.env` nor caller-supplied objects are mutated when loading `.env`.
    */
   env?: Record<string, string | undefined>
   /** Whether to load `<rootDir>/.env` before resolving values (defaults to `true`). */
@@ -71,7 +71,7 @@ export interface RenderPostHookContext<TPost extends StaticSitePost = StaticSite
   post: TPost
   neighbors: { newer?: TPost; older?: TPost }
   routes: SiteRoutePolicy
-  defaultRender: () => string
+  defaultRender: () => Promise<string> | string
 }
 
 /** Context passed to {@link BuildSiteHooks.extraFiles}. */
@@ -184,6 +184,8 @@ export interface BuildAtomOptions<TPost extends StaticSitePost = StaticSitePost>
   site: Pick<SiteConfig, 'title' | 'description' | 'siteUrl' | 'basePath'>
   posts: readonly TPost[]
   routes?: SiteRoutePolicy
+  /** Feed-level author metadata (defaults to `{ name: site.title }` for RFC 4287 compliance). */
+  author?: AtomAuthor | string
   updated?: string | Date
   pretty?: boolean
 }
@@ -195,8 +197,13 @@ export interface BuildLlmsTxtOptions<TPost extends StaticSitePost = StaticSitePo
   routes?: SiteRoutePolicy
   /** Markdown section heading above the item list (defaults to `'Posts'`). */
   sectionHeading?: string
-  /** Link to each item's raw Markdown copy when `post.rawMarkdown` is defined (defaults to `true`). */
+  /** Link to each item's raw Markdown copy when emitted (defaults to `true`). */
   preferMarkdownLinks?: boolean
+  /**
+   * Optional predicate indicating whether a raw Markdown copy was actually
+   * emitted for `post`. When omitted, falls back to `post.rawMarkdown !== undefined`.
+   */
+  hasMarkdownCopy?: (post: TPost) => boolean
 }
 
 /** Options for {@link buildPostsJson}. */
@@ -216,6 +223,8 @@ export interface StaticSiteOutputsOptions<TPost extends StaticSitePost = StaticS
   rss?: boolean | Omit<BuildRssOptions<TPost>, 'site' | 'posts' | 'routes'>
   /** Emit `atom.xml` (default `true`). Pass `false` to skip or customize options. */
   atom?: boolean | Omit<BuildAtomOptions<TPost>, 'site' | 'posts' | 'routes'>
+  /** Emit raw Markdown copies at `routes.postMarkdownPath(slug)` (default `true`). */
+  markdownCopies?: boolean
   /** Emit `llms.txt` (default `true`). Pass `false` to skip or customize options. */
   llmsTxt?: boolean | Omit<BuildLlmsTxtOptions<TPost>, 'site' | 'posts' | 'routes'>
   /** Emit `posts.json` (default `true`, or specify custom output path via `fileName`). */

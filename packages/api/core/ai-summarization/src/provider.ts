@@ -128,10 +128,13 @@ export function hasProvider(name?: string): boolean {
 export function requireProvider(): AISummarizationProvider {
   const bonded = getProvider()
   if (bonded) return bonded
-  throw new Error(
-    t('ai-summarization.error.noProvider', undefined, {
-      defaultValue:
-        'AI summarization provider not configured. Bond an AI summarization provider first.',
-    }),
+  throw Object.assign(
+    new Error(
+      t('ai-summarization.error.noProvider', undefined, {
+        defaultValue:
+          'AI summarization provider not configured. Bond an AI summarization provider first.',
+      }),
+    ),
+    { errorKey: 'ai-summarization.error.noProvider' },
   )
 }

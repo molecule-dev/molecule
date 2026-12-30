@@ -42,11 +42,15 @@
  *   global exemption for any endpoint or status code. Each call is bound to
  *   exact HTTP `method`, same-origin `path`, exact `status`, named `phase`, and
  *   occurrence `count` (exact integer or `{ min, max }`), active only while
- *   its callback executes. Correlates at most one browser HTTP resource
- *   `console.error` per verified matching HTTP response; wrong methods, other
- *   endpoints, cross-origin URLs, 500 responses, excess occurrences, out-of-phase
- *   responses, and all application exceptions (`pageerror` or app `console.error`)
- *   still fail the test.
+ *   its callback executes. Correlates browser HTTP resource `console.error`
+ *   events strictly against individually observed matching responses by
+ *   concrete `(origin, URL, status)` and retains ambiguous errors whenever an
+ *   unexpected response shares the same concrete URL and status; wrong methods,
+ *   different query strings, other endpoints, cross-origin URLs, 500 responses,
+ *   excess occurrences, out-of-phase responses, and all application exceptions
+ *   (`pageerror` or app `console.error`) still fail the test. Fails immediately
+ *   with `E2EUnsupportedError` on evaluate-only/preview providers that do not
+ *   emit `page.on('response')` events.
  * - **Provider selection (`resolveE2EProviderName()`):** uses `MOL_E2E_PROVIDER`
  *   when set; inside a molecule sandbox (`/etc/mol/app-root`), selects
  *   `playwright` when a Playwright browser is installed and `preview` otherwise;

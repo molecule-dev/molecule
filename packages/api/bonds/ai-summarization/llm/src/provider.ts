@@ -136,17 +136,22 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
         ai = named ? getAIProviderByName(named) : requireAIProvider()
       }
       if (!ai) {
-        throw new Error(
-          t(
-            'ai-summarization.error.aiProviderMissing',
-            {
-              provider:
-                input.provider ?? (typeof config.aiProvider === 'string' ? config.aiProvider : ''),
-            },
-            {
-              defaultValue: 'AI provider "{{provider}}" is not bonded. Bond it before summarizing.',
-            },
+        throw Object.assign(
+          new Error(
+            t(
+              'ai-summarization.error.aiProviderMissing',
+              {
+                provider:
+                  input.provider ??
+                  (typeof config.aiProvider === 'string' ? config.aiProvider : ''),
+              },
+              {
+                defaultValue:
+                  'AI provider "{{provider}}" is not bonded. Bond it before summarizing.',
+              },
+            ),
           ),
+          { errorKey: 'ai-summarization.error.aiProviderMissing' },
         )
       }
 

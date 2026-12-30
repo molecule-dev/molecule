@@ -8,12 +8,14 @@
  * @module
  */
 
-import { existsSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs'
+import { basename, dirname, join, parse, resolve, sep } from 'node:path'
 
 import { normalizeBasePath, resolveMountedDir } from '@molecule/api-static-verify'
 
 import type { SiteConfig, SiteConfigOverrides, SiteRoutePolicy } from './types.js'
+
+const MAX_SYMLINK_HOPS = 40
 
 export { normalizeBasePath, resolveMountedDir }
 
@@ -92,18 +94,164 @@ export function normalizeSiteUrl(raw?: string): string {
 }
 
 /**
+ * Canonicalize an existing or not-yet-created filesystem path by resolving
+ * symlinks (including dangling symlink targets) via `realpath` on the nearest
+ * existing ancestor and joining any remaining trailing segments.
+ *
+ * @param targetPath - Absolute or relative filesystem path.
+ * @returns Canonical absolute path.
+ */
+export function canonicalizePath(targetPath: string): string {
+  let current = resolve(targetPath)
+  const trailing: string[] = []
+  let hops = 0
+
+  while (true) {
+    try {
+      const real = realpathSync(current)
+      return trailing.length > 0 ? resolve(real, ...trailing.reverse()) : real
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | null)?.code
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') {
+        throw error
+      }
+      // Check whether `current` itself is a dangling symbolic link and follow its target.
+      try {
+        const linkStat = lstatSync(current)
+        if (linkStat.isSymbolicLink()) {
+          hops += 1
+          if (hops > MAX_SYMLINK_HOPS) {
+            throw new Error(`Too many symbolic link levels while resolving "${targetPath}"`, {
+              cause: error,
+            })
+          }
+          const linkTarget = readlinkSync(current)
+          current = resolve(dirname(current), linkTarget)
+          continue
+        }
+      } catch (lstatError) {
+        const lstatCode = (lstatError as NodeJS.ErrnoException | null)?.code
+        if (lstatCode !== 'ENOENT' && lstatCode !== 'ENOTDIR') {
+          throw lstatError
+        }
+      }
+      const parent = dirname(current)
+      if (parent === current) {
+        return trailing.length > 0 ? resolve(current, ...trailing.reverse()) : current
+      }
+      trailing.push(basename(current))
+      current = parent
+    }
+  }
+}
+
+/**
+ * Returns `true` when `parent` equals `child` or contains `child`.
+ *
+ * @param parent - Canonical or resolved ancestor candidate.
+ * @param child - Canonical or resolved descendant candidate.
+ * @returns `true` if `child` is `parent` or inside `parent`.
+ */
+function isSameOrContains(parent: string, child: string): boolean {
+  if (parent === child) return true
+  const prefix = parent.endsWith(sep) ? parent : `${parent}${sep}`
+  return child.startsWith(prefix)
+}
+
+/**
+ * Returns `true` when two directory paths overlap in either direction.
+ *
+ * @param a - First directory path.
+ * @param b - Second directory path.
+ * @returns `true` when `a` equals/contains `b` or `b` equals/contains `a`.
+ */
+function pathsOverlap(a: string, b: string): boolean {
+  return isSameOrContains(a, b) || isSameOrContains(b, a)
+}
+
+/**
+ * Verify that `site.outDir` cannot overwrite or delete `rootDir`, `postsDir`,
+ * or `publicDir` during atomic staged publication.
+ *
+ * Canonicalizes paths (resolving symlinks and walking up to the nearest
+ * existing parent for non-existent paths) and rejects any `outDir` that:
+ * - is a filesystem root,
+ * - equals or contains `rootDir`, or
+ * - overlaps `postsDir` or `publicDir` in either direction (lexically or via symlinks).
+ *
+ * @param site - Resolved directory paths for the static site build.
+ * @throws {Error} When `outDir` is unsafe for destructive replacement.
+ */
+export function assertSafeOutDir(
+  site: Pick<SiteConfig, 'rootDir' | 'postsDir' | 'publicDir' | 'outDir'>,
+): void {
+  const lexRoot = resolve(site.rootDir)
+  const lexPosts = resolve(site.postsDir)
+  const lexPublic = resolve(site.publicDir)
+  const lexOut = resolve(site.outDir)
+
+  const canonRoot = canonicalizePath(lexRoot)
+  const canonPosts = canonicalizePath(lexPosts)
+  const canonPublic = canonicalizePath(lexPublic)
+  const canonOut = canonicalizePath(lexOut)
+
+  if (lexOut === parse(lexOut).root || canonOut === parse(canonOut).root) {
+    throw new Error(`Unsafe outDir "${site.outDir}": refusing to publish into filesystem root`)
+  }
+  if (isSameOrContains(lexOut, lexRoot) || isSameOrContains(canonOut, canonRoot)) {
+    throw new Error(
+      `Unsafe outDir "${site.outDir}": output directory must not equal or contain rootDir "${site.rootDir}"`,
+    )
+  }
+  if (pathsOverlap(lexOut, lexPosts) || pathsOverlap(canonOut, canonPosts)) {
+    throw new Error(
+      `Unsafe outDir "${site.outDir}": output directory must not overlap postsDir "${site.postsDir}"`,
+    )
+  }
+  if (pathsOverlap(lexOut, lexPublic) || pathsOverlap(canonOut, canonPublic)) {
+    throw new Error(
+      `Unsafe outDir "${site.outDir}": output directory must not overlap publicDir "${site.publicDir}"`,
+    )
+  }
+}
+
+/**
+ * Build one isolated environment map by shallow-copying the base environment
+ * (`overrides.env`, `extraEnv`, or `process.env`) and optionally loading
+ * `<rootDir>/.env` into the copy without ever mutating `process.env` or caller
+ * environment objects.
+ *
+ * @param overrides - Site configuration overrides (`rootDir`, `env`, `loadDotEnv`).
+ * @param extraEnv - Optional additional environment overrides (for example `BuildSiteOptions.env`).
+ * @returns Fresh isolated environment map.
+ */
+export function resolveSiteEnv(
+  overrides: Pick<SiteConfigOverrides, 'rootDir' | 'env' | 'loadDotEnv'> = {},
+  extraEnv?: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined> {
+  const rootDir = resolve(overrides.rootDir ?? process.cwd())
+  const baseEnv = overrides.env ?? extraEnv ?? process.env
+  const merged: Record<string, string | undefined> =
+    overrides.env && extraEnv ? { ...overrides.env, ...extraEnv } : { ...baseEnv }
+  if (overrides.loadDotEnv !== false) {
+    loadEnvFile(rootDir, merged)
+  }
+  return merged
+}
+
+/**
  * Resolve static site configuration from explicit overrides, environment
- * variables, optional `.env` file, and defaults.
+ * variables, optional `.env` file, and defaults without mutating `process.env`.
+ *
+ * Relative `postsDir`, `publicDir`, and `outDir` overrides are resolved
+ * against `rootDir` (never `process.cwd()`).
  *
  * @param overrides - Explicit configuration overrides and optional isolated `env`.
  * @returns Canonical resolved {@link SiteConfig}.
  */
 export function resolveSiteConfig(overrides: SiteConfigOverrides = {}): SiteConfig {
   const rootDir = resolve(overrides.rootDir ?? process.cwd())
-  const env: Record<string, string | undefined> = overrides.env ? { ...overrides.env } : process.env
-  if (overrides.loadDotEnv !== false) {
-    loadEnvFile(rootDir, env)
-  }
+  const env = resolveSiteEnv(overrides)
   const siteUrl = normalizeSiteUrl(overrides.siteUrl ?? env.SITE_URL ?? 'https://example.com')
   const basePath = normalizeBasePath(overrides.basePath ?? env.BASE_PATH ?? '/')
   const rawPostsPerPage = overrides.postsPerPage ?? Number(env.POSTS_PER_PAGE)
@@ -122,9 +270,9 @@ export function resolveSiteConfig(overrides: SiteConfigOverrides = {}): SiteConf
       overrides.mountBasePath ?? (env.MOUNT_BASE_PATH === '1' || env.MOUNT_BASE_PATH === 'true'),
     postsPerPage,
     rootDir,
-    postsDir: resolve(overrides.postsDir ?? join(rootDir, 'posts')),
-    publicDir: resolve(overrides.publicDir ?? join(rootDir, 'public')),
-    outDir: resolve(overrides.outDir ?? join(rootDir, 'dist')),
+    postsDir: resolve(rootDir, overrides.postsDir ?? 'posts'),
+    publicDir: resolve(rootDir, overrides.publicDir ?? 'public'),
+    outDir: resolve(rootDir, overrides.outDir ?? 'dist'),
   }
 }
 

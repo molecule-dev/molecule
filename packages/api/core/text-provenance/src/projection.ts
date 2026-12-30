@@ -17,6 +17,19 @@ import type {
 } from './types.js'
 
 /**
+ * Trims an optional string metadata value and collapses empty or whitespace-only
+ * strings to `undefined`.
+ *
+ * @param value - Optional metadata value.
+ * @returns Trimmed non-empty string, or `undefined`.
+ */
+function normalizeOptionalMetadata(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+/**
  * Validates and deeply freezes auxiliary generated items without touching
  * document authorship units or totals.
  *
@@ -30,8 +43,8 @@ function freezeAuxiliaryItems(
 ): readonly AuxiliaryProvenanceItem[] {
   if (!items || items.length === 0) return Object.freeze([])
   const frozen = items.map((item): AuxiliaryProvenanceItem => {
-    const id = item.id.trim()
-    const kind = item.kind.trim()
+    const id = typeof item.id === 'string' ? item.id.trim() : ''
+    const kind = typeof item.kind === 'string' ? item.kind.trim() : ''
     if (!id) throw new Error('Auxiliary provenance item requires a non-empty id')
     if (!kind) throw new Error(`Auxiliary provenance item "${id}" requires a non-empty kind`)
     if (item.unitIndex !== undefined) {
@@ -41,9 +54,9 @@ function freezeAuxiliaryItems(
         )
       }
     }
-    const text = item.text !== undefined && item.text.length > 0 ? item.text : undefined
-    const model = item.model?.trim() || undefined
-    const prompt = item.prompt !== undefined && item.prompt.length > 0 ? item.prompt : undefined
+    const text = normalizeOptionalMetadata(item.text)
+    const model = normalizeOptionalMetadata(item.model)
+    const prompt = normalizeOptionalMetadata(item.prompt)
     const available = item.available ?? Boolean(text)
     return Object.freeze({
       id,
@@ -56,6 +69,95 @@ function freezeAuxiliaryItems(
     })
   })
   return Object.freeze(frozen)
+}
+
+/**
+ * Returns `true` when `unit` and its nested `source` object are already frozen
+ * and any optional string metadata fields are already trimmed and non-empty.
+ *
+ * @param unit - Document attribution unit to inspect.
+ * @returns `true` if `unit` can be safely reused without defensive cloning.
+ */
+function isDeeplyFrozenUnit(unit: DocumentAttributionUnit): boolean {
+  if (!Object.isFrozen(unit)) return false
+  if (unit.origin === 'ai') {
+    if (unit.source !== undefined && !Object.isFrozen(unit.source)) return false
+    if (
+      unit.prompt !== undefined &&
+      (unit.prompt.length === 0 || unit.prompt !== unit.prompt.trim())
+    ) {
+      return false
+    }
+    if (unit.model !== undefined && (unit.model.length === 0 || unit.model !== unit.model.trim())) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Defensively clones and deeply freezes document attribution units when the
+ * incoming projection contains mutable arrays or nested objects (for example
+ * after `JSON.parse()`), while preserving already-frozen canonical arrays.
+ *
+ * @param units - Incoming projection units.
+ * @returns Deeply frozen array of normalized {@link DocumentAttributionUnit} entries.
+ */
+function freezeUnitsDefensively(
+  units: readonly DocumentAttributionUnit[],
+): readonly DocumentAttributionUnit[] {
+  if (Object.isFrozen(units) && units.every(isDeeplyFrozenUnit)) {
+    return units
+  }
+  const cloned: DocumentAttributionUnit[] = units.map((unit) => {
+    if (unit.origin === 'ai') {
+      const prompt = normalizeOptionalMetadata(unit.prompt)
+      const model = normalizeOptionalMetadata(unit.model)
+      const source = unit.source
+        ? Object.freeze({ session: unit.source.session, turn: unit.source.turn })
+        : undefined
+      return Object.freeze({
+        index: unit.index,
+        text: unit.text,
+        origin: 'ai' as const,
+        words: unit.words,
+        aiWords: unit.aiWords,
+        ...(prompt !== undefined ? { prompt } : {}),
+        ...(model !== undefined ? { model } : {}),
+        ...(source !== undefined ? { source } : {}),
+      })
+    }
+    return Object.freeze({
+      index: unit.index,
+      text: unit.text,
+      origin: 'human' as const,
+      words: unit.words,
+      aiWords: unit.aiWords,
+    })
+  })
+  return Object.freeze(cloned)
+}
+
+/**
+ * Defensively clones, trims, and freezes prompt metadata strings when incoming
+ * arrays are mutable or contain untrimmed/blank entries.
+ *
+ * @param prompts - Incoming prompt list.
+ * @returns Frozen array of trimmed non-empty prompts.
+ */
+function freezePromptsDefensively(prompts: readonly string[]): readonly string[] {
+  if (
+    Object.isFrozen(prompts) &&
+    prompts.every((p) => typeof p === 'string' && p.length > 0 && p === p.trim())
+  ) {
+    return prompts
+  }
+  const normalized: string[] = []
+  for (const raw of prompts) {
+    const trimmed = normalizeOptionalMetadata(raw)
+    if (trimmed !== undefined) normalized.push(trimmed)
+  }
+  return Object.freeze(normalized)
 }
 
 /**
@@ -94,9 +196,11 @@ export function createAttributionProjection(
     }
     const text = input.paragraphs[idx]!
     if (p.origin === 'ai') {
-      if (input.requireMetadata && (!p.prompt || !p.model)) {
+      const prompt = normalizeOptionalMetadata(p.prompt)
+      const model = normalizeOptionalMetadata(p.model)
+      if (input.requireMetadata && (!prompt || !model)) {
         throw new Error(
-          `Unresolved AI provenance for unit ${idx}: missing ${!p.prompt ? 'prompt' : 'model'}`,
+          `Unresolved AI provenance for unit ${idx}: missing ${!prompt ? 'prompt' : 'model'}`,
         )
       }
       const source = p.source
@@ -108,8 +212,8 @@ export function createAttributionProjection(
         origin: 'ai' as const,
         words: p.words,
         aiWords: p.aiWords,
-        ...(p.prompt !== undefined ? { prompt: p.prompt } : {}),
-        ...(p.model !== undefined ? { model: p.model } : {}),
+        ...(prompt !== undefined ? { prompt } : {}),
+        ...(model !== undefined ? { model } : {}),
         ...(source !== undefined ? { source } : {}),
       })
     }
@@ -123,7 +227,7 @@ export function createAttributionProjection(
   })
 
   const frozenUnits = Object.freeze(units)
-  const frozenPrompts = Object.freeze([...attribution.prompts])
+  const frozenPrompts = freezePromptsDefensively(attribution.prompts)
   const frozenAuxiliary = freezeAuxiliaryItems(input.auxiliary, frozenUnits.length)
 
   return Object.freeze({
@@ -149,13 +253,15 @@ export function withAuxiliaryContent(
   projection: DocumentAttributionProjection,
   auxiliary: readonly AuxiliaryProvenanceInput[],
 ): DocumentAttributionProjection {
+  const frozenUnits = freezeUnitsDefensively(projection.units)
+  const frozenPrompts = freezePromptsDefensively(projection.prompts)
   return Object.freeze({
-    units: projection.units,
+    units: frozenUnits,
     words: projection.words,
     aiWords: projection.aiWords,
     aiShare: projection.aiShare,
-    prompts: projection.prompts,
-    auxiliary: freezeAuxiliaryItems(auxiliary, projection.units.length),
+    prompts: frozenPrompts,
+    auxiliary: freezeAuxiliaryItems(auxiliary, frozenUnits.length),
   })
 }
 

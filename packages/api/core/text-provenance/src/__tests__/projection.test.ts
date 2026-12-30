@@ -120,4 +120,183 @@ describe('immutable document attribution projection', () => {
       }),
     ).toThrow(/missing model/)
   })
+
+  it('trims string metadata and rejects whitespace-only required metadata', () => {
+    // Whitespace-only prompt fails requireMetadata.
+    expect(() =>
+      createAttributionProjection({
+        paragraphs: ['One.', 'Two.'],
+        attribution: {
+          ...sampleAttribution,
+          paragraphs: [
+            sampleAttribution.paragraphs[0]!,
+            { index: 1, origin: 'ai', words: 6, aiWords: 6, prompt: '   \t  ', model: 'gpt-6.2' },
+          ],
+        },
+        requireMetadata: true,
+      }),
+    ).toThrow(/missing prompt/)
+
+    // Whitespace-only model fails requireMetadata.
+    expect(() =>
+      createAttributionProjection({
+        paragraphs: ['One.', 'Two.'],
+        attribution: {
+          ...sampleAttribution,
+          paragraphs: [
+            sampleAttribution.paragraphs[0]!,
+            { index: 1, origin: 'ai', words: 6, aiWords: 6, prompt: 'Write it.', model: ' \n ' },
+          ],
+        },
+        requireMetadata: true,
+      }),
+    ).toThrow(/missing model/)
+
+    // Valid metadata with leading/trailing whitespace is trimmed and blank prompts are dropped.
+    const trimmed = createAttributionProjection({
+      paragraphs: ['One.', 'Two.'],
+      attribution: {
+        ...sampleAttribution,
+        paragraphs: [
+          sampleAttribution.paragraphs[0]!,
+          {
+            index: 1,
+            origin: 'ai',
+            words: 6,
+            aiWords: 5,
+            prompt: '  Draft the second paragraph.  ',
+            model: '  gpt-6.2-sol  ',
+            source: { session: 0, turn: 1 },
+          },
+        ],
+        prompts: ['  Draft the second paragraph.  ', '   '],
+      },
+      requireMetadata: true,
+      auxiliary: [
+        {
+          id: '  sum-1  ',
+          kind: '  summary  ',
+          text: '  Trimmed summary.  ',
+          model: '  model-a  ',
+          prompt: '  Summarize section.  ',
+          unitIndex: 0,
+        },
+        {
+          id: 'blank-aux',
+          kind: 'summary',
+          text: '   ',
+          model: '  ',
+          prompt: ' \t ',
+        },
+      ],
+    })
+
+    expect(trimmed.units[1]).toMatchObject({
+      origin: 'ai',
+      prompt: 'Draft the second paragraph.',
+      model: 'gpt-6.2-sol',
+    })
+    expect(trimmed.prompts).toEqual(['Draft the second paragraph.'])
+    expect(trimmed.auxiliary[0]).toEqual({
+      id: 'sum-1',
+      kind: 'summary',
+      text: 'Trimmed summary.',
+      model: 'model-a',
+      prompt: 'Summarize section.',
+      unitIndex: 0,
+      available: true,
+    })
+    expect(trimmed.auxiliary[1]).toEqual({
+      id: 'blank-aux',
+      kind: 'summary',
+      available: false,
+    })
+
+    // Whitespace-only auxiliary id or kind is rejected.
+    expect(() => withAuxiliaryContent(trimmed, [{ id: '   ', kind: 'summary' }])).toThrow(
+      /non-empty id/,
+    )
+    expect(() => withAuxiliaryContent(trimmed, [{ id: 'ok', kind: ' \t ' }])).toThrow(
+      /non-empty kind/,
+    )
+  })
+
+  it('defensively clones and deep-freezes JSON-restored mutable projections in withAuxiliaryContent and appendAuxiliaryContent', () => {
+    const base = createAttributionProjection({
+      paragraphs: ['Human line.', 'AI drafted line.'],
+      attribution: sampleAttribution,
+      auxiliary: [{ id: 'initial', kind: 'summary', text: 'Initial summary.', unitIndex: 0 }],
+    })
+
+    // Simulate loading a projection from JSON storage (unfrozen plain objects & arrays).
+    const restored = JSON.parse(JSON.stringify(base)) as {
+      units: Array<{
+        index: number
+        text: string
+        origin: 'human' | 'ai'
+        words: number
+        aiWords: number
+        prompt?: string
+        model?: string
+        source?: { session: number; turn: number }
+      }>
+      words: number
+      aiWords: number
+      aiShare: number
+      prompts: string[]
+      auxiliary: Array<{
+        id: string
+        kind: string
+        text?: string
+        model?: string
+        prompt?: string
+        unitIndex?: number
+        available: boolean
+      }>
+    }
+
+    const mutableAux = {
+      id: 'new-sum',
+      kind: 'summary',
+      text: 'Fresh summary.',
+      model: 'model-x',
+      unitIndex: 1,
+    }
+
+    const updated = withAuxiliaryContent(restored as never, [mutableAux])
+    const appended = appendAuxiliaryContent(restored as never, [mutableAux])
+
+    // Mutate every nested structure on the caller's restored object and auxiliary input.
+    restored.units.push({ index: 2, text: 'Injected', origin: 'human', words: 1, aiWords: 0 })
+    restored.units[1]!.model = 'tampered-model'
+    restored.units[1]!.source!.turn = 999
+    restored.prompts.push('tampered-prompt')
+    restored.auxiliary[0]!.text = 'tampered-aux'
+    mutableAux.text = 'tampered-input-aux'
+
+    for (const proj of [updated, appended]) {
+      expect(Object.isFrozen(proj)).toBe(true)
+      expect(Object.isFrozen(proj.units)).toBe(true)
+      expect(Object.isFrozen(proj.units[0])).toBe(true)
+      expect(Object.isFrozen(proj.units[1])).toBe(true)
+      expect(proj.units[1]?.origin === 'ai' && Object.isFrozen(proj.units[1].source)).toBe(true)
+      expect(Object.isFrozen(proj.prompts)).toBe(true)
+      expect(Object.isFrozen(proj.auxiliary)).toBe(true)
+      expect(Object.isFrozen(proj.auxiliary[0])).toBe(true)
+
+      expect(proj.units).toHaveLength(2)
+      expect(proj.units[1]).toMatchObject({
+        origin: 'ai',
+        model: 'gpt-6.2-sol',
+        source: { session: 0, turn: 1 },
+      })
+      expect(proj.prompts).toEqual(['Draft the second paragraph.'])
+    }
+
+    expect(updated.auxiliary).toHaveLength(1)
+    expect(updated.auxiliary[0]?.text).toBe('Fresh summary.')
+    expect(appended.auxiliary).toHaveLength(2)
+    expect(appended.auxiliary[0]?.text).toBe('Initial summary.')
+    expect(appended.auxiliary[1]?.text).toBe('Fresh summary.')
+  })
 })

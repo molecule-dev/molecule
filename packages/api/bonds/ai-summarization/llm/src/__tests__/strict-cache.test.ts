@@ -4,13 +4,18 @@ import { join } from 'node:path'
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AIProvider } from '@molecule/api-ai'
-import type { AISummarizationProvider } from '@molecule/api-ai-summarization'
+import { type AIProvider, setProvider as setAIProvider } from '@molecule/api-ai'
+import {
+  type AISummarizationProvider,
+  setProvider as setSummarizerProvider,
+} from '@molecule/api-ai-summarization'
 import { unbond } from '@molecule/api-bond'
 
 import {
   createFileSummaryCache,
+  summarizeCached,
   summarizeCachedStrict,
+  summarizeStrict,
   summaryContentKey,
   summaryKey,
 } from '../cache.js'
@@ -285,6 +290,153 @@ describe('summarizeCachedStrict', () => {
       available: false,
       reason: 'offline-cache-miss',
       cached: false,
+    })
+  })
+
+  it('includes provider identity in summaryKey and isolates cached summaries across named AI providers', async () => {
+    const keyDefault = summaryKey({ text: 'Provider scoped text.', maxWords: 10 })
+    const keyAlpha = summaryKey({ text: 'Provider scoped text.', maxWords: 10, provider: 'alpha' })
+    const keyBeta = summaryKey({ text: 'Provider scoped text.', maxWords: 10, provider: 'beta' })
+    const keyAlphaModel = summaryKey({
+      text: 'Provider scoped text.',
+      maxWords: 10,
+      model: 'shared-alias',
+      provider: 'alpha',
+    })
+    const keyBetaModel = summaryKey({
+      text: 'Provider scoped text.',
+      maxWords: 10,
+      model: 'shared-alias',
+      provider: 'beta',
+    })
+
+    expect(keyAlpha).not.toBe(keyDefault)
+    expect(keyBeta).not.toBe(keyDefault)
+    expect(keyAlpha).not.toBe(keyBeta)
+    expect(keyAlphaModel).not.toBe(keyBetaModel)
+
+    // Wire two named AI providers behind the single default llm summarizer bond.
+    const alphaAi = makeAiProvider(['Alpha provider summary.'], 'shared-alias')
+    const betaAi = makeAiProvider(['Beta provider summary.'], 'shared-alias')
+    setAIProvider('alpha', alphaAi.ai)
+    setAIProvider('beta', betaAi.ai)
+    setSummarizerProvider(createProvider())
+
+    // summarizeStrict resolves the default llm summarizer and forwards input.provider.
+    const directAlpha = await summarizeStrict({
+      text: 'Provider scoped text.',
+      maxWords: 10,
+      provider: 'alpha',
+    })
+    expect(directAlpha).toMatchObject({
+      available: true,
+      summary: 'Alpha provider summary.',
+      model: 'shared-alias',
+    })
+
+    const cache = createFileSummaryCache(tempCacheFile())
+    const cachedAlpha = await summarizeCachedStrict(
+      { text: 'Provider scoped text.', maxWords: 10, model: 'shared-alias', provider: 'alpha' },
+      { cache },
+    )
+    const cachedBeta = await summarizeCachedStrict(
+      { text: 'Provider scoped text.', maxWords: 10, model: 'shared-alias', provider: 'beta' },
+      { cache },
+    )
+    expect(cachedAlpha).toMatchObject({
+      available: true,
+      summary: 'Alpha provider summary.',
+      cached: false,
+    })
+    expect(cachedBeta).toMatchObject({
+      available: true,
+      summary: 'Beta provider summary.',
+      cached: false,
+    })
+
+    // Offline with explicit provider hits that provider's entry; omitting provider/model is ambiguous.
+    const offlineBeta = await summarizeCachedStrict(
+      { text: 'Provider scoped text.', maxWords: 10, provider: 'beta' },
+      { cache, offline: true },
+    )
+    expect(offlineBeta).toMatchObject({
+      available: true,
+      summary: 'Beta provider summary.',
+      cached: true,
+    })
+
+    const offlineAmbiguous = await summarizeCachedStrict(
+      { text: 'Provider scoped text.', maxWords: 10 },
+      { cache, offline: true },
+    )
+    expect(offlineAmbiguous).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+      cached: false,
+    })
+  })
+
+  it('resolves model-less offline ambiguity before returning a default-key cache hit', async () => {
+    const cache = createFileSummaryCache(tempCacheFile())
+
+    // Entry 1 is stored under the exact default (model-less) key.
+    const defaultRun = await summarizeCachedStrict(
+      { text: 'Ambiguous default prose.', maxWords: 10 },
+      {
+        cache,
+        summarizer: createProvider({
+          aiProvider: makeAiProvider(['Default key summary.'], 'model-default').ai,
+        }),
+      },
+    )
+    // Entry 2 is stored under an explicit model key for the exact same content and caps.
+    const explicitRun = await summarizeCachedStrict(
+      { text: 'Ambiguous default prose.', maxWords: 10, model: 'model-alt' },
+      {
+        cache,
+        summarizer: createProvider({
+          aiProvider: makeAiProvider(['Alternate model summary.'], 'model-alt').ai,
+        }),
+      },
+    )
+    expect(defaultRun.available).toBe(true)
+    expect(explicitRun.available).toBe(true)
+    // Sanity check: the default model-less key IS present directly in the cache.
+    expect(cache.get(summaryKey({ text: 'Ambiguous default prose.', maxWords: 10 }))?.summary).toBe(
+      'Default key summary.',
+    )
+
+    // Model-less offline lookup MUST detect the conflict instead of silently returning the default-key hit.
+    const strictOffline = await summarizeCachedStrict(
+      { text: 'Ambiguous default prose.', maxWords: 10 },
+      { cache, offline: true },
+    )
+    expect(strictOffline).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+      cached: false,
+    })
+
+    const cachedOffline = await summarizeCached(
+      { text: 'Ambiguous default prose.', maxWords: 10 },
+      { cache, offline: true, strictCap: true },
+    )
+    expect(cachedOffline).toMatchObject({
+      summary: '',
+      withinCap: false,
+      cached: false,
+    })
+
+    // Naming the explicit model offline still resolves unambiguously.
+    const exactOffline = await summarizeCachedStrict(
+      { text: 'Ambiguous default prose.', maxWords: 10, model: 'model-alt' },
+      { cache, offline: true },
+    )
+    expect(exactOffline).toMatchObject({
+      available: true,
+      summary: 'Alternate model summary.',
+      model: 'model-alt',
+      cached: true,
     })
   })
 })

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   absoluteUrl,
+  assertSafeOutDir,
   buildAtomXml,
   buildLlmsTxt,
   buildPostsJson,
@@ -17,6 +18,7 @@ import {
   defineSiteHooks,
   loadEnvFile,
   mergeBuildSiteHooks,
+  normalizeAtomTimestamp,
   normalizeBasePath,
   normalizeSiteUrl,
   paginate,
@@ -495,5 +497,342 @@ describe('buildSite orchestration', () => {
 
     const leftover = (await readdir(root)).filter((name) => name.startsWith('.dist-staging-'))
     expect(leftover).toEqual([])
+  })
+
+  it('resolves relative outDir, postsDir, and publicDir overrides against rootDir rather than process.cwd()', async () => {
+    const root = await makeTempDir()
+    const config = resolveSiteConfig({
+      rootDir: root,
+      postsDir: 'content/entries',
+      publicDir: './static-assets',
+      outDir: 'build/site',
+      loadDotEnv: false,
+      env: {},
+    })
+
+    expect(config.rootDir).toBe(root)
+    expect(config.postsDir).toBe(join(root, 'content', 'entries'))
+    expect(config.publicDir).toBe(join(root, 'static-assets'))
+    expect(config.outDir).toBe(join(root, 'build', 'site'))
+  })
+
+  it('rejects unsafe outDir paths overlapping rootDir, postsDir, or publicDir (including symlinks) before staging', async () => {
+    const parent = await makeTempDir()
+    const root = join(parent, 'site')
+    const postsDir = join(root, 'posts')
+    const publicDir = join(root, 'public')
+    await mkdir(postsDir, { recursive: true })
+    await mkdir(publicDir, { recursive: true })
+    await writeFile(join(postsDir, 'keep.md'), '# Important Post\n')
+    await writeFile(join(publicDir, 'logo.txt'), 'logo-bytes\n')
+
+    const outLinkToPosts = join(root, 'dist-posts-link')
+    await symlink(postsDir, outLinkToPosts)
+    const outDanglingLinkIntoPosts = join(root, 'dist-dangling-link')
+    await symlink(join(postsDir, 'nested-new'), outDanglingLinkIntoPosts)
+    const postsAlias = join(parent, 'posts-alias')
+    await symlink(postsDir, postsAlias)
+
+    const unsafeConfigs: Array<{
+      label: string
+      overrides: Parameters<typeof resolveSiteConfig>[0]
+      pattern: RegExp
+    }> = [
+      {
+        label: 'outDir === rootDir',
+        overrides: { rootDir: root, outDir: '.' },
+        pattern: /rootDir/,
+      },
+      {
+        label: 'outDir contains rootDir',
+        overrides: { rootDir: root, outDir: '..' },
+        pattern: /rootDir/,
+      },
+      {
+        label: 'outDir === postsDir',
+        overrides: { rootDir: root, outDir: 'posts' },
+        pattern: /postsDir/,
+      },
+      {
+        label: 'outDir inside postsDir',
+        overrides: { rootDir: root, outDir: 'posts/dist' },
+        pattern: /postsDir/,
+      },
+      {
+        label: 'postsDir inside outDir',
+        overrides: { rootDir: root, postsDir: 'out/posts', outDir: 'out' },
+        pattern: /postsDir/,
+      },
+      {
+        label: 'outDir === publicDir',
+        overrides: { rootDir: root, outDir: 'public' },
+        pattern: /publicDir/,
+      },
+      {
+        label: 'outDir inside publicDir',
+        overrides: { rootDir: root, outDir: 'public/out' },
+        pattern: /publicDir/,
+      },
+      {
+        label: 'publicDir inside outDir',
+        overrides: { rootDir: root, publicDir: 'out/public', outDir: 'out' },
+        pattern: /publicDir/,
+      },
+      {
+        label: 'symlinked outDir -> postsDir',
+        overrides: { rootDir: root, outDir: outLinkToPosts },
+        pattern: /postsDir/,
+      },
+      {
+        label: 'dangling symlink outDir -> postsDir/nested-new',
+        overrides: { rootDir: root, outDir: outDanglingLinkIntoPosts },
+        pattern: /postsDir/,
+      },
+      {
+        label: 'symlinked postsDir === outDir',
+        overrides: { rootDir: root, postsDir: postsAlias, outDir: postsDir },
+        pattern: /postsDir/,
+      },
+    ]
+
+    for (const tc of unsafeConfigs) {
+      const cfg = resolveSiteConfig({ ...tc.overrides, loadDotEnv: false, env: {} })
+      expect(() => assertSafeOutDir(cfg), tc.label).toThrow(tc.pattern)
+      await expect(
+        buildSite({
+          site: { ...tc.overrides, loadDotEnv: false, env: {} },
+          render: { homePage: () => simpleHtml('Home', '<h1>Hi</h1>') },
+        }),
+        tc.label,
+      ).rejects.toThrow(tc.pattern)
+    }
+
+    // Source files must remain completely untouched after every rejected build.
+    expect(await readFile(join(postsDir, 'keep.md'), 'utf8')).toBe('# Important Post\n')
+    expect(await readFile(join(publicDir, 'logo.txt'), 'utf8')).toBe('logo-bytes\n')
+  })
+
+  it('loads .env into an isolated env without mutating process.env and forwards it to verifyStagedOutput', async () => {
+    const root = await makeTempDir()
+    const envVarName = 'MOL_STATIC_SITE_ISOLATED_API_KEY'
+    const secretVal = 'mol-isolated-secret-value-987654321'
+    const titleVarName = 'SITE_TITLE'
+    const prevSecret = process.env[envVarName]
+    const prevTitle = process.env[titleVarName]
+    delete process.env[envVarName]
+    delete process.env[titleVarName]
+
+    try {
+      await writeFile(
+        join(root, '.env'),
+        [`${titleVarName}=Isolated DotEnv Site`, `${envVarName}=${secretVal}`].join('\n'),
+      )
+
+      // Default resolveSiteConfig reads .env without mutating global process.env.
+      const cfg = resolveSiteConfig({ rootDir: root })
+      expect(cfg.title).toBe('Isolated DotEnv Site')
+      expect(process.env[envVarName]).toBeUndefined()
+      expect(process.env[titleVarName]).toBeUndefined()
+
+      // Default buildSite also avoids mutating process.env and scans .env secrets in verifyStagedOutput.
+      await expect(
+        buildSite({
+          site: { rootDir: root, outDir: 'dist-default-env' },
+          render: {
+            homePage: () => simpleHtml('Leak', `<p>${secretVal}</p>`),
+          },
+        }),
+      ).rejects.toThrow(/leaked into static output/i)
+      expect(process.env[envVarName]).toBeUndefined()
+      expect(process.env[titleVarName]).toBeUndefined()
+
+      // Isolated site.env: {} + loadDotEnv: true still forwards merged .env secrets to verifyStagedOutput.
+      const callerEnv: Record<string, string | undefined> = {}
+      await expect(
+        buildSite({
+          site: { rootDir: root, outDir: 'dist-isolated-env', env: callerEnv },
+          render: {
+            homePage: () => simpleHtml('Leak', `<p>${secretVal}</p>`),
+          },
+        }),
+      ).rejects.toThrow(/leaked into static output/i)
+      expect(callerEnv[envVarName]).toBeUndefined()
+      expect(process.env[envVarName]).toBeUndefined()
+    } finally {
+      if (prevSecret === undefined) delete process.env[envVarName]
+      else process.env[envVarName] = prevSecret
+      if (prevTitle === undefined) delete process.env[titleVarName]
+      else process.env[titleVarName] = prevTitle
+    }
+  })
+
+  it('supports async render.postPage through promise-aware defaultRender() in hooks.renderPost', async () => {
+    const root = await makeTempDir()
+    const outDir = join(root, 'dist-async-post')
+    const post: StaticSitePost = {
+      slug: 'async-guide',
+      title: 'Async Guide',
+      date: '2026-09-20',
+      description: 'Rendered asynchronously.',
+      tags: ['async'],
+      html: '<p>Async body.</p>',
+    }
+
+    const summary = await buildSite({
+      site: { rootDir: root, outDir, loadDotEnv: false, env: {} },
+      loadPosts: () => [post],
+      render: {
+        homePage: () => simpleHtml('Home', '<a href="/posts/async-guide/">Async Guide</a>'),
+        postPage: async (_site, p) => {
+          await new Promise((r) => setTimeout(r, 5))
+          return simpleHtml(p.title, `<article><h1>${p.title}</h1>${p.html ?? ''}</article>`)
+        },
+      },
+      hooks: {
+        renderPost: async ({ defaultRender }) => {
+          const baseHtml = await defaultRender()
+          return baseHtml.replace('</body>', '<footer data-hook="wrapped">Wrapped</footer></body>')
+        },
+      },
+    })
+
+    expect(summary.postCount).toBe(1)
+    const rendered = await readFile(join(outDir, 'posts', 'async-guide', 'index.html'), 'utf8')
+    expect(rendered).toContain('<h1>Async Guide</h1>')
+    expect(rendered).toContain('data-hook="wrapped"')
+
+    // Pass-through hook returning defaultRender() directly also resolves async postPage cleanly.
+    const outDir2 = join(root, 'dist-async-passthrough')
+    await buildSite({
+      site: { rootDir: root, outDir: outDir2, loadDotEnv: false, env: {} },
+      loadPosts: () => [post],
+      render: {
+        postPage: async (_site, p) => simpleHtml(p.title, `<article>${p.title}</article>`),
+      },
+      hooks: {
+        renderPost: ({ defaultRender }) => defaultRender(),
+      },
+    })
+    expect(await readFile(join(outDir2, 'posts', 'async-guide', 'index.html'), 'utf8')).toContain(
+      '<article>Async Guide</article>',
+    )
+  })
+
+  it('omits .md copy links from llms.txt when Markdown copies are disabled', async () => {
+    const root = await makeTempDir()
+    const post: StaticSitePost = {
+      slug: 'no-md-copy',
+      title: 'No Markdown Copy',
+      date: '2026-09-20',
+      description: 'HTML only.',
+      tags: ['docs'],
+      html: '<p>HTML body.</p>',
+      rawMarkdown: '# No Markdown Copy\n\nHTML body.\n',
+    }
+
+    // Case 1: outputs.markdownCopies === false
+    const outDir1 = join(root, 'dist-no-md-1')
+    await buildSite({
+      site: {
+        rootDir: root,
+        outDir: outDir1,
+        siteUrl: 'https://docs.example.com',
+        loadDotEnv: false,
+        env: {},
+      },
+      loadPosts: () => [post],
+      render: {
+        postPage: (_site, p) => simpleHtml(p.title, `<main>${p.html ?? ''}</main>`),
+      },
+      outputs: {
+        markdownCopies: false,
+        llmsTxt: { preferMarkdownLinks: true },
+      },
+    })
+
+    expect(existsSync(join(outDir1, 'posts', 'no-md-copy.md'))).toBe(false)
+    const llms1 = await readFile(join(outDir1, 'llms.txt'), 'utf8')
+    expect(llms1).not.toContain('.md')
+    expect(llms1).toContain('https://docs.example.com/posts/no-md-copy/')
+
+    // Case 2: emitMarkdownCopies === false
+    const outDir2 = join(root, 'dist-no-md-2')
+    await buildSite({
+      site: {
+        rootDir: root,
+        outDir: outDir2,
+        siteUrl: 'https://docs.example.com',
+        loadDotEnv: false,
+        env: {},
+      },
+      emitMarkdownCopies: false,
+      loadPosts: () => [post],
+      render: {
+        postPage: (_site, p) => simpleHtml(p.title, `<main>${p.html ?? ''}</main>`),
+      },
+    })
+
+    expect(existsSync(join(outDir2, 'posts', 'no-md-copy.md'))).toBe(false)
+    const llms2 = await readFile(join(outDir2, 'llms.txt'), 'utf8')
+    expect(llms2).not.toContain('.md')
+    expect(llms2).toContain('https://docs.example.com/posts/no-md-copy/')
+  })
+
+  it('emits RFC 4287 compliant Atom author metadata and RFC 3339 updated timestamps', async () => {
+    expect(normalizeAtomTimestamp('2026-09-20')).toBe('2026-09-20T00:00:00Z')
+    expect(normalizeAtomTimestamp('2026-09-20t14:30:00z')).toBe('2026-09-20T14:30:00Z')
+    expect(normalizeAtomTimestamp('2026-09-20T14:30:00+02:00')).toBe('2026-09-20T14:30:00+02:00')
+    expect(() => normalizeAtomTimestamp('2026-02-30')).toThrow(RangeError)
+    expect(() => normalizeAtomTimestamp('2026-09-20T14:30:00')).toThrow(RangeError)
+
+    const site = {
+      title: 'Field Log',
+      description: 'Engineering notes.',
+      siteUrl: 'https://field.example.com',
+      basePath: '/',
+    }
+    const datedAtom = await buildAtomXml({
+      site,
+      posts: [
+        {
+          slug: 'older',
+          title: 'Older',
+          date: '2026-09-10',
+          description: 'Old post.',
+          tags: [],
+        },
+        {
+          slug: 'newer',
+          title: 'Newer',
+          date: '2026-09-20',
+          description: 'New post.',
+          tags: [],
+        },
+        {
+          slug: 'undated',
+          title: 'Undated',
+          description: 'No date set.',
+          tags: [],
+        },
+      ],
+    })
+
+    expect(datedAtom).toContain('<author><name>Field Log</name></author>')
+    expect(datedAtom).toContain('<updated>2026-09-20T00:00:00Z</updated>')
+    expect(datedAtom).toContain('<updated>2026-09-10T00:00:00Z</updated>')
+    // No bare date-only <updated>YYYY-MM-DD</updated> tags allowed in RFC 4287.
+    expect(datedAtom).not.toMatch(/<updated>\d{4}-\d{2}-\d{2}<\/updated>/)
+    // Feed + 3 entries = 4 RFC 3339 <updated> elements.
+    const updatedMatches = datedAtom.match(
+      /<updated>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})<\/updated>/g,
+    )
+    expect(updatedMatches).toHaveLength(4)
+
+    // Empty / undated feed still emits deterministic RFC 4287 author and updated elements.
+    const emptyAtomA = await buildAtomXml({ site, posts: [] })
+    const emptyAtomB = await buildAtomXml({ site, posts: [] })
+    expect(emptyAtomA).toBe(emptyAtomB)
+    expect(emptyAtomA).toContain('<author><name>Field Log</name></author>')
+    expect(emptyAtomA).toContain('<updated>1970-01-01T00:00:00Z</updated>')
   })
 })

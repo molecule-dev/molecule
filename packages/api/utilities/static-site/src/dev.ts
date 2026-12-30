@@ -351,25 +351,29 @@ function injectLiveReloadIntoHtml(htmlBuffer: Buffer, liveReloadUrl: string): Bu
 export function closeServerGracefully(server: Server, timeoutMs = 250): Promise<void> {
   return new Promise((resolveClose) => {
     let finished = false
+    let forceCloseTimer: ReturnType<typeof setTimeout> | undefined
     const finish = (): void => {
       if (finished) return
       finished = true
-      clearTimeout(forceCloseTimer)
+      if (forceCloseTimer !== undefined) {
+        clearTimeout(forceCloseTimer)
+        forceCloseTimer = undefined
+      }
       resolveClose()
     }
     if (!server.listening) {
       finish()
       return
     }
-    server.close(() => {
-      finish()
-    })
-    server.closeIdleConnections?.()
-    const forceCloseTimer = setTimeout(() => {
+    forceCloseTimer = setTimeout(() => {
       server.closeAllConnections?.()
       finish()
     }, timeoutMs)
     forceCloseTimer.unref()
+    server.close(() => {
+      finish()
+    })
+    server.closeIdleConnections?.()
   })
 }
 
@@ -620,11 +624,23 @@ export function createRebuildQueue<T>(
   let pending = false
   let timer: ReturnType<typeof setTimeout> | null = null
   let activePromise: Promise<void> | null = null
+  const idleWaiters = new Set<() => void>()
+
+  const isIdle = (): boolean => timer === null && !building && activePromise === null && !pending
+
+  const notifyIdleIfReady = (): void => {
+    if (!isIdle()) return
+    for (const resolveWaiter of [...idleWaiters]) {
+      idleWaiters.delete(resolveWaiter)
+      resolveWaiter()
+    }
+  }
 
   const execute = async (): Promise<void> => {
     if (stopped) return
     if (building) {
       pending = true
+      if (activePromise) await activePromise
       return
     }
     building = true
@@ -643,6 +659,7 @@ export function createRebuildQueue<T>(
       } finally {
         building = false
         activePromise = null
+        notifyIdleIfReady()
       }
     })()
     activePromise = runLoop
@@ -654,7 +671,11 @@ export function createRebuildQueue<T>(
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null
-      if (!stopped) void execute()
+      if (!stopped) {
+        void execute()
+      } else {
+        notifyIdleIfReady()
+      }
     }, debounceMs)
   }
 
@@ -667,22 +688,27 @@ export function createRebuildQueue<T>(
     await execute()
   }
 
-  const waitForIdle = async (timeoutMs?: number): Promise<void> => {
-    const current = activePromise
-    if (!current) return
-    if (timeoutMs === undefined) {
-      await current
-      return
-    }
-    let deadline: ReturnType<typeof setTimeout> | null = null
-    await Promise.race([
-      current,
-      new Promise<void>((resolveDeadline) => {
-        deadline = setTimeout(resolveDeadline, timeoutMs)
+  const waitForIdle = (timeoutMs?: number): Promise<void> => {
+    if (isIdle()) return Promise.resolve()
+    return new Promise<void>((resolveIdle) => {
+      let settled = false
+      let deadline: ReturnType<typeof setTimeout> | undefined
+      const done = (): void => {
+        if (settled) return
+        settled = true
+        idleWaiters.delete(done)
+        if (deadline !== undefined) {
+          clearTimeout(deadline)
+          deadline = undefined
+        }
+        resolveIdle()
+      }
+      idleWaiters.add(done)
+      if (timeoutMs !== undefined) {
+        deadline = setTimeout(done, timeoutMs)
         deadline.unref()
-      }),
-    ])
-    if (deadline) clearTimeout(deadline)
+      }
+    })
   }
 
   const stop = (): void => {
@@ -692,6 +718,7 @@ export function createRebuildQueue<T>(
       clearTimeout(timer)
       timer = null
     }
+    notifyIdleIfReady()
   }
 
   return {
@@ -848,80 +875,92 @@ export async function startStaticDevServer<TBuildResult = unknown>(
     process.on('SIGINT', onSignal)
   }
 
-  const serveRoot = resolveMountedDir(site.outDir, site.basePath, site.mountBasePath)
-  if (watchEnabled || !existsSync(serveRoot)) {
-    let initialError: unknown
-    let failed = false
-    const initialBuild = options
-      .build()
-      .then(() => undefined)
-      .catch((err) => {
-        initialError = err
-        failed = true
-      })
-      .finally(() => {
-        if (initialBuildPromise === initialBuild) initialBuildPromise = null
-      })
-    initialBuildPromise = initialBuild
-    await initialBuild
-    if (failed) {
-      await close()
-      throw initialError
-    }
-  }
-
-  if (closed) {
-    throw new Error('Static dev server shut down before listening')
-  }
-
-  server = createStaticPreviewServer(site, {
-    ...options.serverOptions,
-    liveReload,
-  })
-
-  if (watchEnabled) {
-    const outDirAbs = resolve(site.outDir)
-    const dirs = [...new Set(options.watchDirs ?? [site.postsDir, site.publicDir])]
-    for (const dir of dirs) {
-      if (closed || !existsSync(dir)) continue
-      const watchedRoot = resolve(dir)
-      try {
-        const watcher = watch(dir, { recursive: true }, (_event, filename) => {
-          if (closed) return
-          if (filename) {
-            const changed = resolve(watchedRoot, String(filename))
-            if (isIgnoredWatchPath(changed, outDirAbs)) return
-          }
-          queue.schedule()
+  try {
+    const serveRoot = resolveMountedDir(site.outDir, site.basePath, site.mountBasePath)
+    if (watchEnabled || !existsSync(serveRoot)) {
+      let initialError: unknown
+      let failed = false
+      const initialBuild = options
+        .build()
+        .then(() => undefined)
+        .catch((err) => {
+          initialError = err
+          failed = true
         })
-        watcher.on('error', () => {
-          watchers.delete(watcher)
-          try {
-            watcher.close()
-          } catch (_err) {
-            // Ignore close errors on invalidated watch descriptors.
-          }
+        .finally(() => {
+          if (initialBuildPromise === initialBuild) initialBuildPromise = null
         })
-        watchers.add(watcher)
-      } catch (_err) {
-        // Directory vanished or unwatched platform edge case: skip safely.
+      initialBuildPromise = initialBuild
+      await initialBuild
+      if (failed) {
+        throw initialError
       }
     }
-  }
 
-  await new Promise<void>((resolveListen, rejectListen) => {
-    const onError = (err: Error): void => {
-      server!.off('listening', onListening)
-      rejectListen(err)
+    if (closed) {
+      throw new Error('Static dev server shut down before listening')
     }
-    const onListening = (): void => {
-      server!.off('error', onError)
-      resolveListen()
+
+    server = createStaticPreviewServer(site, {
+      ...options.serverOptions,
+      liveReload,
+    })
+
+    if (watchEnabled) {
+      const outDirAbs = resolve(site.outDir)
+      const dirs = [...new Set(options.watchDirs ?? [site.postsDir, site.publicDir])]
+      for (const dir of dirs) {
+        if (closed || !existsSync(dir)) continue
+        const watchedRoot = resolve(dir)
+        try {
+          const watcher = watch(dir, { recursive: true }, (_event, filename) => {
+            if (closed) return
+            if (filename) {
+              const changed = resolve(watchedRoot, String(filename))
+              if (isIgnoredWatchPath(changed, outDirAbs)) return
+            }
+            queue.schedule()
+          })
+          watcher.on('error', () => {
+            watchers.delete(watcher)
+            try {
+              watcher.close()
+            } catch (_err) {
+              // Ignore close errors on invalidated watch descriptors.
+            }
+          })
+          watchers.add(watcher)
+        } catch (_err) {
+          // Directory vanished or unwatched platform edge case: skip safely.
+        }
+      }
     }
-    server!.once('error', onError)
-    server!.once('listening', onListening)
-    server!.listen(requestedPort, host)
-  })
+
+    if (closed) {
+      throw new Error('Static dev server shut down before listening')
+    }
+
+    await new Promise<void>((resolveListen, rejectListen) => {
+      const onError = (err: Error): void => {
+        server!.off('listening', onListening)
+        rejectListen(err)
+      }
+      const onListening = (): void => {
+        server!.off('error', onError)
+        resolveListen()
+      }
+      server!.once('error', onError)
+      server!.once('listening', onListening)
+      server!.listen(requestedPort, host)
+    })
+
+    if (closed) {
+      throw new Error('Static dev server shut down while listening')
+    }
+  } catch (error) {
+    await close()
+    throw error
+  }
 
   const addr = server.address() as AddressInfo | null
   const boundPort = addr?.port ?? requestedPort

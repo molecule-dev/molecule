@@ -40,10 +40,12 @@ export interface CachedSummary {
   withinCap?: boolean
   /** The model id that produced this summary, from the provider response or request. */
   model?: string
+  /** Optional named AI provider identity that produced this summary. */
+  provider?: string
   /**
-   * Model-agnostic content key (`summaryContentKey(input)`) so offline/keyless
-   * builds can reuse a validated cached summary without knowing which model
-   * originally generated it.
+   * Model- and provider-agnostic content key (`summaryContentKey(input)`) so
+   * offline/keyless builds can reuse a unique validated cached summary without
+   * knowing which model originally generated it.
    */
   contentKey?: string
 }
@@ -99,6 +101,18 @@ function normalizeModel(model: string | undefined): string | undefined {
 }
 
 /**
+ * Normalizes an optional provider id so empty/whitespace strings behave
+ * identically to an omitted provider.
+ *
+ * @param provider - Optional provider id.
+ * @returns Trimmed non-empty provider id, or `undefined`.
+ */
+function normalizeProvider(provider: string | undefined): string | undefined {
+  const trimmed = provider?.trim()
+  return trimmed ? trimmed : undefined
+}
+
+/**
  * Normalizes an optional positive character cap for cache key hashing.
  *
  * @param value - Optional `maxCharacters` input.
@@ -135,15 +149,16 @@ export function summaryContentKey(input: SummarizeInput): string {
 
 /**
  * The cache key for a request: a SHA-256 of the text (whitespace-normalized)
- * and every option that changes the answer, including `maxCharacters` and
- * `model` when supplied.
+ * and every option that changes the answer, including `maxCharacters`,
+ * `model`, and `provider` when supplied.
  *
  * @param input - The summarize request.
  * @returns A 64-char hex key.
  */
 export function summaryKey(input: SummarizeInput): string {
   const maxCharacters = normalizeMaxCharacters(input.maxCharacters)
-  const tuple: Array<string | number | null> = [
+  const provider = normalizeProvider(input.provider)
+  const tuple: Array<string | number | null | Record<string, string>> = [
     input.text.replace(/\s+/g, ' ').trim(),
     input.maxWords ?? null,
     input.sentences ?? null,
@@ -153,6 +168,7 @@ export function summaryKey(input: SummarizeInput): string {
     normalizeModel(input.model) ?? null,
   ]
   if (maxCharacters !== undefined) tuple.push(maxCharacters)
+  if (provider !== undefined) tuple.push({ provider })
   return createHash('sha256').update(JSON.stringify(tuple)).digest('hex')
 }
 
@@ -226,15 +242,76 @@ export async function summarizeCached(
   options: SummarizeCachedOptions,
 ): Promise<SummarizeCachedResult> {
   const model = normalizeModel(input.model)
-  const normalizedInput = model === input.model ? input : { ...input, model }
+  const provider = normalizeProvider(input.provider)
+  const normalizedInput: SummarizeInput = {
+    ...input,
+    ...(model !== undefined ? { model } : { model: undefined }),
+    ...(provider !== undefined ? { provider } : { provider: undefined }),
+  }
   const key = summaryKey(normalizedInput)
   const contentKey = summaryContentKey(normalizedInput)
-  const constraints = resolveEffectiveConstraints(normalizedInput)
+  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(normalizedInput) })
+  const validationCaps = Object.freeze({
+    maxWords: originalConstraints.maxWords,
+    maxCharacters: originalConstraints.maxCharacters,
+    sentences: originalConstraints.sentences,
+    format: normalizedInput.format,
+  })
   const isUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
     if (!entry || !entry.summary) return false
     if (!options.strictCap) return true
     if (entry.withinCap === false) return false
-    return satisfiesSummaryCaps(entry.summary, normalizedInput)
+    return satisfiesSummaryCaps(entry.summary, validationCaps)
+  }
+
+  if (options.offline) {
+    // When running offline without an explicit model, resolve ambiguity across
+    // ALL matching entries BEFORE returning any default-key hit.
+    if (!model) {
+      const matched = findOfflineCachedEntry(
+        normalizedInput,
+        key,
+        contentKey,
+        options.cache,
+        isUsable,
+      )
+      if (matched) {
+        const [matchedKey, entry] = matched
+        return {
+          summary: entry.summary,
+          withinCap: options.strictCap ? true : entry.withinCap,
+          constraints: { ...originalConstraints },
+          ...(entry.model ? { model: entry.model } : {}),
+          cached: true,
+          key: matchedKey,
+        }
+      }
+      return {
+        summary: '',
+        withinCap: false,
+        constraints: { ...originalConstraints },
+        cached: false,
+        key,
+      }
+    }
+    const hit = options.cache.get(key)
+    if (isUsable(hit)) {
+      return {
+        summary: hit.summary,
+        withinCap: options.strictCap ? true : hit.withinCap,
+        constraints: { ...originalConstraints },
+        ...(hit.model ? { model: hit.model } : {}),
+        cached: true,
+        key,
+      }
+    }
+    return {
+      summary: '',
+      withinCap: false,
+      constraints: { ...originalConstraints },
+      cached: false,
+      key,
+    }
   }
 
   const hit = options.cache.get(key)
@@ -242,68 +319,24 @@ export async function summarizeCached(
     return {
       summary: hit.summary,
       withinCap: options.strictCap ? true : hit.withinCap,
-      constraints,
+      constraints: { ...originalConstraints },
       ...(hit.model ? { model: hit.model } : {}),
       cached: true,
       key,
     }
   }
-  if (options.offline) {
-    // When running offline without a configured model (e.g. no API key in CI),
-    // look up a unique validated cached entry for the same content/options.
-    // Supports both entries with stored `contentKey` and legacy v1 entries
-    // whose key was computed with `entry.model`.
-    if (!model) {
-      const matches: Array<[string, CachedSummary]> = []
-      for (const [entryKey, entry] of Object.entries(options.cache.entries())) {
-        if (!isUsable(entry)) continue
-        const matchesContent =
-          entry.contentKey === contentKey ||
-          (entry.model !== undefined &&
-            summaryKey({ ...normalizedInput, model: entry.model }) === entryKey)
-        if (matchesContent) {
-          matches.push([entryKey, entry])
-        }
-      }
-      if (matches.length === 1) {
-        const [matchedKey, matched] = matches[0]!
-        return {
-          summary: matched.summary,
-          withinCap: options.strictCap ? true : matched.withinCap,
-          constraints,
-          ...(matched.model ? { model: matched.model } : {}),
-          cached: true,
-          key: matchedKey,
-        }
-      }
-      // If multiple entries exist with identical summary text, reuse safely;
-      // reject genuinely conflicting multi-model entries as ambiguous.
-      if (matches.length > 1) {
-        const distinctSummaries = new Set(matches.map(([, m]) => m.summary))
-        if (distinctSummaries.size === 1) {
-          const [matchedKey, matched] = matches[0]!
-          return {
-            summary: matched.summary,
-            withinCap: options.strictCap ? true : matched.withinCap,
-            constraints,
-            ...(matched.model ? { model: matched.model } : {}),
-            cached: true,
-            key: matchedKey,
-          }
-        }
-      }
-    }
-    return { summary: '', withinCap: false, constraints, cached: false, key }
-  }
+
   const onCapFailure = normalizedInput.onCapFailure ?? (options.strictCap ? 'empty' : undefined)
-  const summarizeInput =
-    onCapFailure && onCapFailure !== normalizedInput.onCapFailure
-      ? { ...normalizedInput, onCapFailure }
-      : normalizedInput
+  const summarizeInput: SummarizeInput = {
+    ...normalizedInput,
+    ...(onCapFailure ? { onCapFailure } : {}),
+  }
   const result = await (options.summarizer ?? requireProvider()).summarize(summarizeInput)
   const effectiveModel = normalizeModel(result.model) ?? model
-  const effectiveConstraints = result.constraints ?? constraints
-  const strictValid = !options.strictCap || satisfiesSummaryCaps(result.summary, normalizedInput)
+  const effectiveConstraints = options.strictCap
+    ? { ...originalConstraints }
+    : (result.constraints ?? { ...originalConstraints })
+  const strictValid = !options.strictCap || satisfiesSummaryCaps(result.summary, validationCaps)
   const effectiveWithinCap = options.strictCap
     ? result.withinCap !== false && strictValid
     : result.withinCap
@@ -312,6 +345,7 @@ export async function summarizeCached(
       summary: result.summary,
       withinCap: effectiveWithinCap,
       ...(effectiveModel ? { model: effectiveModel } : {}),
+      ...(provider ? { provider } : {}),
       contentKey,
     })
   } else if (options.strictCap) {
@@ -319,7 +353,7 @@ export async function summarizeCached(
       ...result,
       summary: '',
       withinCap: false,
-      constraints: effectiveConstraints,
+      constraints: { ...originalConstraints },
       ...(effectiveModel ? { model: effectiveModel } : {}),
       cached: false,
       key,
@@ -347,27 +381,51 @@ export interface SummarizeCachedStrictOptions {
 
 /**
  * Finds a unique strictly usable cached summary matching `contentKey` (or
- * multiple entries with identical summary text) for keyless offline builds.
+ * multiple entries with identical summary text) for model-less offline builds.
  *
- * @param normalizedInput - Summarization input with normalized model field.
- * @param contentKey - Model-agnostic content hash key.
+ * Checks ALL matching entries (including the default model-less key) so an
+ * exact default-key hit can never bypass ambiguity detection when conflicting
+ * model/provider entries also exist for the same content.
+ *
+ * @param normalizedInput - Summarization input with normalized model/provider fields.
+ * @param defaultKey - Exact key for `normalizedInput` (with omitted model).
+ * @param contentKey - Model- and provider-agnostic content hash key.
  * @param cache - Summary cache to inspect.
  * @param isUsable - Validation predicate applied to every candidate entry.
  * @returns Matched `[key, entry]` pair, or `undefined` on miss or ambiguity.
  */
 function findOfflineCachedEntry(
   normalizedInput: SummarizeInput,
+  defaultKey: string,
   contentKey: string,
   cache: SummaryCache,
   isUsable: (entry: CachedSummary | undefined) => entry is CachedSummary,
 ): [string, CachedSummary] | undefined {
+  const requestedProvider = normalizeProvider(normalizedInput.provider)
   const matches: Array<[string, CachedSummary]> = []
   for (const [entryKey, entry] of Object.entries(cache.entries())) {
     if (!isUsable(entry)) continue
+    const entryProvider = normalizeProvider(entry.provider)
+    const entryModel = normalizeModel(entry.model)
+    if (requestedProvider !== undefined) {
+      const providerMatches =
+        entryKey === defaultKey ||
+        entryProvider === requestedProvider ||
+        (entryProvider === undefined &&
+          entryModel !== undefined &&
+          summaryKey({ ...normalizedInput, model: entryModel, provider: requestedProvider }) ===
+            entryKey)
+      if (!providerMatches) continue
+    }
     const matchesContent =
+      entryKey === defaultKey ||
       entry.contentKey === contentKey ||
-      (entry.model !== undefined &&
-        summaryKey({ ...normalizedInput, model: entry.model }) === entryKey)
+      ((entryModel !== undefined || entryProvider !== undefined) &&
+        summaryKey({
+          ...normalizedInput,
+          model: entryModel,
+          provider: requestedProvider ?? entryProvider,
+        }) === entryKey)
     if (matchesContent) {
       matches.push([entryKey, entry])
     }
@@ -375,7 +433,9 @@ function findOfflineCachedEntry(
   if (matches.length === 1) return matches[0]
   if (matches.length > 1) {
     const distinctSummaries = new Set(matches.map(([, m]) => m.summary.trim().replace(/\s+/g, ' ')))
-    if (distinctSummaries.size === 1) return matches[0]
+    if (distinctSummaries.size === 1) {
+      return matches.find(([k]) => k === defaultKey) ?? matches[0]
+    }
   }
   return undefined
 }
@@ -399,10 +459,21 @@ export async function summarizeCachedStrict(
   options: SummarizeCachedStrictOptions,
 ): Promise<StrictSummary> {
   const model = normalizeModel(input.model)
-  const normalizedInput = model === input.model ? input : { ...input, model }
+  const provider = normalizeProvider(input.provider)
+  const normalizedInput: SummarizeInput = {
+    ...input,
+    ...(model !== undefined ? { model } : { model: undefined }),
+    ...(provider !== undefined ? { provider } : { provider: undefined }),
+  }
   const key = summaryKey(normalizedInput)
   const contentKey = summaryContentKey(normalizedInput)
-  const constraints = resolveEffectiveConstraints(normalizedInput)
+  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(normalizedInput) })
+  const validationCaps = Object.freeze({
+    maxWords: originalConstraints.maxWords,
+    maxCharacters: originalConstraints.maxCharacters,
+    sentences: originalConstraints.sentences,
+    format: normalizedInput.format,
+  })
 
   if (typeof normalizedInput.text !== 'string' || !normalizedInput.text.trim()) {
     return {
@@ -411,34 +482,21 @@ export async function summarizeCachedStrict(
       ...(model ? { model } : {}),
       cached: false,
       key,
-      constraints,
+      constraints: { ...originalConstraints },
     }
   }
 
   const isStrictlyUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
     if (!entry || typeof entry.summary !== 'string' || !entry.summary.trim()) return false
     if (entry.withinCap === false) return false
-    return satisfiesSummaryCaps(entry.summary, normalizedInput)
-  }
-
-  const hit = options.cache.get(key)
-  if (isStrictlyUsable(hit)) {
-    const normalizedSummary = hit.summary.trim().replace(/\s+/g, ' ')
-    const hitModel = normalizeModel(hit.model) ?? model
-    return {
-      available: true,
-      summary: normalizedSummary,
-      ...(hitModel ? { model: hitModel } : {}),
-      cached: true,
-      key,
-      constraints,
-    }
+    return satisfiesSummaryCaps(entry.summary, validationCaps)
   }
 
   if (options.offline) {
     if (!model) {
       const matched = findOfflineCachedEntry(
         normalizedInput,
+        key,
         contentKey,
         options.cache,
         isStrictlyUsable,
@@ -453,17 +511,53 @@ export async function summarizeCachedStrict(
           ...(matchedModel ? { model: matchedModel } : {}),
           cached: true,
           key: matchedKey,
-          constraints,
+          constraints: { ...originalConstraints },
         }
       }
+      return {
+        available: false,
+        reason: 'offline-cache-miss',
+        cached: false,
+        key,
+        constraints: { ...originalConstraints },
+      }
     }
+
+    const hit = options.cache.get(key)
+    if (isStrictlyUsable(hit)) {
+      const normalizedSummary = hit.summary.trim().replace(/\s+/g, ' ')
+      const hitModel = normalizeModel(hit.model) ?? model
+      return {
+        available: true,
+        summary: normalizedSummary,
+        ...(hitModel ? { model: hitModel } : {}),
+        cached: true,
+        key,
+        constraints: { ...originalConstraints },
+      }
+    }
+
     return {
       available: false,
       reason: 'offline-cache-miss',
-      ...(model ? { model } : {}),
+      model,
       cached: false,
       key,
-      constraints,
+      constraints: { ...originalConstraints },
+    }
+  }
+
+  const hit = options.cache.get(key)
+  if (isStrictlyUsable(hit)) {
+    const normalizedSummary = hit.summary.trim().replace(/\s+/g, ' ')
+    const hitModel = normalizeModel(hit.model) ?? model
+    return {
+      available: true,
+      summary: normalizedSummary,
+      ...(hitModel ? { model: hitModel } : {}),
+      cached: true,
+      key,
+      constraints: { ...originalConstraints },
     }
   }
 
@@ -483,6 +577,7 @@ export async function summarizeCachedStrict(
     summary: strictResult.summary,
     withinCap: true,
     ...(effectiveModel ? { model: effectiveModel } : {}),
+    ...(provider ? { provider } : {}),
     contentKey,
   })
   return {

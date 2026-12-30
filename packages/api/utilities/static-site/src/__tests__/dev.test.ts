@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  closeServerGracefully,
   createRebuildQueue,
   createStaticPreviewServer,
   isIgnoredWatchPath,
@@ -178,6 +179,67 @@ describe('createRebuildQueue', () => {
     expect(successes).toEqual([1, 3])
     queue.stop()
   })
+
+  it('waitForIdle awaits pending debounce timers and scheduled builds, and concurrent triggerNow awaits the queued follow-up build', async () => {
+    const completed: number[] = []
+    let releaseFirst!: () => void
+    let releaseSecond!: () => void
+    let notifyFirstStarted!: () => void
+    const firstStarted = new Promise<void>((r) => {
+      notifyFirstStarted = r
+    })
+    const firstGate = new Promise<void>((r) => {
+      releaseFirst = r
+    })
+    const secondGate = new Promise<void>((r) => {
+      releaseSecond = r
+    })
+    let callCount = 0
+
+    const queue = createRebuildQueue(
+      async () => {
+        callCount += 1
+        const id = callCount
+        if (id === 2) {
+          notifyFirstStarted()
+          await firstGate
+        } else if (id === 3) {
+          await secondGate
+        }
+        completed.push(id)
+        return id
+      },
+      { debounceMs: 35 },
+    )
+
+    // schedule() followed immediately by waitForIdle() must wait until the debounced build finishes.
+    queue.schedule()
+    await queue.waitForIdle()
+    expect(completed).toEqual([1])
+
+    // Concurrent triggerNow() while build 2 is active must not resolve until follow-up build 3 completes.
+    const firstTrigger = queue.triggerNow()
+    await firstStarted
+    let concurrentResolved = false
+    const secondTrigger = queue.triggerNow().then(() => {
+      concurrentResolved = true
+    })
+
+    await new Promise((r) => setTimeout(r, 20))
+    expect(concurrentResolved).toBe(false)
+
+    releaseFirst()
+    await new Promise((r) => setTimeout(r, 20))
+    // Build 2 finished, build 3 is still blocked -> concurrent triggerNow must STILL be pending.
+    expect(completed).toEqual([1, 2])
+    expect(concurrentResolved).toBe(false)
+
+    releaseSecond()
+    await Promise.all([firstTrigger, secondTrigger])
+    expect(concurrentResolved).toBe(true)
+    expect(completed).toEqual([1, 2, 3])
+    queue.stop()
+  })
 })
 
 describe('createStaticPreviewServer', () => {
@@ -309,6 +371,19 @@ describe('createStaticPreviewServer', () => {
     await sseB.waitForText('data: build-b-1')
     expect(sseA.chunks.join('')).not.toContain('build-b-1')
   })
+
+  it('closes an unbound server cleanly without throwing a forceCloseTimer ReferenceError', async () => {
+    const rawUnbound = http.createServer()
+    await expect(closeServerGracefully(rawUnbound)).resolves.toBeUndefined()
+
+    const root = await makeTempDir()
+    const preview = createStaticPreviewServer({
+      outDir: root,
+      basePath: '/',
+      mountBasePath: false,
+    })
+    await expect(preview.closeGracefully()).resolves.toBeUndefined()
+  })
 })
 
 describe('startStaticDevServer', () => {
@@ -432,5 +507,63 @@ describe('startStaticDevServer', () => {
     await shutdownPromise
     expect(shutdownCompleted).toBe(true)
     expect(shutdownSawBuildFinished).toBe(true)
+  })
+
+  it('unwinds watchers, server state, and signal handlers cleanly when listen fails on an occupied port', async () => {
+    const root = await makeTempDir()
+    const postsDir = join(root, 'posts')
+    const outDir = join(root, 'dist')
+    await mkdir(postsDir, { recursive: true })
+    await mkdir(outDir, { recursive: true })
+    await writeFile(join(postsDir, 'a.md'), '# A\n')
+
+    const blocker = http.createServer((_req, res) => {
+      res.writeHead(200)
+      res.end('busy')
+    })
+    await new Promise<void>((r) => blocker.listen(0, '127.0.0.1', r))
+    closeables.push(
+      () =>
+        new Promise<void>((resolveClose) => {
+          blocker.close(() => resolveClose())
+        }),
+    )
+    const occupiedPort = (blocker.address() as AddressInfo).port
+
+    const sigtermBefore = process.listenerCount('SIGTERM')
+    const sigintBefore = process.listenerCount('SIGINT')
+    let rebuildCalls = 0
+
+    const site = resolveSiteConfig({
+      rootDir: root,
+      postsDir,
+      outDir,
+      loadDotEnv: false,
+      env: {},
+    })
+
+    await expect(
+      startStaticDevServer({
+        site,
+        host: '127.0.0.1',
+        port: occupiedPort,
+        watch: true,
+        debounceMs: 15,
+        registerSignalHandlers: true,
+        build: async () => {
+          rebuildCalls += 1
+        },
+      }),
+    ).rejects.toThrow(/EADDRINUSE/)
+
+    // Signal handlers must have been removed by cleanup.
+    expect(process.listenerCount('SIGTERM')).toBe(sigtermBefore)
+    expect(process.listenerCount('SIGINT')).toBe(sigintBefore)
+    expect(rebuildCalls).toBe(1)
+
+    // Editing a watched file after failed startup must not trigger leaked watchers.
+    await writeFile(join(postsDir, 'a.md'), '# Modified after failed startup\n')
+    await new Promise((r) => setTimeout(r, 60))
+    expect(rebuildCalls).toBe(1)
   })
 })

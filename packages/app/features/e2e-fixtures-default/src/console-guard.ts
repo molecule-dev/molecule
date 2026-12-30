@@ -23,6 +23,10 @@ import type {
   TestType,
 } from '@playwright/test'
 
+import { E2EUnsupportedError } from '@molecule/app-e2e'
+
+import { isE2EPage } from './page.js'
+
 type BaseTest = TestType<
   PlaywrightTestArgs & PlaywrightTestOptions,
   PlaywrightWorkerArgs & PlaywrightWorkerOptions
@@ -143,10 +147,25 @@ interface NormalizedExpectation {
   explicitOrigin: string | undefined
 }
 
+interface RecordedExpectedResponse extends ObservedExpectedHttpResponse {
+  origin: string
+  canonicalUrl: string
+  key: string
+}
+
+interface PendingResourceError {
+  entry: ConsoleErrorEntry
+  origin: string
+  canonicalUrl: string
+  status: number
+  key: string
+}
+
 interface ActivePhaseState {
   expectation: NormalizedExpectation
-  responses: ObservedExpectedHttpResponse[]
-  pendingResourceErrors: ConsoleErrorEntry[]
+  responses: RecordedExpectedResponse[]
+  unexpectedErrorResponseKeys: Set<string>
+  pendingResourceErrors: PendingResourceError[]
 }
 
 interface ConsoleGuardController {
@@ -347,6 +366,64 @@ function matchesTargetUrl(
 }
 
 /**
+ * Parses an `http:` or `https:` URL string into its canonical origin and
+ * fragment-free concrete URL for exact response/console-error correlation.
+ *
+ * @param rawUrl - Observed HTTP response or browser console location URL.
+ * @returns Canonical origin and concrete URL, or `undefined` when invalid/non-HTTP(S).
+ */
+function parseConcreteUrl(rawUrl: string): { origin: string; canonicalUrl: string } | undefined {
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch (_error) {
+    return undefined
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined
+  parsed.hash = ''
+  return {
+    origin: parsed.origin,
+    canonicalUrl: parsed.href,
+  }
+}
+
+/**
+ * Builds an unambiguous correlation key binding exact HTTP status, origin, and
+ * concrete URL (including pathname and query string).
+ *
+ * @param origin - Canonical `http(s):` origin.
+ * @param canonicalUrl - Fragment-free concrete URL.
+ * @param status - Exact HTTP status code.
+ * @returns Composite correlation key.
+ */
+function concreteCorrelationKey(origin: string, canonicalUrl: string, status: number): string {
+  return `${status}\0${origin}\0${canonicalUrl}`
+}
+
+/**
+ * Fails immediately with an explicit {@link E2EUnsupportedError} when `page`
+ * cannot observe browser HTTP responses via `page.on('response', ...)`.
+ *
+ * @param page - Playwright `Page` or evaluate-only preview page proxy.
+ */
+function assertResponseObservationSupported(page: Page): void {
+  const candidate: unknown = page
+  if (isE2EPage(candidate)) {
+    throw new E2EUnsupportedError(
+      'expectHttpResponse()',
+      'HTTP response observation via page.on("response") requires a real browser; run the spec with MOL_E2E_PROVIDER=playwright (or @molecule/app-e2e-playwright), or assert responses directly with page.request or page.evaluate(() => fetch(...)).',
+      candidate.bondName,
+    )
+  }
+  if (typeof page.on !== 'function' || typeof page.off !== 'function') {
+    throw new E2EUnsupportedError(
+      'expectHttpResponse()',
+      'HTTP response observation requires page.on("response") and page.off("response"); run the spec with MOL_E2E_PROVIDER=playwright (or @molecule/app-e2e-playwright).',
+    )
+  }
+}
+
+/**
  * Formats an expected count or inclusive count range for diagnostics.
  *
  * @param min - Minimum expected occurrences.
@@ -465,16 +542,36 @@ export const withConsoleGuard = (
         const method = response.request().method().toUpperCase()
         const status = response.status()
         const url = response.url()
+        const concrete = parseConcreteUrl(url)
+        const key = concrete
+          ? concreteCorrelationKey(concrete.origin, concrete.canonicalUrl, status)
+          : undefined
         for (let i = activePhases.length - 1; i >= 0; i--) {
           const state = activePhases[i]!
           const { expectation } = state
           if (
+            concrete &&
+            key &&
             expectation.method === method &&
             expectation.status === status &&
             matchesTargetUrl(url, expectation, page, baseURL)
           ) {
-            state.responses.push({ method, url, status })
+            state.responses.push({
+              method,
+              url,
+              origin: concrete.origin,
+              canonicalUrl: concrete.canonicalUrl,
+              status,
+              key,
+            })
             return
+          }
+        }
+        // Any observed HTTP error response that did not match an active phase
+        // makes console errors for that exact (origin, URL, status) ambiguous.
+        if (key && status >= 400) {
+          for (const state of activePhases) {
+            state.unexpectedErrorResponseKeys.add(key)
           }
         }
       }
@@ -511,15 +608,23 @@ export const withConsoleGuard = (
 
         if (activePhases.length > 0 && locationUrl) {
           const statusMatch = BROWSER_RESOURCE_STATUS_RE.exec(text)
-          if (statusMatch) {
+          const concrete = statusMatch ? parseConcreteUrl(locationUrl) : undefined
+          if (statusMatch && concrete) {
             const parsedStatus = Number(statusMatch[1])
+            const key = concreteCorrelationKey(concrete.origin, concrete.canonicalUrl, parsedStatus)
             for (let i = activePhases.length - 1; i >= 0; i--) {
               const state = activePhases[i]!
               if (
                 state.expectation.status === parsedStatus &&
-                matchesTargetUrl(locationUrl, state.expectation, page, baseURL)
+                matchesTargetUrl(concrete.canonicalUrl, state.expectation, page, baseURL)
               ) {
-                state.pendingResourceErrors.push(entry)
+                state.pendingResourceErrors.push({
+                  entry,
+                  origin: concrete.origin,
+                  canonicalUrl: concrete.canonicalUrl,
+                  status: parsedStatus,
+                  key,
+                })
                 return
               }
             }
@@ -530,10 +635,12 @@ export const withConsoleGuard = (
       }
 
       const runExpectedHttpResponse: ExpectHttpResponseFn = async (options, run) => {
+        assertResponseObservationSupported(page)
         const expectation = normalizeExpectation(options, page, baseURL)
         const state: ActivePhaseState = {
           expectation,
           responses: [],
+          unexpectedErrorResponseKeys: new Set(),
           pendingResourceErrors: [],
         }
         activePhases.push(state)
@@ -542,6 +649,7 @@ export const withConsoleGuard = (
         let runError: unknown
         let hasRunError = false
         let value: Awaited<ReturnType<typeof run>> | undefined
+        let correlatedConsoleErrors = 0
         try {
           value = await run()
         } catch (error) {
@@ -552,9 +660,42 @@ export const withConsoleGuard = (
           if (idx !== -1) activePhases.splice(idx, 1)
           syncResponseListener()
 
-          const allowedToCorrelate = Math.min(state.responses.length, expectation.maxCount)
-          if (state.pendingResourceErrors.length > allowedToCorrelate) {
-            buffer.push(...state.pendingResourceErrors.slice(allowedToCorrelate))
+          // Build per-concrete-(status, origin, URL) correlation budgets from
+          // individually observed matching responses (within maxCount). Never
+          // correlate errors solely by count or across different concrete URLs.
+          const allowedBudgetByKey = new Map<string, number>()
+          const eligibleResponses = state.responses.slice(0, expectation.maxCount)
+          for (const response of eligibleResponses) {
+            allowedBudgetByKey.set(response.key, (allowedBudgetByKey.get(response.key) ?? 0) + 1)
+          }
+
+          for (const pending of state.pendingResourceErrors) {
+            const remaining = allowedBudgetByKey.get(pending.key) ?? 0
+            const ambiguous = state.unexpectedErrorResponseKeys.has(pending.key)
+            if (!ambiguous && remaining > 0) {
+              allowedBudgetByKey.set(pending.key, remaining - 1)
+              correlatedConsoleErrors += 1
+              continue
+            }
+            // If an enclosing active phase expects this exact concrete resource
+            // and did not see an unexpected response for it, hand it up cleanly.
+            let handedOff = false
+            if (!ambiguous) {
+              for (let i = activePhases.length - 1; i >= 0; i--) {
+                const parent = activePhases[i]!
+                if (
+                  parent.expectation.status === pending.status &&
+                  matchesTargetUrl(pending.canonicalUrl, parent.expectation, page, baseURL)
+                ) {
+                  parent.pendingResourceErrors.push(pending)
+                  handedOff = true
+                  break
+                }
+              }
+            }
+            if (!handedOff) {
+              buffer.push(pending.entry)
+            }
           }
         }
 
@@ -572,17 +713,13 @@ export const withConsoleGuard = (
           )
         }
 
-        const correlatedConsoleErrors = Math.min(
-          state.pendingResourceErrors.length,
-          Math.min(observedCount, expectation.maxCount),
-        )
         return {
           phase: expectation.phase,
           method: expectation.method,
           path: expectation.target.rawPath,
           status: expectation.status,
           count: observedCount,
-          responses: [...state.responses],
+          responses: state.responses.map(({ method, url, status }) => ({ method, url, status })),
           correlatedConsoleErrors,
           value: value as Awaited<ReturnType<typeof run>>,
         }

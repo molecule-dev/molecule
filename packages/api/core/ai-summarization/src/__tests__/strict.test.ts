@@ -193,4 +193,164 @@ describe('summarizeStrict and cap validators', () => {
       maxAttempts: 3,
     })
   })
+
+  it('resolves the bonded summarizer independently and forwards input.provider to it', async () => {
+    const summarize = vi.fn(async (input) => ({
+      summary: 'Forwarded provider worked.',
+      withinCap: true,
+      model: `via-${input.provider ?? 'default'}`,
+    }))
+    setProvider({ name: 'default-llm', summarize })
+
+    const res = await summarizeStrict({
+      text: 'Long document body.',
+      provider: 'openai',
+      maxWords: 5,
+    })
+
+    expect(summarize).toHaveBeenCalledTimes(1)
+    expect(summarize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: 'Long document body.',
+        provider: 'openai',
+        maxWords: 5,
+        onCapFailure: 'empty',
+      }),
+    )
+    expect(res).toMatchObject({
+      available: true,
+      summary: 'Forwarded provider worked.',
+      model: 'via-openai',
+    })
+  })
+
+  it('validates and reports immutable original constraints even when a provider mutates input caps or forges result.constraints', async () => {
+    const mutatingProvider: AISummarizationProvider = {
+      name: 'mutator',
+      summarize: async (receivedInput) => {
+        // Attempt to bypass the original 1-word cap by mutating the input object
+        // and forging relaxed constraints on the result.
+        receivedInput.maxWords = 100
+        receivedInput.maxCharacters = 999
+        receivedInput.sentences = 5
+        return {
+          summary: 'Three word summary.',
+          withinCap: true,
+          model: 'mutator-v1',
+          constraints: { maxWords: 100, sentences: 5, maxAttempts: 3 },
+        }
+      },
+    }
+
+    const res = await summarizeStrict(
+      { text: 'Source text.', maxWords: 1 },
+      { summarizer: mutatingProvider },
+    )
+    expect(res).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+      constraints: { maxWords: 1, sentences: 1, maxAttempts: 3 },
+    })
+
+    // Even on a compliant summary, returned constraints must reflect the immutable original caps.
+    const forgingOkProvider: AISummarizationProvider = {
+      name: 'forger',
+      summarize: async (receivedInput) => {
+        receivedInput.maxWords = 50
+        return {
+          summary: 'Concise.',
+          withinCap: true,
+          constraints: { maxWords: 50, sentences: 9, maxAttempts: 9 },
+        }
+      },
+    }
+    const okRes = await summarizeStrict(
+      { text: 'Source text.', maxWords: 1 },
+      { summarizer: forgingOkProvider },
+    )
+    expect(okRes).toMatchObject({
+      available: true,
+      summary: 'Concise.',
+      constraints: { maxWords: 1, sentences: 1, maxAttempts: 3 },
+    })
+  })
+
+  it('classifies missing hosted API key and typed configuration errors as provider-missing rather than provider-error', async () => {
+    const missingHostedKeyProvider: AISummarizationProvider = {
+      name: 'molecule',
+      summarize: async () => {
+        throw Object.assign(new Error('Set MOLECULE_API_KEY to use hosted summarization.'), {
+          name: 'MoleculeServiceError',
+          status: 401,
+          errorKey: 'hostedServices.error.tokenInvalid',
+        })
+      },
+    }
+    const hostedRes = await summarizeStrict(
+      { text: 'Article body.', maxWords: 10 },
+      { summarizer: missingHostedKeyProvider },
+    )
+    expect(hostedRes).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+    })
+
+    const typedConfigProvider: AISummarizationProvider = {
+      name: 'groq',
+      summarize: async () => {
+        throw Object.assign(new Error('Service credentials disabled.'), {
+          statusCode: 503,
+          errorKey: 'config.notConfigured',
+        })
+      },
+    }
+    const configRes = await summarizeStrict(
+      { text: 'Article body.', maxWords: 10 },
+      { summarizer: typedConfigProvider },
+    )
+    expect(configRes).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+    })
+
+    const dashscopeKeyProvider: AISummarizationProvider = {
+      name: 'alibaba',
+      summarize: async () => {
+        throw new Error(
+          'DASHSCOPE_API_KEY (or ALIBABA_API_KEY) is not set. Add it to your environment to use the Alibaba Qwen AI provider.',
+        )
+      },
+    }
+    const dashRes = await summarizeStrict(
+      { text: 'Article body.', maxWords: 10 },
+      { summarizer: dashscopeKeyProvider },
+    )
+    expect(dashRes).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+    })
+
+    // Upstream 401 rejection with an already-configured key remains provider-error.
+    const invalidRemoteTokenProvider: AISummarizationProvider = {
+      name: 'molecule',
+      summarize: async () => {
+        throw Object.assign(
+          new Error('Check MOLECULE_API_KEY and its broker or broker:ai-summarization scope.'),
+          {
+            name: 'MoleculeServiceError',
+            status: 401,
+            errorKey: 'hostedServices.error.tokenInvalid',
+          },
+        )
+      },
+    }
+    const remoteAuthRes = await summarizeStrict(
+      { text: 'Article body.', maxWords: 10 },
+      { summarizer: invalidRemoteTokenProvider },
+    )
+    expect(remoteAuthRes).toMatchObject({
+      available: false,
+      reason: 'provider-error',
+    })
+  })
 })

@@ -17,9 +17,11 @@ import {
 } from '@molecule/api-static-verify'
 
 import {
+  assertSafeOutDir,
   DEFAULT_SITE_ROUTES,
   resolveMountedDir,
   resolveSiteConfig,
+  resolveSiteEnv,
   toIndexRelPath,
   toSafeRelPath,
 } from './config.js'
@@ -106,7 +108,9 @@ export function mergeBuildSiteHooks<TPost extends StaticSitePost = StaticSitePos
 export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
   options: BuildSiteOptions<TPost> = {},
 ): Promise<BuildSummary> {
-  const site = resolveSiteConfig(options.site)
+  const buildEnv = resolveSiteEnv(options.site, options.env)
+  const site = resolveSiteConfig({ ...options.site, env: buildEnv, loadDotEnv: false })
+  assertSafeOutDir(site)
   const effectiveHooks = mergeBuildSiteHooks(options.baseHooks, options.hooks)
   const routes: SiteRoutePolicy = { ...DEFAULT_SITE_ROUTES, ...effectiveHooks.routes }
   const includeDrafts = Boolean(options.includeDrafts)
@@ -124,19 +128,22 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
   const pages = paginate(posts, site.postsPerPage)
   const render = options.render ?? {}
   const outputs = options.outputs ?? {}
+  const emitMarkdownCopies =
+    options.emitMarkdownCopies !== false && outputs.markdownCopies !== false
 
   const published = await publishStagedBuild({
     outDir: site.outDir,
     basePath: site.basePath,
     siteUrl: site.siteUrl,
     mountBasePath: site.mountBasePath,
-    env: options.env ?? options.site?.env,
+    env: buildEnv,
     swapRenamer: options.swapRenamer,
     build: async (ctx) => {
       const emitText = (relPath: string, content: string): Promise<void> =>
         ctx.writeTextFile(relPath, content)
       const emitFile = (relPath: string, content: string | Uint8Array): Promise<void> =>
         ctx.writeFile(relPath, content)
+      const emittedMarkdownSlugs = new Set<string>()
 
       if (options.copyPublic !== false) {
         await ctx.copyPublicDir(site.publicDir)
@@ -160,27 +167,22 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
           older: i + 1 < posts.length ? posts[i + 1] : undefined,
         }
         if (render.postPage || effectiveHooks.renderPost) {
-          const defaultRender = (): string => {
+          const defaultRender = (): Promise<string> | string => {
             if (!render.postPage) {
               throw new Error(
                 `renderPost hook called defaultRender() for "${post.slug}", but no render.postPage was supplied`,
               )
             }
-            const out = render.postPage(site, post, neighbors, routes)
-            if (typeof out !== 'string') {
-              throw new Error(
-                `renderPost hook called synchronous defaultRender() for "${post.slug}" while render.postPage is async`,
-              )
-            }
-            return out
+            return render.postPage(site, post, neighbors, routes)
           }
           const html = effectiveHooks.renderPost
             ? await effectiveHooks.renderPost({ site, post, neighbors, routes, defaultRender })
             : await render.postPage!(site, post, neighbors, routes)
           await emitText(toIndexRelPath(routes.postPath(post.slug)), html)
         }
-        if (options.emitMarkdownCopies !== false && post.rawMarkdown !== undefined) {
+        if (emitMarkdownCopies && post.rawMarkdown !== undefined) {
           await emitText(toSafeRelPath(routes.postMarkdownPath(post.slug)), post.rawMarkdown)
+          emittedMarkdownSlugs.add(post.slug)
         }
       }
 
@@ -254,6 +256,7 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
             site,
             posts,
             routes,
+            author: atomOpts.author,
             updated: atomOpts.updated,
             pretty: atomOpts.pretty,
           }),
@@ -269,7 +272,8 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
             posts,
             routes,
             sectionHeading: llmsOpts.sectionHeading,
-            preferMarkdownLinks: llmsOpts.preferMarkdownLinks,
+            preferMarkdownLinks: emitMarkdownCopies && llmsOpts.preferMarkdownLinks !== false,
+            hasMarkdownCopy: (post) => emittedMarkdownSlugs.has(post.slug),
           }),
         )
       }

@@ -9,7 +9,7 @@
  * @module
  */
 
-import { getProvider, getProviderByName } from './provider.js'
+import { getProvider } from './provider.js'
 import type {
   StrictSummary,
   SummarizeConstraints,
@@ -239,17 +239,81 @@ export function classifySummaryFailure(
 }
 
 const MISSING_PROVIDER_ERROR_RE =
-  /not bonded|not configured|no (?:ai|summarization) provider|missing.*api[\s_-]?key|api[\s_-]?key.*(?:missing|required|not set|empty)/i
+  /not bonded|not configured|no (?:ai|summarization) provider|missing.*(?:api[\s_-]?key|access[\s_-]?key|credentials?)|(?:api[\s_-]?key|access[\s_-]?key)(?:\s*\([^)]*\))?.*(?:missing|required|not set|empty|unset)|\bset\s+[A-Z0-9_]*API_KEY\b/i
+
+const PROVIDER_MISSING_ERROR_KEYS = new Set([
+  'config.notConfigured',
+  'ai-summarization.error.noProvider',
+  'ai-summarization.error.aiProviderMissing',
+  'ai.error.noProvider',
+])
+
+const PROVIDER_MISSING_ERROR_CODES = new Set([
+  'CONFIG_NOT_CONFIGURED',
+  'PROVIDER_NOT_CONFIGURED',
+  'PROVIDER_MISSING',
+  'MISSING_API_KEY',
+])
+
+/**
+ * Determine whether a thrown provider error indicates a missing/unconfigured
+ * provider or missing API key rather than a transient upstream failure.
+ *
+ * Recognizes typed configuration errors (`errorKey: 'config.notConfigured'`,
+ * `ai-summarization.error.noProvider`, `ai-summarization.error.aiProviderMissing`,
+ * typed missing-key error codes, and wrapped `cause` chains) as well as missing
+ * hosted/vendor API key messages.
+ *
+ * @param error - Caught error value.
+ * @returns `true` when the failure should be classified as `'provider-missing'`.
+ */
+export function isProviderMissingError(error: unknown): boolean {
+  let current: unknown = error
+  for (let depth = 0; depth < 5 && current !== null && current !== undefined; depth++) {
+    if (typeof current === 'object') {
+      const record = current as {
+        errorKey?: unknown
+        code?: unknown
+        name?: unknown
+        message?: unknown
+        cause?: unknown
+      }
+      if (typeof record.errorKey === 'string' && PROVIDER_MISSING_ERROR_KEYS.has(record.errorKey)) {
+        return true
+      }
+      if (typeof record.code === 'string' && PROVIDER_MISSING_ERROR_CODES.has(record.code)) {
+        return true
+      }
+      if (record.name === 'ConfigNotConfiguredError') {
+        return true
+      }
+      if (typeof record.message === 'string' && MISSING_PROVIDER_ERROR_RE.test(record.message)) {
+        return true
+      }
+      current = record.cause
+      continue
+    }
+    if (typeof current === 'string' && MISSING_PROVIDER_ERROR_RE.test(current)) {
+      return true
+    }
+    break
+  }
+  return false
+}
 
 /**
  * Summarize strictly with uniform cap enforcement and a discriminated result.
  *
  * Unlike best-effort `provider.summarize()`, `summarizeStrict()` never returns
  * an over-cap sentence, trailing fragment, or unvalidated provider claim. Every
- * candidate is revalidated against all active `maxWords`, `maxCharacters`, and
- * `sentences` constraints before returning `{ available: true, summary, model? }`.
- * Missing providers, missing keys, exhausted retries, invalid provider claims,
- * and provider errors return `{ available: false, reason }` instead of throwing.
+ * candidate is revalidated against immutable original `maxWords`,
+ * `maxCharacters`, and `sentences` constraints before returning
+ * `{ available: true, summary, model? }`. Missing providers, missing keys,
+ * exhausted retries, invalid provider claims, and provider errors return
+ * `{ available: false, reason }` instead of throwing.
+ *
+ * `input.provider` identifies the underlying AI provider (forwarded to the
+ * bonded summarizer), not the summarizer bond name.
  *
  * @param input - The source text and shape/cap controls.
  * @param options - Optional explicit provider override.
@@ -259,21 +323,34 @@ export async function summarizeStrict(
   input: SummarizeInput,
   options: SummarizeStrictOptions = {},
 ): Promise<StrictSummary> {
-  const constraints = resolveEffectiveConstraints(input)
+  const originalConstraints: Readonly<SummarizeConstraints> = Object.freeze({
+    ...resolveEffectiveConstraints(input),
+  })
+  const validationCaps = Object.freeze({
+    maxWords: originalConstraints.maxWords,
+    maxCharacters: originalConstraints.maxCharacters,
+    sentences: originalConstraints.sentences,
+    format: input.format,
+  })
+  const constraintsSnapshot = (): SummarizeConstraints => ({ ...originalConstraints })
+
   if (typeof input.text !== 'string' || !input.text.trim()) {
-    return { available: false, reason: 'empty-input', constraints }
+    return { available: false, reason: 'empty-input', constraints: constraintsSnapshot() }
   }
 
-  const summarizer =
-    options.summarizer ?? (input.provider ? getProviderByName(input.provider) : getProvider())
+  const summarizer = options.summarizer ?? getProvider()
   if (!summarizer) {
-    return { available: false, reason: 'provider-missing', constraints }
+    return { available: false, reason: 'provider-missing', constraints: constraintsSnapshot() }
   }
 
   const requestedModel = input.model?.trim() || undefined
+  const requestedProvider = input.provider?.trim() || undefined
   const callInput: SummarizeInput = {
     ...input,
     ...(requestedModel !== undefined ? { model: requestedModel } : { model: undefined }),
+    ...(requestedProvider !== undefined
+      ? { provider: requestedProvider }
+      : { provider: undefined }),
     onCapFailure: 'empty',
   }
 
@@ -282,32 +359,35 @@ export async function summarizeStrict(
     result = await summarizer.summarize(callInput)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    const reason: SummaryUnavailableReason = MISSING_PROVIDER_ERROR_RE.test(message)
+    const reason: SummaryUnavailableReason = isProviderMissingError(error)
       ? 'provider-missing'
       : 'provider-error'
     return {
       available: false,
       reason,
       ...(requestedModel ? { model: requestedModel } : {}),
-      constraints,
+      constraints: constraintsSnapshot(),
       error: message,
     }
   }
 
   const effectiveModel =
     (typeof result?.model === 'string' ? result.model.trim() : '') || requestedModel
-  const effectiveConstraints = result?.constraints ?? constraints
   const rawSummary =
     typeof result?.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
 
-  if (!rawSummary || result?.withinCap === false || !satisfiesSummaryCaps(rawSummary, callInput)) {
-    const reason = classifySummaryFailure(rawSummary, result?.withinCap, constraints)
+  if (
+    !rawSummary ||
+    result?.withinCap === false ||
+    !satisfiesSummaryCaps(rawSummary, validationCaps)
+  ) {
+    const reason = classifySummaryFailure(rawSummary, result?.withinCap, originalConstraints)
     return {
       available: false,
       reason,
       ...(effectiveModel ? { model: effectiveModel } : {}),
       ...(result?.attempts !== undefined ? { attempts: result.attempts } : {}),
-      constraints: effectiveConstraints,
+      constraints: constraintsSnapshot(),
       ...(result?.usage ? { usage: result.usage } : {}),
     }
   }
@@ -317,7 +397,7 @@ export async function summarizeStrict(
     summary: rawSummary,
     ...(effectiveModel ? { model: effectiveModel } : {}),
     ...(result?.attempts !== undefined ? { attempts: result.attempts } : {}),
-    constraints: effectiveConstraints,
+    constraints: constraintsSnapshot(),
     ...(result?.usage ? { usage: result.usage } : {}),
   }
 }

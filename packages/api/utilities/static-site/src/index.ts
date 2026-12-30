@@ -30,26 +30,34 @@
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **Config and URL normalization:** `loadEnvFile(rootDir)` reads `.env`
- *   without overwriting existing keys. `normalizeBasePath()` and
- *   `resolveMountedDir()` are re-exported directly from
+ * - **Config, output path safety, and URL normalization:** `resolveSiteConfig()`
+ *   and `buildSite()` load `.env` into one isolated merged environment map
+ *   (never mutating `process.env`) and pass that same map into secret
+ *   verification. Relative `postsDir`, `publicDir`, and `outDir` overrides
+ *   resolve against `rootDir`, and `assertSafeOutDir()` rejects canonical
+ *   output paths (including symlink aliases) that equal or contain `rootDir`
+ *   or overlap `postsDir` or `publicDir` before staging. `normalizeBasePath()`
+ *   and `resolveMountedDir()` are re-exported directly from
  *   `@molecule/api-static-verify` (canonical URL-encoded `/.../`, rejecting
  *   backslashes, control chars, malformed percent-encoding, and `.`/`..`
  *   traversal). `normalizeSiteUrl()` enforces `http:`/`https:` origins without
  *   credentials, queries, hashes, or subpaths. `withBase()` and `absoluteUrl()`
  *   compose normalized paths consistently across HTML, feeds, and sitemaps.
- * - **Isolated per-build state:** `buildSite()` and all output helpers
- *   (`buildSitemapXml`, `buildRssXml`, `buildAtomXml`, `buildLlmsTxt`,
- *   `buildPostsJson`, `collectTags`, `paginate`) allocate fresh state and a
- *   fresh `@molecule/api-sitemap-xml` provider per build (zero global mutable
- *   maps), making concurrent builds and watch rebuilds deterministic.
+ * - **Isolated per-build state and RFC 4287 feeds:** `buildSite()` and all
+ *   output helpers (`buildSitemapXml`, `buildRssXml`, `buildAtomXml`,
+ *   `buildLlmsTxt`, `buildPostsJson`, `collectTags`, `paginate`) allocate fresh
+ *   state and a fresh `@molecule/api-sitemap-xml` provider per build (zero
+ *   global mutable maps). `buildAtomXml()` always emits compliant
+ *   `<author><name>` metadata and RFC 3339 `<updated>` timestamps. `llms.txt`
+ *   derives Markdown links strictly from emitted Markdown copies.
  * - **Draft exclusion and typed hooks:** items with `draft: true` are excluded
  *   both before and after `hooks.enrichPosts` unless `includeDrafts: true` is
  *   passed explicitly. `BuildSiteHooks` (`routes`, `enrichPosts`, `renderPost`,
  *   `extraFiles`, `watchDirs`, `validateDist`) merge via `mergeBuildSiteHooks()`
- *   so project defaults and per-call overrides compose cleanly. All standard
- *   page renderers and feed/index outputs are optional so documentation and
- *   custom static sites omit unused blog routes cleanly.
+ *   and support both synchronous and asynchronous `render.postPage` renderers
+ *   through promise-aware `defaultRender()`. All standard page renderers and
+ *   feed/index outputs are optional so documentation and custom static sites
+ *   omit unused blog routes cleanly.
  * - **Atomic staging, collision detection, and rollback:** delegates staging,
  *   symlink rejection, duplicate output path collision checks, secret scanning,
  *   HTML link/asset verification, and rollback-safe swap to `publishStagedBuild()`

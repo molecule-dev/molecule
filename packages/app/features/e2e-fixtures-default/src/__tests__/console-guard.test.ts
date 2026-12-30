@@ -3,6 +3,8 @@ import { EventEmitter } from 'node:events'
 import type { ConsoleMessage, Page, Response, TestInfo } from '@playwright/test'
 import { describe, expect, it } from 'vitest'
 
+import { type E2ETransport, E2EUnsupportedError } from '@molecule/app-e2e'
+
 import {
   type ConsoleGuardFixtures,
   expectHttpResponse,
@@ -10,6 +12,7 @@ import {
   matchesAllowedConsoleError,
   withConsoleGuard,
 } from '../console-guard.js'
+import { createEvaluatePage } from '../page.js'
 
 interface FakePageHarness {
   page: Page
@@ -558,5 +561,244 @@ describe('withConsoleGuard and expectHttpResponse', () => {
         )
       }),
     ).rejects.toThrow(/\/src\/app\.ts:42/)
+  })
+
+  it('correlates concrete URL/origin/status so expected GET /x 401 never swallows unrelated POST /x?b 401 or ambiguous POST /x 401', async () => {
+    // Counterexample 1a: GET /x returns 401 (without emitting a console error) while unrelated
+    // POST /x?b returns 401 WITH a console error -> must NOT swallow /x?b by count.
+    await expect(
+      runWithConsoleGuard(async ({ harness, expectHttpResponse: expectHttp }) => {
+        const res = await expectHttp(
+          {
+            method: 'GET',
+            path: '/x',
+            status: 401,
+            phase: 'concrete-url-scope',
+            count: 1,
+          },
+          async () => {
+            harness.emitHttpResponse({
+              method: 'GET',
+              url: 'http://127.0.0.1:4173/x',
+              status: 401,
+              emitResourceError: false,
+            })
+            harness.emitHttpResponse({
+              method: 'POST',
+              url: 'http://127.0.0.1:4173/x?b',
+              status: 401,
+              emitResourceError: true,
+            })
+          },
+        )
+        expect(res.correlatedConsoleErrors).toBe(0)
+      }),
+    ).rejects.toThrow(/http:\/\/127\.0\.0\.1:4173\/x\?b:0/)
+
+    // Counterexample 1b: Both GET /x 401 and unrelated POST /x?b 401 emit console errors ->
+    // only GET /x correlates, and POST /x?b still fails teardown.
+    await expect(
+      runWithConsoleGuard(async ({ harness, expectHttpResponse: expectHttp }) => {
+        const res = await expectHttp(
+          {
+            method: 'GET',
+            path: '/x',
+            status: 401,
+            phase: 'concrete-url-both-errors',
+            count: 1,
+          },
+          async () => {
+            harness.emitHttpResponse({
+              method: 'GET',
+              url: 'http://127.0.0.1:4173/x',
+              status: 401,
+              emitResourceError: true,
+            })
+            harness.emitHttpResponse({
+              method: 'POST',
+              url: 'http://127.0.0.1:4173/x?b',
+              status: 401,
+              emitResourceError: true,
+            })
+          },
+        )
+        expect(res.correlatedConsoleErrors).toBe(1)
+      }),
+    ).rejects.toThrow(/http:\/\/127\.0\.0\.1:4173\/x\?b:0/)
+
+    // Counterexample 2: Unexpected POST /x 401 shares the exact same concrete URL and status
+    // as expected GET /x 401 -> console error is ambiguous and must be retained.
+    await expect(
+      runWithConsoleGuard(async ({ harness, expectHttpResponse: expectHttp }) => {
+        const res = await expectHttp(
+          {
+            method: 'GET',
+            path: '/x',
+            status: 401,
+            phase: 'ambiguous-same-url',
+            count: 1,
+          },
+          async () => {
+            harness.emitHttpResponse({
+              method: 'GET',
+              url: 'http://127.0.0.1:4173/x',
+              status: 401,
+              emitResourceError: false,
+            })
+            harness.emitHttpResponse({
+              method: 'POST',
+              url: 'http://127.0.0.1:4173/x',
+              status: 401,
+              emitResourceError: true,
+            })
+          },
+        )
+        expect(res.correlatedConsoleErrors).toBe(0)
+      }),
+    ).rejects.toThrow(/http:\/\/127\.0\.0\.1:4173\/x:0/)
+  })
+
+  it('fails immediately with E2EUnsupportedError when expectHttpResponse runs on the preview/evaluate page provider', async () => {
+    const transport: E2ETransport = {
+      async evaluate() {
+        return null
+      },
+      async navigate() {
+        /* noop */
+      },
+      async viewport() {
+        return { width: 1280, height: 720 }
+      },
+      url: () => 'http://127.0.0.1:4173/',
+      on() {
+        return () => {}
+      },
+      async close() {
+        /* noop */
+      },
+    }
+    const previewPage = await createEvaluatePage(transport, { bondName: 'the preview bond' })
+
+    type FixtureFn = (
+      deps: Record<string, unknown>,
+      use: (value: unknown) => Promise<void>,
+      testInfo: TestInfo,
+    ) => Promise<void>
+    let capturedFixtures: Record<string, FixtureFn> = {}
+    const fakeBase = {
+      extend(fixtures: Record<string, FixtureFn>) {
+        capturedFixtures = fixtures
+        return fakeBase
+      },
+    }
+    withConsoleGuard(fakeBase as unknown as Parameters<typeof withConsoleGuard>[0])
+
+    const testInfo = {
+      annotations: [] as Array<{ type: string; description?: string }>,
+      project: { use: { baseURL: 'http://127.0.0.1:4173' } },
+    } as unknown as TestInfo
+
+    let runInvoked = false
+    try {
+      await capturedFixtures.page(
+        { page: previewPage },
+        async (guardedPage) => {
+          await capturedFixtures.expectHttpResponse(
+            { page: guardedPage },
+            async (expectHttpFixture) => {
+              const expectHttp = expectHttpFixture as ExpectHttpResponseFn
+              // Even with count: { min: 0, max: 1 }, preview provider must fail immediately
+              // rather than silently passing or failing with a misleading observed-0 count.
+              await expect(
+                expectHttp(
+                  {
+                    method: 'GET',
+                    path: '/api/users/me',
+                    status: 401,
+                    phase: 'preview-unsupported',
+                    count: { min: 0, max: 1 },
+                  },
+                  async () => {
+                    runInvoked = true
+                  },
+                ),
+              ).rejects.toSatisfy(
+                (err: unknown) =>
+                  err instanceof E2EUnsupportedError &&
+                  /expectHttpResponse\(\) is not supported by the preview bond/.test(err.message) &&
+                  /MOL_E2E_PROVIDER=playwright/.test(err.message),
+              )
+            },
+            testInfo,
+          )
+        },
+        testInfo,
+      )
+      expect(runInvoked).toBe(false)
+    } finally {
+      await previewPage.close()
+    }
+  })
+
+  it('fails immediately with E2EUnsupportedError when page lacks response listener methods', async () => {
+    const partialPage = {
+      url: () => 'http://127.0.0.1:4173/',
+      on: () => partialPage,
+      off: undefined,
+    } as unknown as Page
+
+    type FixtureFn = (
+      deps: Record<string, unknown>,
+      use: (value: unknown) => Promise<void>,
+      testInfo: TestInfo,
+    ) => Promise<void>
+    let capturedFixtures: Record<string, FixtureFn> = {}
+    const fakeBase = {
+      extend(fixtures: Record<string, FixtureFn>) {
+        capturedFixtures = fixtures
+        return fakeBase
+      },
+    }
+    withConsoleGuard(fakeBase as unknown as Parameters<typeof withConsoleGuard>[0])
+
+    const testInfo = {
+      annotations: [] as Array<{ type: string; description?: string }>,
+      project: { use: { baseURL: 'http://127.0.0.1:4173' } },
+    } as unknown as TestInfo
+
+    await capturedFixtures.page(
+      {
+        page: {
+          ...partialPage,
+          on: () => partialPage,
+          off: () => partialPage,
+        } as unknown as Page,
+      },
+      async (guardedPage) => {
+        // Simulate a provider whose page lacks `off` when expectHttpResponse runs.
+        ;(guardedPage as unknown as { off?: unknown }).off = undefined
+        await capturedFixtures.expectHttpResponse(
+          { page: guardedPage },
+          async (expectHttpFixture) => {
+            const expectHttp = expectHttpFixture as ExpectHttpResponseFn
+            await expect(
+              expectHttp(
+                {
+                  method: 'GET',
+                  path: '/api/users/me',
+                  status: 401,
+                  phase: 'missing-off',
+                },
+                async () => {},
+              ),
+            ).rejects.toBeInstanceOf(E2EUnsupportedError)
+          },
+          testInfo,
+        )
+        // Restore off for clean fixture teardown.
+        ;(guardedPage as unknown as { off: () => unknown }).off = () => guardedPage
+      },
+      testInfo,
+    )
   })
 })
