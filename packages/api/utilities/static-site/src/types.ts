@@ -204,6 +204,13 @@ export interface BuildLlmsTxtOptions<TPost extends StaticSitePost = StaticSitePo
    * emitted for `post`. When omitted, falls back to `post.rawMarkdown !== undefined`.
    */
   hasMarkdownCopy?: (post: TPost) => boolean
+  /**
+   * Optional predicate indicating whether an HTML page was actually emitted
+   * for `post`. When omitted, defaults to `() => true`. Posts with neither an
+   * emitted Markdown copy (when `preferMarkdownLinks` is enabled) nor an
+   * emitted HTML page are omitted from `llms.txt`.
+   */
+  hasHtmlPage?: (post: TPost) => boolean
 }
 
 /** Options for {@link buildPostsJson}. */

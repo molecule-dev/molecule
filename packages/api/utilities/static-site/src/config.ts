@@ -8,7 +8,7 @@
  * @module
  */
 
-import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, join, parse, resolve, sep } from 'node:path'
 
 import { normalizeBasePath, resolveMountedDir } from '@molecule/api-static-verify'
@@ -16,6 +16,7 @@ import { normalizeBasePath, resolveMountedDir } from '@molecule/api-static-verif
 import type { SiteConfig, SiteConfigOverrides, SiteRoutePolicy } from './types.js'
 
 const MAX_SYMLINK_HOPS = 40
+const PROTECTED_PROJECT_DIRS = ['src', '.git', 'node_modules'] as const
 
 export { normalizeBasePath, resolveMountedDir }
 
@@ -170,14 +171,62 @@ function pathsOverlap(a: string, b: string): boolean {
 }
 
 /**
+ * Rejects `candidate` when it already exists on disk as a non-directory file
+ * (including a symbolic link to a non-directory file) or traverses through a
+ * non-directory file (`ENOTDIR`).
+ *
+ * @param candidate - Resolved or canonical candidate output path.
+ * @param rawOutDir - Original configured `outDir` string for error diagnostics.
+ */
+function assertNotExistingNonDirectory(candidate: string, rawOutDir: string): void {
+  let lstat
+  try {
+    lstat = lstatSync(candidate)
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | null)?.code
+    if (code === 'ENOENT') return
+    if (code === 'ENOTDIR') {
+      throw new Error(`Unsafe outDir "${rawOutDir}": target path traverses a non-directory file`, {
+        cause: error,
+      })
+    }
+    throw error
+  }
+  if (lstat.isDirectory()) return
+  if (lstat.isSymbolicLink()) {
+    let targetStat
+    try {
+      targetStat = statSync(candidate)
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | null)?.code
+      if (code === 'ENOENT') return
+      if (code === 'ENOTDIR') {
+        throw new Error(
+          `Unsafe outDir "${rawOutDir}": target path traverses a non-directory file`,
+          {
+            cause: error,
+          },
+        )
+      }
+      throw error
+    }
+    if (targetStat.isDirectory()) return
+  }
+  throw new Error(`Unsafe outDir "${rawOutDir}": target exists and is not a directory`)
+}
+
+/**
  * Verify that `site.outDir` cannot overwrite or delete `rootDir`, `postsDir`,
- * or `publicDir` during atomic staged publication.
+ * `publicDir`, protected project directories (`src`, `.git`, `node_modules`),
+ * or any existing non-directory file during atomic staged publication.
  *
  * Canonicalizes paths (resolving symlinks and walking up to the nearest
  * existing parent for non-existent paths) and rejects any `outDir` that:
  * - is a filesystem root,
- * - equals or contains `rootDir`, or
- * - overlaps `postsDir` or `publicDir` in either direction (lexically or via symlinks).
+ * - equals or contains `rootDir`,
+ * - overlaps `postsDir`, `publicDir`, or `<rootDir>/{src,.git,node_modules}` in
+ *   either direction (lexically or via symlinks), or
+ * - targets an existing non-directory file (for example `package.json` or `README.md`).
  *
  * @param site - Resolved directory paths for the static site build.
  * @throws {Error} When `outDir` is unsafe for destructive replacement.
@@ -212,6 +261,24 @@ export function assertSafeOutDir(
     throw new Error(
       `Unsafe outDir "${site.outDir}": output directory must not overlap publicDir "${site.publicDir}"`,
     )
+  }
+  for (const protectedName of PROTECTED_PROJECT_DIRS) {
+    const lexProtected = resolve(lexRoot, protectedName)
+    const canonProtected = canonicalizePath(lexProtected)
+    const canonRootProtected = resolve(canonRoot, protectedName)
+    if (
+      pathsOverlap(lexOut, lexProtected) ||
+      pathsOverlap(canonOut, canonProtected) ||
+      pathsOverlap(canonOut, canonRootProtected)
+    ) {
+      throw new Error(
+        `Unsafe outDir "${site.outDir}": output directory must not equal or overlap protected project directory "${protectedName}"`,
+      )
+    }
+  }
+  assertNotExistingNonDirectory(lexOut, site.outDir)
+  if (canonOut !== lexOut) {
+    assertNotExistingNonDirectory(canonOut, site.outDir)
   }
 }
 

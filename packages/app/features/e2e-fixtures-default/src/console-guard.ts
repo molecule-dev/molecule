@@ -164,7 +164,6 @@ interface PendingResourceError {
 interface ActivePhaseState {
   expectation: NormalizedExpectation
   responses: RecordedExpectedResponse[]
-  unexpectedErrorResponseKeys: Set<string>
   pendingResourceErrors: PendingResourceError[]
 }
 
@@ -401,6 +400,19 @@ function concreteCorrelationKey(origin: string, canonicalUrl: string, status: nu
 }
 
 /**
+ * Returns `true` when `page` can observe browser HTTP responses via
+ * `page.on('response', ...)` and `page.off('response', ...)`.
+ *
+ * @param page - Playwright `Page` or evaluate-only preview page proxy.
+ * @returns `true` for real browser pages supporting response listeners.
+ */
+function supportsResponseObservation(page: Page): boolean {
+  const candidate: unknown = page
+  if (isE2EPage(candidate)) return false
+  return typeof page.on === 'function' && typeof page.off === 'function'
+}
+
+/**
  * Fails immediately with an explicit {@link E2EUnsupportedError} when `page`
  * cannot observe browser HTTP responses via `page.on('response', ...)`.
  *
@@ -527,6 +539,7 @@ export const withConsoleGuard = (
     page: async ({ page }, use, testInfo) => {
       const buffer: ConsoleErrorEntry[] = []
       const activePhases: ActivePhaseState[] = []
+      const unexpectedErrorResponseKeys = new Set<string>()
       const baseURL = testInfo.project?.use?.baseURL
       let responseListenerAttached = false
 
@@ -538,7 +551,6 @@ export const withConsoleGuard = (
       }
 
       const onResponse = (response: Response): void => {
-        if (activePhases.length === 0) return
         const method = response.request().method().toUpperCase()
         const status = response.status()
         const url = response.url()
@@ -564,25 +576,19 @@ export const withConsoleGuard = (
               status,
               key,
             })
+            if (status >= 400 && state.responses.length > expectation.maxCount) {
+              unexpectedErrorResponseKeys.add(key)
+            }
             return
           }
         }
         // Any observed HTTP error response that did not match an active phase
-        // makes console errors for that exact (origin, URL, status) ambiguous.
+        // (before, between, during, or after phases) taints that exact
+        // (status, origin, URL) across the test lifecycle so a delayed browser
+        // resource console.error from it can never be consumed by a subsequent
+        // expectHttpResponse phase.
         if (key && status >= 400) {
-          for (const state of activePhases) {
-            state.unexpectedErrorResponseKeys.add(key)
-          }
-        }
-      }
-
-      const syncResponseListener = (): void => {
-        if (activePhases.length > 0 && !responseListenerAttached) {
-          page.on('response', onResponse)
-          responseListenerAttached = true
-        } else if (activePhases.length === 0 && responseListenerAttached) {
-          page.off('response', onResponse)
-          responseListenerAttached = false
+          unexpectedErrorResponseKeys.add(key)
         }
       }
 
@@ -636,15 +642,17 @@ export const withConsoleGuard = (
 
       const runExpectedHttpResponse: ExpectHttpResponseFn = async (options, run) => {
         assertResponseObservationSupported(page)
+        if (!responseListenerAttached) {
+          page.on('response', onResponse)
+          responseListenerAttached = true
+        }
         const expectation = normalizeExpectation(options, page, baseURL)
         const state: ActivePhaseState = {
           expectation,
           responses: [],
-          unexpectedErrorResponseKeys: new Set(),
           pendingResourceErrors: [],
         }
         activePhases.push(state)
-        syncResponseListener()
 
         let runError: unknown
         let hasRunError = false
@@ -658,11 +666,11 @@ export const withConsoleGuard = (
         } finally {
           const idx = activePhases.indexOf(state)
           if (idx !== -1) activePhases.splice(idx, 1)
-          syncResponseListener()
 
           // Build per-concrete-(status, origin, URL) correlation budgets from
           // individually observed matching responses (within maxCount). Never
-          // correlate errors solely by count or across different concrete URLs.
+          // correlate errors solely by count, across different concrete URLs,
+          // or when any unexpected HTTP error response tainted that key.
           const allowedBudgetByKey = new Map<string, number>()
           const eligibleResponses = state.responses.slice(0, expectation.maxCount)
           for (const response of eligibleResponses) {
@@ -671,14 +679,14 @@ export const withConsoleGuard = (
 
           for (const pending of state.pendingResourceErrors) {
             const remaining = allowedBudgetByKey.get(pending.key) ?? 0
-            const ambiguous = state.unexpectedErrorResponseKeys.has(pending.key)
+            const ambiguous = unexpectedErrorResponseKeys.has(pending.key)
             if (!ambiguous && remaining > 0) {
               allowedBudgetByKey.set(pending.key, remaining - 1)
               correlatedConsoleErrors += 1
               continue
             }
             // If an enclosing active phase expects this exact concrete resource
-            // and did not see an unexpected response for it, hand it up cleanly.
+            // and no unexpected error response tainted it, hand it up cleanly.
             let handedOff = false
             if (!ambiguous) {
               for (let i = activePhases.length - 1; i >= 0; i--) {
@@ -726,6 +734,10 @@ export const withConsoleGuard = (
       }
 
       controllersByPage.set(page, { expectHttpResponse: runExpectedHttpResponse })
+      if (supportsResponseObservation(page)) {
+        page.on('response', onResponse)
+        responseListenerAttached = true
+      }
       page.on('pageerror', onPageError)
       page.on('console', onConsole)
 
@@ -733,7 +745,10 @@ export const withConsoleGuard = (
         await use(page)
       } finally {
         activePhases.length = 0
-        syncResponseListener()
+        if (responseListenerAttached && typeof page.off === 'function') {
+          page.off('response', onResponse)
+          responseListenerAttached = false
+        }
         controllersByPage.delete(page)
         page.off('pageerror', onPageError)
         page.off('console', onConsole)

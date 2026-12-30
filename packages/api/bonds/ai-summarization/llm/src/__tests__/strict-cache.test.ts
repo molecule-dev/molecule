@@ -27,12 +27,13 @@ const tempCacheFile = (): string =>
 function makeAiProvider(
   replies: string[],
   reportedModel = 'model-reported-v1',
+  name = 'fake-ai',
 ): { ai: AIProvider; calls: number } {
   let index = 0
   const state = {
     calls: 0,
     ai: {
-      name: 'fake-ai',
+      name,
       async *chat() {
         const text = replies[Math.min(index, replies.length - 1)] ?? ''
         index += 1
@@ -141,7 +142,7 @@ describe('summarizeCachedStrict', () => {
       sentences: 1,
       model: 'gpt-test',
     }
-    const key = summaryKey(input)
+    const key = summaryKey({ ...input, provider: 'fake-ai' })
     const contentKey = summaryContentKey(input)
 
     // Seed stale over-cap entry directly on disk.
@@ -154,6 +155,7 @@ describe('summarizeCachedStrict', () => {
             summary: 'This stale cached summary clearly exceeds four words and thirty characters.',
             withinCap: true,
             model: 'gpt-test',
+            provider: 'fake-ai',
             contentKey,
           },
         },
@@ -376,19 +378,134 @@ describe('summarizeCachedStrict', () => {
     })
   })
 
+  it('isolates cached summaries by configured aiProvider identity when input.provider is omitted', async () => {
+    const cache = createFileSummaryCache(tempCacheFile())
+    const alphaAi = makeAiProvider(['Alpha configured summary.'], 'shared-model', 'alpha')
+    const betaAi = makeAiProvider(['Beta configured summary.'], 'shared-model', 'beta')
+    const alphaSummarizer = createProvider({ aiProvider: alphaAi.ai })
+    const betaSummarizer = createProvider({ aiProvider: betaAi.ai })
+
+    // Provider alpha caches a summary without input.provider.
+    const alphaRes = await summarizeCachedStrict(
+      { text: 'Shared article body.', maxWords: 10 },
+      { cache, summarizer: alphaSummarizer },
+    )
+    expect(alphaRes).toMatchObject({
+      available: true,
+      summary: 'Alpha configured summary.',
+      model: 'shared-model',
+      cached: false,
+    })
+    expect(alphaAi.calls).toBe(1)
+
+    // Provider beta omits input.provider and must NOT receive alpha's cached summary.
+    const betaRes = await summarizeCachedStrict(
+      { text: 'Shared article body.', maxWords: 10 },
+      { cache, summarizer: betaSummarizer },
+    )
+    expect(betaRes).toMatchObject({
+      available: true,
+      summary: 'Beta configured summary.',
+      model: 'shared-model',
+      cached: false,
+    })
+    expect(betaAi.calls).toBe(1)
+    expect(betaRes.key).not.toBe(alphaRes.key)
+
+    // Repeat call for alpha hits alpha's own cached entry; beta hits beta's own cached entry.
+    const alphaHit = await summarizeCachedStrict(
+      { text: 'Shared article body.', maxWords: 10 },
+      { cache, summarizer: alphaSummarizer },
+    )
+    const betaHit = await summarizeCachedStrict(
+      { text: 'Shared article body.', maxWords: 10 },
+      { cache, summarizer: betaSummarizer },
+    )
+    expect(alphaHit).toMatchObject({
+      available: true,
+      summary: 'Alpha configured summary.',
+      cached: true,
+    })
+    expect(betaHit).toMatchObject({
+      available: true,
+      summary: 'Beta configured summary.',
+      cached: true,
+    })
+    expect(alphaAi.calls).toBe(1)
+    expect(betaAi.calls).toBe(1)
+
+    // String-named aiProvider config also isolates cache keys across summarizeCached and offline reads.
+    const namedCache = createFileSummaryCache(tempCacheFile())
+    const namedAlpha = makeAiProvider(['Named alpha summary.'], 'shared-model', 'alpha')
+    const namedBeta = makeAiProvider(['Named beta summary.'], 'shared-model', 'beta')
+    setAIProvider('alpha', namedAlpha.ai)
+    setAIProvider('beta', namedBeta.ai)
+
+    const namedAlphaSummarizer = createProvider({ aiProvider: 'alpha' })
+    const namedBetaSummarizer = createProvider({ aiProvider: 'beta' })
+
+    const cachedA = await summarizeCached(
+      { text: 'Named config text.', maxWords: 10 },
+      { cache: namedCache, summarizer: namedAlphaSummarizer, strictCap: true },
+    )
+    const cachedB = await summarizeCached(
+      { text: 'Named config text.', maxWords: 10 },
+      { cache: namedCache, summarizer: namedBetaSummarizer, strictCap: true },
+    )
+    expect(cachedA).toMatchObject({ summary: 'Named alpha summary.', cached: false })
+    expect(cachedB).toMatchObject({ summary: 'Named beta summary.', cached: false })
+    expect(cachedB.key).not.toBe(cachedA.key)
+
+    // Offline with configured beta summarizer hits beta's entry, not alpha's.
+    const offlineB = await summarizeCachedStrict(
+      { text: 'Named config text.', maxWords: 10 },
+      { cache: namedCache, summarizer: namedBetaSummarizer, offline: true },
+    )
+    expect(offlineB).toMatchObject({
+      available: true,
+      summary: 'Named beta summary.',
+      cached: true,
+    })
+
+    // Switching the singleton bonded AI provider behind default createProvider() also isolates keys.
+    const bondCache = createFileSummaryCache(tempCacheFile())
+    unbond('ai')
+    setSummarizerProvider(createProvider())
+    setAIProvider(makeAiProvider(['Singleton alpha summary.'], 'shared-model', 'alpha').ai)
+    const bondAlpha = await summarizeCachedStrict(
+      { text: 'Bonded singleton text.', maxWords: 10 },
+      { cache: bondCache },
+    )
+    unbond('ai')
+    setAIProvider(makeAiProvider(['Singleton beta summary.'], 'shared-model', 'beta').ai)
+    const bondBeta = await summarizeCachedStrict(
+      { text: 'Bonded singleton text.', maxWords: 10 },
+      { cache: bondCache },
+    )
+    expect(bondAlpha).toMatchObject({
+      available: true,
+      summary: 'Singleton alpha summary.',
+      cached: false,
+    })
+    expect(bondBeta).toMatchObject({
+      available: true,
+      summary: 'Singleton beta summary.',
+      cached: false,
+    })
+    expect(bondBeta.key).not.toBe(bondAlpha.key)
+  })
+
   it('resolves model-less offline ambiguity before returning a default-key cache hit', async () => {
     const cache = createFileSummaryCache(tempCacheFile())
+    const defaultKey = summaryKey({ text: 'Ambiguous default prose.', maxWords: 10 })
 
-    // Entry 1 is stored under the exact default (model-less) key.
-    const defaultRun = await summarizeCachedStrict(
-      { text: 'Ambiguous default prose.', maxWords: 10 },
-      {
-        cache,
-        summarizer: createProvider({
-          aiProvider: makeAiProvider(['Default key summary.'], 'model-default').ai,
-        }),
-      },
-    )
+    // Entry 1 is stored directly under the exact default (model-less, provider-less) key.
+    cache.set(defaultKey, {
+      summary: 'Default key summary.',
+      withinCap: true,
+      model: 'model-default',
+      contentKey: summaryContentKey({ text: 'Ambiguous default prose.', maxWords: 10 }),
+    })
     // Entry 2 is stored under an explicit model key for the exact same content and caps.
     const explicitRun = await summarizeCachedStrict(
       { text: 'Ambiguous default prose.', maxWords: 10, model: 'model-alt' },
@@ -399,12 +516,9 @@ describe('summarizeCachedStrict', () => {
         }),
       },
     )
-    expect(defaultRun.available).toBe(true)
     expect(explicitRun.available).toBe(true)
     // Sanity check: the default model-less key IS present directly in the cache.
-    expect(cache.get(summaryKey({ text: 'Ambiguous default prose.', maxWords: 10 }))?.summary).toBe(
-      'Default key summary.',
-    )
+    expect(cache.get(defaultKey)?.summary).toBe('Default key summary.')
 
     // Model-less offline lookup MUST detect the conflict instead of silently returning the default-key hit.
     const strictOffline = await summarizeCachedStrict(

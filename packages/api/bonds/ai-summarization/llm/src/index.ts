@@ -52,21 +52,25 @@
  *   across attempts. `cleanSummary()` strips `<think>`/`<thinking>` blocks,
  *   `TL;DR:`/`Summary:` prefixes, outer quotes, and inline markdown. Sentences
  *   are never sliced mid-phrase.
- * - **Model identity:** `model` records the provider's `done` event
+ * - **Model and provider identity:** `model` records the provider's `done` event
  *   `provider.model`, falling back to `input.model` and then `config.model`, and
- *   is persisted in each cache row.
+ *   is persisted in each cache row. Cached calls also include the configured
+ *   `aiProvider` identity (from `LlmSummarizationConfig`, the bonded AI
+ *   provider, or a custom summarizer's `name`) in the cache key whenever
+ *   `input.provider` is omitted so switching providers never serves stale
+ *   summaries across providers.
  * - **Keyless offline cache reuse vs unavailable results:** `summaryKey(input)`
  *   hashes whitespace-normalized `text` plus `[maxWords, sentences, maxLength,
  *   format, focus, model, maxCharacters?, { provider }?]`; `summaryContentKey(input)`
  *   hashes the same tuple without `model` or `provider` (`contentKey`). When
- *   `offline: true` and `input.model` is omitted, `summarizeCachedStrict()`
- *   resolves ambiguity across all matching entries (including any default-key
- *   entry) before returning a hit, reuses a unique valid entry (or multiple
- *   entries with identical summary text, preserving stored `model`), and
- *   rejects conflicting multi-model/provider entries or misses with
- *   `{ available: false, reason: 'offline-cache-miss' }`. Missing providers or
- *   missing API keys return `{ available: false, reason: 'provider-missing' }`
- *   instead of throwing.
+ *   `offline: true` and `input.model` or provider identity is omitted,
+ *   `summarizeCachedStrict()` resolves ambiguity across all matching entries
+ *   (including any default-key entry) before returning a hit, reuses a unique
+ *   valid entry (or multiple entries with identical summary text, preserving
+ *   stored `model`), and rejects conflicting multi-model/provider entries or
+ *   misses with `{ available: false, reason: 'offline-cache-miss' }`. Missing
+ *   providers or missing API keys return
+ *   `{ available: false, reason: 'provider-missing' }` instead of throwing.
  * - **Atomic file cache and server-only runtime:** `createFileSummaryCache(file)`
  *   writes `{ version: 1, entries }` atomically (`0o600`, no-op when unchanged;
  *   corrupt JSON starts cold). Uses Node `fs`/`crypto` and throws in browser

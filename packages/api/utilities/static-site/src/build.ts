@@ -109,10 +109,16 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
   options: BuildSiteOptions<TPost> = {},
 ): Promise<BuildSummary> {
   const buildEnv = resolveSiteEnv(options.site, options.env)
-  const site = resolveSiteConfig({ ...options.site, env: buildEnv, loadDotEnv: false })
+  const site = Object.freeze(
+    resolveSiteConfig({ ...options.site, env: buildEnv, loadDotEnv: false }),
+  )
   assertSafeOutDir(site)
+  const safeOutDir = site.outDir
   const effectiveHooks = mergeBuildSiteHooks(options.baseHooks, options.hooks)
-  const routes: SiteRoutePolicy = { ...DEFAULT_SITE_ROUTES, ...effectiveHooks.routes }
+  const routes: SiteRoutePolicy = Object.freeze({
+    ...DEFAULT_SITE_ROUTES,
+    ...effectiveHooks.routes,
+  })
   const includeDrafts = Boolean(options.includeDrafts)
 
   const rawLoaded = options.loadPosts ? await options.loadPosts(site) : []
@@ -131,8 +137,12 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
   const emitMarkdownCopies =
     options.emitMarkdownCopies !== false && outputs.markdownCopies !== false
 
+  // Re-verify outDir safety immediately before staging and publishing so no
+  // hook or filesystem side effect can redirect publication into a protected path.
+  assertSafeOutDir({ ...site, outDir: safeOutDir })
+
   const published = await publishStagedBuild({
-    outDir: site.outDir,
+    outDir: safeOutDir,
     basePath: site.basePath,
     siteUrl: site.siteUrl,
     mountBasePath: site.mountBasePath,
@@ -143,6 +153,7 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
         ctx.writeTextFile(relPath, content)
       const emitFile = (relPath: string, content: string | Uint8Array): Promise<void> =>
         ctx.writeFile(relPath, content)
+      const emittedHtmlSlugs = new Set<string>()
       const emittedMarkdownSlugs = new Set<string>()
 
       if (options.copyPublic !== false) {
@@ -179,6 +190,7 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
             ? await effectiveHooks.renderPost({ site, post, neighbors, routes, defaultRender })
             : await render.postPage!(site, post, neighbors, routes)
           await emitText(toIndexRelPath(routes.postPath(post.slug)), html)
+          emittedHtmlSlugs.add(post.slug)
         }
         if (emitMarkdownCopies && post.rawMarkdown !== undefined) {
           await emitText(toSafeRelPath(routes.postMarkdownPath(post.slug)), post.rawMarkdown)
@@ -273,7 +285,12 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
             routes,
             sectionHeading: llmsOpts.sectionHeading,
             preferMarkdownLinks: emitMarkdownCopies && llmsOpts.preferMarkdownLinks !== false,
-            hasMarkdownCopy: (post) => emittedMarkdownSlugs.has(post.slug),
+            hasMarkdownCopy: (post) =>
+              emittedMarkdownSlugs.has(post.slug) &&
+              (llmsOpts.hasMarkdownCopy ? llmsOpts.hasMarkdownCopy(post) : true),
+            hasHtmlPage: (post) =>
+              emittedHtmlSlugs.has(post.slug) &&
+              (llmsOpts.hasHtmlPage ? llmsOpts.hasHtmlPage(post) : true),
           }),
         )
       }
@@ -312,10 +329,12 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
         }
       }
     },
-    validateDist: effectiveHooks.validateDist
-      ? (emitRoot, { stagingDir }) =>
-          effectiveHooks.validateDist!(emitRoot, { site, posts, tags, stagingDir, emitRoot })
-      : undefined,
+    validateDist: async (emitRoot, { stagingDir }) => {
+      if (effectiveHooks.validateDist) {
+        await effectiveHooks.validateDist(emitRoot, { site, posts, tags, stagingDir, emitRoot })
+      }
+      assertSafeOutDir({ ...site, outDir: safeOutDir })
+    },
   })
 
   return {

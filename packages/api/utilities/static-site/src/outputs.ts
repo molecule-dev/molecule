@@ -153,19 +153,59 @@ export async function buildRssXml<TPost extends StaticSitePost>(
 }
 
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
-const RFC3339_RE = /^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2}:\d{2}(?:\.\d+)?)([Zz]|[+-]\d{2}:\d{2})$/
+const RFC3339_RE =
+  /^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([Zz]|[+-](\d{2}):(\d{2}))$/
+const LEADING_ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|[Tt\s])/
+const MONTH_NAMES: Readonly<Record<string, number>> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
+}
+const MONTH_DAY_YEAR_RE =
+  /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(\d{4})\b/i
+const DAY_MONTH_YEAR_RE =
+  /\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b/i
 const TIME_COMPONENT_RE = /(?:T|\s)\d{1,2}:\d{2}/i
 const EXPLICIT_TIMEZONE_RE =
   /(?:Z|[+-]\d{2}:?\d{2}|\b(?:GMT|UTC|UT|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\b)\s*$/i
 const DETERMINISTIC_EPOCH_RFC3339 = '1970-01-01T00:00:00Z'
 
 /**
+ * Verify that `(year, month, day)` is a real Gregorian calendar date without
+ * JavaScript `Date` rollover (for example rejecting `2026-02-30` and `2026-04-31`).
+ *
+ * @param year - Four-digit calendar year.
+ * @param month - 1-indexed calendar month (`1..12`).
+ * @param day - 1-indexed day of month (`1..31`).
+ * @returns `true` when the date exists on the calendar.
+ */
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false
+  const check = new Date(0)
+  check.setUTCFullYear(year, month - 1, day)
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day
+  )
+}
+
+/**
  * Normalize a `Date` or date/datetime string into an RFC 3339 timestamp
  * compliant with Atom (RFC 4287 section 3.3).
  *
  * Date-only strings (`YYYY-MM-DD`) are normalized to UTC midnight
- * (`YYYY-MM-DDT00:00:00Z`). Invalid dates and timezone-less datetimes throw
- * `RangeError`.
+ * (`YYYY-MM-DDT00:00:00Z`). Non-existent calendar dates (such as `2026-02-30`
+ * or `2026-04-31`), invalid dates, and timezone-less datetimes throw `RangeError`.
  *
  * @param value - Date instance or date/datetime string.
  * @returns RFC 3339 timestamp string.
@@ -183,18 +223,48 @@ export function normalizeAtomTimestamp(value: string | Date): string {
   }
   const dateOnly = DATE_ONLY_RE.exec(trimmed)
   if (dateOnly) {
-    const iso = `${trimmed}T00:00:00Z`
-    const parsed = new Date(iso)
-    if (Number.isNaN(parsed.getTime()) || !parsed.toISOString().startsWith(`${trimmed}T`)) {
+    const year = Number(dateOnly[1])
+    const month = Number(dateOnly[2])
+    const day = Number(dateOnly[3])
+    if (!isValidCalendarDate(year, month, day)) {
       throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
     }
-    return iso
+    return `${trimmed}T00:00:00Z`
   }
   const rfc3339 = RFC3339_RE.exec(trimmed)
   if (rfc3339) {
-    const [, datePart, timePart, tzPart] = rfc3339
+    const [
+      ,
+      yearStr,
+      monthStr,
+      dayStr,
+      hourStr,
+      minStr,
+      secStr,
+      fracStr,
+      tzPart,
+      tzHourStr,
+      tzMinStr,
+    ] = rfc3339
+    const year = Number(yearStr)
+    const month = Number(monthStr)
+    const day = Number(dayStr)
+    const hour = Number(hourStr)
+    const minute = Number(minStr)
+    const second = Number(secStr)
+    if (!isValidCalendarDate(year, month, day) || hour > 23 || minute > 59 || second > 59) {
+      throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+    }
+    if (
+      tzHourStr !== undefined &&
+      tzMinStr !== undefined &&
+      (Number(tzHourStr) > 23 || Number(tzMinStr) > 59)
+    ) {
+      throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+    }
     const normalizedTz = tzPart!.toUpperCase()
-    const normalized = `${datePart}T${timePart}${normalizedTz}`
+    const frac = fracStr !== undefined ? `.${fracStr}` : ''
+    const normalized = `${yearStr}-${monthStr}-${dayStr}T${hourStr}:${minStr}:${secStr}${frac}${normalizedTz}`
     const parsed = new Date(normalized)
     if (Number.isNaN(parsed.getTime())) {
       throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
@@ -205,6 +275,27 @@ export function normalizeAtomTimestamp(value: string | Date): string {
     throw new RangeError(
       `Ambiguous Atom updated datetime "${trimmed}": include an explicit timezone (for example Z or +00:00)`,
     )
+  }
+  const leadingIso = LEADING_ISO_DATE_RE.exec(trimmed)
+  if (
+    leadingIso &&
+    !isValidCalendarDate(Number(leadingIso[1]), Number(leadingIso[2]), Number(leadingIso[3]))
+  ) {
+    throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+  }
+  const monthDayYear = MONTH_DAY_YEAR_RE.exec(trimmed)
+  if (monthDayYear) {
+    const month = MONTH_NAMES[monthDayYear[1]!.toLowerCase()]!
+    if (!isValidCalendarDate(Number(monthDayYear[3]), month, Number(monthDayYear[2]))) {
+      throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+    }
+  }
+  const dayMonthYear = DAY_MONTH_YEAR_RE.exec(trimmed)
+  if (dayMonthYear) {
+    const month = MONTH_NAMES[dayMonthYear[2]!.toLowerCase()]!
+    if (!isValidCalendarDate(Number(dayMonthYear[3]), month, Number(dayMonthYear[1]))) {
+      throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+    }
   }
   const parsed = new Date(trimmed)
   if (Number.isNaN(parsed.getTime())) {
@@ -332,9 +423,10 @@ export async function buildAtomXml<TPost extends StaticSitePost>(
 /**
  * Build a machine-readable `llms.txt` index pointing to each item's emitted
  * Markdown source (when `preferMarkdownLinks` is not `false` and the Markdown
- * copy was emitted) or HTML page URL.
+ * copy was emitted) or emitted HTML page URL. Items with neither an emitted
+ * Markdown copy (when preferred) nor an emitted HTML page are omitted.
  *
- * @param options - Site metadata, items, routes, and section heading.
+ * @param options - Site metadata, items, routes, emission predicates, and section heading.
  * @returns `llms.txt` Markdown text ending with a newline.
  */
 export function buildLlmsTxt<TPost extends StaticSitePost>(
@@ -344,20 +436,25 @@ export function buildLlmsTxt<TPost extends StaticSitePost>(
   const heading = options.sectionHeading ?? 'Posts'
   const preferMd = options.preferMarkdownLinks !== false
   const hasMd = options.hasMarkdownCopy ?? ((post: TPost) => post.rawMarkdown !== undefined)
-  const lines = [
-    `# ${site.title}`,
-    '',
-    `> ${site.description}`,
-    '',
-    `## ${heading}`,
-    '',
-    ...posts.map((post) => {
-      const targetPath =
-        preferMd && hasMd(post) ? routes.postMarkdownPath(post.slug) : routes.postPath(post.slug)
-      return `- [${post.title}](${absoluteUrl(targetPath, site.siteUrl, site.basePath)}): ${post.description}`
-    }),
-    '',
-  ]
+  const hasHtml = options.hasHtmlPage ?? (() => true)
+  const itemLines: string[] = []
+  for (const post of posts) {
+    if (preferMd && hasMd(post)) {
+      const targetPath = routes.postMarkdownPath(post.slug)
+      itemLines.push(
+        `- [${post.title}](${absoluteUrl(targetPath, site.siteUrl, site.basePath)}): ${post.description}`,
+      )
+    } else if (hasHtml(post)) {
+      const targetPath = routes.postPath(post.slug)
+      itemLines.push(
+        `- [${post.title}](${absoluteUrl(targetPath, site.siteUrl, site.basePath)}): ${post.description}`,
+      )
+    }
+  }
+  const lines = [`# ${site.title}`, '', `> ${site.description}`, '']
+  if (itemLines.length > 0) {
+    lines.push(`## ${heading}`, '', ...itemLines, '')
+  }
   return lines.join('\n')
 }
 

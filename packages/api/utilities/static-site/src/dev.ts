@@ -644,12 +644,13 @@ export function createRebuildQueue<T>(
       return
     }
     building = true
+    let loopSettled = false
     const runLoop = (async () => {
       try {
         while (!stopped) {
           pending = false
           try {
-            const result = await runBuild()
+            const result = await Promise.resolve().then(() => runBuild())
             if (!stopped) options.onSuccess?.(result)
           } catch (error) {
             if (!stopped) options.onError?.(error)
@@ -657,12 +658,15 @@ export function createRebuildQueue<T>(
           if (!pending || stopped) break
         }
       } finally {
+        loopSettled = true
         building = false
         activePromise = null
         notifyIdleIfReady()
       }
     })()
-    activePromise = runLoop
+    if (!loopSettled) {
+      activePromise = runLoop
+    }
     await runLoop
   }
 

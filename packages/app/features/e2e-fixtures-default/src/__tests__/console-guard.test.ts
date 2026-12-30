@@ -193,15 +193,21 @@ describe('withConsoleGuard and expectHttpResponse', () => {
   })
 
   it('anonymous startup: passes with no unauthenticated 401 and fails if an unexpected 401 fires', async () => {
-    // Clean anonymous startup: zero requests to /api/users/me, zero response listeners attached.
+    // Clean anonymous startup: single response listener tracks unexpected errors
+    // across the test lifecycle and detaches cleanly at teardown.
+    let capturedHarness: FakePageHarness | undefined
     await runWithConsoleGuard(async ({ harness }) => {
-      expect(harness.listenerCount('response')).toBe(0)
+      capturedHarness = harness
+      expect(harness.listenerCount('response')).toBe(1)
       harness.emitHttpResponse({
         method: 'GET',
         url: 'http://127.0.0.1:4173/api/articles',
         status: 200,
       })
     })
+    expect(capturedHarness?.listenerCount('response')).toBe(0)
+    expect(capturedHarness?.listenerCount('console')).toBe(0)
+    expect(capturedHarness?.listenerCount('pageerror')).toBe(0)
 
     // Anonymous startup that unexpectedly hits /api/users/me -> 401 fails (no global exemption).
     await expect(
@@ -216,7 +222,9 @@ describe('withConsoleGuard and expectHttpResponse', () => {
   })
 
   it('expired-session restoration: correlates one scoped GET 401 and cleans up response listener', async () => {
+    let capturedHarness: FakePageHarness | undefined
     await runWithConsoleGuard(async ({ harness, expectHttpResponse: expectHttp }) => {
+      capturedHarness = harness
       const result = await expectHttp(
         {
           method: 'GET',
@@ -245,9 +253,10 @@ describe('withConsoleGuard and expectHttpResponse', () => {
         correlatedConsoleErrors: 1,
         value: 'restored-as-guest',
       })
-      // Response listener detaches as soon as the phase completes.
-      expect(harness.listenerCount('response')).toBe(0)
+      // Shared lifecycle response listener stays at 1 (no extra listener leaked) until teardown.
+      expect(harness.listenerCount('response')).toBe(1)
     })
+    expect(capturedHarness?.listenerCount('response')).toBe(0)
   })
 
   it('correlates out-of-order CDP delivery when console.error arrives just before response', async () => {
@@ -656,6 +665,126 @@ describe('withConsoleGuard and expectHttpResponse', () => {
         expect(res.correlatedConsoleErrors).toBe(0)
       }),
     ).rejects.toThrow(/http:\/\/127\.0\.0\.1:4173\/x:0/)
+
+    // Counterexample 3: Delayed console error from an earlier unexpected POST /x 401
+    // (occurring BEFORE expectHttpResponse opens) arrives inside a subsequent
+    // expectHttpResponse(GET /x 401) phase -> must NEVER be consumed by GET /x 401.
+    await expect(
+      runWithConsoleGuard(async ({ harness, expectHttpResponse: expectHttp }) => {
+        // Unexpected POST /x 401 fires before the phase, with its console error delayed.
+        harness.emitHttpResponse({
+          method: 'POST',
+          url: 'http://127.0.0.1:4173/x',
+          status: 401,
+          emitResourceError: false,
+        })
+        const res = await expectHttp(
+          {
+            method: 'GET',
+            path: '/x',
+            status: 401,
+            phase: 'subsequent-expected-get',
+            count: 1,
+          },
+          async () => {
+            // Delayed console.error from the earlier POST /x 401 arrives inside the phase.
+            harness.emitConsoleError(
+              'Failed to load resource: the server responded with a status of 401 (Unauthorized)',
+              'http://127.0.0.1:4173/x',
+              0,
+            )
+            harness.emitHttpResponse({
+              method: 'GET',
+              url: 'http://127.0.0.1:4173/x',
+              status: 401,
+              emitResourceError: false,
+            })
+          },
+        )
+        expect(res.count).toBe(1)
+        expect(res.correlatedConsoleErrors).toBe(0)
+      }),
+    ).rejects.toThrow(/Browser console error\(s\) during test \(1\)/)
+
+    // Counterexample 4: Unexpected POST /x 401 occurs between two phases and its delayed
+    // console error arrives during phase 2 -> still rejected rather than consumed.
+    await expect(
+      runWithConsoleGuard(async ({ harness, expectHttpResponse: expectHttp }) => {
+        await expectHttp(
+          {
+            method: 'GET',
+            path: '/x',
+            status: 401,
+            phase: 'clean-phase-1',
+            count: 1,
+          },
+          async () => {
+            harness.emitHttpResponse({
+              method: 'GET',
+              url: 'http://127.0.0.1:4173/x',
+              status: 401,
+            })
+          },
+        )
+        // Unexpected POST /x 401 between phases with delayed console error.
+        harness.emitHttpResponse({
+          method: 'POST',
+          url: 'http://127.0.0.1:4173/x',
+          status: 401,
+          emitResourceError: false,
+        })
+        const res2 = await expectHttp(
+          {
+            method: 'GET',
+            path: '/x',
+            status: 401,
+            phase: 'phase-2-after-unexpected-post',
+            count: 1,
+          },
+          async () => {
+            harness.emitConsoleError(
+              'Failed to load resource: the server responded with a status of 401 (Unauthorized)',
+              'http://127.0.0.1:4173/x',
+              0,
+            )
+            harness.emitHttpResponse({
+              method: 'GET',
+              url: 'http://127.0.0.1:4173/x',
+              status: 401,
+              emitResourceError: false,
+            })
+          },
+        )
+        expect(res2.correlatedConsoleErrors).toBe(0)
+      }),
+    ).rejects.toThrow(/Browser console error\(s\) during test \(1\)/)
+
+    // Positive control: two clean sequential expected GET /x 401 phases (with no unexpected
+    // error responses) both correlate cleanly and pass teardown.
+    await runWithConsoleGuard(async ({ harness, expectHttpResponse: expectHttp }) => {
+      const r1 = await expectHttp(
+        { method: 'GET', path: '/x', status: 401, phase: 'seq-1', count: 1 },
+        async () => {
+          harness.emitHttpResponse({
+            method: 'GET',
+            url: 'http://127.0.0.1:4173/x',
+            status: 401,
+          })
+        },
+      )
+      const r2 = await expectHttp(
+        { method: 'GET', path: '/x', status: 401, phase: 'seq-2', count: 1 },
+        async () => {
+          harness.emitHttpResponse({
+            method: 'GET',
+            url: 'http://127.0.0.1:4173/x',
+            status: 401,
+          })
+        },
+      )
+      expect(r1.correlatedConsoleErrors).toBe(1)
+      expect(r2.correlatedConsoleErrors).toBe(1)
+    })
   })
 
   it('fails immediately with E2EUnsupportedError when expectHttpResponse runs on the preview/evaluate page provider', async () => {

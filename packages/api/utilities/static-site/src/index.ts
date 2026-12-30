@@ -35,8 +35,10 @@
  *   (never mutating `process.env`) and pass that same map into secret
  *   verification. Relative `postsDir`, `publicDir`, and `outDir` overrides
  *   resolve against `rootDir`, and `assertSafeOutDir()` rejects canonical
- *   output paths (including symlink aliases) that equal or contain `rootDir`
- *   or overlap `postsDir` or `publicDir` before staging. `normalizeBasePath()`
+ *   output paths (including symlink aliases) that equal or contain `rootDir`,
+ *   overlap `postsDir`, `publicDir`, `src`, `.git`, or `node_modules`, or
+ *   target an existing non-directory file; `buildSite()` freezes `site` before
+ *   running hooks and re-validates `outDir` before publication. `normalizeBasePath()`
  *   and `resolveMountedDir()` are re-exported directly from
  *   `@molecule/api-static-verify` (canonical URL-encoded `/.../`, rejecting
  *   backslashes, control chars, malformed percent-encoding, and `.`/`..`
@@ -48,8 +50,9 @@
  *   `buildLlmsTxt`, `buildPostsJson`, `collectTags`, `paginate`) allocate fresh
  *   state and a fresh `@molecule/api-sitemap-xml` provider per build (zero
  *   global mutable maps). `buildAtomXml()` always emits compliant
- *   `<author><name>` metadata and RFC 3339 `<updated>` timestamps. `llms.txt`
- *   derives Markdown links strictly from emitted Markdown copies.
+ *   `<author><name>` metadata and RFC 3339 `<updated>` timestamps with strict
+ *   calendar-date validation. `llms.txt` derives Markdown and HTML links
+ *   strictly from pages and Markdown copies actually emitted.
  * - **Draft exclusion and typed hooks:** items with `draft: true` are excluded
  *   both before and after `hooks.enrichPosts` unless `includeDrafts: true` is
  *   passed explicitly. `BuildSiteHooks` (`routes`, `enrichPosts`, `renderPost`,

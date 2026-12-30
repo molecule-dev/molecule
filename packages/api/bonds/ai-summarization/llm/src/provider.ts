@@ -30,6 +30,8 @@ import {
 } from '@molecule/api-ai-summarization'
 import { t } from '@molecule/api-i18n'
 
+import { registerLlmProviderConfig } from './provider-config.js'
+
 export { countCharacters, countWords, firstSentences, meetsCap, resolveEffectiveConstraints }
 
 /**
@@ -124,7 +126,7 @@ export interface LlmSummarizationConfig {
  * @returns An `AISummarizationProvider` composed over the `ai` bond.
  */
 export function createProvider(config: LlmSummarizationConfig = {}): AISummarizationProvider {
-  return {
+  const instance: AISummarizationProvider = {
     name: 'llm',
     async summarize(input: SummarizeInput): Promise<SummarizeResult> {
       let ai: AIProvider | null
@@ -179,6 +181,8 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
       return summarizeCapped(ai, resolved, constraints)
     },
   }
+  registerLlmProviderConfig(instance, config)
+  return instance
 }
 
 /**

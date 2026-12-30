@@ -835,4 +835,220 @@ describe('buildSite orchestration', () => {
     expect(emptyAtomA).toContain('<author><name>Field Log</name></author>')
     expect(emptyAtomA).toContain('<updated>1970-01-01T00:00:00Z</updated>')
   })
+
+  it('rejects existing non-directory files, protected project dirs (src, .git, node_modules), and hook mutations to site.outDir', async () => {
+    const root = await makeTempDir()
+    const postsDir = join(root, 'posts')
+    const srcDir = join(root, 'src')
+    const gitDir = join(root, '.git')
+    const nodeModulesDir = join(root, 'node_modules')
+    await mkdir(postsDir, { recursive: true })
+    await mkdir(srcDir, { recursive: true })
+    await mkdir(gitDir, { recursive: true })
+    await mkdir(nodeModulesDir, { recursive: true })
+    await writeFile(join(root, 'package.json'), '{"name":"demo"}\n')
+    await writeFile(join(root, 'README.md'), '# Demo\n')
+    await writeFile(join(postsDir, 'article.md'), '# Keep Me\n')
+    await writeFile(join(srcDir, 'index.ts'), 'export const keep = true\n')
+
+    const linkToPackageJson = join(root, 'dist-pkg-link')
+    await symlink(join(root, 'package.json'), linkToPackageJson)
+    const linkToSrc = join(root, 'dist-src-link')
+    await symlink(srcDir, linkToSrc)
+
+    const unsafeCases: Array<{
+      label: string
+      outDir: string
+      pattern: RegExp
+    }> = [
+      { label: 'existing file package.json', outDir: 'package.json', pattern: /not a directory/ },
+      { label: 'existing file README.md', outDir: 'README.md', pattern: /not a directory/ },
+      {
+        label: 'symlink to existing file package.json',
+        outDir: linkToPackageJson,
+        pattern: /not a directory/,
+      },
+      {
+        label: 'path traversing existing file package.json/dist',
+        outDir: 'package.json/dist',
+        pattern: /non-directory file/,
+      },
+      { label: 'protected dir src', outDir: 'src', pattern: /protected project directory "src"/ },
+      {
+        label: 'nested inside protected dir src/out',
+        outDir: 'src/out',
+        pattern: /protected project directory "src"/,
+      },
+      {
+        label: 'symlink to protected dir src',
+        outDir: linkToSrc,
+        pattern: /protected project directory "src"/,
+      },
+      {
+        label: 'protected dir .git',
+        outDir: '.git',
+        pattern: /protected project directory "\.git"/,
+      },
+      {
+        label: 'protected dir node_modules',
+        outDir: 'node_modules',
+        pattern: /protected project directory "node_modules"/,
+      },
+    ]
+
+    for (const tc of unsafeCases) {
+      const cfg = resolveSiteConfig({
+        rootDir: root,
+        outDir: tc.outDir,
+        loadDotEnv: false,
+        env: {},
+      })
+      expect(() => assertSafeOutDir(cfg), tc.label).toThrow(tc.pattern)
+      await expect(
+        buildSite({
+          site: { rootDir: root, outDir: tc.outDir, loadDotEnv: false, env: {} },
+          render: { homePage: () => simpleHtml('Home', '<h1>Hi</h1>') },
+        }),
+        tc.label,
+      ).rejects.toThrow(tc.pattern)
+    }
+
+    // Hook attempting to mutate site.outDir = site.postsDir fails immediately (frozen site)
+    // and never redirects publication into postsDir.
+    await expect(
+      buildSite({
+        site: { rootDir: root, postsDir, outDir: 'dist', loadDotEnv: false, env: {} },
+        loadPosts: () => [
+          { slug: 'a', title: 'A', description: 'Desc', tags: [], html: '<p>A</p>' },
+        ],
+        hooks: {
+          enrichPosts: (posts, site) => {
+            site.outDir = site.postsDir
+            return posts
+          },
+        },
+        render: { homePage: () => simpleHtml('Home', '<h1>Hi</h1>') },
+      }),
+    ).rejects.toThrow(TypeError)
+
+    // Hook attempting to replace outDir on disk with a symlink to postsDir mid-build
+    // is caught by the pre-publish assertSafeOutDir re-check.
+    await expect(
+      buildSite({
+        site: { rootDir: root, postsDir, outDir: 'dist-hijack', loadDotEnv: false, env: {} },
+        hooks: {
+          enrichPosts: async (posts, site) => {
+            await symlink(site.postsDir, site.outDir)
+            return posts
+          },
+        },
+        render: { homePage: () => simpleHtml('Home', '<h1>Hi</h1>') },
+      }),
+    ).rejects.toThrow(/postsDir/)
+
+    // Original files and directories must remain completely intact.
+    expect(await readFile(join(root, 'package.json'), 'utf8')).toBe('{"name":"demo"}\n')
+    expect(await readFile(join(root, 'README.md'), 'utf8')).toBe('# Demo\n')
+    expect(await readFile(join(postsDir, 'article.md'), 'utf8')).toBe('# Keep Me\n')
+    expect(await readFile(join(srcDir, 'index.ts'), 'utf8')).toBe('export const keep = true\n')
+  })
+
+  it('rejects impossible calendar dates in normalizeAtomTimestamp without JS Date rollover', () => {
+    expect(normalizeAtomTimestamp('2024-02-29')).toBe('2024-02-29T00:00:00Z')
+    expect(normalizeAtomTimestamp('2024-02-29T12:30:00Z')).toBe('2024-02-29T12:30:00Z')
+    expect(normalizeAtomTimestamp('2024-02-29T12:30:00+02:00')).toBe('2024-02-29T12:30:00+02:00')
+
+    for (const invalid of [
+      '2026-02-29',
+      '2026-02-30',
+      '2026-04-31',
+      '2026-02-29T00:00:00Z',
+      '2026-02-30T12:00:00Z',
+      '2026-04-31T00:00:00+02:00',
+      '2026-02-30T12:00Z',
+      '2026-09-20T25:00:00Z',
+      '2026-09-20T12:00:00+25:00',
+      'Feb 30, 2026 GMT',
+      '31 Apr 2026 00:00:00 GMT',
+    ]) {
+      expect(() => normalizeAtomTimestamp(invalid), invalid).toThrow(RangeError)
+    }
+  })
+
+  it('omits post HTML links from llms.txt when post HTML pages are not emitted', async () => {
+    const root = await makeTempDir()
+    const posts: StaticSitePost[] = [
+      {
+        slug: 'with-md',
+        title: 'With Markdown',
+        description: 'Has raw markdown copy.',
+        tags: [],
+        rawMarkdown: '# With Markdown\n',
+      },
+      {
+        slug: 'html-only-disabled',
+        title: 'No HTML Emitted',
+        description: 'Has neither HTML nor markdown copy.',
+        tags: [],
+      },
+    ]
+
+    // Direct buildLlmsTxt respects hasHtmlPage and omits posts with neither .md nor HTML.
+    const direct = buildLlmsTxt({
+      site: {
+        title: 'API Docs',
+        description: 'Machine readable.',
+        siteUrl: 'https://docs.example.com',
+        basePath: '/',
+      },
+      posts,
+      hasHtmlPage: () => false,
+    })
+    expect(direct).toContain('https://docs.example.com/posts/with-md.md')
+    expect(direct).not.toContain('html-only-disabled')
+    expect(direct).not.toContain('https://docs.example.com/posts/with-md/')
+
+    // buildSite without render.postPage or hooks.renderPost never emits nonexistent HTML links.
+    const outDir1 = join(root, 'dist-no-post-html')
+    await buildSite({
+      site: {
+        rootDir: root,
+        outDir: outDir1,
+        siteUrl: 'https://docs.example.com',
+        loadDotEnv: false,
+        env: {},
+      },
+      loadPosts: () => posts,
+      render: {
+        homePage: () => simpleHtml('Home', '<h1>Home</h1>'),
+      },
+      outputs: { rss: false, atom: false, sitemap: false },
+    })
+    expect(existsSync(join(outDir1, 'posts', 'with-md', 'index.html'))).toBe(false)
+    expect(existsSync(join(outDir1, 'posts', 'html-only-disabled', 'index.html'))).toBe(false)
+    const llms1 = await readFile(join(outDir1, 'llms.txt'), 'utf8')
+    expect(llms1).toContain('https://docs.example.com/posts/with-md.md')
+    expect(llms1).not.toContain('https://docs.example.com/posts/with-md/')
+    expect(llms1).not.toContain('html-only-disabled')
+
+    // With both post HTML pages and markdownCopies disabled, llms.txt emits zero broken links.
+    const outDir2 = join(root, 'dist-no-post-outputs')
+    await buildSite({
+      site: {
+        rootDir: root,
+        outDir: outDir2,
+        siteUrl: 'https://docs.example.com',
+        loadDotEnv: false,
+        env: {},
+      },
+      loadPosts: () => posts,
+      render: {
+        homePage: () => simpleHtml('Home', '<h1>Home</h1>'),
+      },
+      outputs: { rss: false, atom: false, sitemap: false, markdownCopies: false },
+    })
+    const llms2 = await readFile(join(outDir2, 'llms.txt'), 'utf8')
+    expect(llms2).not.toContain('with-md')
+    expect(llms2).not.toContain('html-only-disabled')
+  })
 })

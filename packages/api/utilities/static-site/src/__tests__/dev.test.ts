@@ -240,6 +240,47 @@ describe('createRebuildQueue', () => {
     expect(completed).toEqual([1, 2, 3])
     queue.stop()
   })
+
+  it('settles cleanly and never hangs waitForIdle when runBuild throws synchronously', async () => {
+    let calls = 0
+    const errors: unknown[] = []
+    const successes: number[] = []
+
+    const queue = createRebuildQueue<number>(
+      (() => {
+        calls += 1
+        if (calls <= 2) {
+          throw new Error(`synchronous failure ${calls}`)
+        }
+        return Promise.resolve(calls)
+      }) as () => Promise<number>,
+      {
+        debounceMs: 10,
+        onError: (err) => errors.push(err),
+        onSuccess: (n) => successes.push(n),
+      },
+    )
+
+    // Synchronous throw during triggerNow settles and leaves queue idle immediately.
+    await queue.triggerNow()
+    expect(queue.activeBuild).toBeNull()
+    await queue.waitForIdle()
+    expect(errors).toHaveLength(1)
+    expect((errors[0] as Error).message).toBe('synchronous failure 1')
+
+    // Synchronous throw during debounced schedule() also settles waitForIdle without hanging.
+    queue.schedule()
+    await queue.waitForIdle()
+    expect(queue.activeBuild).toBeNull()
+    expect(errors).toHaveLength(2)
+    expect((errors[1] as Error).message).toBe('synchronous failure 2')
+
+    // Subsequent build runs normally after synchronous failures.
+    await queue.triggerNow()
+    await queue.waitForIdle()
+    expect(successes).toEqual([3])
+    queue.stop()
+  })
 })
 
 describe('createStaticPreviewServer', () => {

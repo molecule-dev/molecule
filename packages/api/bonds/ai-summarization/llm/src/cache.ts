@@ -14,7 +14,12 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path'
 
 import {
+  getAllProviders as getAllAIProviders,
+  getProvider as getAIProvider,
+} from '@molecule/api-ai'
+import {
   type AISummarizationProvider,
+  getProvider as getSummarizerProvider,
   requireProvider,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
@@ -25,6 +30,8 @@ import {
   type SummarizeStrictOptions,
   type SummaryUnavailableReason,
 } from '@molecule/api-ai-summarization'
+
+import { getLlmProviderConfig } from './provider-config.js'
 
 export {
   satisfiesSummaryCaps,
@@ -122,6 +129,75 @@ function normalizeMaxCharacters(value: number | undefined): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? Math.floor(value)
     : undefined
+}
+
+/**
+ * Resolves the effective provider identity for the currently bonded default AI
+ * provider when neither `input.provider` nor `config.aiProvider` is set.
+ *
+ * @returns Bonded AI provider name (or single named bond key), or `undefined`.
+ */
+function resolveBondedAIProviderIdentity(): string | undefined {
+  const ai = getAIProvider()
+  if (!ai) return undefined
+  const named = getAllAIProviders()
+  if (named.size === 1) {
+    const firstEntry = named.entries().next().value
+    if (firstEntry && firstEntry[1] === ai) {
+      return normalizeProvider(firstEntry[0]) ?? normalizeProvider(ai.name)
+    }
+  }
+  return normalizeProvider(ai.name)
+}
+
+/**
+ * Resolves the call-time and cache-key model/provider identities.
+ *
+ * Preserves the caller's explicit `input.model` and `input.provider` for the
+ * underlying provider call while incorporating configured `aiProvider` / `model`
+ * identity (from `LlmSummarizationConfig`, the bonded AI provider, or a custom
+ * `AISummarizationProvider.name`) into the cache key whenever `input.provider`
+ * or `input.model` is omitted.
+ *
+ * @param input - Caller summarize input.
+ * @param options - Cache call options (`summarizer`, `offline`).
+ * @returns Normalized call and cache-key identity fields.
+ */
+function resolveCacheKeyIdentity(
+  input: SummarizeInput,
+  options: { summarizer?: AISummarizationProvider; offline?: boolean },
+): {
+  callModel: string | undefined
+  callProvider: string | undefined
+  cacheModel: string | undefined
+  cacheProvider: string | undefined
+} {
+  const callModel = normalizeModel(input.model)
+  const callProvider = normalizeProvider(input.provider)
+  const activeSummarizer =
+    options.summarizer ?? (options.offline ? undefined : (getSummarizerProvider() ?? undefined))
+  const llmConfig = getLlmProviderConfig(activeSummarizer)
+
+  const cacheModel = callModel ?? normalizeModel(llmConfig?.model)
+
+  let cacheProvider: string | undefined
+  if (llmConfig !== undefined) {
+    if (llmConfig.aiProvider && typeof llmConfig.aiProvider === 'object') {
+      cacheProvider = normalizeProvider(llmConfig.aiProvider.name) ?? callProvider
+    } else if (callProvider !== undefined) {
+      cacheProvider = callProvider
+    } else if (typeof llmConfig.aiProvider === 'string') {
+      cacheProvider = normalizeProvider(llmConfig.aiProvider)
+    } else if (!options.offline) {
+      cacheProvider = resolveBondedAIProviderIdentity()
+    }
+  } else if (activeSummarizer !== undefined) {
+    cacheProvider = callProvider ?? normalizeProvider(activeSummarizer.name)
+  } else {
+    cacheProvider = callProvider
+  }
+
+  return { callModel, callProvider, cacheModel, cacheProvider }
 }
 
 /**
@@ -241,21 +317,28 @@ export async function summarizeCached(
   input: SummarizeInput,
   options: SummarizeCachedOptions,
 ): Promise<SummarizeCachedResult> {
-  const model = normalizeModel(input.model)
-  const provider = normalizeProvider(input.provider)
-  const normalizedInput: SummarizeInput = {
+  const { callModel, callProvider, cacheModel, cacheProvider } = resolveCacheKeyIdentity(
+    input,
+    options,
+  )
+  const callInput: SummarizeInput = {
     ...input,
-    ...(model !== undefined ? { model } : { model: undefined }),
-    ...(provider !== undefined ? { provider } : { provider: undefined }),
+    ...(callModel !== undefined ? { model: callModel } : { model: undefined }),
+    ...(callProvider !== undefined ? { provider: callProvider } : { provider: undefined }),
   }
-  const key = summaryKey(normalizedInput)
-  const contentKey = summaryContentKey(normalizedInput)
-  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(normalizedInput) })
+  const cacheKeyInput: SummarizeInput = {
+    ...callInput,
+    ...(cacheModel !== undefined ? { model: cacheModel } : { model: undefined }),
+    ...(cacheProvider !== undefined ? { provider: cacheProvider } : { provider: undefined }),
+  }
+  const key = summaryKey(cacheKeyInput)
+  const contentKey = summaryContentKey(cacheKeyInput)
+  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(callInput) })
   const validationCaps = Object.freeze({
     maxWords: originalConstraints.maxWords,
     maxCharacters: originalConstraints.maxCharacters,
     sentences: originalConstraints.sentences,
-    format: normalizedInput.format,
+    format: callInput.format,
   })
   const isUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
     if (!entry || !entry.summary) return false
@@ -265,11 +348,11 @@ export async function summarizeCached(
   }
 
   if (options.offline) {
-    // When running offline without an explicit model, resolve ambiguity across
-    // ALL matching entries BEFORE returning any default-key hit.
-    if (!model) {
+    // When running offline without both an explicit model and provider, resolve
+    // ambiguity across ALL matching entries BEFORE returning any exact-key hit.
+    if (!cacheModel || !cacheProvider) {
       const matched = findOfflineCachedEntry(
-        normalizedInput,
+        cacheKeyInput,
         key,
         contentKey,
         options.cache,
@@ -277,11 +360,12 @@ export async function summarizeCached(
       )
       if (matched) {
         const [matchedKey, entry] = matched
+        const hitModel = normalizeModel(entry.model) ?? cacheModel
         return {
           summary: entry.summary,
           withinCap: options.strictCap ? true : entry.withinCap,
           constraints: { ...originalConstraints },
-          ...(entry.model ? { model: entry.model } : {}),
+          ...(hitModel ? { model: hitModel } : {}),
           cached: true,
           key: matchedKey,
         }
@@ -296,11 +380,12 @@ export async function summarizeCached(
     }
     const hit = options.cache.get(key)
     if (isUsable(hit)) {
+      const hitModel = normalizeModel(hit.model) ?? cacheModel
       return {
         summary: hit.summary,
         withinCap: options.strictCap ? true : hit.withinCap,
         constraints: { ...originalConstraints },
-        ...(hit.model ? { model: hit.model } : {}),
+        ...(hitModel ? { model: hitModel } : {}),
         cached: true,
         key,
       }
@@ -316,23 +401,24 @@ export async function summarizeCached(
 
   const hit = options.cache.get(key)
   if (isUsable(hit)) {
+    const hitModel = normalizeModel(hit.model) ?? cacheModel
     return {
       summary: hit.summary,
       withinCap: options.strictCap ? true : hit.withinCap,
       constraints: { ...originalConstraints },
-      ...(hit.model ? { model: hit.model } : {}),
+      ...(hitModel ? { model: hitModel } : {}),
       cached: true,
       key,
     }
   }
 
-  const onCapFailure = normalizedInput.onCapFailure ?? (options.strictCap ? 'empty' : undefined)
+  const onCapFailure = callInput.onCapFailure ?? (options.strictCap ? 'empty' : undefined)
   const summarizeInput: SummarizeInput = {
-    ...normalizedInput,
+    ...callInput,
     ...(onCapFailure ? { onCapFailure } : {}),
   }
   const result = await (options.summarizer ?? requireProvider()).summarize(summarizeInput)
-  const effectiveModel = normalizeModel(result.model) ?? model
+  const effectiveModel = normalizeModel(result.model) ?? cacheModel
   const effectiveConstraints = options.strictCap
     ? { ...originalConstraints }
     : (result.constraints ?? { ...originalConstraints })
@@ -345,7 +431,7 @@ export async function summarizeCached(
       summary: result.summary,
       withinCap: effectiveWithinCap,
       ...(effectiveModel ? { model: effectiveModel } : {}),
-      ...(provider ? { provider } : {}),
+      ...(cacheProvider ? { provider: cacheProvider } : {}),
       contentKey,
     })
   } else if (options.strictCap) {
@@ -395,13 +481,14 @@ export interface SummarizeCachedStrictOptions {
  * @returns Matched `[key, entry]` pair, or `undefined` on miss or ambiguity.
  */
 function findOfflineCachedEntry(
-  normalizedInput: SummarizeInput,
+  cacheKeyInput: SummarizeInput,
   defaultKey: string,
   contentKey: string,
   cache: SummaryCache,
   isUsable: (entry: CachedSummary | undefined) => entry is CachedSummary,
 ): [string, CachedSummary] | undefined {
-  const requestedProvider = normalizeProvider(normalizedInput.provider)
+  const requestedModel = normalizeModel(cacheKeyInput.model)
+  const requestedProvider = normalizeProvider(cacheKeyInput.provider)
   const matches: Array<[string, CachedSummary]> = []
   for (const [entryKey, entry] of Object.entries(cache.entries())) {
     if (!isUsable(entry)) continue
@@ -412,20 +499,32 @@ function findOfflineCachedEntry(
         entryKey === defaultKey ||
         entryProvider === requestedProvider ||
         (entryProvider === undefined &&
-          entryModel !== undefined &&
-          summaryKey({ ...normalizedInput, model: entryModel, provider: requestedProvider }) ===
-            entryKey)
+          summaryKey({
+            ...cacheKeyInput,
+            model: requestedModel ?? entryModel,
+            provider: requestedProvider,
+          }) === entryKey)
       if (!providerMatches) continue
+    }
+    if (requestedModel !== undefined) {
+      const modelMatches =
+        entryKey === defaultKey ||
+        entryModel === requestedModel ||
+        summaryKey({
+          ...cacheKeyInput,
+          model: requestedModel,
+          provider: requestedProvider ?? entryProvider,
+        }) === entryKey
+      if (!modelMatches) continue
     }
     const matchesContent =
       entryKey === defaultKey ||
       entry.contentKey === contentKey ||
-      ((entryModel !== undefined || entryProvider !== undefined) &&
-        summaryKey({
-          ...normalizedInput,
-          model: entryModel,
-          provider: requestedProvider ?? entryProvider,
-        }) === entryKey)
+      summaryKey({
+        ...cacheKeyInput,
+        model: requestedModel ?? entryModel,
+        provider: requestedProvider ?? entryProvider,
+      }) === entryKey
     if (matchesContent) {
       matches.push([entryKey, entry])
     }
@@ -458,28 +557,35 @@ export async function summarizeCachedStrict(
   input: SummarizeInput,
   options: SummarizeCachedStrictOptions,
 ): Promise<StrictSummary> {
-  const model = normalizeModel(input.model)
-  const provider = normalizeProvider(input.provider)
-  const normalizedInput: SummarizeInput = {
+  const { callModel, callProvider, cacheModel, cacheProvider } = resolveCacheKeyIdentity(
+    input,
+    options,
+  )
+  const callInput: SummarizeInput = {
     ...input,
-    ...(model !== undefined ? { model } : { model: undefined }),
-    ...(provider !== undefined ? { provider } : { provider: undefined }),
+    ...(callModel !== undefined ? { model: callModel } : { model: undefined }),
+    ...(callProvider !== undefined ? { provider: callProvider } : { provider: undefined }),
   }
-  const key = summaryKey(normalizedInput)
-  const contentKey = summaryContentKey(normalizedInput)
-  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(normalizedInput) })
+  const cacheKeyInput: SummarizeInput = {
+    ...callInput,
+    ...(cacheModel !== undefined ? { model: cacheModel } : { model: undefined }),
+    ...(cacheProvider !== undefined ? { provider: cacheProvider } : { provider: undefined }),
+  }
+  const key = summaryKey(cacheKeyInput)
+  const contentKey = summaryContentKey(cacheKeyInput)
+  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(callInput) })
   const validationCaps = Object.freeze({
     maxWords: originalConstraints.maxWords,
     maxCharacters: originalConstraints.maxCharacters,
     sentences: originalConstraints.sentences,
-    format: normalizedInput.format,
+    format: callInput.format,
   })
 
-  if (typeof normalizedInput.text !== 'string' || !normalizedInput.text.trim()) {
+  if (typeof callInput.text !== 'string' || !callInput.text.trim()) {
     return {
       available: false,
       reason: 'empty-input',
-      ...(model ? { model } : {}),
+      ...(cacheModel ? { model: cacheModel } : {}),
       cached: false,
       key,
       constraints: { ...originalConstraints },
@@ -493,9 +599,9 @@ export async function summarizeCachedStrict(
   }
 
   if (options.offline) {
-    if (!model) {
+    if (!cacheModel || !cacheProvider) {
       const matched = findOfflineCachedEntry(
-        normalizedInput,
+        cacheKeyInput,
         key,
         contentKey,
         options.cache,
@@ -504,7 +610,7 @@ export async function summarizeCachedStrict(
       if (matched) {
         const [matchedKey, entry] = matched
         const normalizedSummary = entry.summary.trim().replace(/\s+/g, ' ')
-        const matchedModel = normalizeModel(entry.model)
+        const matchedModel = normalizeModel(entry.model) ?? cacheModel
         return {
           available: true,
           summary: normalizedSummary,
@@ -517,6 +623,7 @@ export async function summarizeCachedStrict(
       return {
         available: false,
         reason: 'offline-cache-miss',
+        ...(cacheModel ? { model: cacheModel } : {}),
         cached: false,
         key,
         constraints: { ...originalConstraints },
@@ -526,7 +633,7 @@ export async function summarizeCachedStrict(
     const hit = options.cache.get(key)
     if (isStrictlyUsable(hit)) {
       const normalizedSummary = hit.summary.trim().replace(/\s+/g, ' ')
-      const hitModel = normalizeModel(hit.model) ?? model
+      const hitModel = normalizeModel(hit.model) ?? cacheModel
       return {
         available: true,
         summary: normalizedSummary,
@@ -540,7 +647,7 @@ export async function summarizeCachedStrict(
     return {
       available: false,
       reason: 'offline-cache-miss',
-      model,
+      model: cacheModel,
       cached: false,
       key,
       constraints: { ...originalConstraints },
@@ -550,7 +657,7 @@ export async function summarizeCachedStrict(
   const hit = options.cache.get(key)
   if (isStrictlyUsable(hit)) {
     const normalizedSummary = hit.summary.trim().replace(/\s+/g, ' ')
-    const hitModel = normalizeModel(hit.model) ?? model
+    const hitModel = normalizeModel(hit.model) ?? cacheModel
     return {
       available: true,
       summary: normalizedSummary,
@@ -561,7 +668,7 @@ export async function summarizeCachedStrict(
     }
   }
 
-  const strictResult = await summarizeStrict(normalizedInput, {
+  const strictResult = await summarizeStrict(callInput, {
     summarizer: options.summarizer,
   })
   if (!strictResult.available) {
@@ -572,12 +679,12 @@ export async function summarizeCachedStrict(
     }
   }
 
-  const effectiveModel = normalizeModel(strictResult.model) ?? model
+  const effectiveModel = normalizeModel(strictResult.model) ?? cacheModel
   options.cache.set(key, {
     summary: strictResult.summary,
     withinCap: true,
     ...(effectiveModel ? { model: effectiveModel } : {}),
-    ...(provider ? { provider } : {}),
+    ...(cacheProvider ? { provider: cacheProvider } : {}),
     contentKey,
   })
   return {
