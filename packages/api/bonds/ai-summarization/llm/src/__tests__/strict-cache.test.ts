@@ -553,4 +553,28 @@ describe('summarizeCachedStrict', () => {
       cached: true,
     })
   })
+
+  it('keeps uncached and cached provider identities identical even if caller mutates config object after createProvider', async () => {
+    const cache = createFileSummaryCache(tempCacheFile())
+    const alphaAi = makeAiProvider(['Alpha summary.'], 'shared-model', 'alpha')
+    const betaAi = makeAiProvider(['Beta summary.'], 'shared-model', 'beta')
+    const mutableConfig = { aiProvider: alphaAi.ai }
+    const summarizer = createProvider(mutableConfig)
+
+    // Mutate caller's config object to beta AFTER createProvider(mutableConfig).
+    mutableConfig.aiProvider = betaAi.ai
+
+    // Both uncached and cached calls MUST consistently use alpha (the snapshotted config), never desyncing!
+    const uncached = await summarizer.summarize({ text: 'Config mutation prose.', maxWords: 10 })
+    expect(uncached.summary).toBe('Alpha summary.')
+    expect(alphaAi.calls).toBe(1)
+    expect(betaAi.calls).toBe(0)
+
+    const cached = await summarizeCachedStrict(
+      { text: 'Config mutation prose.', maxWords: 10 },
+      { cache, summarizer },
+    )
+    expect(cached).toMatchObject({ available: true, summary: 'Alpha summary.', cached: false })
+    expect(betaAi.calls).toBe(0)
+  })
 })

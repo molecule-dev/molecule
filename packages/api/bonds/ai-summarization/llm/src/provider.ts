@@ -126,15 +126,17 @@ export interface LlmSummarizationConfig {
  * @returns An `AISummarizationProvider` composed over the `ai` bond.
  */
 export function createProvider(config: LlmSummarizationConfig = {}): AISummarizationProvider {
+  const resolvedConfig: LlmSummarizationConfig = { ...config }
   const instance: AISummarizationProvider = {
     name: 'llm',
     async summarize(input: SummarizeInput): Promise<SummarizeResult> {
       let ai: AIProvider | null
-      if (config.aiProvider && typeof config.aiProvider === 'object') {
-        ai = config.aiProvider
+      if (resolvedConfig.aiProvider && typeof resolvedConfig.aiProvider === 'object') {
+        ai = resolvedConfig.aiProvider
       } else {
         const named =
-          input.provider ?? (typeof config.aiProvider === 'string' ? config.aiProvider : undefined)
+          input.provider ??
+          (typeof resolvedConfig.aiProvider === 'string' ? resolvedConfig.aiProvider : undefined)
         ai = named ? getAIProviderByName(named) : requireAIProvider()
       }
       if (!ai) {
@@ -145,7 +147,7 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
               {
                 provider:
                   input.provider ??
-                  (typeof config.aiProvider === 'string' ? config.aiProvider : ''),
+                  (typeof resolvedConfig.aiProvider === 'string' ? resolvedConfig.aiProvider : ''),
               },
               {
                 defaultValue:
@@ -157,7 +159,7 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
         )
       }
 
-      const requestedModel = input.model?.trim() || config.model?.trim() || undefined
+      const requestedModel = input.model?.trim() || resolvedConfig.model?.trim() || undefined
       const resolved = { ...input, model: requestedModel }
       const constraints = resolveEffectiveConstraints(resolved)
       if (!constraints.maxWords && !constraints.maxCharacters && !constraints.sentences) {
@@ -181,7 +183,7 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
       return summarizeCapped(ai, resolved, constraints)
     },
   }
-  registerLlmProviderConfig(instance, config)
+  registerLlmProviderConfig(instance, resolvedConfig)
   return instance
 }
 

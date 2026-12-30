@@ -962,20 +962,32 @@ describe('buildSite orchestration', () => {
       '2026-02-29',
       '2026-02-30',
       '2026-04-31',
+      '2026-2-30',
+      '2026-2-30T12:00:00Z',
+      '2026/02/30',
+      '2026/4/31',
+      '02/30/2026',
+      '4/31/2026',
       '2026-02-29T00:00:00Z',
       '2026-02-30T12:00:00Z',
       '2026-04-31T00:00:00+02:00',
       '2026-02-30T12:00Z',
+      '2026-09-20T24:00:00Z',
       '2026-09-20T25:00:00Z',
+      '2026-09-20 24:00:00 GMT',
       '2026-09-20T12:00:00+25:00',
+      '2026-09-20T12:00:00+2500',
       'Feb 30, 2026 GMT',
+      'Feb-30-2026',
+      '30-Feb-2026',
+      '2026 Feb 30',
       '31 Apr 2026 00:00:00 GMT',
     ]) {
       expect(() => normalizeAtomTimestamp(invalid), invalid).toThrow(RangeError)
     }
   })
 
-  it('omits post HTML links from llms.txt when post HTML pages are not emitted', async () => {
+  it('omits post HTML links from llms.txt, sitemap, rss, and atom when post HTML pages are not emitted', async () => {
     const root = await makeTempDir()
     const posts: StaticSitePost[] = [
       {
@@ -993,7 +1005,21 @@ describe('buildSite orchestration', () => {
       },
     ]
 
-    // Direct buildLlmsTxt respects hasHtmlPage and omits posts with neither .md nor HTML.
+    // Direct buildLlmsTxt without hasHtmlPage never invents HTML links for posts lacking html.
+    const directDefault = buildLlmsTxt({
+      site: {
+        title: 'API Docs',
+        description: 'Machine readable.',
+        siteUrl: 'https://docs.example.com',
+        basePath: '/',
+      },
+      posts,
+    })
+    expect(directDefault).toContain('https://docs.example.com/posts/with-md.md')
+    expect(directDefault).not.toContain('html-only-disabled')
+    expect(directDefault).not.toContain('https://docs.example.com/posts/with-md/')
+
+    // Direct buildLlmsTxt respects explicit hasHtmlPage: () => false too.
     const direct = buildLlmsTxt({
       site: {
         title: 'API Docs',
@@ -1008,7 +1034,8 @@ describe('buildSite orchestration', () => {
     expect(direct).not.toContain('html-only-disabled')
     expect(direct).not.toContain('https://docs.example.com/posts/with-md/')
 
-    // buildSite without render.postPage or hooks.renderPost never emits nonexistent HTML links.
+    // buildSite without render.postPage or hooks.renderPost never emits nonexistent HTML links
+    // in llms.txt, sitemap.xml, rss.xml, or atom.xml.
     const outDir1 = join(root, 'dist-no-post-html')
     await buildSite({
       site: {
@@ -1022,7 +1049,6 @@ describe('buildSite orchestration', () => {
       render: {
         homePage: () => simpleHtml('Home', '<h1>Home</h1>'),
       },
-      outputs: { rss: false, atom: false, sitemap: false },
     })
     expect(existsSync(join(outDir1, 'posts', 'with-md', 'index.html'))).toBe(false)
     expect(existsSync(join(outDir1, 'posts', 'html-only-disabled', 'index.html'))).toBe(false)
@@ -1030,6 +1056,13 @@ describe('buildSite orchestration', () => {
     expect(llms1).toContain('https://docs.example.com/posts/with-md.md')
     expect(llms1).not.toContain('https://docs.example.com/posts/with-md/')
     expect(llms1).not.toContain('html-only-disabled')
+    const sitemap1 = await readFile(join(outDir1, 'sitemap.xml'), 'utf8')
+    expect(sitemap1).not.toContain('/posts/with-md/')
+    expect(sitemap1).not.toContain('/posts/html-only-disabled/')
+    const rss1 = await readFile(join(outDir1, 'rss.xml'), 'utf8')
+    expect(rss1).not.toContain('/posts/with-md/')
+    const atom1 = await readFile(join(outDir1, 'atom.xml'), 'utf8')
+    expect(atom1).not.toContain('/posts/with-md/')
 
     // With both post HTML pages and markdownCopies disabled, llms.txt emits zero broken links.
     const outDir2 = join(root, 'dist-no-post-outputs')

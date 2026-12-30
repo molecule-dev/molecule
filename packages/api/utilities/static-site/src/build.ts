@@ -216,6 +216,8 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
         await emitText('404.html', await render.notFoundPage(site))
       }
 
+      const emittedHtmlPosts = posts.filter((post) => emittedHtmlSlugs.has(post.slug))
+
       if (outputs.sitemap !== false) {
         const sitemapOpts = typeof outputs.sitemap === 'object' ? outputs.sitemap : {}
         const defaultStaticPaths: Array<{
@@ -234,7 +236,7 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
         }
         const sitemapXml = await buildSitemapXml({
           site,
-          posts,
+          posts: emittedHtmlPosts,
           tags,
           routes,
           staticPaths: sitemapOpts.staticPaths ?? defaultStaticPaths,
@@ -251,7 +253,7 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
           'rss.xml',
           await buildRssXml({
             site,
-            posts,
+            posts: emittedHtmlPosts,
             routes,
             language: rssOpts.language,
             lastBuildDate: rssOpts.lastBuildDate,
@@ -266,7 +268,7 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
           'atom.xml',
           await buildAtomXml({
             site,
-            posts,
+            posts: emittedHtmlPosts,
             routes,
             author: atomOpts.author,
             updated: atomOpts.updated,

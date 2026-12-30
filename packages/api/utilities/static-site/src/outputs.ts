@@ -155,7 +155,8 @@ export async function buildRssXml<TPost extends StaticSitePost>(
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 const RFC3339_RE =
   /^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?([Zz]|[+-](\d{2}):(\d{2}))$/
-const LEADING_ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|[Tt\s])/
+const YMD_ANY_RE = /(?:^|[\s,])(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[Tt\s,])/
+const MDY_SLASH_RE = /(?:^|[\s,])(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|\s)/
 const MONTH_NAMES: Readonly<Record<string, number>> = {
   jan: 1,
   feb: 2,
@@ -171,10 +172,13 @@ const MONTH_NAMES: Readonly<Record<string, number>> = {
   dec: 12,
 }
 const MONTH_DAY_YEAR_RE =
-  /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(\d{4})\b/i
+  /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s-]+(\d{1,2}),?[\s-]+(\d{4})\b/i
 const DAY_MONTH_YEAR_RE =
-  /\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b/i
-const TIME_COMPONENT_RE = /(?:T|\s)\d{1,2}:\d{2}/i
+  /\b(\d{1,2})[\s-]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s-]+(\d{4})\b/i
+const YEAR_MONTH_DAY_NAME_RE =
+  /\b(\d{4})[\s-]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[\s-]+(\d{1,2})\b/i
+const TIME_COMPONENT_RE = /(?:T|\s)(\d{1,2}):(\d{2})(?::(\d{2}))?/i
+const NUMERIC_TZ_OFFSET_RE = /([+-])(\d{2}):?(\d{2})\s*$/
 const EXPLICIT_TIMEZONE_RE =
   /(?:Z|[+-]\d{2}:?\d{2}|\b(?:GMT|UTC|UT|EST|EDT|CST|CDT|MST|MDT|PST|PDT)\b)\s*$/i
 const DETERMINISTIC_EPOCH_RFC3339 = '1970-01-01T00:00:00Z'
@@ -271,15 +275,32 @@ export function normalizeAtomTimestamp(value: string | Date): string {
     }
     return normalized
   }
-  if (TIME_COMPONENT_RE.test(trimmed) && !EXPLICIT_TIMEZONE_RE.test(trimmed)) {
-    throw new RangeError(
-      `Ambiguous Atom updated datetime "${trimmed}": include an explicit timezone (for example Z or +00:00)`,
-    )
+  const timeMatch = TIME_COMPONENT_RE.exec(trimmed)
+  if (timeMatch) {
+    if (!EXPLICIT_TIMEZONE_RE.test(trimmed)) {
+      throw new RangeError(
+        `Ambiguous Atom updated datetime "${trimmed}": include an explicit timezone (for example Z or +00:00)`,
+      )
+    }
+    const hour = Number(timeMatch[1])
+    const minute = Number(timeMatch[2])
+    const second = timeMatch[3] !== undefined ? Number(timeMatch[3]) : 0
+    if (hour > 23 || minute > 59 || second > 59) {
+      throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+    }
   }
-  const leadingIso = LEADING_ISO_DATE_RE.exec(trimmed)
+  const tzOffsetMatch = NUMERIC_TZ_OFFSET_RE.exec(trimmed)
+  if (tzOffsetMatch && (Number(tzOffsetMatch[2]) > 23 || Number(tzOffsetMatch[3]) > 59)) {
+    throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+  }
+  const ymdAny = YMD_ANY_RE.exec(trimmed)
+  if (ymdAny && !isValidCalendarDate(Number(ymdAny[1]), Number(ymdAny[2]), Number(ymdAny[3]))) {
+    throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+  }
+  const mdySlash = MDY_SLASH_RE.exec(trimmed)
   if (
-    leadingIso &&
-    !isValidCalendarDate(Number(leadingIso[1]), Number(leadingIso[2]), Number(leadingIso[3]))
+    mdySlash &&
+    !isValidCalendarDate(Number(mdySlash[3]), Number(mdySlash[1]), Number(mdySlash[2]))
   ) {
     throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
   }
@@ -294,6 +315,13 @@ export function normalizeAtomTimestamp(value: string | Date): string {
   if (dayMonthYear) {
     const month = MONTH_NAMES[dayMonthYear[2]!.toLowerCase()]!
     if (!isValidCalendarDate(Number(dayMonthYear[3]), month, Number(dayMonthYear[1]))) {
+      throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
+    }
+  }
+  const yearMonthDayName = YEAR_MONTH_DAY_NAME_RE.exec(trimmed)
+  if (yearMonthDayName) {
+    const month = MONTH_NAMES[yearMonthDayName[2]!.toLowerCase()]!
+    if (!isValidCalendarDate(Number(yearMonthDayName[1]), month, Number(yearMonthDayName[3]))) {
       throw new RangeError(`Invalid Atom updated date: "${trimmed}"`)
     }
   }
@@ -436,7 +464,7 @@ export function buildLlmsTxt<TPost extends StaticSitePost>(
   const heading = options.sectionHeading ?? 'Posts'
   const preferMd = options.preferMarkdownLinks !== false
   const hasMd = options.hasMarkdownCopy ?? ((post: TPost) => post.rawMarkdown !== undefined)
-  const hasHtml = options.hasHtmlPage ?? (() => true)
+  const hasHtml = options.hasHtmlPage ?? ((post: TPost) => post.html !== undefined)
   const itemLines: string[] = []
   for (const post of posts) {
     if (preferMd && hasMd(post)) {
