@@ -54,7 +54,7 @@
     "@molecule/app-i18n": "1.4.1",
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-solid": "4.0.5",
-    "@molecule/app-ui": "1.26.1",
+    "@molecule/app-ui": "1.26.2",
     "@molecule/app-ui-solid": "1.17.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
@@ -62,6 +62,6 @@
     "typescript": "6.0.3",
     "vite-plugin-solid": "2.11.15",
     "vitest": "4.1.12",
-    "@molecule/app-routing": "1.5.3"
+    "@molecule/app-routing": "1.5.4"
   }
 }

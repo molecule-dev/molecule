@@ -3652,7 +3652,7 @@
       "group": "core",
       "source": "packages/api/core/ai-summarization",
       "sourceSha256": "24afc948076c1e7aa66afa53399b81f868e22951baa5b456dc14d9180aa88175",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -3685,7 +3685,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
       "sourceSha256": "b9320e1b23c6f4de9c56722e03e6f0c7b2455bbb806c038ba1c79c2448c9951f",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -27144,7 +27144,7 @@
       "group": "resources",
       "source": "packages/api/resources/article",
       "sourceSha256": "3b438c5aeb9412ad7c2618b99e1c40c1b077fb0b69ddeb4357a00fff60809cec",
-      "version": "1.12.3",
+      "version": "1.12.4",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -27641,7 +27641,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "sourceSha256": "e72849f154a7a576ef10af60f289b79586f4665cc0c5f93ea7aa1b453d8df16b",
-      "version": "1.8.3",
+      "version": "1.8.4",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",

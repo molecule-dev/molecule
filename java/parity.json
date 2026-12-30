@@ -1459,7 +1459,7 @@
     "@molecule/api-ai-summarization": {
       "group": "core",
       "source": "packages/api/core/ai-summarization",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -1477,7 +1477,7 @@
     "@molecule/api-ai-summarization-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
       "status": "verified",
       "evidence": [
@@ -8716,7 +8716,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.12.3",
+      "version": "1.12.4",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -8818,7 +8818,7 @@
     "@molecule/api-resource-comment": {
       "group": "resources",
       "source": "packages/api/resources/comment",
-      "version": "1.8.3",
+      "version": "1.8.4",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",

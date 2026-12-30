@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.12.4
+
+### Patch Changes
+
+- Add typed inner-target attribute builder, idempotent merge, and single-escape serializer helpers to `@molecule/app-margin-notes-html`, make an explicitly empty `summarizers: []` cache-first and network-free by default in `@molecule/api-ai-summarization-llm`, and publish concise API contracts across summarization, resource, query, routing, UI, and E2E fixture packages.
+
 ## 1.12.3
 
 ### Patch Changes

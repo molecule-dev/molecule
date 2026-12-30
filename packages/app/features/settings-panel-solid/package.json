@@ -72,7 +72,7 @@
     "@molecule/app-icons": "1.0.5",
     "@molecule/app-push": "1.3.0",
     "@molecule/app-solid": "4.0.5",
-    "@molecule/app-ui": "1.26.1",
+    "@molecule/app-ui": "1.26.2",
     "@molecule/app-ui-solid": "1.17.0",
     "@molecule/app-utilities": "1.2.0",
     "@types/node": "26.6.5",

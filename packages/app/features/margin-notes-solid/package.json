@@ -57,7 +57,7 @@
     "@molecule/app-markdown": "1.1.0",
     "@molecule/app-markdown-marked": "1.4.0",
     "@molecule/app-solid": "4.0.5",
-    "@molecule/app-ui": "1.26.1",
+    "@molecule/app-ui": "1.26.2",
     "@molecule/app-ui-solid": "1.17.0",
     "@molecule/app-ui-tailwind": "1.9.2",
     "@types/node": "26.6.5",
