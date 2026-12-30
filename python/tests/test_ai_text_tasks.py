@@ -152,8 +152,8 @@ async def test_original_typescript_prompts_and_sentence_contract():
     ]
     source = """
         import { registerHooks } from 'node:module'
-        import { readFileSync } from 'node:fs'
-        import { pathToFileURL } from 'node:url'
+        import { existsSync, readFileSync } from 'node:fs'
+        import { fileURLToPath, pathToFileURL } from 'node:url'
         registerHooks({ resolve(specifier, context, next) {
           const shim = specifier === '@molecule/api-ai'
             ? 'export const requireProvider = () => globalThis.fixture; export const getProviderByName = requireProvider;'
@@ -161,6 +161,10 @@ async def test_original_typescript_prompts_and_sentence_contract():
               ? 'export const t = (key, params, options) => options.defaultValue.replace(/{{([A-Za-z]+)}}/g, (_, name) => params?.[name] ?? name);'
               : null;
           if (shim) return {url: 'data:text/javascript,' + encodeURIComponent(shim), shortCircuit: true};
+          if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL?.startsWith('file:')) {
+            const tsUrl = new URL(specifier.slice(0, -3) + '.ts', context.parentURL);
+            if (existsSync(fileURLToPath(tsUrl))) return {url: tsUrl.href, shortCircuit: true};
+          }
           return next(specifier, context);
         }})
         const root = pathToFileURL(process.argv[1] + '/');
