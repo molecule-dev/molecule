@@ -46,7 +46,6 @@ export const marginNotesCss: string = `
 [data-mn-sticky] {
   position: sticky; top: var(--mn-sticky-top);
   display: flex; flex-direction: column; gap: 0.75rem;
-  margin-top: var(--mn-offset, 0px);
 }
 [data-mn-note] {
   position: relative;
@@ -161,7 +160,7 @@ export const marginNotesCss: string = `
     grid-template-columns: minmax(0, var(--mn-measure)) var(--mn-gutter);
     column-gap: var(--mn-gap);
   }
-  [data-mn-gutter] { display: block; }
+  [data-mn-gutter] { display: block; margin-top: var(--mn-offset, 0px); }
   [data-mn-root][data-mn-align="first-target"] [data-mn-sticky] [data-mn-note] {
     margin-top: var(--mn-note-offset, 0px);
   }

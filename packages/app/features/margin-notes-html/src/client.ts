@@ -110,6 +110,16 @@ export function attachMarginNotes(doc: Document = document): () => void {
     const clearCssProp = (el: HTMLElement, prop: string): void => {
       if (el.style.getPropertyValue(prop)) el.style.removeProperty(prop)
     }
+    const setRowOffset = (row: HTMLElement, sticky: HTMLElement, value: string): void => {
+      const gutter = row.querySelector<HTMLElement>('[data-mn-gutter]')
+      if (gutter) setCssProp(gutter, '--mn-offset', value)
+      setCssProp(sticky, '--mn-offset', value)
+    }
+    const clearRowOffset = (row: HTMLElement, sticky: HTMLElement): void => {
+      const gutter = row.querySelector<HTMLElement>('[data-mn-gutter]')
+      if (gutter) clearCssProp(gutter, '--mn-offset')
+      clearCssProp(sticky, '--mn-offset')
+    }
     const clearTargetSpacing = (scope: ParentNode): void => {
       for (const spaced of Array.from(
         scope.querySelectorAll<HTMLElement>('[data-mn-target-spaced]'),
@@ -230,7 +240,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
         const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
         if (sticky) {
           restoreStickyHomeOrder(sticky)
-          clearCssProp(sticky, '--mn-offset')
+          clearRowOffset(row, sticky)
         }
       }
       for (const block of blocks) {
@@ -450,15 +460,29 @@ export function attachMarginNotes(doc: Document = document): () => void {
     }
 
     let aligning = false
-    // Align notes beside the prose they cover. In default `'row'` mode, each
-    // row's sticky note stack aligns with the first content element of the row.
-    // In `'first-target'` mode, each visible desktop note aligns beside the
-    // first matching target element in its row with collision-aware downward
-    // stacking, and narrow/mobile viewports reset all per-note offsets.
+    // Align notes beside the prose they cover. On narrow/mobile viewports,
+    // reset all row, note, and target offsets in both alignment modes. In
+    // default `'row'` mode, each row's gutter/sticky stack aligns with the
+    // first content element of the row. In `'first-target'` mode, each visible
+    // desktop note aligns beside the first matching target element in its row
+    // with collision-aware downward stacking.
     const align = (): void => {
       if (aligning || cleanupIfDetached()) return
       aligning = true
       try {
+        if (isPhone()) {
+          clearTargetSpacing(root)
+          for (const row of rows) {
+            const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
+            if (sticky) {
+              clearRowOffset(row, sticky)
+              restoreStickyHomeOrder(sticky)
+            }
+          }
+          for (const note of noteById.values()) clearCssProp(note, '--mn-note-offset')
+          return
+        }
+
         if (!isFirstTarget) {
           for (const row of rows) {
             const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
@@ -469,21 +493,8 @@ export function attachMarginNotes(doc: Document = document): () => void {
               0,
               Math.round(target.getBoundingClientRect().top - row.getBoundingClientRect().top),
             )
-            setCssProp(sticky, '--mn-offset', `${offset}px`)
+            setRowOffset(row, sticky, `${offset}px`)
           }
-          return
-        }
-
-        if (isPhone()) {
-          clearTargetSpacing(root)
-          for (const row of rows) {
-            const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
-            if (sticky) {
-              clearCssProp(sticky, '--mn-offset')
-              restoreStickyHomeOrder(sticky)
-            }
-          }
-          for (const note of noteById.values()) clearCssProp(note, '--mn-note-offset')
           return
         }
 
@@ -551,7 +562,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
             }
           }
           if (visibleNotes.length === 0) {
-            clearCssProp(sticky, '--mn-offset')
+            clearRowOffset(row, sticky)
             continue
           }
 
@@ -628,7 +639,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
           let prevTarget: HTMLElement | null = null
           for (const { note, target, desired, noteHeight } of measured) {
             if (prevBottom === null) {
-              setCssProp(sticky, '--mn-offset', `${desired}px`)
+              setRowOffset(row, sticky, `${desired}px`)
               setCssProp(note, '--mn-note-offset', '0px')
               prevBottom = desired + noteHeight
               prevTarget = target

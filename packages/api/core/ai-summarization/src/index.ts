@@ -31,13 +31,17 @@
  * ### Behavioral Guarantees
  *
  * - **Strict vs best-effort:** `summarizeStrict(input, options?)` returns a
- *   discriminated `StrictSummary` (`{ available: true; summary; model? }` or
- *   `{ available: false; reason }`) and enforces `maxWords`, `maxCharacters`
+ *   discriminated `StrictSummary` (`{ available: true; summary; model?; prompt? }`
+ *   or `{ available: false; reason }`) and enforces `maxWords`, `maxCharacters`
  *   (trimmed Unicode code points), and `sentences` uniformly on every returned
  *   value, rejecting invalid provider `withinCap: true` claims, trailing
  *   fragments, cut-off function words, and missing providers/keys without
- *   throwing. Direct `requireProvider().summarize(input)` remains available
- *   when a caller explicitly wants best-effort fallback output (`withinCap: false`).
+ *   throwing. Pass `options.summarizers` to try an explicit ordered fallback
+ *   list (never silently falling back to unconfigured vendors), `options.prompt`
+ *   for safe reusable instruction/prompt ID provenance, and `input.signal` for
+ *   preserved cancellation (`AbortSignal`). Direct `requireProvider().summarize(input)`
+ *   remains available when a caller explicitly wants best-effort fallback output
+ *   (`withinCap: false`).
  * - **Length controls:** `maxLength` is a soft word hint to the model;
  *   `maxWords`, `maxCharacters`, and `sentences` (defaulting to `1` for
  *   `format: 'tldr'` or when a hard cap is set) are hard ceilings enforced in

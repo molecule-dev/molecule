@@ -545,4 +545,72 @@ describe('ai-summarization-llm provider', () => {
     expect(result.summary).toBe('injected summary.')
     expect(captured.params?.model).toBe('summarizer-model')
   })
+
+  it('respects AbortSignal before the first attempt and between capped retries', async () => {
+    const preAborted = new AbortController()
+    preAborted.abort()
+    let calls = 0
+    const ai: AIProvider = {
+      name: 'abort-check',
+      async *chat() {
+        calls += 1
+        yield { type: 'text' as const, content: 'One two three four five six seven.' }
+        yield { type: 'done' as const, usage: { inputTokens: 2, outputTokens: 2 } }
+      },
+    }
+    const instance = createProvider({ aiProvider: ai })
+    await expect(
+      instance.summarize({ text: 'x', maxWords: 4, attempts: 3, signal: preAborted.signal }),
+    ).rejects.toThrow()
+    expect(calls).toBe(0)
+
+    const midController = new AbortController()
+    const midAi: AIProvider = {
+      name: 'mid-abort',
+      async *chat() {
+        calls += 1
+        yield {
+          type: 'text' as const,
+          content: 'This first attempt exceeds the four word cap intentionally.',
+        }
+        yield { type: 'done' as const, usage: { inputTokens: 3, outputTokens: 3 } }
+        midController.abort()
+      },
+    }
+    const midInstance = createProvider({ aiProvider: midAi })
+    await expect(
+      midInstance.summarize({ text: 'x', maxWords: 4, attempts: 3, signal: midController.signal }),
+    ).rejects.toThrow()
+    expect(calls).toBe(1)
+  })
+
+  it('attaches only reusable system prompt provenance on compliant summaries (never raw source text or retry history)', async () => {
+    let calls = 0
+    const ai: AIProvider = {
+      name: 'prov',
+      async *chat() {
+        calls += 1
+        yield {
+          type: 'text' as const,
+          content:
+            calls === 1
+              ? 'First attempt is intentionally too long to pass the four word limit.'
+              : 'Short valid summary.',
+        }
+        yield { type: 'done' as const, usage: { inputTokens: 4, outputTokens: 4 } }
+      },
+    }
+    const instance = createProvider({ aiProvider: ai })
+    const rawSource = 'PRIVATE_USER_BODY_TEXT_12345'
+    const res = await instance.summarize({
+      text: rawSource,
+      format: 'tldr',
+      maxWords: 4,
+      attempts: 2,
+    })
+    expect(res.withinCap).toBe(true)
+    expect(res.prompt).toContain('Summarize the user')
+    expect(res.prompt).not.toContain(rawSource)
+    expect(res.prompt).not.toContain('First attempt is intentionally')
+  })
 })

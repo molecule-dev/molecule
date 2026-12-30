@@ -1317,4 +1317,350 @@ describe('margin-notes-html real browser computed geometry', () => {
       }
     },
   )
+
+  it(
+    'aligns both [data-mn-gutter] and [data-mn-note] to headings when site CSS adds top margin to heading blocks while preserving sticky scroll',
+    { timeout: 20_000 },
+    async () => {
+      const options: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'intro',
+            section: 'sec-0',
+            html: '<p>Opening paragraph with enough text to establish the first section before the next heading arrives.</p>',
+            noteIds: ['s0'],
+          },
+          {
+            id: 'h2-block',
+            section: 'sec-1',
+            html: '<h2>Section With Top Margin</h2>',
+            noteIds: ['s1'],
+          },
+          {
+            id: 'p1',
+            section: 'sec-1',
+            html: `<p>${'Long reading prose paragraph for scrolling sticky test. '.repeat(24)}</p>`,
+            noteIds: ['s1'],
+          },
+          {
+            id: 'p2',
+            section: 'sec-1',
+            html: `<p>${'Second long paragraph to give the section generous scroll height. '.repeat(24)}</p>`,
+            noteIds: ['s1'],
+          },
+          {
+            id: 'h2-next',
+            section: 'sec-2',
+            html: '<h2>Following Section</h2>',
+            noteIds: ['s2'],
+          },
+          {
+            id: 'p3',
+            section: 'sec-2',
+            html: '<p>Closing paragraph in the following section.</p>',
+            noteIds: ['s2'],
+          },
+        ],
+        notes: [
+          { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Opening summary.</p>' },
+          { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Section one summary.</p>' },
+          { id: 's2', kind: 'summary', label: 'TL;DR', html: '<p>Following section summary.</p>' },
+        ],
+        kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+      }
+
+      const layout = renderMarginNotes(options)
+      const html =
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        `${marginNotesStyleTag()}` +
+        '<style>' +
+        'body{margin:0;padding:24px;font-family:system-ui,sans-serif;}' +
+        'h2{margin:0 0 12px;}' +
+        'p{margin:0 0 16px;}' +
+        '[data-mn-block]:has(> h2){margin-top:2.2em;}' +
+        '</style></head><body>' +
+        `<main>${layout.html}</main>` +
+        `${marginNotesScriptTag()}</body></html>`
+
+      const page = await browser!.newPage({ viewport: { width: 1440, height: 600 } })
+      try {
+        await page.setContent(html, { waitUntil: 'load' })
+        await page.waitForTimeout(80)
+
+        const metrics = await page.evaluate(() => {
+          const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
+          return rows.slice(1).map((row) => {
+            const gutter = row.querySelector<HTMLElement>('[data-mn-gutter]')!
+            const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')!
+            const note = row.querySelector<HTMLElement>('[data-mn-note]')!
+            const heading = row.querySelector<HTMLElement>('h2')!
+            return {
+              id: row.getAttribute('data-mn-row'),
+              rowTop: Math.round(row.getBoundingClientRect().top),
+              headingTop: Math.round(heading.getBoundingClientRect().top),
+              gutterTop: Math.round(gutter.getBoundingClientRect().top),
+              stickyTop: Math.round(sticky.getBoundingClientRect().top),
+              noteTop: Math.round(note.getBoundingClientRect().top),
+              gutterHeight: Math.round(gutter.getBoundingClientRect().height),
+              gutterOffset: gutter.style.getPropertyValue('--mn-offset'),
+            }
+          })
+        })
+
+        for (const m of metrics) {
+          expect(m.headingTop - m.rowTop).toBeGreaterThanOrEqual(30)
+          expect(Math.abs(m.gutterTop - m.headingTop)).toBeLessThanOrEqual(1)
+          expect(Math.abs(m.stickyTop - m.headingTop)).toBeLessThanOrEqual(1)
+          expect(Math.abs(m.noteTop - m.headingTop)).toBeLessThanOrEqual(1)
+          expect(parseInt(m.gutterOffset, 10)).toBeGreaterThanOrEqual(30)
+        }
+
+        // Scroll partway and deeper into the tall section and confirm sticky travel
+        // keeps s1 pinned near --mn-sticky-top without detaching early or clipping.
+        const scrollSamples = await page.evaluate(() => {
+          const row = document.querySelector<HTMLElement>('[data-mn-row="h2-block"]')!
+          const note = row.querySelector<HTMLElement>('[data-mn-note="s1"]')!
+          const gutter = row.querySelector<HTMLElement>('[data-mn-gutter]')!
+          const rowDocTop = row.getBoundingClientRect().top + window.scrollY
+          const samples: Array<{
+            scrollDelta: number
+            rowTop: number
+            rowBottom: number
+            gutterBottom: number
+            noteTop: number
+            noteBottom: number
+          }> = []
+          for (const scrollDelta of [200, 420, 620]) {
+            window.scrollTo(0, rowDocTop + scrollDelta)
+            const rr = row.getBoundingClientRect()
+            const gr = gutter.getBoundingClientRect()
+            const nr = note.getBoundingClientRect()
+            samples.push({
+              scrollDelta,
+              rowTop: Math.round(rr.top),
+              rowBottom: Math.round(rr.bottom),
+              gutterBottom: Math.round(gr.bottom),
+              noteTop: Math.round(nr.top),
+              noteBottom: Math.round(nr.bottom),
+            })
+          }
+          return samples
+        })
+        for (const sample of scrollSamples) {
+          expect(sample.rowTop).toBeLessThan(-100)
+          expect(sample.noteTop).toBeGreaterThanOrEqual(12)
+          expect(sample.noteTop).toBeLessThanOrEqual(24)
+          expect(sample.noteBottom).toBeLessThanOrEqual(sample.gutterBottom + 1)
+          expect(sample.noteBottom).toBeLessThanOrEqual(sample.rowBottom + 1)
+        }
+
+        // NEGATIVE CONTROL (double-applied offset): if a stylesheet ALSO applies
+        // margin-top: var(--mn-offset) to [data-mn-sticky], the 44px heading offset
+        // doubles to 88px and pushes the note ~44px below its heading.
+        const doubledHtml = html.replace(
+          '</head>',
+          '<style>[data-mn-sticky]{margin-top:var(--mn-offset,0px);}</style></head>',
+        )
+        await page.setContent(doubledHtml, { waitUntil: 'load' })
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.waitForTimeout(80)
+        const doubled = await page.evaluate(() => {
+          const row = document.querySelector<HTMLElement>('[data-mn-row="h2-block"]')!
+          const heading = row.querySelector<HTMLElement>('h2')!
+          const note = row.querySelector<HTMLElement>('[data-mn-note="s1"]')!
+          const rowTop = Math.round(row.getBoundingClientRect().top)
+          const headingTop = Math.round(heading.getBoundingClientRect().top)
+          const noteTop = Math.round(note.getBoundingClientRect().top)
+          return {
+            headingOffset: headingTop - rowTop,
+            noteFromRow: noteTop - rowTop,
+            noteBelowHeading: noteTop - headingTop,
+          }
+        })
+        expect(doubled.headingOffset).toBeGreaterThanOrEqual(40)
+        expect(doubled.noteFromRow).toBeGreaterThanOrEqual(80)
+        expect(Math.abs(doubled.noteBelowHeading - doubled.headingOffset)).toBeLessThanOrEqual(2)
+
+        // Restore real stylesheet and resize to mobile: verify --mn-offset clears in BOTH
+        // first-target mode AND default row mode.
+        await page.setContent(html, { waitUntil: 'load' })
+        await page.waitForTimeout(80)
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.waitForTimeout(80)
+        const mobileOffsets = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-mn-row]')].map((row) => ({
+            gutter: row
+              .querySelector<HTMLElement>('[data-mn-gutter]')!
+              .style.getPropertyValue('--mn-offset'),
+            sticky: row
+              .querySelector<HTMLElement>('[data-mn-sticky]')!
+              .style.getPropertyValue('--mn-offset'),
+          })),
+        )
+        for (const mo of mobileOffsets) {
+          expect(mo.gutter).toBe('')
+          expect(mo.sticky).toBe('')
+        }
+
+        // Default row mode: desktop sets --mn-offset aligned to heading, mobile clears both gutter & sticky.
+        await page.setViewportSize({ width: 1440, height: 600 })
+        const rowModeLayout = renderMarginNotes({ ...options, align: 'row' })
+        const rowModeHtml =
+          '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+          `${marginNotesStyleTag()}` +
+          '<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;}h2{margin:0 0 12px;}p{margin:0 0 16px;}[data-mn-block]:has(> h2){margin-top:2.2em;}</style>' +
+          `</head><body><main>${rowModeLayout.html}</main>${marginNotesScriptTag()}</body></html>`
+        await page.setContent(rowModeHtml, { waitUntil: 'load' })
+        await page.waitForTimeout(80)
+        const rowDesktop = await page.evaluate(() => {
+          const row = document.querySelector<HTMLElement>('[data-mn-row="h2-block"]')!
+          const gutter = row.querySelector<HTMLElement>('[data-mn-gutter]')!
+          const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')!
+          const heading = row.querySelector<HTMLElement>('h2')!
+          const note = row.querySelector<HTMLElement>('[data-mn-note="s1"]')!
+          return {
+            gutterTop: Math.round(gutter.getBoundingClientRect().top),
+            headingTop: Math.round(heading.getBoundingClientRect().top),
+            noteTop: Math.round(note.getBoundingClientRect().top),
+            gutterOffset: gutter.style.getPropertyValue('--mn-offset'),
+            stickyOffset: sticky.style.getPropertyValue('--mn-offset'),
+          }
+        })
+        expect(Math.abs(rowDesktop.gutterTop - rowDesktop.headingTop)).toBeLessThanOrEqual(1)
+        expect(Math.abs(rowDesktop.noteTop - rowDesktop.headingTop)).toBeLessThanOrEqual(1)
+        expect(parseInt(rowDesktop.gutterOffset, 10)).toBeGreaterThanOrEqual(40)
+        expect(rowDesktop.stickyOffset).toBe(rowDesktop.gutterOffset)
+
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.waitForTimeout(80)
+        const rowMobile = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLElement>('[data-mn-row]')].map((row) => ({
+            gutter: row
+              .querySelector<HTMLElement>('[data-mn-gutter]')!
+              .style.getPropertyValue('--mn-offset'),
+            sticky: row
+              .querySelector<HTMLElement>('[data-mn-sticky]')!
+              .style.getPropertyValue('--mn-offset'),
+          })),
+        )
+        for (const mo of rowMobile) {
+          expect(mo.gutter).toBe('')
+          expect(mo.sticky).toBe('')
+        }
+      } finally {
+        await page.close()
+      }
+    },
+  )
+
+  it(
+    'omits empty switches in Chromium and keeps --mn-accent-2 stable when only the second kind has placed notes',
+    { timeout: 20_000 },
+    async () => {
+      const declaredKinds = [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' as const },
+      ]
+
+      const renderDoc = (opts: RenderMarginNotesOptions): string => {
+        const layout = renderMarginNotes(opts)
+        return (
+          '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+          `${marginNotesStyleTag()}` +
+          '<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;}</style></head><body>' +
+          `<header>${layout.switchesHtml}</header><main>${layout.html}</main>` +
+          `${layout.hasNotes ? marginNotesScriptTag() : ''}</body></html>`
+        )
+      }
+
+      const page = await browser!.newPage({ viewport: { width: 1280, height: 800 } })
+      try {
+        // 1. Summary-only page omits unused prompt switch on desktop and mobile.
+        await page.setContent(
+          renderDoc({
+            blocks: [{ id: 's-only', html: '<p>Human prose.</p>', noteIds: ['s0'] }],
+            notes: [
+              { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Summary only.</p>' },
+              { id: 'orphan-p', kind: 'prompt', label: 'Prompt', html: '<p>Unused orphan.</p>' },
+            ],
+            kinds: declaredKinds,
+          }),
+          { waitUntil: 'load' },
+        )
+        await page.waitForTimeout(50)
+        const summaryOnly = await page.evaluate(() => ({
+          sideKinds: [
+            ...document.querySelectorAll('[data-mn-switches="side"] [data-mn-switch]'),
+          ].map((el) => el.getAttribute('data-mn-kind')),
+          barKinds: [...document.querySelectorAll('[data-mn-switches="bar"] [data-mn-switch]')].map(
+            (el) => el.getAttribute('data-mn-kind'),
+          ),
+        }))
+        expect(summaryOnly).toEqual({ sideKinds: ['summary'], barKinds: ['summary'] })
+
+        // 2. Second-kind-only page omits summary switch, keeps default-off prompt switch,
+        // and preserves --mn-accent-2 (#b45309 -> rgb(180, 83, 9) in light mode) on both switch and note.
+        await page.emulateMedia({ colorScheme: 'light' })
+        await page.setContent(
+          renderDoc({
+            blocks: [{ id: 'p-only', html: '<p>AI prose.</p>', noteIds: ['p0'], marked: true }],
+            notes: [{ id: 'p0', kind: 'prompt', label: 'Prompt', html: '<p>Prompt body.</p>' }],
+            kinds: declaredKinds,
+          }),
+          { waitUntil: 'load' },
+        )
+        await page.waitForTimeout(50)
+        const beforeToggle = await page.evaluate(() => {
+          const sideSwitch = document.querySelector<HTMLElement>(
+            '[data-mn-switches="side"] [data-mn-kind="prompt"]',
+          )!
+          const note = document.querySelector<HTMLElement>('[data-mn-note="p0"]')!
+          return {
+            summarySwitchExists: Boolean(document.querySelector('[data-mn-kind="summary"]')),
+            checked: sideSwitch.getAttribute('aria-checked'),
+            noteHidden: note.hidden,
+            switchAccentVar: sideSwitch.style.getPropertyValue('--mn-note-accent'),
+            noteAccentVar: note.style.getPropertyValue('--mn-note-accent'),
+          }
+        })
+        expect(beforeToggle).toEqual({
+          summarySwitchExists: false,
+          checked: 'false',
+          noteHidden: true,
+          switchAccentVar: 'var(--mn-accent-2)',
+          noteAccentVar: 'var(--mn-accent-2)',
+        })
+
+        // Toggle prompt switch ON and verify computed label and track colors match --mn-accent-2 (rgb(180, 83, 9)).
+        await page.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        // Wait past the 0.15s switch track background-color transition.
+        await page.waitForTimeout(250)
+        const afterToggle = await page.evaluate(() => {
+          const sideSwitch = document.querySelector<HTMLElement>(
+            '[data-mn-switches="side"] [data-mn-kind="prompt"]',
+          )!
+          const track = sideSwitch.querySelector<HTMLElement>('[data-mn-track]')!
+          const label = document.querySelector<HTMLElement>(
+            '[data-mn-note="p0"] [data-mn-note-label]',
+          )!
+          const note = document.querySelector<HTMLElement>('[data-mn-note="p0"]')!
+          return {
+            checked: sideSwitch.getAttribute('aria-checked'),
+            noteHidden: note.hidden,
+            trackBg: getComputedStyle(track).backgroundColor,
+            labelColor: getComputedStyle(label).color,
+          }
+        })
+        expect(afterToggle).toEqual({
+          checked: 'true',
+          noteHidden: false,
+          trackBg: 'rgb(180, 83, 9)',
+          labelColor: 'rgb(180, 83, 9)',
+        })
+      } finally {
+        await page.close()
+      }
+    },
+  )
 })

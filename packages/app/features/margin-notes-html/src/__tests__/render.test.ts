@@ -238,6 +238,124 @@ describe('renderMarginNotes', () => {
       false,
     )
   })
+
+  it('omits switches for declared kinds with zero placed notes (summary-only page)', () => {
+    const { html, switchesHtml, hasNotes } = renderMarginNotes({
+      blocks: [
+        { id: 'b0', html: '<h2>Intro</h2>', noteIds: ['s0'] },
+        { id: 'b1', html: '<p>Body without prompts.</p>', noteIds: ['s0'] },
+      ],
+      notes: [{ id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Summary only.</p>' }],
+      kinds,
+    })
+    expect(hasNotes).toBe(true)
+    const doc = parse(html + switchesHtml)
+    const root = doc.querySelector('[data-mn-root]')!
+    expect(root.getAttribute('data-mn-kinds')).toBe('summary')
+    expect(root.getAttribute('data-mn-tap-kinds')).toBe('')
+    for (const placement of ['side', 'bar']) {
+      const rendered = [
+        ...doc.querySelectorAll(`[data-mn-switches="${placement}"] [data-mn-switch]`),
+      ].map((el) => el.getAttribute('data-mn-kind'))
+      expect(rendered).toEqual(['summary'])
+    }
+    expect(doc.querySelector('[data-mn-switch][data-mn-kind="prompt"]')).toBeNull()
+  })
+
+  it('retains original --mn-accent-2 slot and default-off switchability on a second-kind-only page', () => {
+    const { html, switchesHtml, hasNotes } = renderMarginNotes({
+      blocks: [{ id: 'b0', html: '<p>AI drafted paragraph.</p>', noteIds: ['p0'], marked: true }],
+      notes: [{ id: 'p0', kind: 'prompt', label: 'Prompt', html: '<p>Write this paragraph.</p>' }],
+      kinds,
+    })
+    expect(hasNotes).toBe(true)
+    const doc = parse(html + switchesHtml)
+    const root = doc.querySelector('[data-mn-root]')!
+    expect(root.getAttribute('data-mn-kinds')).toBe('prompt')
+    expect(root.getAttribute('data-mn-tap-kinds')).toBe('prompt')
+    // Unused first kind switch is omitted; default-off second kind stays rendered and unchecked.
+    expect(doc.querySelector('[data-mn-switch][data-mn-kind="summary"]')).toBeNull()
+    for (const placement of ['side', 'bar']) {
+      const sw = doc.querySelector<HTMLElement>(
+        `[data-mn-switches="${placement}"] [data-mn-kind="prompt"]`,
+      )
+      expect(sw).not.toBeNull()
+      expect(sw!.getAttribute('aria-checked')).toBe('false')
+      expect(sw!.style.getPropertyValue('--mn-note-accent')).toBe('var(--mn-accent-2)')
+    }
+    const note = doc.querySelector<HTMLElement>('[data-mn-note="p0"]')!
+    expect(note.hasAttribute('hidden')).toBe(true)
+    expect(note.style.getPropertyValue('--mn-note-accent')).toBe('var(--mn-accent-2)')
+  })
+
+  it('handles orphan notes, merged aliases, undeclared kinds, and default-off placed kinds cleanly', () => {
+    // 1. Orphan prompt note (unreferenced) must NOT emit a prompt switch.
+    const orphanOut = renderMarginNotes({
+      blocks: [{ id: 'b0', html: '<p>Summary only block.</p>', noteIds: ['s0'] }],
+      notes: [
+        { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Placed summary.</p>' },
+        { id: 'p-orphan', kind: 'prompt', label: 'Prompt', html: '<p>Unreferenced prompt.</p>' },
+      ],
+      kinds,
+    })
+    const orphanDoc = parse(orphanOut.html + orphanOut.switchesHtml)
+    expect(orphanDoc.querySelector('[data-mn-root]')?.getAttribute('data-mn-kinds')).toBe('summary')
+    expect(orphanDoc.querySelector('[data-mn-switch][data-mn-kind="prompt"]')).toBeNull()
+    expect(orphanDoc.querySelector('[data-mn-note="p-orphan"]')).toBeNull()
+
+    // 2. Merged consecutive alias notes keep their active kind switch and stable accent.
+    const mergedOut = renderMarginNotes({
+      blocks: [
+        { id: 'm0', html: '<p>First AI para.</p>', noteIds: ['p1'] },
+        { id: 'm1', html: '<p>Second AI para.</p>', noteIds: ['p2'] },
+      ],
+      notes: [
+        { id: 'p1', kind: 'prompt', label: 'Prompt', html: '<p>Same prompt.</p>' },
+        { id: 'p2', kind: 'prompt', label: 'Prompt', html: '<p>Same prompt.</p>' },
+      ],
+      kinds,
+    })
+    const mergedDoc = parse(mergedOut.html + mergedOut.switchesHtml)
+    expect(mergedDoc.querySelectorAll('[data-mn-note]')).toHaveLength(1)
+    expect(mergedDoc.querySelector('[data-mn-root]')?.getAttribute('data-mn-kinds')).toBe('prompt')
+    expect(
+      mergedDoc
+        .querySelector<HTMLElement>('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        ?.style.getPropertyValue('--mn-note-accent'),
+    ).toBe('var(--mn-accent-2)')
+
+    // 3. Undeclared kinds remain always visible without emitting switches when no declared kind is placed.
+    const undeclaredOnly = renderMarginNotes({
+      blocks: [{ id: 'u0', html: '<p>Footnoted text.</p>', noteIds: ['f0'] }],
+      notes: [{ id: 'f0', kind: 'footnote', label: 'Note', html: '<p>Always visible.</p>' }],
+      kinds,
+    })
+    expect(undeclaredOnly.hasNotes).toBe(true)
+    expect(undeclaredOnly.switchesHtml).toBe('')
+    const undeclaredDoc = parse(undeclaredOnly.html)
+    expect(undeclaredDoc.querySelector('[data-mn-root]')?.getAttribute('data-mn-kinds')).toBe('')
+    expect(undeclaredDoc.querySelector('[data-mn-root]')?.getAttribute('data-mn-tap-kinds')).toBe(
+      '',
+    )
+    expect(undeclaredDoc.querySelector('[data-mn-switches]')).toBeNull()
+    expect(undeclaredDoc.querySelector('[data-mn-note="f0"]')?.hasAttribute('hidden')).toBe(false)
+
+    // 4. Undeclared kind alongside a default-off declared kind keeps both behaviors intact.
+    const mixedOut = renderMarginNotes({
+      blocks: [{ id: 'x0', html: '<p>Mixed block.</p>', noteIds: ['f0', 'p0'] }],
+      notes: [
+        { id: 'f0', kind: 'footnote', label: 'Footnote', html: '<p>Always shown.</p>' },
+        { id: 'p0', kind: 'prompt', label: 'Prompt', html: '<p>Starts hidden.</p>' },
+      ],
+      kinds,
+    })
+    const mixedDoc = parse(mixedOut.html + mixedOut.switchesHtml)
+    expect(mixedDoc.querySelector('[data-mn-root]')?.getAttribute('data-mn-kinds')).toBe('prompt')
+    expect(mixedDoc.querySelector('[data-mn-note="f0"]')?.hasAttribute('hidden')).toBe(false)
+    expect(mixedDoc.querySelector('[data-mn-note="p0"]')?.hasAttribute('hidden')).toBe(true)
+    expect(mixedDoc.querySelector('[data-mn-switch][data-mn-kind="summary"]')).toBeNull()
+    expect(mixedDoc.querySelector('[data-mn-switch][data-mn-kind="prompt"]')).not.toBeNull()
+  })
 })
 
 describe('phone bar space and exported CSS declaration', () => {

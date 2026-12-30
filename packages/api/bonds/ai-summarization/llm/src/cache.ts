@@ -16,20 +16,25 @@ import { dirname } from 'node:path'
 import {
   getAllProviders as getAllAIProviders,
   getProvider as getAIProvider,
+  type TokenUsage,
 } from '@molecule/api-ai'
 import {
   type AISummarizationProvider,
   getProvider as getSummarizerProvider,
+  isAbortError,
   requireProvider,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
   type StrictSummary,
+  type StrictSummaryUnavailable,
   type SummarizeInput,
   type SummarizeResult,
   summarizeStrict,
   type SummarizeStrictOptions,
   type SummaryUnavailableReason,
+  throwIfAborted,
 } from '@molecule/api-ai-summarization'
+import { t } from '@molecule/api-i18n'
 
 import { getLlmProviderConfig } from './provider-config.js'
 
@@ -49,6 +54,12 @@ export interface CachedSummary {
   model?: string
   /** Optional named AI provider identity that produced this summary. */
   provider?: string
+  /**
+   * Optional safe provenance metadata recording the reusable instruction/prompt
+   * text or prompt identifier that produced this summary (never raw source
+   * text, credentials, retry transcripts, or error payloads).
+   */
+  prompt?: string
   /**
    * Model- and provider-agnostic content key (`summaryContentKey(input)`) so
    * offline/keyless builds can reuse a unique validated cached summary without
@@ -75,6 +86,20 @@ export interface SummarizeCachedOptions {
   cache: SummaryCache
   /** Optional provider instance to use instead of the bonded default. */
   summarizer?: AISummarizationProvider
+  /**
+   * Optional ordered fallback list of explicit provider instances to try in
+   * caller-specified order. When both `summarizer` and `summarizers` are
+   * supplied, `summarizer` is tried first followed by `summarizers`
+   * (deduplicating identical references). Never silently falls back to
+   * unconfigured or globally bonded vendors.
+   */
+  summarizers?: readonly AISummarizationProvider[]
+  /**
+   * Optional safe provenance metadata recording the reusable instruction/prompt
+   * text or prompt identifier (never raw source text, credentials, retry
+   * transcripts, or error payloads).
+   */
+  prompt?: string
   /** Return cache hits only; never call a provider on miss. */
   offline?: boolean
   /**
@@ -117,6 +142,63 @@ function normalizeModel(model: string | undefined): string | undefined {
 function normalizeProvider(provider: string | undefined): string | undefined {
   const trimmed = provider?.trim()
   return trimmed ? trimmed : undefined
+}
+
+/**
+ * Normalizes optional safe prompt provenance metadata so blank or non-string
+ * values behave identically to an omitted prompt.
+ *
+ * @param prompt - Optional reusable instruction text or prompt identifier.
+ * @returns Trimmed non-empty string, or `undefined`.
+ */
+function normalizePrompt(prompt: unknown): string | undefined {
+  if (typeof prompt !== 'string') return undefined
+  const trimmed = prompt.trim()
+  return trimmed ? trimmed : undefined
+}
+
+/**
+ * Resolves explicit caller-provided summarizers in priority order while
+ * deduplicating identical provider references.
+ *
+ * @param options - Options containing optional `summarizer` and/or `summarizers`.
+ * @returns Deduplicated explicit provider list in caller-specified order.
+ */
+function resolveExplicitSummarizers(options: {
+  summarizer?: AISummarizationProvider
+  summarizers?: readonly AISummarizationProvider[]
+}): AISummarizationProvider[] {
+  const ordered: AISummarizationProvider[] = []
+  const seen = new Set<AISummarizationProvider>()
+  const add = (candidate: AISummarizationProvider | undefined): void => {
+    if (!candidate || seen.has(candidate)) return
+    seen.add(candidate)
+    ordered.push(candidate)
+  }
+  add(options.summarizer)
+  if (options.summarizers) {
+    for (const candidate of options.summarizers) {
+      add(candidate)
+    }
+  }
+  return ordered
+}
+
+/**
+ * Sums two optional token usage records across ordered fallback calls.
+ *
+ * @param a - Running total.
+ * @param b - Next candidate's usage.
+ * @returns Combined token usage, or whichever is defined.
+ */
+function sumTokenUsage(a?: TokenUsage, b?: TokenUsage): TokenUsage | undefined {
+  if (!a) return b
+  if (!b) return a
+  return {
+    ...a,
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+  }
 }
 
 /**
@@ -317,28 +399,25 @@ export async function summarizeCached(
   input: SummarizeInput,
   options: SummarizeCachedOptions,
 ): Promise<SummarizeCachedResult> {
-  const { callModel, callProvider, cacheModel, cacheProvider } = resolveCacheKeyIdentity(
-    input,
-    options,
-  )
-  const callInput: SummarizeInput = {
+  throwIfAborted(input.signal)
+
+  const hasExplicit = options.summarizer !== undefined || options.summarizers !== undefined
+  const explicitSummarizers = hasExplicit ? resolveExplicitSummarizers(options) : []
+  const callModel = normalizeModel(input.model)
+  const callProvider = normalizeProvider(input.provider)
+  const callerPrompt = normalizePrompt(options.prompt)
+  const baseCallInput: SummarizeInput = {
     ...input,
     ...(callModel !== undefined ? { model: callModel } : { model: undefined }),
     ...(callProvider !== undefined ? { provider: callProvider } : { provider: undefined }),
   }
-  const cacheKeyInput: SummarizeInput = {
-    ...callInput,
-    ...(cacheModel !== undefined ? { model: cacheModel } : { model: undefined }),
-    ...(cacheProvider !== undefined ? { provider: cacheProvider } : { provider: undefined }),
-  }
-  const key = summaryKey(cacheKeyInput)
-  const contentKey = summaryContentKey(cacheKeyInput)
-  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(callInput) })
+  const contentKey = summaryContentKey(baseCallInput)
+  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(baseCallInput) })
   const validationCaps = Object.freeze({
     maxWords: originalConstraints.maxWords,
     maxCharacters: originalConstraints.maxCharacters,
     sentences: originalConstraints.sentences,
-    format: callInput.format,
+    format: baseCallInput.format,
   })
   const isUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
     if (!entry || !entry.summary) return false
@@ -347,111 +426,195 @@ export async function summarizeCached(
     return satisfiesSummaryCaps(entry.summary, validationCaps)
   }
 
+  const buildIdentityFor = (
+    summarizer: AISummarizationProvider | undefined,
+    offline: boolean,
+  ): {
+    callModel: string | undefined
+    callProvider: string | undefined
+    cacheModel: string | undefined
+    cacheProvider: string | undefined
+    cacheKeyInput: SummarizeInput
+    key: string
+  } => {
+    const identity = resolveCacheKeyIdentity(input, { summarizer, offline })
+    const cacheKeyInput: SummarizeInput = {
+      ...baseCallInput,
+      ...(identity.cacheModel !== undefined
+        ? { model: identity.cacheModel }
+        : { model: undefined }),
+      ...(identity.cacheProvider !== undefined
+        ? { provider: identity.cacheProvider }
+        : { provider: undefined }),
+    }
+    return { ...identity, cacheKeyInput, key: summaryKey(cacheKeyInput) }
+  }
+
+  const hitResult = (
+    entry: CachedSummary,
+    matchedKey: string,
+    cacheModel: string | undefined,
+  ): SummarizeCachedResult => {
+    const hitModel = normalizeModel(entry.model) ?? cacheModel
+    const hitPrompt = normalizePrompt(entry.prompt)
+    return {
+      summary: entry.summary,
+      withinCap: options.strictCap ? true : entry.withinCap,
+      constraints: { ...originalConstraints },
+      ...(hitModel ? { model: hitModel } : {}),
+      ...(hitPrompt ? { prompt: hitPrompt } : {}),
+      cached: true,
+      key: matchedKey,
+    }
+  }
+
   if (options.offline) {
-    // When running offline without both an explicit model and provider, resolve
-    // ambiguity across ALL matching entries BEFORE returning any exact-key hit.
-    if (!cacheModel || !cacheProvider) {
-      const matched = findOfflineCachedEntry(
-        cacheKeyInput,
-        key,
-        contentKey,
-        options.cache,
-        isUsable,
-      )
-      if (matched) {
-        const [matchedKey, entry] = matched
-        const hitModel = normalizeModel(entry.model) ?? cacheModel
-        return {
-          summary: entry.summary,
-          withinCap: options.strictCap ? true : entry.withinCap,
-          constraints: { ...originalConstraints },
-          ...(hitModel ? { model: hitModel } : {}),
-          cached: true,
-          key: matchedKey,
-        }
+    const offlineTargets: Array<AISummarizationProvider | undefined> =
+      explicitSummarizers.length > 0 ? explicitSummarizers : [undefined]
+    let fallbackKey = ''
+    for (const target of offlineTargets) {
+      const { cacheModel, cacheProvider, cacheKeyInput, key } = buildIdentityFor(target, true)
+      if (!fallbackKey) fallbackKey = key
+      if (!cacheModel || !cacheProvider) {
+        const matched = findOfflineCachedEntry(
+          cacheKeyInput,
+          key,
+          contentKey,
+          options.cache,
+          isUsable,
+        )
+        if (matched) return hitResult(matched[1], matched[0], cacheModel)
+        continue
       }
+      const hit = options.cache.get(key)
+      if (isUsable(hit)) return hitResult(hit, key, cacheModel)
+    }
+    return {
+      summary: '',
+      withinCap: false,
+      constraints: { ...originalConstraints },
+      cached: false,
+      key: fallbackKey,
+    }
+  }
+
+  const candidates: AISummarizationProvider[] = hasExplicit
+    ? explicitSummarizers
+    : (() => {
+        const bonded = getSummarizerProvider()
+        return bonded ? [bonded] : []
+      })()
+
+  if (candidates.length === 0) {
+    if (!hasExplicit) {
+      const { cacheModel, key } = buildIdentityFor(undefined, false)
+      const hit = options.cache.get(key)
+      if (isUsable(hit)) return hitResult(hit, key, cacheModel)
+      // Preserve requireProvider() error semantics when unbonded and cache misses.
+      requireProvider()
+    }
+    throw Object.assign(
+      new Error(
+        t('ai-summarization.error.noProvider', undefined, {
+          defaultValue:
+            'AI summarization provider not configured. Bond an AI summarization provider first.',
+        }),
+      ),
+      { errorKey: 'ai-summarization.error.noProvider' },
+    )
+  }
+
+  const onCapFailure = baseCallInput.onCapFailure ?? (options.strictCap ? 'empty' : undefined)
+  let lastError: unknown
+  let hasLastError = false
+  let lastFallbackResult: SummarizeCachedResult | undefined
+
+  for (const candidate of candidates) {
+    throwIfAborted(baseCallInput.signal)
+    const { cacheModel, cacheProvider, key } = buildIdentityFor(candidate, false)
+    const hit = options.cache.get(key)
+    if (isUsable(hit)) return hitResult(hit, key, cacheModel)
+
+    const summarizeInput: SummarizeInput = {
+      ...baseCallInput,
+      ...(onCapFailure ? { onCapFailure } : {}),
+    }
+    let result: SummarizeResult
+    try {
+      result = await candidate.summarize(summarizeInput)
+    } catch (error) {
+      if (isAbortError(error, baseCallInput.signal)) {
+        if (baseCallInput.signal?.aborted) throwIfAborted(baseCallInput.signal)
+        throw error
+      }
+      lastError = error
+      hasLastError = true
+      continue
+    }
+
+    throwIfAborted(baseCallInput.signal)
+
+    const effectiveModel = normalizeModel(result.model) ?? cacheModel
+    const effectiveConstraints = options.strictCap
+      ? { ...originalConstraints }
+      : (result.constraints ?? { ...originalConstraints })
+    const strictValid = !options.strictCap || satisfiesSummaryCaps(result.summary, validationCaps)
+    const effectiveWithinCap = options.strictCap
+      ? result.withinCap !== false && strictValid
+      : result.withinCap
+    if (effectiveWithinCap !== false && result.summary) {
+      const effectivePrompt = callerPrompt ?? normalizePrompt(result.prompt)
+      options.cache.set(key, {
+        summary: result.summary,
+        withinCap: effectiveWithinCap,
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(cacheProvider ? { provider: cacheProvider } : {}),
+        ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+        contentKey,
+      })
       return {
-        summary: '',
-        withinCap: false,
-        constraints: { ...originalConstraints },
+        ...result,
+        withinCap: effectiveWithinCap,
+        constraints: effectiveConstraints,
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
         cached: false,
         key,
       }
     }
-    const hit = options.cache.get(key)
-    if (isUsable(hit)) {
-      const hitModel = normalizeModel(hit.model) ?? cacheModel
-      return {
-        summary: hit.summary,
-        withinCap: options.strictCap ? true : hit.withinCap,
+
+    if (options.strictCap) {
+      lastFallbackResult = {
+        ...result,
+        summary: '',
+        withinCap: false,
         constraints: { ...originalConstraints },
-        ...(hitModel ? { model: hitModel } : {}),
-        cached: true,
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        cached: false,
+        key,
+      }
+      delete lastFallbackResult.prompt
+    } else {
+      lastFallbackResult = {
+        ...result,
+        withinCap: effectiveWithinCap,
+        constraints: effectiveConstraints,
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        cached: false,
         key,
       }
     }
-    return {
-      summary: '',
-      withinCap: false,
-      constraints: { ...originalConstraints },
-      cached: false,
-      key,
-    }
   }
 
-  const hit = options.cache.get(key)
-  if (isUsable(hit)) {
-    const hitModel = normalizeModel(hit.model) ?? cacheModel
-    return {
-      summary: hit.summary,
-      withinCap: options.strictCap ? true : hit.withinCap,
-      constraints: { ...originalConstraints },
-      ...(hitModel ? { model: hitModel } : {}),
-      cached: true,
-      key,
-    }
-  }
-
-  const onCapFailure = callInput.onCapFailure ?? (options.strictCap ? 'empty' : undefined)
-  const summarizeInput: SummarizeInput = {
-    ...callInput,
-    ...(onCapFailure ? { onCapFailure } : {}),
-  }
-  const result = await (options.summarizer ?? requireProvider()).summarize(summarizeInput)
-  const effectiveModel = normalizeModel(result.model) ?? cacheModel
-  const effectiveConstraints = options.strictCap
-    ? { ...originalConstraints }
-    : (result.constraints ?? { ...originalConstraints })
-  const strictValid = !options.strictCap || satisfiesSummaryCaps(result.summary, validationCaps)
-  const effectiveWithinCap = options.strictCap
-    ? result.withinCap !== false && strictValid
-    : result.withinCap
-  if (effectiveWithinCap !== false && result.summary) {
-    options.cache.set(key, {
-      summary: result.summary,
-      withinCap: effectiveWithinCap,
-      ...(effectiveModel ? { model: effectiveModel } : {}),
-      ...(cacheProvider ? { provider: cacheProvider } : {}),
-      contentKey,
-    })
-  } else if (options.strictCap) {
-    return {
-      ...result,
-      summary: '',
-      withinCap: false,
-      constraints: { ...originalConstraints },
-      ...(effectiveModel ? { model: effectiveModel } : {}),
-      cached: false,
-      key,
-    }
-  }
+  if (lastFallbackResult) return lastFallbackResult
+  if (hasLastError) throw lastError
+  const fallback = buildIdentityFor(candidates[0], false)
   return {
-    ...result,
-    withinCap: effectiveWithinCap,
-    constraints: effectiveConstraints,
-    ...(effectiveModel ? { model: effectiveModel } : {}),
+    summary: '',
+    withinCap: false,
+    constraints: { ...originalConstraints },
     cached: false,
-    key,
+    key: fallback.key,
   }
 }
 
@@ -461,6 +624,20 @@ export interface SummarizeCachedStrictOptions {
   cache: SummaryCache
   /** Optional provider instance to use instead of the bonded default. */
   summarizer?: AISummarizationProvider
+  /**
+   * Optional ordered fallback list of explicit provider instances to try in
+   * caller-specified order. When both `summarizer` and `summarizers` are
+   * supplied, `summarizer` is tried first followed by `summarizers`
+   * (deduplicating identical references). Passing `summarizers` disables
+   * silent fallback to unconfigured or globally bonded providers.
+   */
+  summarizers?: readonly AISummarizationProvider[]
+  /**
+   * Optional safe provenance metadata recording the reusable instruction/prompt
+   * text or prompt identifier (never raw source text, credentials, retry
+   * transcripts, or error payloads).
+   */
+  prompt?: string
   /** Return validated cache hits only; never call a provider on miss. */
   offline?: boolean
 }
@@ -544,35 +721,38 @@ function findOfflineCachedEntry(
  *
  * Enforces `maxWords`, `maxCharacters`, and `sentences` uniformly across every
  * cache read (including keyless offline `contentKey` lookups), every retry,
- * every fallback, and the final returned value. Stale or over-cap cache
- * entries are rejected on read and never served; invalid or over-cap provider
- * outputs are never cached and return `{ available: false, reason }` instead
- * of an overlong string or an uncaught error.
+ * every explicit fallback in `options.summarizers`, and the final returned
+ * value. Stale or over-cap cache entries are rejected on read and never served;
+ * invalid or over-cap provider outputs are never cached and return
+ * `{ available: false, reason }` instead of an overlong string or an uncaught
+ * error. Caller cancellation via `input.signal` is preserved and never falls
+ * through to subsequent providers or writes to cache.
+ *
+ * Each provider in `options.summarizers` uses its own isolated `summaryKey()`
+ * (incorporating provider and model identity) and records optional safe
+ * `prompt` provenance metadata on `CachedSummary` and the `available: true`
+ * return branch.
  *
  * @param input - The summarize request.
- * @param options - Cache, optional provider override, and offline flag.
+ * @param options - Cache, optional provider(s), safe prompt provenance, and offline flag.
  * @returns Discriminated {@link StrictSummary} with `cached` and `key` metadata.
  */
 export async function summarizeCachedStrict(
   input: SummarizeInput,
   options: SummarizeCachedStrictOptions,
 ): Promise<StrictSummary> {
-  const { callModel, callProvider, cacheModel, cacheProvider } = resolveCacheKeyIdentity(
-    input,
-    options,
-  )
+  throwIfAborted(input.signal)
+
+  const hasExplicit = options.summarizer !== undefined || options.summarizers !== undefined
+  const explicitSummarizers = hasExplicit ? resolveExplicitSummarizers(options) : []
+  const callModel = normalizeModel(input.model)
+  const callProvider = normalizeProvider(input.provider)
   const callInput: SummarizeInput = {
     ...input,
     ...(callModel !== undefined ? { model: callModel } : { model: undefined }),
     ...(callProvider !== undefined ? { provider: callProvider } : { provider: undefined }),
   }
-  const cacheKeyInput: SummarizeInput = {
-    ...callInput,
-    ...(cacheModel !== undefined ? { model: cacheModel } : { model: undefined }),
-    ...(cacheProvider !== undefined ? { provider: cacheProvider } : { provider: undefined }),
-  }
-  const key = summaryKey(cacheKeyInput)
-  const contentKey = summaryContentKey(cacheKeyInput)
+  const contentKey = summaryContentKey(callInput)
   const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(callInput) })
   const validationCaps = Object.freeze({
     maxWords: originalConstraints.maxWords,
@@ -581,13 +761,39 @@ export async function summarizeCachedStrict(
     format: callInput.format,
   })
 
+  const buildIdentityFor = (
+    summarizer: AISummarizationProvider | undefined,
+    offline: boolean,
+  ): {
+    callModel: string | undefined
+    callProvider: string | undefined
+    cacheModel: string | undefined
+    cacheProvider: string | undefined
+    cacheKeyInput: SummarizeInput
+    key: string
+  } => {
+    const identity = resolveCacheKeyIdentity(input, { summarizer, offline })
+    const cacheKeyInput: SummarizeInput = {
+      ...callInput,
+      ...(identity.cacheModel !== undefined
+        ? { model: identity.cacheModel }
+        : { model: undefined }),
+      ...(identity.cacheProvider !== undefined
+        ? { provider: identity.cacheProvider }
+        : { provider: undefined }),
+    }
+    return { ...identity, cacheKeyInput, key: summaryKey(cacheKeyInput) }
+  }
+
+  const primaryIdentity = buildIdentityFor(explicitSummarizers[0], Boolean(options.offline))
+
   if (typeof callInput.text !== 'string' || !callInput.text.trim()) {
     return {
       available: false,
       reason: 'empty-input',
-      ...(cacheModel ? { model: cacheModel } : {}),
+      ...(primaryIdentity.cacheModel ? { model: primaryIdentity.cacheModel } : {}),
       cached: false,
-      key,
+      key: primaryIdentity.key,
       constraints: { ...originalConstraints },
     }
   }
@@ -598,99 +804,148 @@ export async function summarizeCachedStrict(
     return satisfiesSummaryCaps(entry.summary, validationCaps)
   }
 
-  if (options.offline) {
-    if (!cacheModel || !cacheProvider) {
-      const matched = findOfflineCachedEntry(
-        cacheKeyInput,
-        key,
-        contentKey,
-        options.cache,
-        isStrictlyUsable,
-      )
-      if (matched) {
-        const [matchedKey, entry] = matched
-        const normalizedSummary = entry.summary.trim().replace(/\s+/g, ' ')
-        const matchedModel = normalizeModel(entry.model) ?? cacheModel
-        return {
-          available: true,
-          summary: normalizedSummary,
-          ...(matchedModel ? { model: matchedModel } : {}),
-          cached: true,
-          key: matchedKey,
-          constraints: { ...originalConstraints },
-        }
-      }
-      return {
-        available: false,
-        reason: 'offline-cache-miss',
-        ...(cacheModel ? { model: cacheModel } : {}),
-        cached: false,
-        key,
-        constraints: { ...originalConstraints },
-      }
+  const strictHitResult = (
+    entry: CachedSummary,
+    matchedKey: string,
+    cacheModel: string | undefined,
+  ): StrictSummary => {
+    const normalizedSummary = entry.summary.trim().replace(/\s+/g, ' ')
+    const matchedModel = normalizeModel(entry.model) ?? cacheModel
+    const matchedPrompt = normalizePrompt(entry.prompt)
+    return {
+      available: true,
+      summary: normalizedSummary,
+      ...(matchedModel ? { model: matchedModel } : {}),
+      ...(matchedPrompt ? { prompt: matchedPrompt } : {}),
+      cached: true,
+      key: matchedKey,
+      constraints: { ...originalConstraints },
     }
+  }
 
-    const hit = options.cache.get(key)
-    if (isStrictlyUsable(hit)) {
-      const normalizedSummary = hit.summary.trim().replace(/\s+/g, ' ')
-      const hitModel = normalizeModel(hit.model) ?? cacheModel
-      return {
-        available: true,
-        summary: normalizedSummary,
-        ...(hitModel ? { model: hitModel } : {}),
-        cached: true,
-        key,
-        constraints: { ...originalConstraints },
+  if (options.offline) {
+    const offlineTargets: Array<AISummarizationProvider | undefined> =
+      explicitSummarizers.length > 0 ? explicitSummarizers : [undefined]
+    let fallbackKey = primaryIdentity.key
+    let fallbackModel = primaryIdentity.cacheModel
+    for (const target of offlineTargets) {
+      const { cacheModel, cacheProvider, cacheKeyInput, key } = buildIdentityFor(target, true)
+      if (!fallbackKey) {
+        fallbackKey = key
+        fallbackModel = cacheModel
       }
+      if (!cacheModel || !cacheProvider) {
+        const matched = findOfflineCachedEntry(
+          cacheKeyInput,
+          key,
+          contentKey,
+          options.cache,
+          isStrictlyUsable,
+        )
+        if (matched) return strictHitResult(matched[1], matched[0], cacheModel)
+        continue
+      }
+      const hit = options.cache.get(key)
+      if (isStrictlyUsable(hit)) return strictHitResult(hit, key, cacheModel)
     }
 
     return {
       available: false,
       reason: 'offline-cache-miss',
-      model: cacheModel,
+      ...(fallbackModel ? { model: fallbackModel } : {}),
       cached: false,
-      key,
+      key: fallbackKey,
       constraints: { ...originalConstraints },
     }
   }
 
-  const hit = options.cache.get(key)
-  if (isStrictlyUsable(hit)) {
-    const normalizedSummary = hit.summary.trim().replace(/\s+/g, ' ')
-    const hitModel = normalizeModel(hit.model) ?? cacheModel
+  const candidates: AISummarizationProvider[] = hasExplicit
+    ? explicitSummarizers
+    : (() => {
+        const bonded = getSummarizerProvider()
+        return bonded ? [bonded] : []
+      })()
+
+  if (candidates.length === 0) {
+    if (!hasExplicit) {
+      const hit = options.cache.get(primaryIdentity.key)
+      if (isStrictlyUsable(hit)) {
+        return strictHitResult(hit, primaryIdentity.key, primaryIdentity.cacheModel)
+      }
+    }
     return {
-      available: true,
-      summary: normalizedSummary,
-      ...(hitModel ? { model: hitModel } : {}),
-      cached: true,
-      key,
+      available: false,
+      reason: 'provider-missing',
+      ...(primaryIdentity.cacheModel ? { model: primaryIdentity.cacheModel } : {}),
+      cached: false,
+      key: primaryIdentity.key,
       constraints: { ...originalConstraints },
     }
   }
 
-  const strictResult = await summarizeStrict(callInput, {
-    summarizer: options.summarizer,
-  })
-  if (!strictResult.available) {
-    return {
+  let totalAttempts: number | undefined
+  let totalUsage: TokenUsage | undefined
+  let lastFailure: StrictSummaryUnavailable | undefined
+  let lastNonMissingFailure: StrictSummaryUnavailable | undefined
+
+  for (const candidate of candidates) {
+    throwIfAborted(callInput.signal)
+    const { cacheModel, cacheProvider, key } = buildIdentityFor(candidate, false)
+    const hit = options.cache.get(key)
+    if (isStrictlyUsable(hit)) return strictHitResult(hit, key, cacheModel)
+
+    const strictResult = await summarizeStrict(callInput, {
+      summarizer: candidate,
+      ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
+    })
+    throwIfAborted(callInput.signal)
+
+    if (typeof strictResult.attempts === 'number' && Number.isFinite(strictResult.attempts)) {
+      totalAttempts = (totalAttempts ?? 0) + strictResult.attempts
+    }
+    totalUsage = sumTokenUsage(totalUsage, strictResult.usage)
+
+    if (strictResult.available) {
+      const effectiveModel = normalizeModel(strictResult.model) ?? cacheModel
+      const effectivePrompt = normalizePrompt(strictResult.prompt)
+      options.cache.set(key, {
+        summary: strictResult.summary,
+        withinCap: true,
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(cacheProvider ? { provider: cacheProvider } : {}),
+        ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+        contentKey,
+      })
+      return {
+        ...strictResult,
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+        ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
+        ...(totalUsage ? { usage: totalUsage } : {}),
+        cached: false,
+        key,
+      }
+    }
+
+    const failure: StrictSummaryUnavailable = {
       ...strictResult,
       cached: false,
       key,
     }
+    lastFailure = failure
+    if (failure.reason !== 'provider-missing') lastNonMissingFailure = failure
   }
 
-  const effectiveModel = normalizeModel(strictResult.model) ?? cacheModel
-  options.cache.set(key, {
-    summary: strictResult.summary,
-    withinCap: true,
-    ...(effectiveModel ? { model: effectiveModel } : {}),
-    ...(cacheProvider ? { provider: cacheProvider } : {}),
-    contentKey,
-  })
+  const chosen = lastNonMissingFailure ?? lastFailure
   return {
-    ...strictResult,
-    ...(effectiveModel ? { model: effectiveModel } : {}),
+    available: false,
+    reason: chosen?.reason ?? 'provider-missing',
+    ...(chosen?.model ? { model: chosen.model } : {}),
     cached: false,
-    key,
+    key: chosen?.key ?? primaryIdentity.key,
+    ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
+    constraints: { ...originalConstraints },
+    ...(totalUsage ? { usage: totalUsage } : {}),
+    ...(chosen?.error ? { error: chosen.error } : {}),
   }
 }

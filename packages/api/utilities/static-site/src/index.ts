@@ -30,69 +30,30 @@
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **Config defaults, routes, and ordering:** `resolveSiteConfig()` defaults
- *   `siteUrl` to `SITE_URL` (`'https://example.com'`), `basePath` to `BASE_PATH`
- *   (`'/'`), `mountBasePath` to `MOUNT_BASE_PATH === '1' || 'true'` (`false`),
- *   `postsPerPage` to `POSTS_PER_PAGE` (`10`, floored >= 1), and directories to
- *   `posts`, `public`, and `dist` under `rootDir`. `DEFAULT_SITE_ROUTES` maps
- *   `postPath` to `posts/<slug>/`, `postMarkdownPath` to `posts/<slug>.md`, and
- *   `tagPath` to `tags/<tag>/` (URL-encoded). `buildSite()` preserves the exact
- *   post order returned by `loadPosts()` / `hooks.enrichPosts()` without
- *   re-sorting (sort in `loadPosts` if newest-first is desired), passes
- *   `{ newer: posts[i - 1], older: posts[i + 1] }` neighbors to `postPage`,
- *   paginates to `index.html` and `page/<N>/index.html`, emits raw Markdown
- *   copies whenever `post.rawMarkdown !== undefined` (unless
- *   `emitMarkdownCopies: false` or `outputs.markdownCopies: false`), and emits
- *   `sitemap.xml`, `rss.xml`, `atom.xml`, `llms.txt`, and `posts.json` unless
- *   explicitly set to `false` in `outputs`.
- * - **Config, output path safety, and URL normalization:** `resolveSiteConfig()`
- *   and `buildSite()` load `.env` into one isolated merged environment map
- *   (never mutating `process.env`) and pass that same map into secret
- *   verification. Relative `postsDir`, `publicDir`, and `outDir` overrides
- *   resolve against `rootDir`, and `assertSafeOutDir()` rejects canonical
- *   output paths (including symlink aliases) that equal or contain `rootDir`,
- *   overlap `postsDir`, `publicDir`, `src`, `.git`, or `node_modules`, or
- *   target an existing non-directory file; `buildSite()` freezes `site` before
- *   running hooks and re-validates `outDir` before publication. `normalizeBasePath()`
- *   and `resolveMountedDir()` are re-exported directly from
- *   `@molecule/api-static-verify` (canonical URL-encoded `/.../`, rejecting
- *   backslashes, control chars, malformed percent-encoding, and `.`/`..`
- *   traversal). `normalizeSiteUrl()` enforces `http:`/`https:` origins without
- *   credentials, queries, hashes, or subpaths. `withBase()` and `absoluteUrl()`
- *   compose normalized paths consistently across HTML, feeds, and sitemaps.
- * - **Isolated per-build state and RFC 4287 feeds:** `buildSite()` and all
- *   output helpers (`buildSitemapXml`, `buildRssXml`, `buildAtomXml`,
- *   `buildLlmsTxt`, `buildPostsJson`, `collectTags`, `paginate`) allocate fresh
- *   state and a fresh `@molecule/api-sitemap-xml` provider per build (zero
- *   global mutable maps). `buildAtomXml()` always emits compliant
- *   `<author><name>` metadata and RFC 3339 `<updated>` timestamps with strict
- *   calendar-date validation. `llms.txt` derives Markdown and HTML links
- *   strictly from pages and Markdown copies actually emitted.
- * - **Draft exclusion and typed hooks:** items with `draft: true` are excluded
- *   both before and after `hooks.enrichPosts` unless `includeDrafts: true` is
- *   passed explicitly. `BuildSiteHooks` (`routes`, `enrichPosts`, `renderPost`,
- *   `extraFiles`, `watchDirs`, `validateDist`) merge via `mergeBuildSiteHooks()`
- *   and support both synchronous and asynchronous `render.postPage` renderers
- *   through promise-aware `defaultRender()`. All standard page renderers and
- *   feed/index outputs are optional so documentation and custom static sites
- *   omit unused blog routes cleanly.
- * - **Atomic staging, collision detection, and rollback:** delegates staging,
- *   symlink rejection, duplicate output path collision checks, secret scanning,
- *   HTML link/asset verification, and rollback-safe swap to `publishStagedBuild()`
- *   in `@molecule/api-static-verify`. Failed `validateDist`, broken links, or
- *   swap failures leave the prior `outDir` intact and remove `.dist-staging-*`.
- * - **Dev preview server (`@molecule/api-static-site/dev`):**
- *   `createStaticPreviewServer()` and `startStaticDevServer()` bind `127.0.0.1`
- *   by default (`startStaticDevServer()` defaults `port` to
- *   `Number(process.env.PORT ?? 4173) || 4173`, `watch: true`,
- *   `watchDirs: [site.postsDir, site.publicDir]`, `debounceMs: 120`, and
- *   `liveReload: true` at `<basePath>__molecule_reload`), enforce lexical plus
- *   realpath/symlink path-traversal rejection (`403`), retry transient
- *   filesystem errors during atomic swaps (`503` with `Retry-After: 1` if
- *   still rebuilding), coalesce rapid file edits via debounced serialized
- *   `createRebuildQueue()`, isolate SSE live-reload client sets per server
- *   instance, and drain in-flight builds cleanly on `SIGTERM`/`SIGINT`.
- * - **Server-only runtime:** uses Node `fs`/`http` and throws in browser bundles.
+ * - **Defaults:** `resolveSiteConfig()`: SITE_URL, BASE_PATH, MOUNT_BASE_PATH,
+ *   POSTS_PER_PAGE=10, posts/public/dist; `DEFAULT_SITE_ROUTES`:
+ *   posts/<slug>/, posts/<slug>.md, tags/<tag>/.
+ * - **Build:** `buildSite()` keeps order (no auto-sort), neighbors, pagination,
+ *   draft exclusion; emits sitemap.xml, rss.xml, atom.xml, llms.txt,
+ *   posts.json, raw `.md`.
+ * - **Dev:** `startStaticDevServer()` (127.0.0.1, PORT 4173, 0 ephemeral,
+ *   `watchDirs`, `liveReload: true`) vs `createStaticPreviewServer()`
+ *   (`liveReload: false` default).
+ * - **Safety:** atomic staging, rollback, secret/link checks via
+ *   `publishStagedBuild()`; `assertSafeOutDir()` + lexical/realpath
+ *   traversal/symlink `403`.
+ * - **Isolation:** per-build state, `.env` map, and SSE sets (no globals);
+ *   server-only Node `fs`/`http` (throws in browsers).
+ * - **URLs, feeds, hooks, and reload:** `normalizeBasePath()` and
+ *   `resolveMountedDir()` come from `@molecule/api-static-verify`;
+ *   `normalizeSiteUrl()` enforces `http:`/`https:` origins without credentials,
+ *   queries, hashes, or subpaths; `withBase()` and `absoluteUrl()` compose
+ *   normalized paths across HTML, RFC 4287 Atom feeds, RSS, and sitemaps.
+ *   `BuildSiteHooks` (`routes`, `enrichPosts`, `renderPost`, `extraFiles`,
+ *   `watchDirs`, `validateDist`) merge via `mergeBuildSiteHooks()` with
+ *   promise-aware `defaultRender()`. The dev server retries atomic-swap reads
+ *   (`503` with `Retry-After: 1`), coalesces edits in `createRebuildQueue()`,
+ *   and drains in-flight builds on `SIGTERM`/`SIGINT`.
  *
  * @module
  */

@@ -99,7 +99,15 @@ export interface RenderMarginNotesOptions {
   blocks: MarginNotesBlock[]
   /** Every note the blocks refer to. A page with none renders centred prose: no gutter, no bar, no switches. */
   notes?: MarginNote[]
-  /** The note kinds, in the order their switches appear. Kinds absent here are always shown. */
+  /**
+   * The note kinds, in the order their switches appear. Declared kinds with
+   * zero placed notes in the rendered rows are omitted automatically from
+   * desktop/mobile switches, `data-mn-kinds`, and `data-mn-tap-kinds`, while
+   * default-off kinds that do have placed notes remain switchable. Default
+   * accent colors (`--mn-accent-1`, `--mn-accent-2`, ...) always resolve
+   * against this full declared array so active kinds keep stable colors. Kinds
+   * absent here are always shown.
+   */
   kinds?: MarginNoteKind[]
   /**
    * Accessible name of the margin mark, already translated (e.g. "Written with
@@ -153,9 +161,10 @@ export interface RenderedMarginNotes {
    */
   html: string
   /**
-   * The desktop switches, for you to place (e.g. centred under the title).
-   * `''` when there is nothing to switch. Hidden at phone width, where the
-   * bar's switches replace them.
+   * The desktop switches for active declared kinds (those with at least one
+   * placed note), for you to place (e.g. centred under the title). `''` when
+   * `hasNotes` is `false` or no declared kind has placed notes. Hidden at phone
+   * width, where the bar's switches replace them.
    */
   switchesHtml: string
   /**

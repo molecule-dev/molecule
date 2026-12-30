@@ -18,6 +18,10 @@ const rateLimitTwoFactor = authorizers.rateLimit({
 
 // Edit paths, incoming fields and JSON here. The account services own passwords,
 // credential checks, device sessions, and user storage.
+// Built-in status codes:
+// - POST /users: 201 created, 400 invalid, 403 duplicate
+// - POST /users/log-in: 200 ok, 206 2FA, 403 invalid credentials
+// - Authenticated routes: 401 missing/revoked session
 router.post('/users', rateLimitAuth, async (req, res) => {
   const result = await create(req, res)
   res.status(result.statusCode).json(result.body)

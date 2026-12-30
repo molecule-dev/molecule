@@ -353,4 +353,116 @@ describe('summarizeStrict and cap validators', () => {
       reason: 'provider-error',
     })
   })
+
+  it('tries ordered fallback summarizers in caller order, rejects over-cap/malformed on both, and never falls back to unconfigured vendors', async () => {
+    const order: string[] = []
+    const failingFirst: AISummarizationProvider = {
+      name: 'first',
+      summarize: vi.fn(async () => {
+        order.push('first')
+        throw new Error('Primary rate limited')
+      }),
+    }
+    const succeedingSecond: AISummarizationProvider = {
+      name: 'second',
+      summarize: vi.fn(async () => {
+        order.push('second')
+        return {
+          summary: 'Backup summary fits.',
+          withinCap: true,
+          model: 'backup-v1',
+          attempts: 1,
+          usage: { inputTokens: 12, outputTokens: 4 },
+        }
+      }),
+    }
+
+    const ok = await summarizeStrict(
+      { text: 'Long section text.', maxWords: 5 },
+      { summarizers: [failingFirst, succeedingSecond], prompt: 'section-tldr-v1' },
+    )
+    expect(order).toEqual(['first', 'second'])
+    expect(ok).toMatchObject({
+      available: true,
+      summary: 'Backup summary fits.',
+      model: 'backup-v1',
+      prompt: 'section-tldr-v1',
+      attempts: 1,
+      usage: { inputTokens: 12, outputTokens: 4 },
+    })
+
+    // Malformed/over-cap on BOTH candidates rejects with available: false and zero uncapped fallback.
+    const overCapFirst: AISummarizationProvider = {
+      name: 'overcap-first',
+      summarize: vi.fn(async () => ({
+        summary: 'One two three four five six seven.',
+        withinCap: true,
+        attempts: 2,
+      })),
+    }
+    const malformedSecond: AISummarizationProvider = {
+      name: 'malformed-second',
+      summarize: vi.fn(async () => ({
+        summary: 'Truncated fragment without period',
+        withinCap: true,
+        attempts: 1,
+      })),
+    }
+    const bothBad = await summarizeStrict(
+      { text: 'Long section text.', maxWords: 5 },
+      { summarizers: [overCapFirst, malformedSecond], prompt: 'section-tldr-v1' },
+    )
+    expect(bothBad).toMatchObject({
+      available: false,
+      reason: 'invalid-output',
+      attempts: 3,
+    })
+    expect('prompt' in bothBad).toBe(false)
+
+    // Explicit empty summarizers: [] must NEVER silently fall back to the global bonded provider.
+    const bondedSpy = vi.fn(async () => ({ summary: 'Bonded summary.', withinCap: true }))
+    setProvider({ name: 'bonded', summarize: bondedSpy })
+    const noFallback = await summarizeStrict(
+      { text: 'Long section text.', maxWords: 5 },
+      { summarizers: [] },
+    )
+    expect(noFallback).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+    })
+    expect(bondedSpy).not.toHaveBeenCalled()
+  })
+
+  it('preserves AbortSignal cancellation without invoking subsequent fallback summarizers', async () => {
+    // 1. Pre-aborted signal rejects immediately before calling any summarizer.
+    const preAborted = new AbortController()
+    preAborted.abort()
+    const spy = vi.fn(async () => ({ summary: 'Should not run.', withinCap: true }))
+    await expect(
+      summarizeStrict(
+        { text: 'Cancel me.', maxWords: 5, signal: preAborted.signal },
+        { summarizers: [{ name: 'never', summarize: spy }] },
+      ),
+    ).rejects.toThrow()
+    expect(spy).not.toHaveBeenCalled()
+
+    // 2. Abort during first summarizer rejects immediately and never invokes second fallback.
+    const midFlight = new AbortController()
+    const first: AISummarizationProvider = {
+      name: 'first',
+      summarize: vi.fn(async (input) => {
+        midFlight.abort()
+        input.signal?.throwIfAborted()
+        return { summary: 'Unreachable.', withinCap: true }
+      }),
+    }
+    const secondSpy = vi.fn(async () => ({ summary: 'Second should not run.', withinCap: true }))
+    await expect(
+      summarizeStrict(
+        { text: 'Cancel mid-flight.', maxWords: 5, signal: midFlight.signal },
+        { summarizers: [first, { name: 'second', summarize: secondSpy }] },
+      ),
+    ).rejects.toThrow()
+    expect(secondSpy).not.toHaveBeenCalled()
+  })
 })

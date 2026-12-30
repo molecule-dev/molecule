@@ -3,8 +3,10 @@
  *
  * Composes any bonded `@molecule/api-ai` chat provider with hard word,
  * character, and sentence cap enforcement, strict discriminated results
- * (`summarizeStrict` / `summarizeCachedStrict`), and an atomic hashed file
- * cache for deterministic offline builds.
+ * (`summarizeCachedStrict` as the primary recommended cached API, plus
+ * uncached `summarizeStrict`), explicit ordered fallback via `summarizers`,
+ * safe `prompt` provenance, and an atomic hashed file cache for deterministic
+ * offline builds.
  *
  * @example
  * ```typescript
@@ -20,23 +22,33 @@
  * const cache = createFileSummaryCache('.cache/summaries.json')
  * const res = await summarizeCachedStrict(
  *   { text: 'Long section prose to summarize.', format: 'tldr', maxWords: 25, maxCharacters: 160 },
- *   { cache, summarizer, offline: !apiKey },
+ *   { cache, summarizer, offline: !apiKey, prompt: 'section-tldr-v1' },
  * )
  * cache.save()
- * if (res.available) console.log(res.summary, res.model)
+ * if (res.available) console.log(res.summary, res.model, res.prompt)
  * ```
  *
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **Strict vs best-effort APIs:** prefer `summarizeStrict()` or
- *   `summarizeCachedStrict()`, which return a discriminated `StrictSummary`
- *   (`{ available: true; summary; model? }` or `{ available: false; reason }`)
- *   and enforce `maxWords`, `maxCharacters` (trimmed Unicode code points), and
- *   `sentences` uniformly across every cache read, retry, fallback, and final
- *   value. Best-effort `provider.summarize()` and `summarizeCached()` remain
- *   available for callers that explicitly want a closest complete-sentence
- *   fallback (`withinCap: false`).
+ * - **Primary cached API (`summarizeCachedStrict`):** use `summarizeCachedStrict()`
+ *   (or uncached `summarizeStrict()`) for all strict cached summaries; it
+ *   returns a discriminated `StrictSummary` (`{ available: true; summary;
+ *   model?; prompt? }` or `{ available: false; reason }`) and enforces
+ *   `maxWords`, `maxCharacters` (trimmed Unicode code points), and `sentences`
+ *   uniformly across every cache read, retry, ordered fallback, and final value
+ *   with zero uncapped fallback. Best-effort `summarizeCached()` and
+ *   `provider.summarize()` remain available for callers that explicitly opt
+ *   into closest complete-sentence fallback (`withinCap: false`).
+ * - **Ordered fallback, safe `prompt` provenance, and cancellation:** pass
+ *   `summarizers` (in addition to or instead of `summarizer`) to try explicit
+ *   providers in caller-specified order with isolated `summaryKey()` entries
+ *   per provider/model and zero silent fallback to unconfigured vendors.
+ *   Optional `prompt` metadata on `CachedSummary` and the `available: true`
+ *   branch records only reusable instruction text or a prompt ID (never raw
+ *   source text, credentials, retry transcripts, or error payloads).
+ *   `AbortSignal` cancellation stops retries and fallback immediately without
+ *   writing to cache.
  * - **Cache revalidation:** `summarizeCachedStrict()` (and `summarizeCached()`
  *   with `strictCap: true`) revalidates BOTH cached entries on read AND fresh
  *   provider outputs on write via `satisfiesSummaryCaps()` (non-empty,
@@ -67,9 +79,9 @@
  *   `summarizeCachedStrict()` resolves ambiguity across all matching entries
  *   (including any default-key entry) before returning a hit, reuses a unique
  *   valid entry (or multiple entries with identical summary text, preserving
- *   stored `model`), and rejects conflicting multi-model/provider entries or
- *   misses with `{ available: false, reason: 'offline-cache-miss' }`. Missing
- *   providers or missing API keys return
+ *   stored `model` and `prompt`), and rejects conflicting multi-model/provider
+ *   entries or misses with `{ available: false, reason: 'offline-cache-miss' }`.
+ *   Missing providers or missing API keys return
  *   `{ available: false, reason: 'provider-missing' }` instead of throwing.
  * - **Atomic file cache and server-only runtime:** `createFileSummaryCache(file)`
  *   writes `{ version: 1, entries }` atomically (`0o600`, no-op when unchanged;

@@ -577,4 +577,329 @@ describe('summarizeCachedStrict', () => {
     expect(cached).toMatchObject({ available: true, summary: 'Alpha summary.', cached: false })
     expect(betaAi.calls).toBe(0)
   })
+
+  it('supports explicit ordered fallback summarizers with isolated cache keys and zero silent vendor fallback', async () => {
+    const file = tempCacheFile()
+    const cache = createFileSummaryCache(file)
+
+    let primaryShouldFail = true
+    let primaryCalls = 0
+    const primaryAi: AIProvider = {
+      name: 'primary-vendor',
+      async *chat() {
+        primaryCalls += 1
+        if (primaryShouldFail) {
+          yield { type: 'error' as const, message: 'Primary 503 overloaded' }
+          return
+        }
+        yield { type: 'text' as const, content: 'Primary healthy summary.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 10, outputTokens: 5 },
+          provider: { model: 'primary-v1' },
+        }
+      },
+    }
+    const secondary = makeAiProvider(
+      ['Secondary fallback summary.'],
+      'secondary-v2',
+      'secondary-vendor',
+    )
+    const primarySummarizer = createProvider({ aiProvider: primaryAi, model: 'primary-v1' })
+    const secondarySummarizer = createProvider({ aiProvider: secondary.ai, model: 'secondary-v2' })
+
+    // Primary fails -> explicit ordered fallback calls secondary and stores under secondary's isolated key.
+    const firstRun = await summarizeCachedStrict(
+      { text: 'Fallback section body.', format: 'tldr', maxWords: 10 },
+      { cache, summarizers: [primarySummarizer, secondarySummarizer], prompt: 'tldr-v1' },
+    )
+    expect(firstRun).toMatchObject({
+      available: true,
+      summary: 'Secondary fallback summary.',
+      model: 'secondary-v2',
+      prompt: 'tldr-v1',
+      cached: false,
+    })
+    expect(primaryCalls).toBe(1)
+    expect(secondary.calls).toBe(1)
+
+    const primaryExpectedKey = summaryKey({
+      text: 'Fallback section body.',
+      format: 'tldr',
+      maxWords: 10,
+      model: 'primary-v1',
+      provider: 'primary-vendor',
+    })
+    const secondaryExpectedKey = summaryKey({
+      text: 'Fallback section body.',
+      format: 'tldr',
+      maxWords: 10,
+      model: 'secondary-v2',
+      provider: 'secondary-vendor',
+    })
+    expect(firstRun.key).toBe(secondaryExpectedKey)
+    expect(cache.get(primaryExpectedKey)).toBeUndefined()
+    expect(cache.get(secondaryExpectedKey)).toMatchObject({
+      summary: 'Secondary fallback summary.',
+      model: 'secondary-v2',
+      provider: 'secondary-vendor',
+      prompt: 'tldr-v1',
+    })
+
+    // While primary still fails, second run hits secondary's cache without calling secondary again.
+    const secondRun = await summarizeCachedStrict(
+      { text: 'Fallback section body.', format: 'tldr', maxWords: 10 },
+      { cache, summarizers: [primarySummarizer, secondarySummarizer] },
+    )
+    expect(secondRun).toMatchObject({
+      available: true,
+      summary: 'Secondary fallback summary.',
+      model: 'secondary-v2',
+      prompt: 'tldr-v1',
+      cached: true,
+      key: secondaryExpectedKey,
+    })
+    expect(secondary.calls).toBe(1)
+
+    // Offline with ordered summarizers resolves in priority order.
+    cache.save()
+    const reopened = createFileSummaryCache(file)
+    const offlineOrdered = await summarizeCachedStrict(
+      { text: 'Fallback section body.', format: 'tldr', maxWords: 10 },
+      { cache: reopened, summarizers: [primarySummarizer, secondarySummarizer], offline: true },
+    )
+    expect(offlineOrdered).toMatchObject({
+      available: true,
+      summary: 'Secondary fallback summary.',
+      model: 'secondary-v2',
+      prompt: 'tldr-v1',
+      cached: true,
+      key: secondaryExpectedKey,
+    })
+
+    // Once primary recovers, primary writes its own isolated cache key without overwriting secondary's entry.
+    primaryShouldFail = false
+    const recoveredRun = await summarizeCachedStrict(
+      { text: 'Fallback section body.', format: 'tldr', maxWords: 10 },
+      { cache: reopened, summarizers: [primarySummarizer, secondarySummarizer], prompt: 'tldr-v1' },
+    )
+    expect(recoveredRun).toMatchObject({
+      available: true,
+      summary: 'Primary healthy summary.',
+      model: 'primary-v1',
+      prompt: 'tldr-v1',
+      cached: false,
+      key: primaryExpectedKey,
+    })
+    expect(reopened.get(secondaryExpectedKey)?.summary).toBe('Secondary fallback summary.')
+
+    // Explicit summarizers: [] online NEVER falls back to global bonded provider.
+    const bondedAi = makeAiProvider(['Should never run.'], 'bonded-v1', 'bonded')
+    setAIProvider(bondedAi.ai)
+    setSummarizerProvider(createProvider())
+    const emptyOnline = await summarizeCachedStrict(
+      { text: 'Unconfigured vendor text.', maxWords: 10 },
+      { cache: createFileSummaryCache(tempCacheFile()), summarizers: [] },
+    )
+    expect(emptyOnline).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+    expect(bondedAi.calls).toBe(0)
+
+    // Explicit summarizers: [] with offline: true reuses a unique cached entry cleanly,
+    // and rejects ambiguous multi-provider entries.
+    const uniqueOffline = await summarizeCachedStrict(
+      { text: 'Fallback section body.', format: 'tldr', maxWords: 10 },
+      { cache, summarizers: [], offline: true },
+    )
+    expect(uniqueOffline).toMatchObject({
+      available: true,
+      summary: 'Secondary fallback summary.',
+      prompt: 'tldr-v1',
+      cached: true,
+    })
+    const ambiguousOffline = await summarizeCachedStrict(
+      { text: 'Fallback section body.', format: 'tldr', maxWords: 10 },
+      { cache: reopened, summarizers: [], offline: true },
+    )
+    expect(ambiguousOffline).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+      cached: false,
+    })
+  })
+
+  it('rejects malformed and over-cap outputs across all ordered fallback summarizers and caches nothing', async () => {
+    const cache = createFileSummaryCache(tempCacheFile())
+    const overCapAi = makeAiProvider(
+      [
+        'This verbose candidate far exceeds the strict five word cap.',
+        'Still way too many words for the five word limit.',
+      ],
+      'verbose-v1',
+      'vendor-a',
+    )
+    const malformedAi = makeAiProvider(
+      ['Cut off fragment without period', 'Ends on the.'],
+      'malformed-v1',
+      'vendor-b',
+    )
+
+    const res = await summarizeCachedStrict(
+      { text: 'Strict prose.', format: 'tldr', maxWords: 5, attempts: 2 },
+      {
+        cache,
+        summarizers: [
+          createProvider({ aiProvider: overCapAi.ai }),
+          createProvider({ aiProvider: malformedAi.ai }),
+        ],
+        prompt: 'tldr-strict',
+      },
+    )
+    expect(res).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+      cached: false,
+      attempts: 4,
+    })
+    expect('prompt' in res).toBe(false)
+    expect(cache.entries()).toEqual({})
+  })
+
+  it('preserves AbortSignal cancellation across retries and ordered fallback without mutating cache', async () => {
+    const cache = createFileSummaryCache(tempCacheFile())
+
+    // Pre-aborted signal rejects immediately and touches zero providers.
+    const preController = new AbortController()
+    preController.abort()
+    const spyAi = makeAiProvider(['Should not run.'], 'm1', 'a')
+    await expect(
+      summarizeCachedStrict(
+        { text: 'Abort before start.', maxWords: 10, signal: preController.signal },
+        { cache, summarizers: [createProvider({ aiProvider: spyAi.ai })] },
+      ),
+    ).rejects.toThrow()
+    expect(spyAi.calls).toBe(0)
+    expect(cache.entries()).toEqual({})
+
+    // Mid-flight abort during first summarizer rejects immediately and never tries second fallback.
+    const midController = new AbortController()
+    let firstCalls = 0
+    const abortingAi: AIProvider = {
+      name: 'aborting-primary',
+      async *chat(params) {
+        firstCalls += 1
+        midController.abort()
+        params.signal?.throwIfAborted()
+        yield { type: 'text' as const, content: 'Unreachable.' }
+        yield { type: 'done' as const, usage: { inputTokens: 1, outputTokens: 1 } }
+      },
+    }
+    const backupAi = makeAiProvider(['Backup should not run.'], 'backup-v1', 'backup')
+
+    await expect(
+      summarizeCachedStrict(
+        { text: 'Abort mid-flight.', maxWords: 10, attempts: 3, signal: midController.signal },
+        {
+          cache,
+          summarizers: [
+            createProvider({ aiProvider: abortingAi }),
+            createProvider({ aiProvider: backupAi.ai }),
+          ],
+        },
+      ),
+    ).rejects.toThrow()
+    expect(firstCalls).toBe(1)
+    expect(backupAi.calls).toBe(0)
+    expect(cache.entries()).toEqual({})
+  })
+
+  it('round-trips safe prompt provenance through cache without leaking raw source text or retry transcripts', async () => {
+    const file = tempCacheFile()
+    const cache = createFileSummaryCache(file)
+    const secretSourceText = 'CONFIDENTIAL_RAW_SOURCE_TEXT_NEVER_LEAK_INTO_PROMPT_PROVENANCE'
+    const { ai } = makeAiProvider(
+      [
+        'This initial retry candidate is much too verbose for the strict six word ceiling.',
+        'Concise safe summary fits.',
+      ],
+      'prov-model-v1',
+      'prov-vendor',
+    )
+    const summarizer = createProvider({ aiProvider: ai })
+
+    // 1. Default provider prompt provenance records only the reusable system instruction.
+    const defaultProv = await summarizeCachedStrict(
+      { text: secretSourceText, format: 'tldr', maxWords: 6, attempts: 2 },
+      { cache, summarizer },
+    )
+    expect(defaultProv.available).toBe(true)
+    if (defaultProv.available) {
+      expect(defaultProv.prompt).toContain('Summarize the user')
+      expect(defaultProv.prompt).not.toContain(secretSourceText)
+      expect(defaultProv.prompt).not.toContain('This initial retry candidate')
+    }
+    cache.save()
+
+    // Reopen cache offline and verify default prompt provenance round-trips intact.
+    const reopened = createFileSummaryCache(file)
+    const offlineDefault = await summarizeCachedStrict(
+      { text: secretSourceText, format: 'tldr', maxWords: 6 },
+      { cache: reopened, offline: true },
+    )
+    expect(offlineDefault).toMatchObject({
+      available: true,
+      summary: 'Concise safe summary fits.',
+      model: 'prov-model-v1',
+      cached: true,
+    })
+    if (offlineDefault.available && defaultProv.available) {
+      expect(offlineDefault.prompt).toBe(defaultProv.prompt)
+    }
+
+    // 2. Explicit caller prompt ID overrides default prompt and round-trips through summarizeCached too.
+    const explicitFile = tempCacheFile()
+    const explicitCache = createFileSummaryCache(explicitFile)
+    const custom = await summarizeCached(
+      { text: 'Another section.', format: 'tldr', maxWords: 8 },
+      {
+        cache: explicitCache,
+        summarizers: [
+          {
+            name: 'broken',
+            summarize: async () => {
+              throw new Error('temporary 502')
+            },
+          },
+          createProvider({
+            aiProvider: makeAiProvider(['Explicit prompt summary.'], 'm2', 'v2').ai,
+          }),
+        ],
+        prompt: 'editorial-tldr-v2',
+        strictCap: true,
+      },
+    )
+    expect(custom).toMatchObject({
+      summary: 'Explicit prompt summary.',
+      model: 'm2',
+      prompt: 'editorial-tldr-v2',
+      cached: false,
+    })
+    explicitCache.save()
+
+    const reopenedExplicit = createFileSummaryCache(explicitFile)
+    const offlineExplicit = await summarizeCachedStrict(
+      { text: 'Another section.', format: 'tldr', maxWords: 8 },
+      { cache: reopenedExplicit, offline: true },
+    )
+    expect(offlineExplicit).toMatchObject({
+      available: true,
+      summary: 'Explicit prompt summary.',
+      model: 'm2',
+      prompt: 'editorial-tldr-v2',
+      cached: true,
+    })
+  })
 })

@@ -9,9 +9,13 @@
  * @module
  */
 
+import type { TokenUsage } from '@molecule/api-ai'
+
 import { getProvider } from './provider.js'
 import type {
+  AISummarizationProvider,
   StrictSummary,
+  StrictSummaryUnavailable,
   SummarizeConstraints,
   SummarizeInput,
   SummarizeStrictOptions,
@@ -302,27 +306,138 @@ export function isProviderMissingError(error: unknown): boolean {
 }
 
 /**
+ * Creates a standard `AbortError` when an `AbortSignal` lacks `throwIfAborted()`
+ * or carries a non-Error abort reason.
+ *
+ * @param reason - Optional abort reason from `AbortSignal.reason`.
+ * @returns An `Error` with `name === 'AbortError'` (or the original `Error` reason).
+ */
+function createAbortError(reason?: unknown): Error {
+  if (reason instanceof Error) return reason
+  const message =
+    typeof reason === 'string' && reason.trim()
+      ? reason.trim()
+      : 'The summarization request was aborted.'
+  const error = new Error(message)
+  error.name = 'AbortError'
+  return error
+}
+
+/**
+ * Returns `true` when `error` represents cancellation or `signal` is aborted.
+ *
+ * @param error - Caught error value.
+ * @param signal - Optional caller `AbortSignal`.
+ * @returns `true` if execution was cancelled and must not fall back or retry.
+ */
+export function isAbortError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true
+  if (!error || typeof error !== 'object') return false
+  const record = error as { name?: unknown; code?: unknown }
+  return record.name === 'AbortError' || record.code === 'ABORT_ERR'
+}
+
+/**
+ * Throws the signal's abort reason immediately when `signal` is aborted.
+ *
+ * @param signal - Optional caller `AbortSignal`.
+ */
+export function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (!signal?.aborted) return
+  if (typeof signal.throwIfAborted === 'function') {
+    signal.throwIfAborted()
+  }
+  throw createAbortError(signal.reason)
+}
+
+/**
+ * Normalizes optional safe prompt provenance metadata.
+ *
+ * @param prompt - Optional reusable instruction text or prompt ID.
+ * @returns Trimmed non-empty string, or `undefined`.
+ */
+function normalizePrompt(prompt: unknown): string | undefined {
+  if (typeof prompt !== 'string') return undefined
+  const trimmed = prompt.trim()
+  return trimmed ? trimmed : undefined
+}
+
+/**
+ * Sums two optional token usage records across ordered fallback candidates.
+ *
+ * @param a - Running usage total.
+ * @param b - Next candidate's usage.
+ * @returns Combined token usage, or whichever is defined.
+ */
+function sumTokenUsage(a?: TokenUsage, b?: TokenUsage): TokenUsage | undefined {
+  if (!a) return b
+  if (!b) return a
+  return {
+    ...a,
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+  }
+}
+
+/**
+ * Resolves the ordered candidate summarizers from explicit options or the
+ * bonded default. Passing `summarizer` or `summarizers` disables silent
+ * fallback to globally bonded or unconfigured providers.
+ *
+ * @param options - Strict summarize options.
+ * @returns Deduplicated candidate providers in caller-specified order.
+ */
+function resolveCandidateSummarizers(options: SummarizeStrictOptions): AISummarizationProvider[] {
+  const hasExplicit = options.summarizer !== undefined || options.summarizers !== undefined
+  if (!hasExplicit) {
+    const bonded = getProvider()
+    return bonded ? [bonded] : []
+  }
+  const ordered: AISummarizationProvider[] = []
+  const seen = new Set<AISummarizationProvider>()
+  const add = (candidate: AISummarizationProvider | undefined): void => {
+    if (!candidate || seen.has(candidate)) return
+    seen.add(candidate)
+    ordered.push(candidate)
+  }
+  add(options.summarizer)
+  if (options.summarizers) {
+    for (const candidate of options.summarizers) {
+      add(candidate)
+    }
+  }
+  return ordered
+}
+
+/**
  * Summarize strictly with uniform cap enforcement and a discriminated result.
  *
  * Unlike best-effort `provider.summarize()`, `summarizeStrict()` never returns
  * an over-cap sentence, trailing fragment, or unvalidated provider claim. Every
  * candidate is revalidated against immutable original `maxWords`,
  * `maxCharacters`, and `sentences` constraints before returning
- * `{ available: true, summary, model? }`. Missing providers, missing keys,
- * exhausted retries, invalid provider claims, and provider errors return
- * `{ available: false, reason }` instead of throwing.
+ * `{ available: true, summary, model?, prompt? }`. Missing providers, missing
+ * keys, exhausted retries, invalid provider claims, and provider errors return
+ * `{ available: false, reason }` instead of throwing; caller cancellation via
+ * `input.signal` is preserved and never triggers fallback providers.
+ *
+ * Pass `options.summarizers` to try an explicit ordered list of providers in
+ * caller-specified order without ever silently falling back to unconfigured
+ * vendors.
  *
  * `input.provider` identifies the underlying AI provider (forwarded to the
  * bonded summarizer), not the summarizer bond name.
  *
  * @param input - The source text and shape/cap controls.
- * @param options - Optional explicit provider override.
+ * @param options - Optional explicit provider(s) and safe prompt provenance.
  * @returns Discriminated {@link StrictSummary}.
  */
 export async function summarizeStrict(
   input: SummarizeInput,
   options: SummarizeStrictOptions = {},
 ): Promise<StrictSummary> {
+  throwIfAborted(input.signal)
+
   const originalConstraints: Readonly<SummarizeConstraints> = Object.freeze({
     ...resolveEffectiveConstraints(input),
   })
@@ -338,66 +453,104 @@ export async function summarizeStrict(
     return { available: false, reason: 'empty-input', constraints: constraintsSnapshot() }
   }
 
-  const summarizer = options.summarizer ?? getProvider()
-  if (!summarizer) {
+  const candidates = resolveCandidateSummarizers(options)
+  if (candidates.length === 0) {
     return { available: false, reason: 'provider-missing', constraints: constraintsSnapshot() }
   }
 
   const requestedModel = input.model?.trim() || undefined
   const requestedProvider = input.provider?.trim() || undefined
-  const callInput: SummarizeInput = {
+  const callerPrompt = normalizePrompt(options.prompt)
+  const makeCallInput = (): SummarizeInput => ({
     ...input,
     ...(requestedModel !== undefined ? { model: requestedModel } : { model: undefined }),
     ...(requestedProvider !== undefined
       ? { provider: requestedProvider }
       : { provider: undefined }),
     onCapFailure: 'empty',
-  }
+  })
 
-  let result
-  try {
-    result = await summarizer.summarize(callInput)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    const reason: SummaryUnavailableReason = isProviderMissingError(error)
-      ? 'provider-missing'
-      : 'provider-error'
-    return {
-      available: false,
-      reason,
-      ...(requestedModel ? { model: requestedModel } : {}),
-      constraints: constraintsSnapshot(),
-      error: message,
+  let totalAttempts: number | undefined
+  let totalUsage: TokenUsage | undefined
+  let lastFailure: StrictSummaryUnavailable | undefined
+  let lastNonMissingFailure: StrictSummaryUnavailable | undefined
+
+  for (const summarizer of candidates) {
+    throwIfAborted(input.signal)
+
+    let result
+    try {
+      result = await summarizer.summarize(makeCallInput())
+    } catch (error) {
+      if (isAbortError(error, input.signal)) {
+        if (input.signal?.aborted) throwIfAborted(input.signal)
+        throw error
+      }
+      const message = error instanceof Error ? error.message : String(error)
+      const reason: SummaryUnavailableReason = isProviderMissingError(error)
+        ? 'provider-missing'
+        : 'provider-error'
+      const failure: StrictSummaryUnavailable = {
+        available: false,
+        reason,
+        ...(requestedModel ? { model: requestedModel } : {}),
+        constraints: constraintsSnapshot(),
+        error: message,
+      }
+      lastFailure = failure
+      if (reason !== 'provider-missing') lastNonMissingFailure = failure
+      continue
     }
-  }
 
-  const effectiveModel =
-    (typeof result?.model === 'string' ? result.model.trim() : '') || requestedModel
-  const rawSummary =
-    typeof result?.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
+    throwIfAborted(input.signal)
 
-  if (
-    !rawSummary ||
-    result?.withinCap === false ||
-    !satisfiesSummaryCaps(rawSummary, validationCaps)
-  ) {
-    const reason = classifySummaryFailure(rawSummary, result?.withinCap, originalConstraints)
+    if (typeof result?.attempts === 'number' && Number.isFinite(result.attempts)) {
+      totalAttempts = (totalAttempts ?? 0) + result.attempts
+    }
+    totalUsage = sumTokenUsage(totalUsage, result?.usage)
+
+    const effectiveModel =
+      (typeof result?.model === 'string' ? result.model.trim() : '') || requestedModel
+    const rawSummary =
+      typeof result?.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
+
+    if (
+      !rawSummary ||
+      result?.withinCap === false ||
+      !satisfiesSummaryCaps(rawSummary, validationCaps)
+    ) {
+      const reason = classifySummaryFailure(rawSummary, result?.withinCap, originalConstraints)
+      const failure: StrictSummaryUnavailable = {
+        available: false,
+        reason,
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        constraints: constraintsSnapshot(),
+      }
+      lastFailure = failure
+      lastNonMissingFailure = failure
+      continue
+    }
+
+    const effectivePrompt = callerPrompt ?? normalizePrompt(result?.prompt)
     return {
-      available: false,
-      reason,
+      available: true,
+      summary: rawSummary,
       ...(effectiveModel ? { model: effectiveModel } : {}),
-      ...(result?.attempts !== undefined ? { attempts: result.attempts } : {}),
+      ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+      ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
       constraints: constraintsSnapshot(),
-      ...(result?.usage ? { usage: result.usage } : {}),
+      ...(totalUsage ? { usage: totalUsage } : {}),
     }
   }
 
+  const chosen = lastNonMissingFailure ?? lastFailure
   return {
-    available: true,
-    summary: rawSummary,
-    ...(effectiveModel ? { model: effectiveModel } : {}),
-    ...(result?.attempts !== undefined ? { attempts: result.attempts } : {}),
+    available: false,
+    reason: chosen?.reason ?? 'provider-missing',
+    ...(chosen?.model ? { model: chosen.model } : {}),
+    ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
     constraints: constraintsSnapshot(),
-    ...(result?.usage ? { usage: result.usage } : {}),
+    ...(totalUsage ? { usage: totalUsage } : {}),
+    ...(chosen?.error ? { error: chosen.error } : {}),
   }
 }

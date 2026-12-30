@@ -1490,4 +1490,75 @@ describe('align: "first-target" desktop alignment mode', () => {
     expect(document.documentElement.style.getPropertyValue('--mn-bar-space')).toBe('4rem')
     document.documentElement.style.removeProperty('--mn-bar-space')
   })
+
+  it('clears --mn-offset on both gutter and sticky when resizing to mobile in default row mode, and restores on desktop', () => {
+    const rowMode = renderMarginNotes({
+      align: 'row',
+      blocks: [
+        { id: 'r0', section: 'sec-0', html: '<h2 id="rh0">Heading</h2>', noteIds: ['rs0'] },
+        { id: 'r1', section: 'sec-0', html: '<p>Body text.</p>', noteIds: ['rs0'] },
+      ],
+      notes: [{ id: 'rs0', kind: 'summary', label: 'TL;DR', html: '<p>Row summary.</p>' }],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+      ],
+    })
+    document.body.innerHTML = `<header>${rowMode.switchesHtml}</header>${rowMode.html}`
+    const row = $<HTMLElement>('[data-mn-row="r0"]')
+    const gutter = $<HTMLElement>('[data-mn-gutter]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    const heading = $<HTMLElement>('#rh0')
+    row.getBoundingClientRect = () => new DOMRect(0, 100, 900, 300)
+    heading.getBoundingClientRect = () => new DOMRect(0, 144, 600, 32)
+
+    setViewportWidth(1280)
+    const dispose = attachMarginNotes(document)
+    expect(gutter.style.getPropertyValue('--mn-offset')).toBe('44px')
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('44px')
+
+    // Resize to mobile: default row mode must clear --mn-offset on BOTH gutter and sticky.
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
+    expect(gutter.style.getPropertyValue('--mn-offset')).toBe('')
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('')
+
+    // Resize back to desktop: row mode restores --mn-offset on both gutter and sticky.
+    setViewportWidth(1280)
+    window.dispatchEvent(new Event('resize'))
+    expect(gutter.style.getPropertyValue('--mn-offset')).toBe('44px')
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('44px')
+
+    dispose()
+    expect(gutter.style.getPropertyValue('--mn-offset')).toBe('')
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('')
+  })
+
+  it('keeps setRowOffset and clearRowOffset self-contained inside marginNotesScript', () => {
+    expect(marginNotesScript).toContain('setRowOffset')
+    expect(marginNotesScript).toContain('clearRowOffset')
+    const rowMode = renderMarginNotes({
+      align: 'row',
+      blocks: [{ id: 'sc0', html: '<h2 id="sch0">Heading</h2>', noteIds: ['scs0'] }],
+      notes: [{ id: 'scs0', kind: 'summary', label: 'TL;DR', html: '<p>Summary.</p>' }],
+      kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+    })
+    document.body.innerHTML = `<header>${rowMode.switchesHtml}</header>${rowMode.html}`
+    const row = $<HTMLElement>('[data-mn-row="sc0"]')
+    const gutter = $<HTMLElement>('[data-mn-gutter]')
+    const sticky = $<HTMLElement>('[data-mn-sticky]')
+    row.getBoundingClientRect = () => new DOMRect(0, 50, 900, 200)
+    $<HTMLElement>('#sch0').getBoundingClientRect = () => new DOMRect(0, 92, 600, 30)
+
+    setViewportWidth(1280)
+    // Execute the serialized script string directly in an isolated Function scope.
+    new Function('document', marginNotesScript)(document)
+    expect(gutter.style.getPropertyValue('--mn-offset')).toBe('42px')
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('42px')
+
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
+    expect(gutter.style.getPropertyValue('--mn-offset')).toBe('')
+    expect(sticky.style.getPropertyValue('--mn-offset')).toBe('')
+  })
 })

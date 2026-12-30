@@ -73,25 +73,29 @@ function accentOf(kinds: MarginNoteKind[], kindId: string): string {
 }
 
 /**
- * Renders the switches for a layout's kinds.
+ * Renders the switches for a layout's active kinds while resolving default
+ * accent variables against the full declared kinds list so kind accents remain
+ * stable when an earlier kind has zero placed notes.
  *
- * @param kinds - The kinds, in switch order.
+ * @param activeKinds - The kinds with placed notes, in switch order.
  * @param shown - The kinds shown at first.
  * @param rootId - The layout's id.
  * @param placement - `'side'` (desktop, placed by the page) or `'bar'` (the phone bar).
- * @returns The switch group's HTML, or `''` without kinds.
+ * @param allKinds - The original declared kinds array used for stable accent lookup.
+ * @returns The switch group's HTML, or `''` without active kinds.
  */
 function renderSwitches(
-  kinds: MarginNoteKind[],
+  activeKinds: MarginNoteKind[],
   shown: string[],
   rootId: string,
   placement: 'side' | 'bar',
+  allKinds: MarginNoteKind[] = activeKinds,
 ): string {
-  if (kinds.length === 0) return ''
+  if (activeKinds.length === 0) return ''
   const label = escapeHtml(
     t('marginNotes.aria.toggles', undefined, { defaultValue: 'Show or hide notes' }),
   )
-  const items = kinds
+  const items = activeKinds
     .map((kind) => {
       const on = shown.includes(kind.id)
       const k = escapeHtml(kind.id)
@@ -99,7 +103,7 @@ function renderSwitches(
       return (
         `<button type="button" role="switch" aria-checked="${on}" data-mn-switch data-mn-kind="${k}"` +
         ` data-mn-for="${escapeHtml(rootId)}" data-mol-id="margin-notes-switch-${placement}-${k}"` +
-        ` style="--mn-note-accent: ${escapeHtml(accentOf(kinds, kind.id))}">` +
+        ` style="--mn-note-accent: ${escapeHtml(accentOf(allKinds, kind.id))}">` +
         `<span data-mn-track aria-hidden="true"><span data-mn-knob></span></span>` +
         `<span data-mn-switch-label>${escapeHtml(visibleLabel)}</span></button>`
       )
@@ -172,12 +176,14 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
   } = options
   const rows = buildRows(blocks, notes, kinds)
   const placedIds = new Set(rows.flatMap((r) => r.notes.map((n) => n.id)))
+  const placedKinds = new Set(rows.flatMap((row) => row.notes.map((note) => note.kind)))
+  const activeKinds = kinds.filter((kind) => placedKinds.has(kind.id))
   const hasNotes = placedIds.size > 0
-  const shown = defaultShownKinds(kinds)
-  const switchable = new Set(kinds.map((k) => k.id))
+  const shown = defaultShownKinds(activeKinds)
+  const switchable = new Set(activeKinds.map((k) => k.id))
   const isShown = (note: MarginNote): boolean =>
     !switchable.has(note.kind) || shown.includes(note.kind)
-  const tapOnly = new Set(kinds.filter((k) => k.panel === 'tap').map((k) => k.id))
+  const tapOnly = new Set(activeKinds.filter((k) => k.panel === 'tap').map((k) => k.id))
   const rootId = escapeHtml(id)
   // A mark carries no meaning on its own: named, it is an image; unnamed, it is decoration.
   const markNamed = typeof markLabel === 'string' && markLabel.trim().length > 0
@@ -228,7 +234,7 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
         t('marginNotes.aria.panel', undefined, { defaultValue: 'Notes for this section' }),
       )}" data-mol-id="margin-notes-panel">` +
       `<button type="button" data-mn-dismiss hidden data-mol-id="margin-notes-dismiss">${dismiss}</button></div>` +
-      `${renderSwitches(kinds, shown, id, 'bar')}</div>`
+      `${renderSwitches(activeKinds, shown, id, 'bar', kinds)}</div>`
   }
 
   const alignAttr = align === 'first-target' ? ' data-mn-align="first-target"' : ''
@@ -236,13 +242,13 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
     align === 'first-target' && collision === 'stack' ? ' data-mn-collision="stack"' : ''
   const html =
     `<div data-mn-root id="${rootId}"${hasNotes ? ' data-mn-has-notes' : ''}${alignAttr}${collisionAttr}` +
-    ` data-mn-kinds="${escapeHtml(kinds.map((k) => k.id).join(' '))}"` +
+    ` data-mn-kinds="${escapeHtml(activeKinds.map((k) => k.id).join(' '))}"` +
     ` data-mn-tap-kinds="${escapeHtml([...tapOnly].join(' '))}" data-mol-id="margin-notes">` +
     `<div data-mn-rows>${rows.map(renderRow).join('')}</div>${bar}</div>`
 
   return {
     html,
-    switchesHtml: hasNotes ? renderSwitches(kinds, shown, id, 'side') : '',
+    switchesHtml: hasNotes ? renderSwitches(activeKinds, shown, id, 'side', kinds) : '',
     hasNotes,
   }
 }

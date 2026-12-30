@@ -27,6 +27,7 @@ import {
   type SummarizeConstraints,
   type SummarizeInput,
   type SummarizeResult,
+  throwIfAborted,
 } from '@molecule/api-ai-summarization'
 import { t } from '@molecule/api-i18n'
 
@@ -51,10 +52,12 @@ async function complete(
   ai: AIProvider,
   params: ChatParams,
 ): Promise<{ text: string; usage?: TokenUsage; model?: string }> {
+  throwIfAborted(params.signal)
   let text = ''
   let usage: TokenUsage | undefined
   let model: string | undefined
   for await (const event of ai.chat(params)) {
+    throwIfAborted(params.signal)
     if (event.type === 'text') {
       text += event.content
     } else if (event.type === 'done') {
@@ -71,6 +74,7 @@ async function complete(
       )
     }
   }
+  throwIfAborted(params.signal)
   return { text, usage, model }
 }
 
@@ -117,7 +121,7 @@ export interface LlmSummarizationConfig {
 /**
  * Creates an LLM summarization provider.
  *
- * Composes the `ai` chat provider (`@molecule/api-ai`) — an AI provider MUST be
+ * Composes the `ai` chat provider (`@molecule/api-ai`): an AI provider MUST be
  * bonded first (`bond('ai', <provider>)`), or `summarize()` throws, unless
  * `config.aiProvider` supplies one directly (how a hosted handler injects its
  * own provider). The module-level `provider` is this factory with no config.
@@ -130,6 +134,7 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
   const instance: AISummarizationProvider = {
     name: 'llm',
     async summarize(input: SummarizeInput): Promise<SummarizeResult> {
+      throwIfAborted(input.signal)
       let ai: AIProvider | null
       if (resolvedConfig.aiProvider && typeof resolvedConfig.aiProvider === 'object') {
         ai = resolvedConfig.aiProvider
@@ -163,9 +168,10 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
       const resolved = { ...input, model: requestedModel }
       const constraints = resolveEffectiveConstraints(resolved)
       if (!constraints.maxWords && !constraints.maxCharacters && !constraints.sentences) {
+        const system = buildSystemPrompt(resolved)
         const params: ChatParams = {
           messages: [{ role: 'user', content: resolved.text }],
-          system: buildSystemPrompt(resolved),
+          system,
           model: resolved.model,
           stream: false,
           signal: resolved.signal,
@@ -176,6 +182,7 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
           summary: text.trim(),
           attempts: 1,
           constraints,
+          prompt: system,
           ...(effectiveModel ? { model: effectiveModel } : {}),
           usage,
         }
@@ -311,6 +318,7 @@ async function summarizeCapped(
   let usage: TokenUsage | undefined
   let lastModel: string | undefined = input.model?.trim() || undefined
   for (let i = 0; i < attempts; i++) {
+    throwIfAborted(input.signal)
     // No temperature (several current models reject it) and a generous output
     // budget: a model that reasons before answering can spend a small budget
     // entirely on hidden reasoning and return no text at all.
@@ -334,6 +342,7 @@ async function summarizeCapped(
         withinCap: true,
         attempts: i + 1,
         constraints,
+        prompt: system,
         ...(attemptModel ? { model: attemptModel } : {}),
         usage,
       }
@@ -364,6 +373,7 @@ async function summarizeCapped(
           withinCap: true,
           attempts,
           constraints,
+          prompt: system,
           ...(model ? { model } : {}),
           usage,
         }

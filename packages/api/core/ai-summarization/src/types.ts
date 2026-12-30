@@ -105,6 +105,12 @@ export interface SummarizeResult {
    * hard `maxWords`/`maxCharacters`/`sentences` ceilings, and retry budget).
    */
   constraints?: SummarizeConstraints
+  /**
+   * Optional safe provenance metadata recording the reusable instruction/prompt
+   * text or prompt identifier used to produce this summary (never raw source
+   * text, credentials, retry transcripts, or error payloads).
+   */
+  prompt?: string
 }
 
 /**
@@ -152,6 +158,12 @@ export interface StrictSummaryAvailable {
   available: true
   summary: string
   model?: string
+  /**
+   * Optional safe provenance metadata recording the reusable instruction/prompt
+   * text or prompt identifier that produced this summary (never raw source
+   * text, credentials, retry transcripts, or error payloads).
+   */
+  prompt?: string
   cached?: boolean
   key?: string
   attempts?: number
@@ -190,4 +202,18 @@ export type StrictSummary = StrictSummaryAvailable | StrictSummaryUnavailable
 export interface SummarizeStrictOptions {
   /** Optional provider instance to use instead of the bonded default. */
   summarizer?: AISummarizationProvider
+  /**
+   * Optional ordered fallback list of explicit provider instances to try in
+   * caller-specified order. When both `summarizer` and `summarizers` are
+   * supplied, `summarizer` is tried first followed by `summarizers` (deduplicating
+   * identical references). Passing `summarizers` disables silent fallback to
+   * unconfigured or globally bonded providers.
+   */
+  summarizers?: readonly AISummarizationProvider[]
+  /**
+   * Optional safe provenance metadata recording the reusable instruction/prompt
+   * text or prompt identifier (never raw source text, credentials, retry
+   * transcripts, or error payloads).
+   */
+  prompt?: string
 }
