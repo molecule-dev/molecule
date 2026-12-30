@@ -154,6 +154,11 @@ async def test_original_typescript_prompts_and_sentence_contract():
         import { registerHooks } from 'node:module'
         import { existsSync, readFileSync } from 'node:fs'
         import { fileURLToPath, pathToFileURL } from 'node:url'
+        const root = pathToFileURL(process.argv[1] + '/');
+        const workspaceSources = {
+          '@molecule/api-ai-summarization': new URL('../core/ai-summarization/src/index.ts', root).href,
+          '@molecule/api-bond': new URL('../infrastructure/bond/src/index.ts', root).href,
+        };
         registerHooks({ resolve(specifier, context, next) {
           const shim = specifier === '@molecule/api-ai'
             ? 'export const requireProvider = () => globalThis.fixture; export const getProviderByName = requireProvider;'
@@ -161,13 +166,19 @@ async def test_original_typescript_prompts_and_sentence_contract():
               ? 'export const t = (key, params, options) => options.defaultValue.replace(/{{([A-Za-z]+)}}/g, (_, name) => params?.[name] ?? name);'
               : null;
           if (shim) return {url: 'data:text/javascript,' + encodeURIComponent(shim), shortCircuit: true};
+          if (Object.hasOwn(workspaceSources, specifier)) {
+            return {url: workspaceSources[specifier], shortCircuit: true};
+          }
           if (specifier.startsWith('.') && specifier.endsWith('.js') && context.parentURL?.startsWith('file:')) {
             const tsUrl = new URL(specifier.slice(0, -3) + '.ts', context.parentURL);
             if (existsSync(fileURLToPath(tsUrl))) return {url: tsUrl.href, shortCircuit: true};
           }
-          return next(specifier, context);
+          const resolved = next(specifier, context);
+          if (resolved.url.includes('/node_modules/')) {
+            throw new Error(`Unexpected node_modules resolution for ${specifier} -> ${resolved.url}`);
+          }
+          return resolved;
         }})
-        const root = pathToFileURL(process.argv[1] + '/');
         const summarization = await import(new URL('ai-summarization/llm/src/provider.ts', root));
         const classification = await import(new URL('ai-classification/llm/src/provider.ts', root));
         const { replies, controls, classifiers, cases } = JSON.parse(readFileSync(0, 'utf8'));
@@ -212,9 +223,9 @@ async def test_original_typescript_prompts_and_sentence_contract():
         ),
         text=True,
         capture_output=True,
-        check=True,
         timeout=10,
     )
+    assert result.returncode == 0, result.stderr
     reference = json.loads(result.stdout)
     summary = await LlmSummarization(bonds).summarize(controls)
     assert summary["withinCap"] and summary["attempts"] == 2
