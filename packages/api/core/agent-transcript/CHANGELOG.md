@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript
 
+## 1.0.7
+
+### Patch Changes
+
+- Document concise behavioral guarantees and compact Quick Start examples in package references.
+
 ## 1.0.6
 
 ### Patch Changes

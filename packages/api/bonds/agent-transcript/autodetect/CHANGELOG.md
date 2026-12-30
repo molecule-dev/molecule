@@ -1,5 +1,15 @@
 # @molecule/api-agent-transcript-autodetect
 
+## 1.3.11
+
+### Patch Changes
+
+- Document concise behavioral guarantees and compact Quick Start examples in package references.
+- Updated dependencies
+  - @molecule/api-agent-transcript-claude-code@1.0.5
+  - @molecule/api-agent-transcript-codex@1.1.6
+  - @molecule/api-agent-transcript-molecule-ide@1.1.3
+
 ## 1.3.10
 
 ### Patch Changes

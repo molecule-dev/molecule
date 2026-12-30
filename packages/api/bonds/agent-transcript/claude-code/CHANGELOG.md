@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-claude-code
 
+## 1.0.5
+
+### Patch Changes
+
+- Document concise behavioral guarantees and compact Quick Start examples in package references.
+
 ## 1.0.4
 
 ### Patch Changes

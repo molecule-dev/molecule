@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-molecule-ide
 
+## 1.1.3
+
+### Patch Changes
+
+- Document concise behavioral guarantees and compact Quick Start examples in package references.
+
 ## 1.1.2
 
 ### Patch Changes

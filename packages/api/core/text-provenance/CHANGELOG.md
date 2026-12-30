@@ -1,5 +1,11 @@
 # @molecule/api-text-provenance
 
+## 1.1.0
+
+### Minor Changes
+
+- Add immutable attribution projections that keep auxiliary generated commentary separate from document authorship totals.
+
 ## 1.0.6
 
 ### Patch Changes

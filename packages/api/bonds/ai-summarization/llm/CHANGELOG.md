@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.6.0
+
+### Minor Changes
+
+- Add strict cap-enforced summarization helpers and document behavioral guarantees.
+
 ## 1.5.0
 
 ### Minor Changes

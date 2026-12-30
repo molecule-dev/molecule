@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.6.4
+
+### Patch Changes
+
+- Widen exported CSS and script declarations to string and document compact behavioral guarantees.
+
 ## 1.6.3
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-e2e-fixtures-default
 
+## 1.3.0
+
+### Minor Changes
+
+- Match allowed console errors against both message text and source URL, and add scoped expected HTTP response verification.
+
 ## 1.2.10
 
 ### Patch Changes

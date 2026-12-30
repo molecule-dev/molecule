@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.12.3
+
+### Patch Changes
+
+- Document concise behavioral guarantees and compact Quick Start examples in package references.
+
 ## 1.12.2
 
 ### Patch Changes

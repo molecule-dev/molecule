@@ -1,5 +1,11 @@
 # @molecule/api-static-site
 
+## 1.0.1
+
+### Patch Changes
+
+- Harden output directory validation, RFC 3339 Atom timestamp parsing, emitted-only feed and llms.txt links, and live-reload dev server shutdown handling.
+
 ## 1.0.0
 
 - Initial release with static site build orchestration, config and URL normalization, feed/sitemap/manifest emission, and a live-reload preview server under `./dev`.
