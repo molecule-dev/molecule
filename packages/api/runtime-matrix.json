@@ -11361,6 +11361,34 @@
         ]
       }
     },
+    "@molecule/api-static-site": {
+      "path": "packages/api/utilities/static-site",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "fs",
+          "fs/promises",
+          "http",
+          "path"
+        ],
+        "nodeTypes": [
+          "net"
+        ],
+        "globals": [
+          "Buffer",
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-sitemap-xml",
+          "@molecule/api-static-verify"
+        ]
+      }
+    },
     "@molecule/api-static-verify": {
       "path": "packages/api/utilities/static-verify",
       "runtimes": {
@@ -11635,10 +11663,14 @@
       "runtimes": {
         "node": "portable-candidate",
         "bun": "portable-candidate",
-        "cloudflare-workers": "portable-candidate",
+        "cloudflare-workers": "requires-node-compat",
         "deno": "portable-candidate"
       },
-      "evidence": {}
+      "evidence": {
+        "moleculeImports": [
+          "@molecule/api-text-provenance"
+        ]
+      }
     },
     "@molecule/api-trash": {
       "path": "packages/api/resources/trash",

@@ -14700,6 +14700,17 @@
         "python/src/molecule_api/staging_state.py"
       ]
     },
+    "@molecule/api-static-site": {
+      "group": "utilities",
+      "source": "packages/api/utilities/static-site",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-sitemap",
+        "@molecule/api-sitemap-xml",
+        "@molecule/api-static-verify"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-static-verify": {
       "group": "utilities",
       "source": "packages/api/utilities/static-verify",
