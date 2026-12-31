@@ -224,83 +224,93 @@ describe('markdown export', () => {
 })
 
 describe('documented JSDoc examples', () => {
-  it('compiles and executes every @example block in src/index.ts with exact documented output', () => {
-    const indexPath = join(__dirname, '..', 'index.ts')
-    const src = readFileSync(indexPath, 'utf8')
-    const examples: string[] = []
-    const re = /@example\s*\n\s*\*\s*```(?:typescript|ts)\n([\s\S]*?)```/g
-    let match: RegExpExecArray | null
-    while ((match = re.exec(src)) !== null) {
-      examples.push(
-        match[1]
-          .split('\n')
-          .map((line) => line.replace(/^\s*\*\s?/, ''))
-          .join('\n')
-          .trim(),
-      )
-    }
-    expect(examples).toHaveLength(2)
+  // TypeScript full program creation loads stdlib + @types/node and can exceed 2.5s on shared CI runners.
+  it(
+    'compiles and executes every @example block in src/index.ts with exact documented output',
+    { timeout: 20_000 },
+    () => {
+      const indexPath = join(__dirname, '..', 'index.ts')
+      const src = readFileSync(indexPath, 'utf8')
+      const examples: string[] = []
+      const re = /@example\s*\n\s*\*\s*```(?:typescript|ts)\n([\s\S]*?)```/g
+      let match: RegExpExecArray | null
+      while ((match = re.exec(src)) !== null) {
+        examples.push(
+          match[1]
+            .split('\n')
+            .map((line) => line.replace(/^\s*\*\s?/, ''))
+            .join('\n')
+            .trim(),
+        )
+      }
+      expect(examples).toHaveLength(2)
 
-    const options: ts.CompilerOptions = {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      types: ['node'],
-      strict: true,
-      noEmit: true,
-      skipLibCheck: true,
-    }
-    const baseHost = ts.createCompilerHost(options)
-    for (let i = 0; i < examples.length; i++) {
-      const virtualPath = join(__dirname, '..', `__doc_example_${i}.ts`)
-      const rewritten = examples[i]!.replaceAll(
-        "'@molecule/api-agent-transcript-molecule-ide'",
-        "'./index.js'",
-      )
-      const host: ts.CompilerHost = {
-        ...baseHost,
-        fileExists: (f) => f === virtualPath || baseHost.fileExists(f),
-        readFile: (f) => (f === virtualPath ? rewritten : baseHost.readFile(f)),
-        getSourceFile: (f, lang) =>
-          f === virtualPath
-            ? ts.createSourceFile(f, rewritten, lang, true)
-            : baseHost.getSourceFile(f, lang),
+      const options: ts.CompilerOptions = {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        types: ['node'],
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
       }
-      const program = ts.createProgram([virtualPath], options, host)
-      const diags = ts
-        .getPreEmitDiagnostics(program, program.getSourceFile(virtualPath))
-        .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
-      expect(diags, `example ${i} diagnostics`).toEqual([])
+      const baseHost = ts.createCompilerHost(options)
+      let previousProgram: ts.Program | undefined
+      for (let i = 0; i < examples.length; i++) {
+        const virtualPath = join(__dirname, '..', `__doc_example_${i}.ts`)
+        const rewritten = examples[i]!.replaceAll(
+          "'@molecule/api-agent-transcript-molecule-ide'",
+          "'./index.js'",
+        )
+        const host: ts.CompilerHost = {
+          ...baseHost,
+          fileExists: (f) => f === virtualPath || baseHost.fileExists(f),
+          readFile: (f) => (f === virtualPath ? rewritten : baseHost.readFile(f)),
+          getSourceFile: (f, lang) =>
+            f === virtualPath
+              ? ts.createSourceFile(f, rewritten, lang, true)
+              : baseHost.getSourceFile(f, lang),
+        }
+        const program = ts.createProgram([virtualPath], options, host, previousProgram)
+        previousProgram = program
+        const diags = ts
+          .getPreEmitDiagnostics(program, program.getSourceFile(virtualPath))
+          .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
+        expect(diags, `example ${i} diagnostics`).toEqual([])
 
-      const { outputText } = ts.transpileModule(`${examples[i]!}\nmodule.exports = { session }\n`, {
-        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-      })
-      const mod: { exports: { session?: agentTranscript.AgentSession } } = { exports: {} }
-      const req = (spec: string): unknown => {
-        if (spec === '@molecule/api-agent-transcript') return agentTranscript
-        if (spec === '@molecule/api-agent-transcript-molecule-ide') return moleculeIdeModule
-        throw new Error(`Unexpected import: ${spec}`)
+        const { outputText } = ts.transpileModule(
+          `${examples[i]!}\nmodule.exports = { session }\n`,
+          {
+            compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+          },
+        )
+        const mod: { exports: { session?: agentTranscript.AgentSession } } = { exports: {} }
+        const req = (spec: string): unknown => {
+          if (spec === '@molecule/api-agent-transcript') return agentTranscript
+          if (spec === '@molecule/api-agent-transcript-molecule-ide') return moleculeIdeModule
+          throw new Error(`Unexpected import: ${spec}`)
+        }
+        runInNewContext(outputText, { require: req, module: mod, exports: mod.exports })
+        const session = mod.exports.session!
+        expect(session.format).toBe('molecule-ide')
+        if (i === 0) {
+          expect(examples[0]!.length).toBeLessThanOrEqual(650)
+          expect(session.model).toBe('gpt-6.2-sol')
+          expect(session.turns[1]?.files[0]).toEqual({
+            path: 'notes.md',
+            kind: 'create',
+            text: '# Notes\n',
+            complete: true,
+          })
+        } else {
+          expect(session.turns[1]).toEqual({
+            role: 'assistant',
+            model: 'gpt-6.2-sol',
+            text: 'Created notes.md.',
+            files: [{ path: 'notes.md', kind: 'create', text: '# Notes', complete: true }],
+          })
+        }
       }
-      runInNewContext(outputText, { require: req, module: mod, exports: mod.exports })
-      const session = mod.exports.session!
-      expect(session.format).toBe('molecule-ide')
-      if (i === 0) {
-        expect(examples[0]!.length).toBeLessThanOrEqual(650)
-        expect(session.model).toBe('gpt-6.2-sol')
-        expect(session.turns[1]?.files[0]).toEqual({
-          path: 'notes.md',
-          kind: 'create',
-          text: '# Notes\n',
-          complete: true,
-        })
-      } else {
-        expect(session.turns[1]).toEqual({
-          role: 'assistant',
-          model: 'gpt-6.2-sol',
-          text: 'Created notes.md.',
-          files: [{ path: 'notes.md', kind: 'create', text: '# Notes', complete: true }],
-        })
-      }
-    }
-  })
+    },
+  )
 })
