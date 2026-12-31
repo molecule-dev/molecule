@@ -117,6 +117,7 @@ describe('createFrameworkViteConfig', () => {
       'src/bonds/*.ts',
     ])
     expect(config.test?.environment).toBe('node')
+    expect(config.test?.testTimeout).toBe(15_000)
     expect(config.build?.chunkSizeWarningLimit).toBe(1000)
     expect(config.preview?.headers).toEqual({ 'Origin-Agent-Cluster': '?1' })
   })

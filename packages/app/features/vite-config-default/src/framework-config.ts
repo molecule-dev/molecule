@@ -1561,6 +1561,9 @@ export function createFrameworkViteConfig(
       // to jsdom otherwise, which no scaffold installs. A test file that needs a DOM
       // names its environment in a `@vitest-environment` comment.
       environment: 'node',
+      // Give DOM/component tests headroom over Vitest's 5s default when mlcl check runs
+      // sibling API tests, typecheck, and builds concurrently on small 2-vCPU sandboxes.
+      testTimeout: 15_000,
       // An app with no unit tests yet passes a plain `vitest run`; a run that names files still
       // fails when none match.
       passWithNoTests: passWithNoTestFiles,
