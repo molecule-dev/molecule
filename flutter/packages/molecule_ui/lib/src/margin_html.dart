@@ -74,16 +74,18 @@ RenderedMarginNotes renderMarginNotes(
       if (!k.defaultOn) k.id,
   };
   final root = esc(id);
-  String accent(String kind) {
+  String accentAttr(String kind) {
     final custom = accents[kind];
     if (custom != null) {
       if (!RegExp(r'^(?:#[a-fA-F0-9]{3,8}|[a-zA-Z]+|var\(--[\w-]+\))$')
           .hasMatch(custom))
         throw ArgumentError('Invalid accent');
-      return custom;
+      return ' style="--mn-note-accent: $custom"';
     }
     final index = kinds.indexWhere((k) => k.id == kind);
-    return 'var(--mn-accent-${index < 0 ? 1 : index + 1})';
+    final slot = index < 0 ? 1 : index + 1;
+    if (slot <= 3) return ' data-mn-accent="$slot"';
+    return ' style="--mn-note-accent: var(--mn-accent-$slot)"';
   }
 
   String switches(String placement, List<MarginKind> activeKinds) {
@@ -97,7 +99,7 @@ RenderedMarginNotes renderMarginNotes(
     for (final kind in activeKinds) {
       final key = esc(kind.id);
       output.write(
-        '<button type="button" role="switch" aria-checked="${kind.defaultOn}" data-mn-switch data-mn-kind="$key" data-mn-for="$root" data-mol-id="margin-notes-switch-$placement-$key" style="--mn-note-accent: ${accent(kind.id)}"><span data-mn-track aria-hidden="true"><span data-mn-knob></span></span><span data-mn-switch-label>${esc(kind.label)}</span></button>',
+        '<button type="button" role="switch" aria-checked="${kind.defaultOn}" data-mn-switch data-mn-kind="$key" data-mn-for="$root" data-mol-id="margin-notes-switch-$placement-$key"${accentAttr(kind.id)}><span data-mn-track aria-hidden="true"><span data-mn-knob></span></span><span data-mn-switch-label>${esc(kind.label)}</span></button>',
       );
     }
     return '$output</div>';
@@ -108,7 +110,7 @@ RenderedMarginNotes renderMarginNotes(
         ? ''
         : '<p data-mn-note-label>${esc(n.label!)}</p>';
     final key = esc(n.id);
-    return '<aside id="$root-note-$key" data-mn-note="$key" data-mn-kind="${esc(n.kind)}" data-mn-where="gutter" data-mn-home="${esc(rowId)}" tabindex="0"${hide ? ' hidden' : ''} data-mol-id="margin-note-gutter-$key" style="--mn-note-accent: ${accent(n.kind)}">$label<div data-mn-note-body>${n.body.html}</div></aside>';
+    return '<aside id="$root-note-$key" data-mn-note="$key" data-mn-kind="${esc(n.kind)}" data-mn-where="gutter" data-mn-home="${esc(rowId)}" tabindex="0"${hide ? ' hidden' : ''} data-mol-id="margin-note-gutter-$key"${accentAttr(n.kind)}>$label<div data-mn-note-body>${n.body.html}</div></aside>';
   }
 
   final rows = <_Row>[], placed = <String>{};
