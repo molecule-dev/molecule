@@ -13,4 +13,14 @@ export const gu: MarkdownTranslations = {
     'elementAttributes <{{element}}> નામ આપે છે, જે markdown બનાવતું નથી',
   'markdown.footnotes.backToReference': 'સંદર્ભ {{reference}} પર પાછા જાઓ',
   'markdown.footnotes.label': 'ફૂટનોટ્સ',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes એક રેકોર્ડ, નકશો અથવા રિઝોલ્વર ફંક્શન હોવું આવશ્યક છે',
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" ભાગ માટેના pieceAttributes HTML લક્ષણોનો ઑબ્જેક્ટ નકશો હોવો જોઈએ.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" એ માન્ય એટ્રિબ્યુટ નામ નથી ( "{{pieceId}}" ભાગ પર)',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" "{{pieceId}}" માટે pieceAttributes મૂલ્ય એક સ્ટ્રિંગ, બુલિયન અથવા મર્યાદિત સંખ્યા હોવી જોઈએ.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes "{{name}}" "{{pieceId}}" સેટ કરી શકતું નથી: રેન્ડરર તેને નકારે છે',
 }

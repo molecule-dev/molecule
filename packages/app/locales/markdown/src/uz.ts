@@ -13,4 +13,14 @@ export const uz: MarkdownTranslations = {
     'elementAttributes <{{element}}> ni nomlaydi, uni markdown yaratmaydi',
   'markdown.footnotes.backToReference': '{{reference}} havolasiga qaytish',
   'markdown.footnotes.label': 'Izohlar',
+  'markdown.pieceAttributes.invalid':
+    "pieceAttributes yozuv, xarita yoki hal qiluvchi funksiya bo'lishi kerak",
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" qismi uchun pieceAttributes HTML atributlarining obyekt xaritasi bo\'lishi kerak.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" yaroqli atribut nomi emas ( "{{pieceId}}" bo\'lagida)',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" qismidagi "{{pieceId}}" uchun pieceAttributes qiymati satr, mantiqiy yoki chekli son bo\'lishi kerak',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes "{{name}}" "{{pieceId}}" ni o\'rnata olmaydi: renderer buni rad etadi',
 }

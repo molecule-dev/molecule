@@ -14,4 +14,14 @@ export const ro: MarkdownTranslations = {
     'elementAttributes numește <{{element}}>, pe care markdown nu îl produce',
   'markdown.footnotes.backToReference': 'Înapoi la referința {{reference}}',
   'markdown.footnotes.label': 'Note de subsol',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes trebuie să fie o funcție de înregistrare, hartă sau resolver.',
+  'markdown.pieceAttributes.invalidMap':
+    'Atributele piesei pentru piesa "{{pieceId}}" trebuie să fie o hartă de obiecte cu atribute HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" nu este un nume de atribut valid (pe piesa "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Valoarea atributelor pieceAttributes pentru "{{name}}" de pe piesa "{{pieceId}}" trebuie să fie un șir de caractere, o valoare booleană sau un număr finit.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes nu poate seta "{{name}}" pe piesa "{{pieceId}}": rendererul o refuză',
 }

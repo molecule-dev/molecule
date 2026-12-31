@@ -75,13 +75,14 @@ interface ObservedKey {
  * from `@molecule/app-react` or `OptimisticToggleButton` from `@molecule/app-ui-react` to keep
  * their displayed label and queued clicks on the same state while a save finishes.
  *
- * @param options - Key, fetch, freshness, and optionally `principal` with
- *   `keepPreviousData`; or `null`.
- * @returns The document's state, `setData()` and `refetch()`. `isPreviousData` is `true` while `data` is
- *   the previous key's document for the same principal.
- * @throws {Error} When `keepPreviousData` is set without `principal` — the
+ * @param rawOptions - Key, fetch, freshness, optional `enabled` (`false` stays idle), and optionally `principal` with
+ *   `keepPreviousData`; or `null` to observe nothing.
+ * @returns The document's state (`data`, `status`, `error`, `isLoading`, `isFetching`, `isPreviousData`, `updatedAt`), `setData()`, and `refetch()`.
+ *   `isLoading` is `true` only during the initial load when no cached or retained previous document is available (unlike `isFetching`, which is also `true` on background refreshes and `keepPreviousData` transitions).
+ *   `isPreviousData` is `true` while `data` is the previous key's document for the same principal.
+ * @throws {Error} When `keepPreviousData` is set without `principal` (the
  *   hook cannot tell a route change from a principal switch, so it refuses
- *   rather than risk showing one principal's document to another.
+ *   rather than risk showing one principal's document to another).
  */
 export function useQuery<T>(rawOptions: QueryOptionsInput<T>): UseQueryResult<T> {
   if (rawOptions?.keepPreviousData === true && rawOptions.principal === undefined) {

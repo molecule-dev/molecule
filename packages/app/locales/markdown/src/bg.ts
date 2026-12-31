@@ -13,4 +13,14 @@ export const bg: MarkdownTranslations = {
     'elementAttributes посочва <{{element}}>, който markdown не създава',
   'markdown.footnotes.backToReference': 'Назад към препратка {{reference}}',
   'markdown.footnotes.label': 'Бележки под линия',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes трябва да е функция тип record, Map или resolver',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes за частта "{{pieceId}}" трябва да е карта на обекти с HTML атрибути',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" не е валидно име на атрибут (на елемента "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Стойността на pieceAttributes за "{{name}}" на елемента "{{pieceId}}" трябва да бъде низ, булева стойност или крайно число',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes не може да зададе "{{name}}" на парче "{{pieceId}}": рендерът го отказва',
 }

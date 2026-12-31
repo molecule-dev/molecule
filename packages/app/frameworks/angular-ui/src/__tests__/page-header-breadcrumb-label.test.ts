@@ -11,7 +11,12 @@
 // Register Angular's JIT compiler facade before any @Component class loads —
 // evaluating the decorators otherwise throws "needs the JIT compiler".
 import '@angular/compiler'
-import { createComponent, provideZonelessChangeDetection } from '@angular/core'
+import {
+  ChangeDetectionStrategy,
+  Component,
+  createComponent,
+  provideZonelessChangeDetection,
+} from '@angular/core'
 import { createApplication } from '@angular/platform-browser'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -61,7 +66,52 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('PageHeader breadcrumb landmark', () => {
+describe('PageHeader heading and breadcrumb contract', () => {
+  it('renders title as an <h1> heading element and description as <p>', async () => {
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    apps.push(appRef)
+    const ref = createComponent(PageHeader, { environmentInjector: appRef.injector })
+    const el = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(el)
+    appRef.attachView(ref.hostView)
+    ref.setInput('title', 'Dashboard')
+    ref.setInput('description', 'Live project metrics')
+    appRef.tick()
+
+    const h1 = el.querySelector('h1')
+    expect(h1).not.toBeNull()
+    expect(h1?.tagName).toBe('H1')
+    expect(h1?.textContent).toBe('Dashboard')
+
+    const desc = el.querySelector('p')
+    expect(desc?.textContent).toBe('Live project metrics')
+  })
+
+  it('omits <h1> when title is omitted and custom children are supplied', async () => {
+    const CustomHeaderHost = Component({
+      changeDetection: ChangeDetectionStrategy.Eager,
+      selector: 'mol-test-page-header-custom',
+      standalone: true,
+      imports: [PageHeader],
+      template: '<div mol-page-header><h2>Custom Header Content</h2></div>',
+    })(class CustomHeaderHost {})
+
+    const appRef = await createApplication({
+      providers: [provideZonelessChangeDetection(), provideDomPlacement()],
+    })
+    apps.push(appRef)
+    const ref = createComponent(CustomHeaderHost, { environmentInjector: appRef.injector })
+    const el = ref.location.nativeElement as HTMLElement
+    document.body.appendChild(el)
+    appRef.attachView(ref.hostView)
+    appRef.tick()
+
+    expect(el.querySelector('h1')).toBeNull()
+    expect(el.querySelector('h2')?.textContent).toBe('Custom Header Content')
+  })
+
   it('PageHeader names its breadcrumb landmark through t()', async () => {
     // A breadcrumb with an href is a router link, which an app always mounts inside its router.
     const appRef = await createApplication({

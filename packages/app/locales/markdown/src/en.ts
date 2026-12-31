@@ -14,4 +14,13 @@ export const en: MarkdownTranslations = {
     'elementAttributes names <{{element}}>, which markdown does not produce',
   'markdown.footnotes.backToReference': 'Back to reference {{reference}}',
   'markdown.footnotes.label': 'Footnotes',
+  'markdown.pieceAttributes.invalid': 'pieceAttributes must be a record, Map, or resolver function',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes for piece "{{pieceId}}" must be an object map of HTML attributes',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" is not a valid attribute name (on piece "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'pieceAttributes value for "{{name}}" on piece "{{pieceId}}" must be a string, boolean, or finite number',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes cannot set "{{name}}" on piece "{{pieceId}}": the renderer refuses it',
 }

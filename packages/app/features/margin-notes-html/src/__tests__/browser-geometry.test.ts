@@ -2336,4 +2336,201 @@ describe('margin-notes-html real browser computed geometry', () => {
       }
     },
   )
+
+  it(
+    'preserves the topmost-intersecting-anchor rule for visible leads vs headings across non-sticky and sticky headers, deep jumps, empty sections, and touch contexts',
+    { timeout: 25_000 },
+    async () => {
+      const articleOptions: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'lead-p',
+            section: 'lead',
+            html:
+              '<p>Heading-free lead paragraph introducing the essay before the first section heading.</p>' +
+              '<div style="height:260px"></div>',
+            noteIds: ['s-lead'],
+          },
+          {
+            id: 'sec1-h',
+            section: 'sec-1',
+            html: '<h2>First Section</h2>',
+            noteIds: ['s-1'],
+          },
+          {
+            id: 'sec1-p',
+            section: 'sec-1',
+            html: '<p id="sec1-tap-target">Annotated paragraph in Section 1 for touch tap testing.</p><div style="height:1100px"></div>',
+            noteIds: ['s-1', 'prompt-1'],
+            marked: true,
+          },
+          {
+            id: 'sec2-empty',
+            section: 'sec-2',
+            html: '<h2>Unannotated Section</h2><p>This section carries no notes, so the bottom panel must close cleanly.</p><div style="height:600px"></div>',
+          },
+          {
+            id: 'sec3-h',
+            section: 'sec-3',
+            html: '<h2>Final Section</h2><p>Closing prose.</p>',
+            noteIds: ['s-3'],
+          },
+        ],
+        notes: [
+          { id: 's-lead', kind: 'summary', label: 'TL;DR', html: '<p>Lead summary.</p>' },
+          { id: 's-1', kind: 'summary', label: 'TL;DR', html: '<p>Section one summary.</p>' },
+          { id: 'prompt-1', kind: 'prompt', label: 'Prompt', html: '<p>Section one prompt.</p>' },
+          { id: 's-3', kind: 'summary', label: 'TL;DR', html: '<p>Final summary.</p>' },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          { id: 'prompt', label: 'Prompts', barLabel: 'Prompt', defaultOn: false, panel: 'tap' },
+        ],
+        markLabel: 'Annotated passage',
+      }
+
+      const layout = renderMarginNotes(articleOptions)
+      const buildHeaderVariantHtml = (
+        headerPosition: 'relative' | 'sticky',
+        stickyTopCss: string,
+      ): string =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        `${marginNotesStyleTag()}` +
+        '<style>' +
+        '*{box-sizing:border-box;}' +
+        `:root{--header-height:69px;--mn-sticky-top:${stickyTopCss};}` +
+        'body{margin:0;font-family:system-ui,sans-serif;}' +
+        `.site-header{position:${headerPosition};top:0;z-index:30;height:69px;display:flex;align-items:center;padding:0 16px;background:#fff;border-bottom:1px solid #ddd;}` +
+        'main{padding:16px;}h2{margin:60px 0 12px;}p{margin:0 0 16px;}' +
+        '</style></head><body>' +
+        '<header class="site-header"><strong>Journal</strong></header>' +
+        `<main>${layout.html}</main>` +
+        `${marginNotesScriptTag()}` +
+        '</body></html>'
+
+      const context = await browser!.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const page = await context.newPage()
+      const panelState = () =>
+        page.evaluate(() => ({
+          open: document.querySelector('[data-mn-panel]')!.hasAttribute('data-mn-open'),
+          notes: [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
+            (n) => n.getAttribute('data-mn-note'),
+          ),
+        }))
+
+      try {
+        // 1. Non-sticky header (position: relative, 69px) with --mn-sticky-top: 1.5rem (24px).
+        //    Exact Wave 28 disputed scroll position: lead bottom at ~59px (> 24px reading line,
+        //    even though < 69px header height) while Section 1 heading sits at ~119px.
+        await page.setContent(buildHeaderVariantHtml('relative', '1.5rem'), { waitUntil: 'load' })
+        await page.waitForTimeout(80)
+
+        await page.evaluate(() => {
+          const leadProse = document.querySelector<HTMLElement>(
+            '[data-mn-row="lead-p"] [data-mn-prose]',
+          )!
+          window.scrollBy(0, leadProse.getBoundingClientRect().bottom - 59)
+        })
+        await page.waitForTimeout(120)
+
+        const disputedNonSticky = await page.evaluate(() => ({
+          leadBottom: document
+            .querySelector<HTMLElement>('[data-mn-row="lead-p"] [data-mn-prose]')!
+            .getBoundingClientRect().bottom,
+          sec1Top: document.querySelector<HTMLElement>('#sec1-h h2')!.getBoundingClientRect().top,
+          notes: [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
+            (n) => n.getAttribute('data-mn-note'),
+          ),
+        }))
+        expect(disputedNonSticky.leadBottom).toBeGreaterThan(24)
+        expect(disputedNonSticky.leadBottom).toBeLessThan(69)
+        expect(disputedNonSticky.sec1Top).toBeGreaterThan(90)
+        // Visible heading-free lead MUST still win because it intersects below the 24px reading line.
+        expect(disputedNonSticky.notes).toEqual(['s-lead'])
+
+        // Scrolling Section 1 into the active reading position (heading near topPad=24px so lead
+        // clears above 24px) activates Section 1 cleanly.
+        await page.evaluate(() => {
+          const h2 = document.querySelector<HTMLElement>('#sec1-h h2')!
+          window.scrollTo(0, Math.round(window.scrollY + h2.getBoundingClientRect().top - 20))
+        })
+        await page.waitForTimeout(120)
+        expect(await panelState()).toEqual({ open: true, notes: ['s-1'] })
+
+        // Deep jump into the middle of Section 1 (past the heading) keeps s-1 active.
+        await page.evaluate(() => {
+          const h2 = document.querySelector<HTMLElement>('#sec1-h h2')!
+          window.scrollTo(0, Math.round(window.scrollY + h2.getBoundingClientRect().top + 450))
+        })
+        await page.waitForTimeout(120)
+        expect(await panelState()).toEqual({ open: true, notes: ['s-1'] })
+
+        // Entering the empty section closes the panel cleanly.
+        await page.evaluate(() => {
+          const h2 = document.querySelector<HTMLElement>('#sec2-empty h2')!
+          window.scrollTo(0, Math.round(window.scrollY + h2.getBoundingClientRect().top - 20))
+        })
+        await page.waitForTimeout(120)
+        expect(await panelState()).toEqual({ open: false, notes: [] })
+
+        // Touch-tap on Section 1's annotated paragraph reveals prompt-1 alongside s-1, and second tap dismisses.
+        await page.evaluate(() => {
+          const target = document.querySelector<HTMLElement>('#sec1-tap-target')!
+          window.scrollTo(0, Math.round(window.scrollY + target.getBoundingClientRect().top - 100))
+        })
+        await page.waitForTimeout(120)
+        await page.tap('#sec1-p')
+        await page.waitForTimeout(100)
+        expect(await panelState()).toEqual({ open: true, notes: ['s-1', 'prompt-1'] })
+        await page.tap('#sec1-p')
+        await page.waitForTimeout(100)
+        expect(await panelState()).toEqual({ open: true, notes: ['s-1'] })
+
+        // 2. Sticky header (position: sticky, 69px) with --mn-sticky-top: calc(var(--header-height) + 1rem) (85px).
+        //    At the EXACT same lead-bottom position (59px), the lead is now behind the sticky header
+        //    and ABOVE the 85px reading line, so Section 1 wins immediately!
+        await page.setContent(
+          buildHeaderVariantHtml('sticky', 'calc(var(--header-height) + 1rem)'),
+          { waitUntil: 'load' },
+        )
+        await page.waitForTimeout(80)
+
+        await page.evaluate(() => {
+          const leadProse = document.querySelector<HTMLElement>(
+            '[data-mn-row="lead-p"] [data-mn-prose]',
+          )!
+          window.scrollBy(0, leadProse.getBoundingClientRect().bottom - 59)
+        })
+        await page.waitForTimeout(120)
+
+        const stickySamePosition = await page.evaluate(() => ({
+          leadBottom: document
+            .querySelector<HTMLElement>('[data-mn-row="lead-p"] [data-mn-prose]')!
+            .getBoundingClientRect().bottom,
+          sec1Top: document.querySelector<HTMLElement>('#sec1-h h2')!.getBoundingClientRect().top,
+          notes: [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
+            (n) => n.getAttribute('data-mn-note'),
+          ),
+        }))
+        expect(stickySamePosition.leadBottom).toBeLessThan(85)
+        expect(stickySamePosition.sec1Top).toBeGreaterThanOrEqual(85)
+        expect(stickySamePosition.notes).toEqual(['s-1'])
+      } finally {
+        await page.close()
+        await context.close()
+      }
+    },
+  )
 })

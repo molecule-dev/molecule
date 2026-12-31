@@ -14,4 +14,14 @@ export const tr: MarkdownTranslations = {
     "elementAttributes, markdown'ın üretmediği <{{element}}> öğesini adlandırır",
   'markdown.footnotes.backToReference': '{{reference}} başvurusuna dön',
   'markdown.footnotes.label': 'Dipnotlar',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes bir kayıt, harita veya çözümleyici fonksiyon olmalıdır.',
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" parçası için pieceAttributes, HTML özniteliklerinin bir nesne haritası olmalıdır.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" geçerli bir özellik adı değil (parça "{{pieceId}}" üzerinde).',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" "{{pieceId}}" için pieceAttributes değeri bir dize, boolean veya sonlu bir sayı olmalıdır.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes, "{{name}}" "{{pieceId}}" değerini ayarlayamaz: oluşturucu bunu reddediyor.',
 }

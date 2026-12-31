@@ -33,6 +33,29 @@
  * drafts remain local until saved. Prefer {@link createQueryResource} for a complete resource;
  * its writes already publish the response and refresh its tracked collections.
  *
+ * ### Core Hooks & List Query Contract
+ *
+ * - **`useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T>`:** accepts
+ *   `(QueryOptions<T> & { enabled?: boolean }) | null` (passing `null` or `enabled: false` stays
+ *   idle with `isLoading: false` and sends no request). Returns
+ *   `{ data, status, error, isLoading, isFetching, isPreviousData, updatedAt, setData, refetch }`.
+ *   `isLoading` is `true` ONLY during the initial load when no document is available yet (not
+ *   cached and not showing retained `keepPreviousData`), whereas `isFetching` is also `true`
+ *   during background refreshes and `keepPreviousData` page transitions. Setting
+ *   `keepPreviousData: true` requires `principal` (throws otherwise).
+ * - **`useListQuery<T, Values extends { viewer: string | null }, Filter extends string = string>(route, inputs, read): UseQueryResult<T>`:**
+ *   exported from `@molecule/app-query-react`. Observes a URL-driven list route
+ *   (`ListQueryRoute<Filter>`: `{ canLoad, filters, pageSize, offset }`, directly compatible with
+ *   `useListRoute()` from `@molecule/app-react`). Stays disabled (`null`, `status: 'idle'`,
+ *   `isLoading: false`) while `inputs.viewer === null` or `!route.canLoad`, otherwise calls
+ *   `read(values, list)` with non-null `values.viewer: string` and
+ *   `list: ListQueryState<Filter>` (`{ filters, pageSize, offset }`).
+ * - **`ListQuerySource<T>` and `ListQueryInputs<Values>`:** exported from
+ *   `@molecule/app-query-react` (not `@molecule/app-query`). In React, `ListQuerySource<T>` is a
+ *   direct type alias for `T` (`type ListQuerySource<T> = T`), so `ListQueryInputs<Values>`
+ *   accepts plain values directly on every render (`{ viewer, ...extra }`, with no signals,
+ *   refs, or getter wrappers).
+ *
  * ### Compact `QueryResource` Contract
  *
  * - **`createQueryResource<T, Create, Update>(config)`** returns `QueryResource<T, Create, Update>`:
@@ -48,15 +71,51 @@
  * import { useQuery } from '@molecule/app-query-react'
  *
  * export function PackageCard({ name }: { name: string }) {
- *   const { data, status } = useQuery<{ name: string; description: string }>({
+ *   const { data, status, isLoading } = useQuery<{ name: string; description: string }>({
  *     key: ['package', name],
  *     fetch: async (signal: AbortSignal) =>
  *       (await getClient().get<{ name: string; description: string }>(`/api/packages/${name}`, { signal })).data,
  *   })
  *   if (status === 'error') return <p role="alert">Unable to load package.</p>
- *   if (status === 'idle' || status === 'loading') return <p role="status">Loading...</p>
+ *   if (isLoading || status === 'idle') return <p role="status">Loading...</p>
  *   if (!data) return <p>Package not found.</p>
  *   return <article><h1>{data.name}</h1><p>{data.description}</p></article>
+ * }
+ * ```
+ *
+ * @example
+ * ```tsx
+ * // URL-driven list query: ListQuerySource<T> is a direct alias for T in React,
+ * // so useListQuery takes plain values directly (no signals or getter wrappers).
+ * import { getClient, unwrapList } from '@molecule/app-http'
+ * import {
+ *   type ListQueryInputs,
+ *   type ListQueryRoute,
+ *   type ListQuerySource,
+ *   useListQuery,
+ * } from '@molecule/app-query-react'
+ *
+ * interface Post {
+ *   id: string
+ *   title: string
+ * }
+ *
+ * export function PostList({ route, viewer }: { route: ListQueryRoute<'tag'>; viewer: ListQuerySource<string | null> }) {
+ *   const inputs: ListQueryInputs<{ viewer: string | null }> = { viewer }
+ *   const query = useListQuery(route, inputs, ({ viewer: v }, list) => ({
+ *     key: ['posts', v, list.filters.tag, list.pageSize, list.offset],
+ *     principal: v,
+ *     keepPreviousData: true,
+ *     fetch: async (signal: AbortSignal) =>
+ *       unwrapList<Post>(
+ *         await getClient().get('/api/posts', {
+ *           signal,
+ *           params: { tag: list.filters.tag, limit: list.pageSize, offset: list.offset },
+ *         }),
+ *       ),
+ *   }))
+ *   if (query.isLoading) return <p role="status">Loading...</p>
+ *   return <ul>{query.data?.map((post) => <li key={post.id}>{post.title}</li>)}</ul>
  * }
  * ```
  *

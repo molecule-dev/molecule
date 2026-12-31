@@ -256,9 +256,14 @@ function validateUpdateInvariants(value: unknown): InvariantResult<UpdateComment
  *   max `100`; `offset` default `0`; `order` defaults to `'desc'` for top-level comments and `'asc'` for replies).
  * - `allowGuestComments` defaults to `false` (`401` on unauthenticated `POST`); when `true`, guests require
  *   `authorName` (`1..120` chars) and signed-in callers strip client `authorName`.
- * - `PUT /comments/:commentId` requires the authenticated comment author (guest comments cannot be edited).
- * - `DELETE /comments/:commentId` allows the comment author OR a parent-resource moderator (`action: 'moderate'`),
- *   returning `204` (`401` signed out, `403` unauthorized, `404` missing or parent-unreadable).
+ * - `PUT /comments/:commentId` requires the authenticated comment author (`200`; returns `403` for
+ *   any other signed-in user including the parent-resource owner/moderator and guest comments, `401`
+ *   when signed out, and `404` when missing or parent access is closed/denied).
+ * - `DELETE /comments/:commentId` allows the comment author OR a parent-resource owner/moderator
+ *   authorized under registered resource access (`action: 'moderate'`), returning `204` (for example,
+ *   an article owner deleting another user's or guest's comment on their own article receives `204`,
+ *   not `403`), `403` for signed-in non-owners/non-moderators, `401` when signed out, and `404` when
+ *   missing or when parent access is closed/denied.
  *
  * @param options - Optional router configuration (guest posting, policy enforcement, resource type allowlist, schemas, pagination, rate limiting).
  * @returns The configured Express router.

@@ -53,7 +53,49 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('PageHeader breadcrumb landmark', () => {
+describe('PageHeader heading and breadcrumb contract', () => {
+  it('renders title as an <h1> heading element and description as <p>', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp({
+      render: () =>
+        h(PageHeader, {
+          title: 'Dashboard',
+          description: 'Live project metrics',
+        }),
+    })
+    app.mount(host)
+    try {
+      const h1 = host.querySelector('h1')
+      expect(h1).not.toBeNull()
+      expect(h1?.tagName).toBe('H1')
+      expect(h1?.textContent).toBe('Dashboard')
+
+      const desc = host.querySelector('p')
+      expect(desc?.textContent).toBe('Live project metrics')
+    } finally {
+      app.unmount()
+    }
+  })
+
+  it('omits <h1> when title is omitted and custom children are supplied', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp({
+      render: () =>
+        h(PageHeader, null, {
+          default: () => h('h2', 'Custom Header Content'),
+        }),
+    })
+    app.mount(host)
+    try {
+      expect(host.querySelector('h1')).toBeNull()
+      expect(host.querySelector('h2')?.textContent).toBe('Custom Header Content')
+    } finally {
+      app.unmount()
+    }
+  })
+
   it('PageHeader names its breadcrumb landmark through t()', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)

@@ -13,4 +13,14 @@ export const lv: MarkdownTranslations = {
     'elementAttributes nosauc <{{element}}>, ko markdown neizveido',
   'markdown.footnotes.backToReference': 'Atgriezties pie atsauces {{reference}}',
   'markdown.footnotes.label': 'Zemsvītras piezīmes',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes ir jābūt ieraksta, kartes vai atrisinātāja funkcijai.',
+  'markdown.pieceAttributes.invalidMap':
+    'Objekta "{{pieceId}}" pieceAttributes ir jābūt HTML atribūtu objektu kartei.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" nav derīgs atribūta nosaukums (vienībai "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" pieceAttributes vērtībai gabalā "{{pieceId}}" ir jābūt virknei, Būla vērtībai vai galīgam skaitlim',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes nevar iestatīt "{{name}}" elementam "{{pieceId}}": renderētājs to noraida.',
 }

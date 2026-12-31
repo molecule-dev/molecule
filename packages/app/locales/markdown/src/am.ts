@@ -12,4 +12,12 @@ export const am: MarkdownTranslations = {
     'elementAttributes <{{element}}> ይሰይማል፣ እሱም markdown አያመነጭም',
   'markdown.footnotes.backToReference': 'ወደ ማጣቀሻ {{reference}} ተመለስ',
   'markdown.footnotes.label': 'የግርጌ ማስታወሻዎች',
+  'markdown.pieceAttributes.invalid': 'የpieceAttributes መዝገብ፣ ካርታ ወይም የመፍትሄ ተግባር መሆን አለባቸው',
+  'markdown.pieceAttributes.invalidMap':
+    'የ "{{pieceId}}" ክፍል የpieceAttribates የHTML ባህሪያት የነገር ካርታ መሆን አለበት',
+  'markdown.pieceAttributes.invalidName': '"{{name}}" ትክክለኛ የባህሪ ስም አይደለም (በ "{{pieceId}}" ክፍል ላይ)',
+  'markdown.pieceAttributes.invalidValue':
+    'የpieceAttributes እሴት በ "{{name}}" "{{pieceId}}" ቁራጭ ላይ ሕብረቁምፊ፣ ቡሊያን ወይም የተወሰነ ቁጥር መሆን አለበት።',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes "{{name}}" ን በ "{{pieceId}}" ላይ ማቀናበር አይችልም፤ አዘጋጁ አይቀበለውም',
 }

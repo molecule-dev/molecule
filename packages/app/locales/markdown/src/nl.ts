@@ -13,4 +13,14 @@ export const nl: MarkdownTranslations = {
     'elementAttributes noemt <{{element}}>, die markdown niet produceert',
   'markdown.footnotes.backToReference': 'Terug naar verwijzing {{reference}}',
   'markdown.footnotes.label': 'Voetnoten',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes moet een record, Map of resolverfunctie zijn.',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes voor stuk "{{pieceId}}" moet een objectmap van HTML-attributen zijn.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" is geen geldige attribuutnaam (voor stuk "{{pieceId}}").',
+  'markdown.pieceAttributes.invalidValue':
+    'De waarde van pieceAttributes voor "{{name}}" op stuk "{{pieceId}}" moet een tekenreeks, boolean of eindig getal zijn.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes kan "{{name}}" niet instellen op stuk "{{pieceId}}": de renderer weigert dit.',
 }

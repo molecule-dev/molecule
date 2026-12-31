@@ -509,7 +509,8 @@ function buildV2Sandbox(
    * (Sprites 2 `PUT /fs/write` writes as root:root).
    */
   const writeBytesImpl = async (path: string, bytes: Uint8Array): Promise<void> => {
-    const isSystemPath = SYSTEM_DIR_RE.test(path)
+    const normalizedPath = posixPath.normalize(path)
+    const isSystemPath = SYSTEM_DIR_RE.test(normalizedPath)
 
     // Small non-system files: single default-user exec avoids root ownership AND extra round trips.
     if (!isSystemPath && bytes.byteLength <= INLINE_EXEC_WRITE_MAX_BYTES) {
@@ -527,6 +528,29 @@ function buildV2Sandbox(
       })
       if (res.exitCode === 0) return
       // Fall through to root PUT /fs/write if the parent directory is root-owned.
+    }
+
+    // Before writing through the root filesystem API, create missing intermediate parent
+    // directories as the default user so newly created directories under writable paths
+    // (such as /workspace/... or /tmp/mol-fetch-...) inherit default-user ownership and
+    // normal umask permissions, without ever chowning /, /tmp, or pre-existing root dirs.
+    const parentDir = posixPath.dirname(normalizedPath)
+    if (
+      !isSystemPath &&
+      parentDir &&
+      parentDir !== '/' &&
+      parentDir !== '.' &&
+      parentDir !== '/tmp' &&
+      !SYSTEM_DIR_RE.test(parentDir)
+    ) {
+      await client
+        .exec(name, {
+          argv: ['mkdir', '-p', '--', parentDir],
+          timeout_ms: 10_000,
+        })
+        .catch((_error) => {
+          // Best-effort default-user parent creation; PUT /fs/write still handles root-writable paths.
+        })
     }
 
     if (bytes.byteLength <= SPRITES_FS_WRITE_MAX_BYTES) {
@@ -581,7 +605,7 @@ function buildV2Sandbox(
       if (owner) {
         await client
           .exec(name, {
-            argv: ['chown', owner, '--', path],
+            argv: ['chown', '-h', owner, '--', path],
             user: 'root',
             timeout_ms: 10_000,
           })

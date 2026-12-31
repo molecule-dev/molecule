@@ -13,4 +13,14 @@ export const sw: MarkdownTranslations = {
     'elementAttributes hutaja <{{element}}>, ambayo markdown haizalishi',
   'markdown.footnotes.backToReference': 'Rudi kwenye rejeleo {{reference}}',
   'markdown.footnotes.label': 'Maelezo ya chini',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes lazima iwe rekodi, Ramani, au kitendakazi cha kitatuzi',
+  'markdown.pieceAttributes.invalidMap':
+    'Sifa za kipande cha "{{pieceId}}" lazima ziwe ramani ya kitu cha sifa za HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" si jina halali la sifa (kwenye kipande "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Thamani ya sifa za kipande kwa "{{name}}" kwenye kipande "{{pieceId}}" lazima iwe mfuatano, boolean, au nambari ya kikomo',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes haziwezi kuweka "{{name}}" kwenye kipande "{{pieceId}}": kionyeshi kinakataa',
 }

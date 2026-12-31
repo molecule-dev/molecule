@@ -1232,3 +1232,155 @@ export const marginNotesScript: string = `(${attachMarginNotes.toString()})(docu
 export function marginNotesScriptTag(): string {
   return `<script data-mn-script>${marginNotesScript}</script>`
 }
+
+/**
+ * Finds the anchor element a `[data-mn-row]` uses for mobile reading-position
+ * tracking: its first leading heading (`h1`..`h6`), or its `[data-mn-prose]`
+ * container for a heading-free lead section.
+ *
+ * @param row - A `[data-mn-row]` element.
+ * @returns The anchor element tracked by `attachMarginNotes()`.
+ */
+function resolveRowAnchor(row: HTMLElement): HTMLElement {
+  return (
+    row.querySelector<HTMLElement>(
+      '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
+    ) ??
+    row.querySelector<HTMLElement>('[data-mn-prose]') ??
+    row
+  )
+}
+
+/**
+ * Measures the effective top reading-line offset in pixels from `--mn-sticky-top`
+ * on a `[data-mn-root]` element (clamped to `<= 45%` of `window.innerHeight`),
+ * matching the exact `IntersectionObserver` top inset used by {@link attachMarginNotes}.
+ *
+ * Supports plain `px`/`rem` lengths as well as CSS `calc()`, `clamp()`, `vh`,
+ * and nested custom properties.
+ *
+ * @param root - The `[data-mn-root]` element.
+ * @returns The resolved reading-line offset in pixels (`>= 0`).
+ */
+export function getMarginNotesReadingLineTop(root: HTMLElement): number {
+  const doc = root.ownerDocument
+  const win = doc?.defaultView
+  if (!doc || !win || typeof win.getComputedStyle !== 'function') return 0
+  const raw = win.getComputedStyle(root).getPropertyValue('--mn-sticky-top').trim()
+  if (!raw || raw === '0') return 0
+
+  let px = 0
+  if (/^-?\d+(?:\.\d+)?px$/.test(raw)) {
+    px = parseFloat(raw)
+  } else {
+    const base = parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
+    if (/^-?\d+(?:\.\d+)?rem$/.test(raw)) {
+      px = parseFloat(raw) * base
+    } else if (typeof doc.createElement === 'function' && root.isConnected) {
+      const probe = doc.createElement('div')
+      probe.setAttribute('aria-hidden', 'true')
+      probe.style.position = 'fixed'
+      probe.style.top = 'var(--mn-sticky-top,0px)'
+      probe.style.left = '0'
+      probe.style.right = 'auto'
+      probe.style.bottom = 'auto'
+      probe.style.width = '0'
+      probe.style.height = '0'
+      probe.style.margin = '0'
+      probe.style.padding = '0'
+      probe.style.border = '0'
+      probe.style.visibility = 'hidden'
+      probe.style.pointerEvents = 'none'
+      root.appendChild(probe)
+      try {
+        const computedTop = win.getComputedStyle(probe).top.trim()
+        if (/^-?\d+(?:\.\d+)?px$/.test(computedTop)) {
+          px = parseFloat(computedTop)
+        } else {
+          const rectTop = probe.getBoundingClientRect().top
+          probe.style.top = '0px'
+          const zeroTop = probe.getBoundingClientRect().top
+          px = rectTop - zeroTop
+        }
+      } finally {
+        probe.remove()
+      }
+    } else if (/^-?\d+(?:\.\d+)?(?:vh|svh|dvh|lvh)$/.test(raw)) {
+      px = (parseFloat(raw) * win.innerHeight) / 100
+    } else if (/^-?\d+(?:\.\d+)?vw$/.test(raw)) {
+      px = (parseFloat(raw) * win.innerWidth) / 100
+    } else if (/^-?\d+(?:\.\d+)?em$/.test(raw)) {
+      const rootSize = parseFloat(win.getComputedStyle(root).fontSize) || base
+      px = parseFloat(raw) * rootSize
+    }
+  }
+  if (!Number.isFinite(px) || px <= 0) return 0
+  return Math.min(px, win.innerHeight * 0.45)
+}
+
+/** Options for {@link scrollMarginNotesSectionIntoView}. */
+export interface ScrollMarginNotesSectionOptions {
+  /** Scroll behavior passed to `window.scrollTo`. Defaults to `'instant'`. */
+  behavior?: ScrollBehavior
+  /** Extra breathing room in pixels below `--mn-sticky-top` when gap above the anchor allows it. Defaults to `8`. */
+  margin?: number
+}
+
+/**
+ * Scrolls a `[data-mn-row]` (or any descendant element inside a row, such as a
+ * section heading) reliably into the active mobile reading position under the
+ * topmost-intersecting-anchor rule.
+ *
+ * Ensures the previous row's anchor (for example a heading-free lead's
+ * `[data-mn-prose]` container) clears strictly above `--mn-sticky-top` while
+ * keeping the target section's anchor intersecting the reading band. Works
+ * identically with both sticky headers (`--mn-sticky-top: calc(var(--header-height) + 1rem)`)
+ * and non-sticky headers (`--mn-sticky-top: 1rem`..`1.5rem`).
+ *
+ * @param target - A `[data-mn-row]` element or any element inside one.
+ * @param options - Optional scroll behavior and breathing margin.
+ * @returns The computed vertical scroll position (`scrollY`) scrolled to.
+ */
+export function scrollMarginNotesSectionIntoView(
+  target: HTMLElement,
+  options?: ScrollMarginNotesSectionOptions,
+): number {
+  const doc = target.ownerDocument
+  const win = doc?.defaultView
+  if (!doc || !win) return 0
+  const row = target.closest<HTMLElement>('[data-mn-row]') ?? target
+  const root = row.closest<HTMLElement>('[data-mn-root]')
+  const topPad = root ? getMarginNotesReadingLineTop(root) : 0
+  const scrollY = typeof win.scrollY === 'number' ? win.scrollY : 0
+
+  const anchor = resolveRowAnchor(row)
+  const anchorRect = anchor.getBoundingClientRect()
+  const anchorDocTop = scrollY + anchorRect.top
+
+  const rows = root ? Array.from(root.querySelectorAll<HTMLElement>('[data-mn-row]')) : []
+  const rowIndex = rows.indexOf(row)
+  const prevRow = rowIndex > 0 ? rows[rowIndex - 1] : null
+  const prevAnchor = prevRow ? resolveRowAnchor(prevRow) : null
+  const prevAnchorDocBottom = prevAnchor
+    ? scrollY + prevAnchor.getBoundingClientRect().bottom
+    : null
+
+  const margin = Math.max(0, options?.margin ?? 8)
+  const idealY = anchorDocTop - topPad - margin
+  const maxYToKeepAnchorVisible = Math.floor(anchorDocTop - topPad) + 1
+  let targetY = idealY
+  if (prevAnchorDocBottom !== null) {
+    const minYToClearPrev = Math.ceil(prevAnchorDocBottom - topPad) + 2
+    targetY = Math.min(
+      Math.max(idealY, minYToClearPrev),
+      Math.max(minYToClearPrev, maxYToKeepAnchorVisible),
+    )
+  }
+  const finalY = Math.max(0, Math.round(targetY))
+  try {
+    win.scrollTo?.({ top: finalY, behavior: options?.behavior ?? 'instant' })
+  } catch (_error) {
+    win.scrollTo?.(0, finalY)
+  }
+  return finalY
+}

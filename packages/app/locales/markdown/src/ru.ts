@@ -14,4 +14,14 @@ export const ru: MarkdownTranslations = {
     'elementAttributes указывает <{{element}}>, который markdown не создаёт',
   'markdown.footnotes.backToReference': 'Вернуться к ссылке {{reference}}',
   'markdown.footnotes.label': 'Сноски',
+  'markdown.pieceAttributes.invalid':
+    'Объект pieceAttributes должен представлять собой запись, карту или функцию-резолвер.',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes для элемента "{{pieceId}}" должен представлять собой карту HTML-атрибутов.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" не является допустимым именем атрибута (для элемента "{{pieceId}}").',
+  'markdown.pieceAttributes.invalidValue':
+    'Значение параметра pieceAttributes для "{{name}}" в элементе "{{pieceId}}" должно быть строкой, логическим значением или конечным числом.',
+  'markdown.pieceAttributes.refused':
+    'Функция pieceAttributes не может установить значение "{{name}}" для элемента "{{pieceId}}": средство рендеринга отклоняет это.',
 }

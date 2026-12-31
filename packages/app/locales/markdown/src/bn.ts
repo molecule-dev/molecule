@@ -14,4 +14,14 @@ export const bn: MarkdownTranslations = {
     'elementAttributes <{{element}}> নাম দেয়, যা markdown তৈরি করে না',
   'markdown.footnotes.backToReference': 'রেফারেন্স {{reference}}-এ ফিরে যান',
   'markdown.footnotes.label': 'পাদটীকা',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes অবশ্যই একটি রেকর্ড, ম্যাপ, বা রিজলভার ফাংশন হতে হবে।',
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" পিসটির জন্য pieceAttributes অবশ্যই HTML অ্যাট্রিবিউটের একটি অবজেক্ট ম্যাপ হতে হবে।',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" একটি বৈধ অ্যাট্রিবিউটের নাম নয় ( "{{pieceId}}" পিসটির ক্ষেত্রে)।',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" পিসের "{{pieceId}}" এর জন্য pieceAttributes এর মান অবশ্যই একটি স্ট্রিং, বুলিয়ান বা সসীম সংখ্যা হতে হবে।',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes "{{name}}" "{{pieceId}}" সেট করতে পারছে না: রেন্ডারার এটি প্রত্যাখ্যান করছে।',
 }

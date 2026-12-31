@@ -12,4 +12,14 @@ export const lo: MarkdownTranslations = {
     'elementAttributes ຕັ້ງຊື່ <{{element}}> ເຊິ່ງ markdown ບໍ່ຜະລິດ',
   'markdown.footnotes.backToReference': 'ກັບໄປທີ່ການອ້າງອີງ {{reference}}',
   'markdown.footnotes.label': 'ໝາຍເຫດທ້າຍໜ້າ',
+  'markdown.pieceAttributes.invalid':
+    'ຄຸນລັກສະນະຂອງ pieceAttributes ຕ້ອງເປັນ record, Map, ຫຼື ຟັງຊັນ resolver.',
+  'markdown.pieceAttributes.invalidMap':
+    'ຄຸນລັກສະນະຂອງຊິ້ນສ່ວນ "{{pieceId}}" ຕ້ອງເປັນແຜນທີ່ວັດຖຸຂອງຄຸນລັກສະນະ HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" ບໍ່ແມ່ນຊື່ຄຸນລັກສະນະທີ່ຖືກຕ້ອງ (ໃນຊິ້ນສ່ວນ "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'ຄ່າ pieceAttributes ສຳລັບ "{{name}}" ໃນຊິ້ນສ່ວນ "{{pieceId}}" ຕ້ອງເປັນສະຕຣິງ, ບູລຽນ ຫຼື ຈຳນວນຈຳກັດ',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes ບໍ່ສາມາດຕັ້ງ "{{name}}" ໃນ piece "{{pieceId}}" ໄດ້ : ຕົວສະແດງຜົນປະຕິເສດມັນ',
 }

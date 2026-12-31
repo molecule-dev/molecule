@@ -13,4 +13,13 @@ export const ms: MarkdownTranslations = {
     'elementAttributes menamakan <{{element}}>, yang tidak dihasilkan oleh markdown',
   'markdown.footnotes.backToReference': 'Kembali ke rujukan {{reference}}',
   'markdown.footnotes.label': 'Nota kaki',
+  'markdown.pieceAttributes.invalid': 'pieceAttributes mestilah fungsi rekod, Peta atau penyelesai',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes untuk piece "{{pieceId}}" mestilah peta objek bagi atribut HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" bukan nama atribut yang sah (pada bahagian "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Nilai pieceAttributes untuk "{{name}}" pada bahagian "{{pieceId}}" mestilah rentetan, boolean atau nombor terhingga',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes tidak boleh menetapkan "{{name}}" pada bahagian "{{pieceId}}": penghantar menolaknya',
 }

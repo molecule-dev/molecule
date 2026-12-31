@@ -14,4 +14,14 @@ export const be: MarkdownTranslations = {
     'elementAttributes называе <{{element}}>, які markdown не стварае',
   'markdown.footnotes.backToReference': 'Вярнуцца да спасылкі {{reference}}',
   'markdown.footnotes.label': 'Зноскі',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes павінен быць запісам, картай або функцыяй рэзалюцыі',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes для элемента "{{pieceId}}" павінен быць аб\'ектнай картай атрыбутаў HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" не з\'яўляецца дапушчальнай назвай атрыбута (для элемента "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Значэнне pieceAttributes для "{{name}}" на фрагменте "{{pieceId}}" павінна быць радком, лагічным вызначэннем або канечным лікам',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes не можа ўсталяваць "{{name}}" для фрагмента "{{pieceId}}": рэндэрар адхіляе гэта.',
 }

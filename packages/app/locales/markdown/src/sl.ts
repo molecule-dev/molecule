@@ -13,4 +13,14 @@ export const sl: MarkdownTranslations = {
     'elementAttributes poimenuje <{{element}}>, ki ga markdown ne ustvari',
   'markdown.footnotes.backToReference': 'Nazaj na sklic {{reference}}',
   'markdown.footnotes.label': 'Opombe pod črto',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes mora biti zapis, zemljevid ali funkcija razreševalnika',
+  'markdown.pieceAttributes.invalidMap':
+    'Atributi za del "{{pieceId}}" morajo biti objektni zemljevid atributov HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" ni veljavno ime atributa (na elementu "{{pieceId}}").',
+  'markdown.pieceAttributes.invalidValue':
+    'Vrednost atributov pieceAttributes za "{{name}}" na elementu "{{pieceId}}" mora biti niz, logična vrednost ali končno število.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes ne more nastaviti "{{name}}" na elementu "{{pieceId}}": upodabljalnik to zavrne.',
 }

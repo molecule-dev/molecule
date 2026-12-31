@@ -13,4 +13,14 @@ export const hy: MarkdownTranslations = {
     'elementAttributes-ը նշում է <{{element}}>, որը markdown չի ստեղծում',
   'markdown.footnotes.backToReference': 'Վերադառնալ {{reference}} հղումին',
   'markdown.footnotes.label': 'Ծանոթագրություններ',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes-ը պետք է լինի գրառում, Map կամ լուծիչ ֆունկցիա։',
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" pieceAttributes-ը պետք է լինի HTML ատրիբուտների օբյեկտային քարտեզ։',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}"-ը վավեր ատրիբուտի անուն չէ ( "{{pieceId}}" կտորի վրա)',
+  'markdown.pieceAttributes.invalidValue':
+    'pieceAttributes-ի արժեքը "{{name}}" "{{pieceId}}" կտորի վրա պետք է լինի տող, բուլյան կամ վերջավոր թիվ։',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes-ը չի կարող "{{name}}"-ը տեղադրել "{{pieceId}}" կտորի վրա. մշակիչը մերժում է այն։',
 }

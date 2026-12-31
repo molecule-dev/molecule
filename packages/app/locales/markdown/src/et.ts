@@ -14,4 +14,14 @@ export const et: MarkdownTranslations = {
     'elementAttributes nimetab <{{element}}>, mida markdown ei tooda',
   'markdown.footnotes.backToReference': 'Tagasi viitele {{reference}}',
   'markdown.footnotes.label': 'Joonealused märkused',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes peab olema kirje, kaardi või lahendaja funktsioon.',
+  'markdown.pieceAttributes.invalidMap':
+    'Objekti "{{pieceId}}" objekti atribuudid (pieceAttributes) peavad olema HTML-atribuutide objektikaart.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" ei ole kehtiv atribuudi nimi (elemendil "{{pieceId}}").',
+  'markdown.pieceAttributes.invalidValue':
+    'Funktsiooni "{{name}}" jaoks määratud atribuutide väärtus "{{pieceId}}" peab olema string, tõeväärtus või lõplik arv.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes ei saa määrata "{{name}}" elemendile "{{pieceId}}": renderdaja keeldub sellest',
 }

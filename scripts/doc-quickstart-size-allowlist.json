@@ -89,7 +89,6 @@
   "packages/api/utilities/openapi": 1098,
   "packages/api/utilities/static-verify": 1268,
   "packages/app/bonds/e2e/playwright": 1078,
-  "packages/app/bonds/markdown/marked": 1184,
   "packages/app/bonds/realtime/sse": 1207,
   "packages/app/bonds/realtime/ws": 1353,
   "packages/app/core/e2e": 995,

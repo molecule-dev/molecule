@@ -6,8 +6,9 @@
  *
  * Exports `provider`, `createProvider(config?)`, `parseMarkdownBlocks(markdown, options?, config?)`,
  * `escapeHtml(text)`, and types `MarkedConfig`, `MarkedRenderOptions`, `MarkedProvider`,
- * `ParsedMarkdownBlocks`, `MarkdownBlock`, `MarkdownBlockKind`, `MarkdownBlockPiece`, and
- * `MarkdownBlockPieceKind`.
+ * `ParsedMarkdownBlocks`, `MarkdownBlock`, `MarkdownBlockKind`, `MarkdownBlockPiece`,
+ * `MarkdownBlockPieceKind`, `MarkdownPieceAttributeValue`, `MarkdownPieceAttributeMap`,
+ * `MarkdownPieceAttributesResolver`, and `MarkdownPieceAttributes`.
  *
  * `parseMarkdownBlocks(markdown, options?, config?)` parses a document once and
  * returns `ParsedMarkdownBlocks`:
@@ -43,6 +44,18 @@
  * `MarkdownBlockPiece` fields: `{ id: string; kind: MarkdownBlockPieceKind; html: string; text: string; proseText: string }`,
  * where `MarkdownBlockPieceKind` is `'heading' | 'paragraph' | 'blockquote-paragraph' | 'list-item' | 'table-row' | 'code' | 'other'`.
  *
+ * Render-time per-piece annotation (`options.pieceAttributes`): pass a
+ * `Record<pieceId, MarkdownPieceAttributeMap>`, a `ReadonlyMap`, or a
+ * `(piece, block) => MarkdownPieceAttributeMap | null | undefined` callback to
+ * `parseMarkdownBlocks` (or `provider.render`). Attributes attach directly to
+ * each piece's rendered opening tag by AST token identity (never post-hoc
+ * `indexOf` or regex string surgery), so repeated identical paragraphs, nested
+ * lists, blockquotes, and identical table rows annotate unambiguously.
+ * Boolean `true` emits a bare HTML attribute (`data-mn-target`), `false`/`null`/`undefined`
+ * omits it, strings and numbers are escaped once, `class` merges with
+ * `elementAttributes`, and `href`, `src`, `srcdoc`, `formaction`, `xlink:href`,
+ * `id`, `on*`, and invalid attribute names throw `I18nError`.
+ *
  * @example
  * ```typescript
  * import { requireProvider, setProvider } from '@molecule/app-markdown'
@@ -54,16 +67,41 @@
  * // html === '<h2 id="hello">Hello</h2>\n<table>...</table>'
  * // toc  === [{ id: 'hello', text: 'Hello', level: 2 }]
  *
- * // Single-parse canonical top-level blocks with nested pieces and resolved reference links:
- * const doc = parseMarkdownBlocks(
- *   '## Intro\n\n> Quoted line one.\n>\n> Quoted line two.\n\nSee [docs][ref].\n\n[ref]: https://example.com',
- * )
- * // doc.blocks[0] => { id: 'intro', kind: 'heading', depth: 2, text: 'Intro', proseText: 'Intro', ... }
- * // doc.blocks[1].pieces => [
- * //   { id: 'block-1-p0', kind: 'blockquote-paragraph', html: '<p>Quoted line one.</p>\n', text: 'Quoted line one.', proseText: 'Quoted line one.' },
- * //   { id: 'block-1-p1', kind: 'blockquote-paragraph', html: '<p>Quoted line two.</p>\n', text: 'Quoted line two.', proseText: 'Quoted line two.' },
- * // ]
- * // doc.blocks[2].html => '<p>See <a href="https://example.com">docs</a>.</p>\n'
+ * // Single-parse blocks with safe render-time per-piece attributes:
+ * const doc = parseMarkdownBlocks('> Quote one.\n>\n> Quote two.', {
+ *   pieceAttributes: (piece) =>
+ *     piece.id === 'block-0-p1'
+ *       ? { 'data-mn-target': true, 'data-mn-notes': 'n1', tabindex: '0', 'data-mn-marked': true }
+ *       : undefined,
+ * })
+ * console.log(html.length, toc.length, doc.blocks[0]?.html)
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Static pieceAttributes map by piece ID across repeated identical pieces and reference links:
+ * import { parseMarkdownBlocks } from '@molecule/app-markdown-marked'
+ *
+ * const md = [
+ *   '## Intro',
+ *   '',
+ *   '- Same item',
+ *   '  - Nested child',
+ *   '- Same item',
+ *   '',
+ *   'See [docs][ref].',
+ *   '',
+ *   '[ref]: https://example.com',
+ * ].join('\n')
+ *
+ * const base = parseMarkdownBlocks(md)
+ * const secondItemId = base.blocks[1]!.pieces[1]!.id // 'block-1-p1'
+ * const annotated = parseMarkdownBlocks(md, {
+ *   pieceAttributes: {
+ *     [secondItemId]: { 'data-mn-target': true, 'data-mn-notes': 'p2', tabindex: '0' },
+ *   },
+ * })
+ * console.log(annotated.blocks[1]!.html, annotated.blocks[2]!.html)
  * ```
  *
  * @remarks

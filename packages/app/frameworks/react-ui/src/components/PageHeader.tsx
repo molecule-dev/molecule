@@ -1,5 +1,5 @@
 /**
- * PageHeader component — consistent page title area with breadcrumbs and actions.
+ * PageHeader component: consistent page title area (`<h1>`) with breadcrumbs and actions.
  *
  * @module
  */
@@ -16,8 +16,11 @@ import type { PageHeaderProps } from '../types.js'
 /**
  * PageHeader component.
  *
- * Renders a page title with optional breadcrumb trail, description, and
- * action buttons for a consistent page heading area.
+ * Renders `title` inside an `<h1>` heading element (`<Text as="h1" className={cm.pageHeaderTitle}>`)
+ * when `title != null` (or when both `title` and `children` are omitted), renders
+ * optional `description` inside a `<p>` element, and omits the `<h1>` when `title`
+ * is omitted and custom `children` are supplied. Includes optional breadcrumb trail
+ * (`<nav>`) and `actions` slot. Do not wrap or duplicate a second `<h1>` beside it.
  */
 export const PageHeader = forwardRef<HTMLDivElement, PageHeaderProps>(
   (

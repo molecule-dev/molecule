@@ -13,4 +13,14 @@ export const kk: MarkdownTranslations = {
     'elementAttributes <{{element}}> атайды, оны markdown жасамайды',
   'markdown.footnotes.backToReference': '{{reference}} сілтемесіне оралу',
   'markdown.footnotes.label': 'Ескертпелер',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes жазба, карта немесе шешуші функция болуы керек',
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" бөлігінің pieceAttributes атрибуттары HTML атрибуттарының нысан картасы болуы керек',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" жарамды атрибут атауы емес ( "{{pieceId}}" бөлігінде)',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" бөлігіндегі "{{pieceId}}" үшін pieceAttributes мәні жол, логикалық немесе шекті сан болуы керек',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes "{{name}}" "{{pieceId}}" параметрін орната алмайды: рендерер оны қабылдамайды',
 }

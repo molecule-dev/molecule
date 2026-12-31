@@ -13,4 +13,14 @@ export const id: MarkdownTranslations = {
     'elementAttributes menyebut <{{element}}>, yang tidak dihasilkan markdown',
   'markdown.footnotes.backToReference': 'Kembali ke referensi {{reference}}',
   'markdown.footnotes.label': 'Catatan kaki',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes harus berupa record, Map, atau fungsi resolver.',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes untuk piece "{{pieceId}}" harus berupa peta objek atribut HTML.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" bukan nama atribut yang valid (pada bagian "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Nilai pieceAttributes untuk "{{name}}" pada bagian "{{pieceId}}" harus berupa string, boolean, atau angka tertentu.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes tidak dapat mengatur "{{name}}" pada bagian "{{pieceId}}": renderer menolaknya.',
 }

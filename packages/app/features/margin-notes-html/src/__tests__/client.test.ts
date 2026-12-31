@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { attachMarginNotes, marginNotesScript } from '../client.js'
+import {
+  attachMarginNotes,
+  getMarginNotesReadingLineTop,
+  marginNotesScript,
+  scrollMarginNotesSectionIntoView,
+} from '../client.js'
 import { renderMarginNotes } from '../render.js'
 
 const layout = renderMarginNotes({
@@ -1560,5 +1565,60 @@ describe('align: "first-target" desktop alignment mode', () => {
     window.dispatchEvent(new Event('resize'))
     expect(gutter.style.getPropertyValue('--mn-offset')).toBe('')
     expect(sticky.style.getPropertyValue('--mn-offset')).toBe('')
+  })
+})
+
+describe('reading-position geometry helpers', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = `<header>${layout.switchesHtml}</header>${layout.html}`
+    vi.stubGlobal('innerHeight', 844)
+    setViewportWidth(390)
+  })
+
+  it('measures --mn-sticky-top in px and rem and clamps to 45% of viewport height', () => {
+    const root = $<HTMLElement>('[data-mn-root]')
+    root.style.setProperty('--mn-sticky-top', '24px')
+    expect(getMarginNotesReadingLineTop(root)).toBe(24)
+
+    root.style.setProperty('--mn-sticky-top', '1.5rem')
+    expect(getMarginNotesReadingLineTop(root)).toBe(24)
+
+    root.style.setProperty('--mn-sticky-top', '600px')
+    expect(getMarginNotesReadingLineTop(root)).toBeCloseTo(844 * 0.45, 5)
+  })
+
+  it('scrolls a section reliably past a heading-free lead under both non-sticky and sticky offsets', () => {
+    const root = $<HTMLElement>('[data-mn-root]')
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
+    const leadProse = rows[0]!.querySelector<HTMLElement>('[data-mn-prose]')!
+    const sec1Heading = rows[1]!.querySelector<HTMLElement>('h2')!
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    vi.stubGlobal('scrollY', 0)
+
+    // Non-sticky header (--mn-sticky-top: 24px): lead ends at 400, heading starts at 440.
+    root.style.setProperty('--mn-sticky-top', '24px')
+    leadProse.getBoundingClientRect = () => new DOMRect(0, 100, 360, 300) // bottom = 400
+    sec1Heading.getBoundingClientRect = () => new DOMRect(0, 440, 360, 32) // top = 440
+
+    const nonStickyY = scrollMarginNotesSectionIntoView(sec1Heading)
+    // At nonStickyY, lead bottom (400 - Y) must be strictly < 24, and heading top (440 - Y) >= 24.
+    expect(400 - nonStickyY).toBeLessThan(24)
+    expect(440 - nonStickyY).toBeGreaterThanOrEqual(24)
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: nonStickyY, behavior: 'instant' })
+
+    // Sticky header (--mn-sticky-top: 85px): lead bottom clears < 85 while heading sits >= 85.
+    root.style.setProperty('--mn-sticky-top', '85px')
+    const stickyY = scrollMarginNotesSectionIntoView(sec1Heading)
+    expect(400 - stickyY).toBeLessThan(85)
+    expect(440 - stickyY).toBeGreaterThanOrEqual(85)
+
+    // Zero-gap touching boxes (lead bottom === heading top === 400): lead still clears < 24 and heading intersects.
+    root.style.setProperty('--mn-sticky-top', '24px')
+    sec1Heading.getBoundingClientRect = () => new DOMRect(0, 400, 360, 32)
+    const touchingY = scrollMarginNotesSectionIntoView(sec1Heading)
+    expect(400 - touchingY).toBeLessThan(24)
+    expect(400 + 32 - touchingY).toBeGreaterThan(24)
   })
 })

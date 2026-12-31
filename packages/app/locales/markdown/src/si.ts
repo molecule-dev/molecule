@@ -13,4 +13,14 @@ export const si: MarkdownTranslations = {
     'elementAttributes <{{element}}> නම් කරයි, එය markdown නිපදවන්නේ නැත',
   'markdown.footnotes.backToReference': 'යොමුව {{reference}} වෙත ආපසු යන්න',
   'markdown.footnotes.label': 'පාද සටහන්',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes යනු වාර්තාවක්, සිතියමක් හෝ විසඳුම් ශ්‍රිතයක් විය යුතුය.',
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" කෑල්ල සඳහා pieceAttributes, HTML ගුණාංගවල වස්තු සිතියමක් විය යුතුය.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" වලංගු ගුණාංග නාමයක් නොවේ ( "{{pieceId}}" කෑල්ලෙහි)',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" "{{pieceId}}" සඳහා pieceAttributes අගය නූලක්, බූලියන් හෝ පරිමිත සංඛ්‍යාවක් විය යුතුය.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes හට "{{name}}" "{{pieceId}}" සැකසිය නොහැක: විදැහුම්කරු එය ප්‍රතික්ෂේප කරයි',
 }

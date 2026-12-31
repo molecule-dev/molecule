@@ -13,4 +13,14 @@ export const sr: MarkdownTranslations = {
     'elementAttributes наводи <{{element}}>, који markdown не производи',
   'markdown.footnotes.backToReference': 'Назад на референцу {{reference}}',
   'markdown.footnotes.label': 'Фусноте',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes мора бити запис, мапа или функција резолвера',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes за део "{{pieceId}}" мора бити мапа објекта HTML атрибута',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" није важећи назив атрибута (на делу "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Вредност pieceAttributes за "{{name}}" на комаду "{{pieceId}}" мора бити стринг, булова вредност или коначан број',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes не може да постави "{{name}}" на део "{{pieceId}}": рендерер то одбија',
 }

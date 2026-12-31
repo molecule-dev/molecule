@@ -12,4 +12,12 @@ export const ar: MarkdownTranslations = {
     'يسمّي elementAttributes العنصر <{{element}}>، وهو ما لا ينتجه markdown',
   'markdown.footnotes.backToReference': 'العودة إلى المرجع {{reference}}',
   'markdown.footnotes.label': 'الحواشي',
+  'markdown.pieceAttributes.invalid': 'يجب أن تكون سمات القطعة سجلاً أو خريطة أو دالة محلل',
+  'markdown.pieceAttributes.invalidMap':
+    'يجب أن تكون سمات القطعة "{{pieceId}}" عبارة عن خريطة كائنات لسمات HTML',
+  'markdown.pieceAttributes.invalidName': '"{{name}}" ليس اسم سمة صالحًا (في القطعة "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'يجب أن تكون قيمة pieceAttributes للخاصية "{{name}}" في القطعة "{{pieceId}}" سلسلة نصية أو قيمة منطقية أو رقمًا محدودًا',
+  'markdown.pieceAttributes.refused':
+    'لا يمكن تعيين "{{name}}" على القطعة "{{pieceId}}": يرفضها برنامج العرض',
 }

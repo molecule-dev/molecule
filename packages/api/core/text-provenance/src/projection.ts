@@ -1,20 +1,119 @@
 /**
- * Immutable document attribution projection keeping original document
- * authorship totals strictly isolated from auxiliary generated content
- * (such as summaries, margin notes, or callouts).
+ * Immutable document attribution projection and stable public DTO serializer
+ * keeping original document authorship totals strictly isolated from auxiliary
+ * generated content (such as summaries, margin notes, or callouts).
  *
  * @module
  */
 
-import { getProvider } from './provider.js'
+import { getProvider, hasProvider } from './provider.js'
 import type {
   Attribution,
   AuxiliaryProvenanceInput,
   AuxiliaryProvenanceItem,
   CreateAttributionProjectionInput,
+  CreatePublishedProvenanceInput,
   DocumentAttributionProjection,
   DocumentAttributionUnit,
+  ProvenancePublicationDiagnostic,
+  ProvenancePublicationMode,
+  PublishedAuxiliaryItem,
+  PublishedProvenance,
+  PublishedProvenanceSpan,
+  SerializeAttributionProjectionOptions,
+  StrictPublishedProvenance,
+  StrictPublishedProvenanceSpan,
 } from './types.js'
+
+const PLACEHOLDER_MODEL_VALUES = new Set([
+  'unknown',
+  'unknown model',
+  'unspecified',
+  'unidentified',
+  'none',
+  'null',
+  'undefined',
+  'n/a',
+  'na',
+  '-',
+])
+
+/**
+ * Error thrown by {@link serializeAttributionProjection} or
+ * {@link createPublishedProvenance} in `'strict'` publication mode when one or
+ * more AI-attributed original units have missing or placeholder metadata (or an
+ * auxiliary item is marked available without text).
+ */
+export class ProvenancePublicationError extends Error {
+  /** Structured diagnostics describing every validation failure encountered. */
+  readonly diagnostics: readonly ProvenancePublicationDiagnostic[]
+
+  /**
+   * Creates a publication error holding frozen diagnostic records.
+   *
+   * @param diagnostics - One or more validation diagnostics.
+   */
+  constructor(diagnostics: readonly ProvenancePublicationDiagnostic[]) {
+    const frozen = Object.freeze(
+      diagnostics.map((d) =>
+        Object.freeze({
+          ...(d.unitIndex !== undefined ? { unitIndex: d.unitIndex } : {}),
+          ...(d.auxiliaryId !== undefined ? { auxiliaryId: d.auxiliaryId } : {}),
+          ...(d.missing ? { missing: Object.freeze([...d.missing]) } : {}),
+          ...(d.model !== undefined ? { model: d.model } : {}),
+          message: d.message,
+        }),
+      ),
+    )
+    const detail = frozen.map((d) => d.message).join('; ')
+    super(
+      `Unresolved provenance metadata in strict publication mode: ${detail}. ` +
+        `Provide complete prompt and model metadata or pass { mode: 'lenient' } to serialize without throwing.`,
+    )
+    this.name = 'ProvenancePublicationError'
+    this.diagnostics = frozen
+  }
+}
+
+/**
+ * Counts words in a document unit using Unicode NFKC normalization, unwrapping
+ * markdown link/image labels, stripping bare URLs, and matching letter/digit
+ * tokens (matching `@molecule/api-text-provenance-overlap`).
+ *
+ * @param text - Plain text or markdown unit.
+ * @returns Non-negative word count.
+ */
+function countDocumentWords(text: string): number {
+  const plain = text
+    .normalize('NFKC')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+  return plain.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.length ?? 0
+}
+
+/**
+ * Builds accurate 100% human attribution for a document with zero sessions so
+ * empty-session documents always report their real word counts (never `0`).
+ *
+ * @param paragraphs - Original document text units in page order.
+ * @returns Human-only {@link Attribution} with real word counts.
+ */
+function buildHumanOnlyAttribution(paragraphs: readonly string[]): Attribution {
+  const attributed = paragraphs.map((text, index) => ({
+    index,
+    origin: 'human' as const,
+    words: countDocumentWords(text),
+    aiWords: 0,
+  }))
+  const words = attributed.reduce((sum, item) => sum + item.words, 0)
+  return {
+    paragraphs: attributed,
+    words,
+    aiWords: 0,
+    aiShare: 0,
+    prompts: [],
+  }
+}
 
 /**
  * Trims an optional string metadata value and collapses empty or whitespace-only
@@ -27,6 +126,34 @@ function normalizeOptionalMetadata(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
   return trimmed.length > 0 ? trimmed : undefined
+}
+
+/**
+ * Returns `true` when `model` is absent, blank, or a placeholder token such as
+ * `'unknown'` or `'n/a'`.
+ *
+ * @param model - Optional model identifier.
+ * @returns `true` if the model identity is unresolved.
+ */
+function isUnresolvedModelMetadata(model: string | undefined): boolean {
+  const trimmed = normalizeOptionalMetadata(model)
+  if (!trimmed) return true
+  return PLACEHOLDER_MODEL_VALUES.has(trimmed.toLowerCase())
+}
+
+/**
+ * Resolves a unit's accurate word count, falling back to `countDocumentWords`
+ * whenever a non-empty prose unit erroneously reports `0` or non-finite words.
+ *
+ * @param reportedWords - Word count supplied by the attribution provider or projection.
+ * @param text - Unit text.
+ * @returns Accurate non-negative integer word count.
+ */
+function resolveAccurateUnitWords(reportedWords: unknown, text: string): number {
+  if (typeof reportedWords === 'number' && Number.isFinite(reportedWords) && reportedWords > 0) {
+    return Math.floor(reportedWords)
+  }
+  return countDocumentWords(text)
 }
 
 /**
@@ -57,17 +184,23 @@ function freezeAuxiliaryItems(
         )
       }
     }
+    const sectionId = normalizeOptionalMetadata(item.sectionId)
+    const contentHash = normalizeOptionalMetadata(item.contentHash)
     const text = normalizeOptionalMetadata(item.text)
     const model = normalizeOptionalMetadata(item.model)
     const prompt = normalizeOptionalMetadata(item.prompt)
+    const reason = normalizeOptionalMetadata(item.reason)
     const available = item.available ?? Boolean(text)
     return Object.freeze({
       id,
       kind,
+      ...(sectionId !== undefined ? { sectionId } : {}),
+      ...(contentHash !== undefined ? { contentHash } : {}),
       ...(text !== undefined ? { text } : {}),
       ...(model !== undefined ? { model } : {}),
       ...(prompt !== undefined ? { prompt } : {}),
       ...(item.unitIndex !== undefined ? { unitIndex: item.unitIndex } : {}),
+      ...(reason !== undefined ? { reason } : {}),
       available,
     })
   })
@@ -169,7 +302,9 @@ function freezePromptsDefensively(prompts: readonly string[]): readonly string[]
  *
  * Auxiliary generated items (such as section summaries or margin notes) are
  * stored under `projection.auxiliary` and never enter `units`, `words`,
- * `aiWords`, `aiShare`, or `prompts`.
+ * `aiWords`, `aiShare`, or `prompts`. When `sessions` is empty (`[]` or
+ * omitted), every unit is marked `'human'` with accurate real word counts
+ * (never `0` for non-empty prose), even when no attribution provider is bonded.
  *
  * @param input - Original text units, sessions or precomputed attribution, and optional auxiliary items.
  * @returns Deeply frozen {@link DocumentAttributionProjection}.
@@ -177,13 +312,30 @@ function freezePromptsDefensively(prompts: readonly string[]): readonly string[]
 export function createAttributionProjection(
   input: CreateAttributionProjectionInput,
 ): DocumentAttributionProjection {
-  const attribution: Attribution =
-    input.attribution ??
-    (input.provider ?? getProvider()).attribute({
+  let attribution: Attribution
+  if (input.attribution) {
+    attribution = input.attribution
+  } else if (input.provider) {
+    attribution = input.provider.attribute({
       paragraphs: input.paragraphs,
       sessions: input.sessions ?? [],
       options: input.options,
     })
+  } else if (hasProvider()) {
+    attribution = getProvider().attribute({
+      paragraphs: input.paragraphs,
+      sessions: input.sessions ?? [],
+      options: input.options,
+    })
+  } else if (!input.sessions || input.sessions.length === 0) {
+    attribution = buildHumanOnlyAttribution(input.paragraphs)
+  } else {
+    attribution = getProvider().attribute({
+      paragraphs: input.paragraphs,
+      sessions: input.sessions,
+      options: input.options,
+    })
+  }
 
   if (attribution.paragraphs.length !== input.paragraphs.length) {
     throw new Error(
@@ -191,6 +343,7 @@ export function createAttributionProjection(
     )
   }
 
+  let repairedWords = false
   const units: DocumentAttributionUnit[] = attribution.paragraphs.map((p, idx) => {
     if (p.index !== idx) {
       throw new Error(
@@ -198,13 +351,19 @@ export function createAttributionProjection(
       )
     }
     const text = input.paragraphs[idx]!
+    const unitWords = resolveAccurateUnitWords(p.words, text)
+    if (unitWords !== p.words) repairedWords = true
+
     if (p.origin === 'ai') {
       const prompt = normalizeOptionalMetadata(p.prompt)
       const model = normalizeOptionalMetadata(p.model)
-      if (input.requireMetadata && (!prompt || !model)) {
-        throw new Error(
-          `Unresolved AI provenance for unit ${idx}: missing ${!prompt ? 'prompt' : 'model'}`,
-        )
+      if (input.requireMetadata && (!prompt || isUnresolvedModelMetadata(model))) {
+        const missing = !prompt
+          ? 'prompt'
+          : model
+            ? `model (received placeholder "${model}")`
+            : 'model'
+        throw new Error(`Unresolved AI provenance for unit ${idx}: missing ${missing}`)
       }
       const source = p.source
         ? Object.freeze({ session: p.source.session, turn: p.source.turn })
@@ -213,7 +372,7 @@ export function createAttributionProjection(
         index: idx,
         text,
         origin: 'ai' as const,
-        words: p.words,
+        words: unitWords,
         aiWords: p.aiWords,
         ...(prompt !== undefined ? { prompt } : {}),
         ...(model !== undefined ? { model } : {}),
@@ -224,10 +383,20 @@ export function createAttributionProjection(
       index: idx,
       text,
       origin: 'human' as const,
-      words: p.words,
+      words: unitWords,
       aiWords: p.aiWords,
     })
   })
+
+  const sumWords = units.reduce((sum, unit) => sum + unit.words, 0)
+  const sumAiWords = units
+    .filter((unit) => unit.origin === 'ai')
+    .reduce((sum, unit) => sum + unit.words, 0)
+  const needsTotalFix =
+    repairedWords || !Number.isFinite(attribution.words) || (attribution.words <= 0 && sumWords > 0)
+  const words = needsTotalFix ? sumWords : attribution.words
+  const aiWords = needsTotalFix ? sumAiWords : attribution.aiWords
+  const aiShare = needsTotalFix ? (words > 0 ? aiWords / words : 0) : attribution.aiShare
 
   const frozenUnits = Object.freeze(units)
   const frozenPrompts = freezePromptsDefensively(attribution.prompts)
@@ -235,9 +404,9 @@ export function createAttributionProjection(
 
   return Object.freeze({
     units: frozenUnits,
-    words: attribution.words,
-    aiWords: attribution.aiWords,
-    aiShare: attribution.aiShare,
+    words,
+    aiWords,
+    aiShare,
     prompts: frozenPrompts,
     auxiliary: frozenAuxiliary,
   })
@@ -284,10 +453,13 @@ export function appendAuxiliaryContent(
     ...projection.auxiliary.map((item) => ({
       id: item.id,
       kind: item.kind,
+      ...(item.sectionId !== undefined ? { sectionId: item.sectionId } : {}),
+      ...(item.contentHash !== undefined ? { contentHash: item.contentHash } : {}),
       ...(item.text !== undefined ? { text: item.text } : {}),
       ...(item.model !== undefined ? { model: item.model } : {}),
       ...(item.prompt !== undefined ? { prompt: item.prompt } : {}),
       ...(item.unitIndex !== undefined ? { unitIndex: item.unitIndex } : {}),
+      ...(item.reason !== undefined ? { reason: item.reason } : {}),
       available: item.available,
     })),
     ...items,
@@ -296,9 +468,9 @@ export function appendAuxiliaryContent(
 }
 
 /**
- * Returns the distinct model identities that authored original AI units in
- * first-appearance order, strictly excluding models from `auxiliary` generated
- * items (such as summaries or margin notes).
+ * Returns the distinct valid model identities that authored original AI units
+ * in first-appearance order, strictly excluding placeholder values (such as
+ * `'unknown'`) and models from `auxiliary` generated items.
  *
  * @param projection - Document attribution projection (or an object with `units`).
  * @returns Frozen array of distinct trimmed model identities across original units.
@@ -311,10 +483,281 @@ export function collectAuthorshipModels(
   for (const unit of projection.units) {
     if (unit.origin !== 'ai') continue
     const model = normalizeOptionalMetadata(unit.model)
-    if (model && !seen.has(model)) {
+    if (model && !isUnresolvedModelMetadata(model) && !seen.has(model)) {
       seen.add(model)
       models.push(model)
     }
   }
   return Object.freeze(models)
+}
+
+/**
+ * Resolves the effective publication mode (`'strict'` or `'lenient'`), throwing
+ * if both `mode` and `strict` are specified with conflicting values.
+ *
+ * @param options - Optional serializer options.
+ * @returns Effective {@link ProvenancePublicationMode}.
+ */
+function resolvePublicationMode(
+  options: SerializeAttributionProjectionOptions | undefined,
+): ProvenancePublicationMode {
+  if (options?.mode !== undefined && options?.strict !== undefined) {
+    const modeIsStrict = options.mode === 'strict'
+    if (modeIsStrict !== options.strict) {
+      throw new RangeError(
+        `Conflicting serializeAttributionProjection options: mode="${options.mode}" disagrees with strict=${String(options.strict)}`,
+      )
+    }
+  }
+  if (options?.mode !== undefined) return options.mode
+  if (options?.strict !== undefined) return options.strict ? 'strict' : 'lenient'
+  return 'strict'
+}
+
+/**
+ * Serializes a {@link DocumentAttributionProjection} into a stable, deeply
+ * frozen public {@link PublishedProvenance} DTO safe to write as JSON.
+ *
+ * Enforces every publication boundary guarantee:
+ * - Separates original authored `spans` from `auxiliary` generated content
+ *   (auxiliary spans never enter `spans`, `models`, `prompts`, or word counts).
+ * - Preserves accurate original `words`, `aiWords`, and `aiShare` (even when
+ *   `sessions` was empty, never reporting `0` for non-empty prose).
+ * - Derives top-level `models` and `prompts` strictly from original AI units in
+ *   first-appearance order (deduplicating repeated prompts while keeping each
+ *   span's own `prompt` and `model`).
+ * - Preserves distinct `sectionId` (logical anchor) and `contentHash` (cache or
+ *   content identity) on auxiliary items.
+ * - Defaults to `'strict'` mode, rejecting unresolved AI metadata (missing
+ *   `prompt`, missing `model`, or placeholder model values like `'unknown'`)
+ *   with a {@link ProvenancePublicationError} instead of silently downgrading
+ *   the unit to `'human'` or stamping `'unknown'`. Pass `{ mode: 'lenient' }`
+ *   to keep unresolved AI units as `origin: 'ai'` with unresolved fields omitted.
+ * - Emits only explicit public DTO fields, never leaking internal `source`
+ *   session/turn indices or extra projection properties via object spread.
+ *
+ * @param projection - Projection derived from the original document.
+ * @param options - Strict (default) or lenient serialization mode.
+ * @returns Deeply frozen public provenance DTO.
+ */
+export function serializeAttributionProjection(
+  projection: DocumentAttributionProjection,
+  options?: { mode?: 'strict'; strict?: true },
+): StrictPublishedProvenance
+export function serializeAttributionProjection(
+  projection: DocumentAttributionProjection,
+  options: { mode: 'lenient'; strict?: false } | { mode?: undefined; strict: false },
+): PublishedProvenance
+export function serializeAttributionProjection(
+  projection: DocumentAttributionProjection,
+  options?: SerializeAttributionProjectionOptions,
+): PublishedProvenance
+export function serializeAttributionProjection(
+  projection: DocumentAttributionProjection,
+  options?: SerializeAttributionProjectionOptions,
+): PublishedProvenance {
+  const mode = resolvePublicationMode(options)
+  const isStrict = mode === 'strict'
+
+  if (!projection || !Array.isArray(projection.units)) {
+    throw new Error('Attribution projection requires a units array')
+  }
+
+  const diagnostics: ProvenancePublicationDiagnostic[] = []
+  const spans: PublishedProvenanceSpan[] = []
+  const models: string[] = []
+  const seenModels = new Set<string>()
+  const prompts: string[] = []
+  const seenPrompts = new Set<string>()
+
+  let totalWords = 0
+  let totalAiWords = 0
+
+  for (let idx = 0; idx < projection.units.length; idx++) {
+    const unit = projection.units[idx]
+    if (!unit || typeof unit.text !== 'string') {
+      throw new Error(`Invalid attribution unit at position ${idx}`)
+    }
+    if (unit.origin !== 'human' && unit.origin !== 'ai') {
+      throw new Error(
+        `Invalid attribution unit origin at position ${idx}: ${JSON.stringify(unit.origin)}`,
+      )
+    }
+    const unitIndex =
+      typeof unit.index === 'number' && Number.isInteger(unit.index) && unit.index >= 0
+        ? unit.index
+        : idx
+    const words = resolveAccurateUnitWords(unit.words, unit.text)
+    const rawAiWords =
+      typeof unit.aiWords === 'number' && Number.isFinite(unit.aiWords) && unit.aiWords > 0
+        ? Math.min(words, Math.floor(unit.aiWords))
+        : 0
+
+    totalWords += words
+
+    if (unit.origin === 'human') {
+      spans.push(
+        Object.freeze({
+          index: unitIndex,
+          text: unit.text,
+          origin: 'human' as const,
+          words,
+          aiWords: rawAiWords,
+        }),
+      )
+      continue
+    }
+
+    totalAiWords += words
+
+    const prompt = normalizeOptionalMetadata(unit.prompt)
+    const rawModel = normalizeOptionalMetadata(unit.model)
+    const model = isUnresolvedModelMetadata(rawModel) ? undefined : rawModel
+
+    if (isStrict && (!prompt || !model)) {
+      const missing: Array<'prompt' | 'model'> = []
+      const parts: string[] = []
+      if (!prompt) {
+        missing.push('prompt')
+        parts.push('missing prompt')
+      }
+      if (!model) {
+        missing.push('model')
+        parts.push(rawModel ? `unresolved placeholder model "${rawModel}"` : 'missing model')
+      }
+      diagnostics.push({
+        unitIndex,
+        missing,
+        ...(rawModel && !model ? { model: rawModel } : {}),
+        message: `unit ${unitIndex} has ${parts.join(' and ')}`,
+      })
+      continue
+    }
+
+    if (model && !seenModels.has(model)) {
+      seenModels.add(model)
+      models.push(model)
+    }
+    if (prompt && !seenPrompts.has(prompt)) {
+      seenPrompts.add(prompt)
+      prompts.push(prompt)
+    }
+
+    const aiSpan: PublishedProvenanceSpan | StrictPublishedProvenanceSpan = Object.freeze({
+      index: unitIndex,
+      text: unit.text,
+      origin: 'ai' as const,
+      words,
+      aiWords: rawAiWords,
+      ...(prompt !== undefined ? { prompt } : {}),
+      ...(model !== undefined ? { model } : {}),
+    })
+    spans.push(aiSpan)
+  }
+
+  const normalizedAuxiliary = freezeAuxiliaryItems(projection.auxiliary, projection.units.length)
+  const publishedAuxiliary: PublishedAuxiliaryItem[] = []
+
+  for (const item of normalizedAuxiliary) {
+    const base = {
+      id: item.id,
+      kind: item.kind,
+      ...(item.sectionId !== undefined ? { sectionId: item.sectionId } : {}),
+      ...(item.contentHash !== undefined ? { contentHash: item.contentHash } : {}),
+      ...(item.unitIndex !== undefined ? { unitIndex: item.unitIndex } : {}),
+    }
+
+    if (item.available) {
+      if (!item.text) {
+        if (isStrict) {
+          diagnostics.push({
+            auxiliaryId: item.id,
+            message: `auxiliary item "${item.id}" is marked available without text`,
+          })
+          continue
+        }
+        publishedAuxiliary.push(
+          Object.freeze({
+            ...base,
+            available: false as const,
+            ...(item.reason !== undefined ? { reason: item.reason } : {}),
+          }),
+        )
+        continue
+      }
+
+      const auxModel = isUnresolvedModelMetadata(item.model) ? undefined : item.model
+      publishedAuxiliary.push(
+        Object.freeze({
+          ...base,
+          available: true as const,
+          text: item.text,
+          ...(auxModel !== undefined ? { model: auxModel } : {}),
+          ...(item.prompt !== undefined ? { prompt: item.prompt } : {}),
+        }),
+      )
+      continue
+    }
+
+    publishedAuxiliary.push(
+      Object.freeze({
+        ...base,
+        available: false as const,
+        ...(item.reason !== undefined ? { reason: item.reason } : {}),
+      }),
+    )
+  }
+
+  if (isStrict && diagnostics.length > 0) {
+    throw new ProvenancePublicationError(diagnostics)
+  }
+
+  const aiShare = totalWords > 0 ? totalAiWords / totalWords : 0
+
+  return Object.freeze({
+    version: 1 as const,
+    words: totalWords,
+    aiWords: totalAiWords,
+    aiShare,
+    models: Object.freeze(models),
+    prompts: Object.freeze(prompts),
+    spans: Object.freeze(spans),
+    auxiliary: Object.freeze(publishedAuxiliary),
+  })
+}
+
+/**
+ * Convenience publication entry point that builds a
+ * {@link DocumentAttributionProjection} over original document units and
+ * serializes it immediately into a stable public {@link PublishedProvenance}
+ * DTO in strict (default) or lenient mode.
+ *
+ * @param input - Document units, sessions or precomputed attribution, optional auxiliary items, and serialization mode.
+ * @returns Deeply frozen public provenance DTO.
+ */
+export function createPublishedProvenance(
+  input: Omit<CreateAttributionProjectionInput, 'requireMetadata'> & {
+    mode?: 'strict'
+    strict?: true
+  },
+): StrictPublishedProvenance
+export function createPublishedProvenance(
+  input: Omit<CreateAttributionProjectionInput, 'requireMetadata'> &
+    ({ mode: 'lenient'; strict?: false } | { mode?: undefined; strict: false }),
+): PublishedProvenance
+export function createPublishedProvenance(
+  input: CreatePublishedProvenanceInput,
+): PublishedProvenance
+export function createPublishedProvenance(
+  input: CreatePublishedProvenanceInput,
+): PublishedProvenance {
+  const { mode, strict, ...projectionInput } = input
+  const projection = createAttributionProjection({
+    ...projectionInput,
+    requireMetadata: false,
+  })
+  return serializeAttributionProjection(projection, {
+    ...(mode !== undefined ? { mode } : {}),
+    ...(strict !== undefined ? { strict } : {}),
+  })
 }

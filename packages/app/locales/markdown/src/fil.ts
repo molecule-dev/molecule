@@ -14,4 +14,14 @@ export const fil: MarkdownTranslations = {
     'Pinangalanan ng elementAttributes ang <{{element}}>, na hindi ginagawa ng markdown',
   'markdown.footnotes.backToReference': 'Bumalik sa reperensiya {{reference}}',
   'markdown.footnotes.label': 'Mga talababa',
+  'markdown.pieceAttributes.invalid':
+    'Ang pieceAttributes ay dapat na isang function na record, Map, o resolver',
+  'markdown.pieceAttributes.invalidMap':
+    'Ang mga pieceAttribute para sa pirasong "{{pieceId}}" ay dapat na isang mapa ng bagay ng mga HTML attribute',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" ay hindi isang wastong pangalan ng katangian (sa piraso na "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Ang halaga ng pieceAttributes para sa "{{name}}" sa pirasong "{{pieceId}}" ay dapat na isang string, boolean, o finite number',
+  'markdown.pieceAttributes.refused':
+    'Hindi maaaring itakda ng pieceAttributes "{{name}}" sa pirasong "{{pieceId}}": tinatanggihan ito ng renderer',
 }

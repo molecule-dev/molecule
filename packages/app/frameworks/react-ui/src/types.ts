@@ -88,8 +88,10 @@ export type GridProps = WithNodes<Core.GridProps, 'children'>
  */
 export type InputProps = WithNodes<Core.InputProps, 'leftElement' | 'rightElement'>
 /**
- * Page header with React `actions?: ReactNode` and `children?: ReactNode`, plus `title?: string`,
- * `description?: string`, and `breadcrumbs?: Array<{ label: string; href?: string }>`.
+ * Page header with React `actions?: ReactNode` and `children?: ReactNode`, plus `title?: string`
+ * (rendered inside an `<h1>` heading element when provided, or omitted when `title` is unset and
+ * custom `children` are supplied), `description?: string` (rendered inside a `<p>`), and
+ * `breadcrumbs?: Array<{ label: string; href?: string }>`.
  */
 export type PageHeaderProps = WithNodes<Core.PageHeaderProps, 'actions' | 'children'>
 /** Page shell with sidebar, top bar and main content. */

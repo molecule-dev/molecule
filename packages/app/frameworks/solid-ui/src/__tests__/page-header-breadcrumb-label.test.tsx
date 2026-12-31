@@ -55,7 +55,39 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('PageHeader breadcrumb landmark', () => {
+describe('PageHeader heading and breadcrumb contract', () => {
+  it('renders title as an <h1> heading element and description as <p>', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(() => <PageHeader title="Dashboard" description="Live project metrics" />, container),
+    )
+    const h1 = container.querySelector('h1')
+    expect(h1).not.toBeNull()
+    expect(h1?.tagName).toBe('H1')
+    expect(h1?.textContent).toBe('Dashboard')
+
+    const desc = container.querySelector('p')
+    expect(desc?.textContent).toBe('Live project metrics')
+  })
+
+  it('omits <h1> when title is omitted and custom children are supplied', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <PageHeader>
+            <h2>Custom Header Content</h2>
+          </PageHeader>
+        ),
+        container,
+      ),
+    )
+    expect(container.querySelector('h1')).toBeNull()
+    expect(container.querySelector('h2')?.textContent).toBe('Custom Header Content')
+  })
+
   it('PageHeader names its breadcrumb landmark through t()', () => {
     const container = document.createElement('div')
     document.body.appendChild(container)

@@ -40,10 +40,11 @@ vi.mock('@molecule/app-svelte', async (importOriginal) => ({
   }),
 }))
 
-import { mount, unmount } from 'svelte'
+import { createRawSnippet, mount, unmount } from 'svelte'
 
 import { createMemoryRouter } from '@molecule/app-routing'
 
+const { default: PageHeader } = await import('../components/PageHeader.svelte')
 const { default: PageHeaderRouterHost } = await import('./PageHeaderRouterHost.svelte')
 
 const mounted: Array<ReturnType<typeof mount>> = []
@@ -54,7 +55,47 @@ afterEach(() => {
   for (const host of hosts.splice(0)) host.remove()
 })
 
-describe('PageHeader breadcrumb landmark', () => {
+describe('PageHeader heading and breadcrumb contract', () => {
+  it('renders title as an <h1> heading element and description as <p>', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    mounted.push(
+      mount(PageHeader, {
+        target: host,
+        props: {
+          title: 'Dashboard',
+          description: 'Live project metrics',
+        },
+      }),
+    )
+    const h1 = host.querySelector('h1')
+    expect(h1).not.toBeNull()
+    expect(h1?.tagName).toBe('H1')
+    expect(h1?.textContent).toBe('Dashboard')
+
+    const desc = host.querySelector('p')
+    expect(desc?.textContent).toBe('Live project metrics')
+  })
+
+  it('omits <h1> when title is omitted and custom children are supplied', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    hosts.push(host)
+    mounted.push(
+      mount(PageHeader, {
+        target: host,
+        props: {
+          children: createRawSnippet(() => ({
+            render: () => '<h2>Custom Header Content</h2>',
+          })),
+        },
+      }),
+    )
+    expect(host.querySelector('h1')).toBeNull()
+    expect(host.querySelector('h2')?.textContent).toBe('Custom Header Content')
+  })
+
   it('PageHeader names its breadcrumb landmark through t()', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)

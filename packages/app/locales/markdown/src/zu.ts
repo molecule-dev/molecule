@@ -14,4 +14,14 @@ export const zu: MarkdownTranslations = {
     'I-elementAttributes ibiza i-<{{element}}>, engayikhi i-markdown',
   'markdown.footnotes.backToReference': 'Buyela emuva kureferensi {{reference}}',
   'markdown.footnotes.label': 'Imibhalo yaphansi',
+  'markdown.pieceAttributes.invalid':
+    'Ama-pieceAttributes kumele abe umsebenzi werekhodi, iMephu, noma isixazululo',
+  'markdown.pieceAttributes.invalidMap':
+    'Izimpawu ze-pieceAttributes zesiqephu esithi "{{pieceId}}" kumele zibe imephu yezinto zezimpawu ze-HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" akulona igama lesici elivumelekile (engxenyeni ethi "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Inani le-pieceAttributes le- "{{name}}" ku-piece "{{pieceId}}" kumele libe yi-string, i-boolean, noma inombolo elinganiselwe',
+  'markdown.pieceAttributes.refused':
+    'Izimpawu ze-pieceAttributes azikwazi ukusetha i "{{name}}" kusiqephu "{{pieceId}}": umhumushi uyakwenqaba lokho',
 }

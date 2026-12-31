@@ -14,4 +14,14 @@ export const ha: MarkdownTranslations = {
     'elementAttributes yana ambaton <{{element}}>, wanda markdown ba ya samarwa',
   'markdown.footnotes.backToReference': 'Koma zuwa maganar {{reference}}',
   'markdown.footnotes.label': 'Bayanan ƙasa',
+  'markdown.pieceAttributes.invalid':
+    'Sifofin yanki dole ne su zama aikin rikodi, Taswira, ko aikin warwarewa',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes don yanki "{{pieceId}}" dole ne ya zama taswirar abu na halayen HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" ba sunan siffa mai inganci ba ne (a kan "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Ƙimar pieceAttributes don "{{name}}" akan yanki "{{pieceId}}" dole ne ya zama kirtani, boolean, ko lamba mai iyaka',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes ba zai iya saita "{{name}}" akan yanki "{{pieceId}}" ba: mai yin zane ya ƙi shi',
 }

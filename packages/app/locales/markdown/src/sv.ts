@@ -14,4 +14,14 @@ export const sv: MarkdownTranslations = {
     'elementAttributes namnger <{{element}}>, som markdown inte producerar',
   'markdown.footnotes.backToReference': 'Tillbaka till referens {{reference}}',
   'markdown.footnotes.label': 'Fotnoter',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes måste vara en post-, mappnings- eller resolverfunktion',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes för piece "{{pieceId}}" måste vara en objektkarta över HTML-attribut',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" är inte ett giltigt attributnamn (på stycket "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'pieceAttributes-värdet för "{{name}}" på stycket "{{pieceId}}" måste vara en sträng, ett booleskt värde eller ett ändligt tal.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes kan inte sätta "{{name}}" på pjäsen "{{pieceId}}": renderaren vägrar det',
 }

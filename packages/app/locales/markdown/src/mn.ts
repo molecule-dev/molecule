@@ -13,4 +13,14 @@ export const mn: MarkdownTranslations = {
     'elementAttributes нь <{{element}}>-ийг нэрлэдэг бөгөөд markdown үүнийг үүсгэдэггүй',
   'markdown.footnotes.backToReference': '{{reference}} лавлагаа руу буцах',
   'markdown.footnotes.label': 'Зүүлт тайлбар',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes нь бичлэг, газрын зураг эсвэл тайлагч функц байх ёстой',
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" хэсгийн pieceAttributes нь HTML шинж чанаруудын объектын зураглал байх ёстой.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" нь хүчин төгөлдөр шинж чанарын нэр биш байна ( "{{pieceId}}" хэсэг дээр)',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" хэсэг дээрх "{{pieceId}}"-ийн pieceAttributes утга нь мөр, boolean эсвэл төгсгөлөг тоо байх ёстой.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes нь "{{name}}" "{{pieceId}}" г тохируулж чадахгүй: рендерер үүнийг татгалздаг',
 }

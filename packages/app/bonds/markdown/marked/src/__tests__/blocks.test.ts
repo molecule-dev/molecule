@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
+import { I18nError } from '@molecule/app-i18n'
+
 import { createProvider, parseMarkdownBlocks, provider } from '../provider.js'
+
+function thrownI18nKey(run: () => unknown): string | undefined {
+  try {
+    run()
+  } catch (error) {
+    return error instanceof I18nError ? error.i18nKey : undefined
+  }
+  return undefined
+}
 
 describe('parseMarkdownBlocks', () => {
   it('parses headings, paragraphs, irregular fences, indented code, lists, reference links, and footnotes in one pass', () => {
@@ -451,5 +462,311 @@ describe('parseMarkdownBlocks', () => {
     // Per-call basePath overrides config basePath (including resetting to root '/').
     const overridden = parseMarkdownBlocks('[A](/a/)', { basePath: '/' }, { basePath: '/docs/' })
     expect(overridden.html).toBe('<p><a href="/a/">A</a></p>\n')
+  })
+})
+
+describe('parseMarkdownBlocks pieceAttributes', () => {
+  it('annotates repeated identical paragraphs, blockquote paragraphs, and headings unambiguously by piece ID', () => {
+    const md = [
+      '## Repeat',
+      '',
+      'Exact same sentence.',
+      '',
+      'Exact same sentence.',
+      '',
+      '> Exact same quote.',
+      '>',
+      '> Exact same quote.',
+      '',
+      '## Repeat',
+    ].join('\n')
+
+    const base = parseMarkdownBlocks(md)
+    expect(base.blocks.map((b) => b.id)).toEqual([
+      'repeat',
+      'block-1',
+      'block-2',
+      'block-3',
+      'repeat-2',
+    ])
+
+    const annotated = parseMarkdownBlocks(md, {
+      pieceAttributes: {
+        'block-2': { 'data-mn-target': true, 'data-mn-notes': 's1 p1', tabindex: 0 },
+        'block-3-p1': {
+          'data-mn-target': true,
+          'data-mn-notes': 's1 p2',
+          tabindex: '0',
+          'data-mn-marked': true,
+        },
+        'repeat-2': { 'data-section-end': 'true' },
+      },
+    })
+
+    // First paragraph and first quoted paragraph stay unannotated; only the targeted duplicates receive attributes.
+    expect(annotated.blocks[0]!.html).toBe('<h2 id="repeat">Repeat</h2>\n')
+    expect(annotated.blocks[1]!.html).toBe('<p>Exact same sentence.</p>\n')
+    expect(annotated.blocks[2]!.html).toBe(
+      '<p data-mn-target data-mn-notes="s1 p1" tabindex="0">Exact same sentence.</p>\n',
+    )
+    expect(annotated.blocks[2]!.pieces[0]!.html).toBe(annotated.blocks[2]!.html)
+    expect(annotated.blocks[3]!.html).toBe(
+      '<blockquote>\n' +
+        '<p>Exact same quote.</p>\n' +
+        '<p data-mn-target data-mn-notes="s1 p2" tabindex="0" data-mn-marked>Exact same quote.</p>\n' +
+        '</blockquote>\n',
+    )
+    expect(annotated.blocks[3]!.pieces[0]!.html).toBe('<p>Exact same quote.</p>\n')
+    expect(annotated.blocks[3]!.pieces[1]!.html).toBe(
+      '<p data-mn-target data-mn-notes="s1 p2" tabindex="0" data-mn-marked>Exact same quote.</p>\n',
+    )
+    expect(annotated.blocks[4]!.html).toBe(
+      '<h2 id="repeat-2" data-section-end="true">Repeat</h2>\n',
+    )
+
+    // Concatenated HTML, TOC, text, and proseText invariants remain intact.
+    expect(annotated.html).toBe(annotated.blocks.map((b) => b.html).join(''))
+    expect(annotated.toc).toEqual(base.toc)
+    expect(annotated.blocks.map((b) => b.text)).toEqual(base.blocks.map((b) => b.text))
+    expect(annotated.blocks.map((b) => b.proseText)).toEqual(base.blocks.map((b) => b.proseText))
+    expect(provider.render(md, { pieceAttributes: { 'block-2': { 'data-x': '1' } } }).html).toBe(
+      parseMarkdownBlocks(md, { pieceAttributes: { 'block-2': { 'data-x': '1' } } }).html,
+    )
+  })
+
+  it('annotates nested lists, repeated identical list items, and loose task lists without touching child items or duplicating checkboxes', () => {
+    const md = [
+      '- Same item',
+      '  - Same item',
+      '  - Child B',
+      '- Same item',
+      '',
+      'Tasks:',
+      '',
+      '- [x] Loose checked task',
+      '',
+      '- [ ] Loose unchecked task',
+    ].join('\n')
+
+    const annotated = parseMarkdownBlocks(md, {
+      pieceAttributes: new Map([
+        ['block-0-p0', { 'data-mn-target': true, 'data-mn-notes': 'p-first', tabindex: '0' }],
+        [
+          'block-0-p1',
+          { 'data-mn-target': true, 'data-mn-notes': 'p-second', 'data-mn-marked': true },
+        ],
+        ['block-2-p0', { 'data-mn-target': true, 'data-mn-notes': 'task-1' }],
+      ]),
+    })
+
+    const nestedList = annotated.blocks[0]!
+    expect(nestedList.pieces[0]!.html).toBe(
+      '<li data-mn-target data-mn-notes="p-first" tabindex="0">Same item<ul>\n<li>Same item</li>\n<li>Child B</li>\n</ul>\n</li>\n',
+    )
+    // Nested child <li> must NOT receive the parent's attributes.
+    expect(nestedList.pieces[0]!.html.match(/data-mn-target/g)).toHaveLength(1)
+    expect(nestedList.pieces[1]!.html).toBe(
+      '<li data-mn-target data-mn-notes="p-second" data-mn-marked>Same item</li>\n',
+    )
+
+    // Loose task list keeps exactly one checkbox per item after the annotated pass.
+    const taskList = annotated.blocks[2]!
+    expect(taskList.pieces[0]!.html.match(/type="checkbox"/g)).toHaveLength(1)
+    expect(taskList.pieces[1]!.html.match(/type="checkbox"/g)).toHaveLength(1)
+    expect(taskList.pieces[0]!.html).toContain('<li data-mn-target data-mn-notes="task-1">')
+    expect(taskList.pieces[1]!.html).not.toContain('data-mn-target')
+  })
+
+  it('annotates repeated identical table rows and mixed nested blockquote structures cleanly via resolver callback', () => {
+    const md = [
+      '| Key | Value |',
+      '| --- | --- |',
+      '| Same | Row |',
+      '| Same | Row |',
+      '',
+      '> > Deep identical quote.',
+      '>',
+      '> - Quoted item',
+      '> - Quoted item',
+      '>',
+      '> | A | B |',
+      '> | - | - |',
+      '> | X | Y |',
+      '> | X | Y |',
+    ].join('\n')
+
+    const annotated = parseMarkdownBlocks(md, {
+      pieceAttributes: (piece, block) => {
+        if (block.kind === 'table' && piece.id === 'block-0-p2') {
+          return { 'data-mn-target': true, 'data-mn-notes': 'row-2', tabindex: '0' }
+        }
+        if (
+          block.kind === 'blockquote' &&
+          (piece.id === 'block-1-p2' || piece.id === 'block-1-p5')
+        ) {
+          return { 'data-mn-target': true, 'data-mn-notes': piece.id, 'data-mn-marked': true }
+        }
+        return undefined
+      },
+    })
+
+    const table = annotated.blocks[0]!
+    expect(table.pieces[0]!.html).toMatch(/^<tr>\n/)
+    expect(table.pieces[1]!.html).toMatch(/^<tr>\n/)
+    expect(table.pieces[2]!.html).toMatch(
+      /^<tr data-mn-target data-mn-notes="row-2" tabindex="0">\n/,
+    )
+    expect(table.html.match(/data-mn-notes="row-2"/g)).toHaveLength(1)
+
+    const quote = annotated.blocks[1]!
+    expect(quote.pieces.map((p) => [p.id, p.kind])).toEqual([
+      ['block-1-p0', 'blockquote-paragraph'],
+      ['block-1-p1', 'list-item'],
+      ['block-1-p2', 'list-item'],
+      ['block-1-p3', 'table-row'],
+      ['block-1-p4', 'table-row'],
+      ['block-1-p5', 'table-row'],
+    ])
+    expect(quote.pieces[1]!.html).toBe('<li>Quoted item</li>\n')
+    expect(quote.pieces[2]!.html).toBe(
+      '<li data-mn-target data-mn-notes="block-1-p2" data-mn-marked>Quoted item</li>\n',
+    )
+    expect(quote.pieces[4]!.html).toMatch(/^<tr>\n/)
+    expect(quote.pieces[5]!.html).toMatch(
+      /^<tr data-mn-target data-mn-notes="block-1-p5" data-mn-marked>\n/,
+    )
+    expect(annotated.html).toBe(annotated.blocks.map((b) => b.html).join(''))
+  })
+
+  it('escapes attribute values safely, merges classes with elementAttributes, omits false/nullish values, and handles footnotes and code blocks', () => {
+    const md = [
+      'Paragraph with `code`[^1].',
+      '',
+      '```ts',
+      'const x = 1',
+      '```',
+      '',
+      '[^1]: Footnote body.',
+    ].join('\n')
+
+    const annotated = parseMarkdownBlocks(md, {
+      elementAttributes: {
+        p: { class: 'prose-p', 'data-layer': 'base' },
+        pre: { class: 'code-frame' },
+      },
+      pieceAttributes: {
+        'block-0': {
+          class: 'prose-p highlighted',
+          'data-layer': 'piece',
+          'DATA-MN-TARGET': true,
+          'data-mn-marked': false,
+          'data-empty': null,
+          'data-undef': undefined,
+          'aria-description': 'Quoted "AI" & <script>\'s " onclick="alert(1)',
+        },
+        'block-1': {
+          class: 'annotated-code',
+          'data-mn-target': true,
+        },
+        'block-2': {
+          'data-mn-notes': 'fn-note',
+          'aria-label': 'Custom Footnotes',
+        },
+      },
+    })
+
+    expect(annotated.blocks[0]!.html).toBe(
+      '<p class="prose-p highlighted" data-layer="piece" DATA-MN-TARGET ' +
+        'aria-description="Quoted &quot;AI&quot; &amp; &lt;script&gt;&#39;s &quot; onclick=&quot;alert(1)">' +
+        'Paragraph with <code>code</code><sup><a href="#fn-1" id="fnref-1" data-footnote-ref>1</a></sup>.</p>\n',
+    )
+    expect(annotated.blocks[0]!.html).not.toContain('data-mn-marked')
+    expect(annotated.blocks[0]!.html).not.toContain('data-empty')
+    expect(annotated.blocks[0]!.html).not.toContain('data-undef')
+    expect(annotated.blocks[1]!.html).toBe(
+      '<pre class="code-frame annotated-code" data-mn-target><code class="language-ts">const x = 1\n</code></pre>\n',
+    )
+    expect(annotated.blocks[2]!.html).toContain(
+      '<section data-footnotes aria-label="Custom Footnotes" data-mn-notes="fn-note">',
+    )
+    expect(annotated.blocks[2]!.html.match(/aria-label=/g)).toHaveLength(2) // section + back-link only
+  })
+
+  it('refuses dangerous or invalid piece attributes, guards prototype keys, and never injects tags into sanitized raw HTML', () => {
+    for (const badName of [
+      'onclick',
+      'OnMouseOver',
+      'onerror',
+      'href',
+      'src',
+      'srcdoc',
+      'formaction',
+      'xlink:href',
+      'id',
+    ]) {
+      // Static record validates upfront even when the piece ID is absent.
+      expect(
+        thrownI18nKey(() =>
+          parseMarkdownBlocks('Hello.', {
+            pieceAttributes: { 'missing-piece': { [badName]: 'bad' } },
+          }),
+        ),
+        `static ${badName}`,
+      ).toBe('markdown.pieceAttributes.refused')
+
+      // Callback validates every returned attribute name.
+      expect(
+        thrownI18nKey(() =>
+          parseMarkdownBlocks('Hello.', {
+            pieceAttributes: () => ({ [badName]: 'bad' }),
+          }),
+        ),
+        `callback ${badName}`,
+      ).toBe('markdown.pieceAttributes.refused')
+    }
+
+    for (const badName of ['', 'bad name', 'a"b', "a'b", 'a>b', 'a<b', 'a/b', 'a=b', 'bad\nname']) {
+      expect(
+        thrownI18nKey(() =>
+          parseMarkdownBlocks('Hello.', {
+            pieceAttributes: { 'block-0': { [badName]: 'x' } },
+          }),
+        ),
+        `invalid ${JSON.stringify(badName)}`,
+      ).toBe('markdown.pieceAttributes.invalidName')
+    }
+
+    expect(
+      thrownI18nKey(() =>
+        parseMarkdownBlocks('Hello.', {
+          pieceAttributes: { 'block-0': { tabindex: Number.NaN } },
+        }),
+      ),
+    ).toBe('markdown.pieceAttributes.invalidValue')
+
+    expect(
+      thrownI18nKey(() =>
+        parseMarkdownBlocks('Hello.', {
+          pieceAttributes: {
+            'block-0': { 'data-meta': {} as unknown as string },
+          },
+        }),
+      ),
+    ).toBe('markdown.pieceAttributes.invalidValue')
+
+    // Prototype property names as heading IDs must never read Object.prototype.
+    const protoDoc = parseMarkdownBlocks('# Constructor\n\n# ToString', {
+      pieceAttributes: {},
+    })
+    expect(protoDoc.blocks.map((b) => b.id)).toEqual(['constructor', 'tostring'])
+    expect(protoDoc.blocks[0]!.html).toBe('<h1 id="constructor">Constructor</h1>\n')
+
+    // Sanitized raw HTML stays inert escaped text even when pieceAttributes targets it.
+    const xssDoc = parseMarkdownBlocks('<script>alert(1)</script>', {
+      pieceAttributes: { 'block-0': { 'data-mn-target': true, 'data-mn-notes': 'n1' } },
+    })
+    expect(xssDoc.html).toBe('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(xssDoc.html).not.toContain('<script>')
+    expect(xssDoc.html).not.toContain('data-mn-target')
   })
 })

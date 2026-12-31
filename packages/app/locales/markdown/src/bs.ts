@@ -13,4 +13,14 @@ export const bs: MarkdownTranslations = {
     'elementAttributes navodi <{{element}}>, koji markdown ne proizvodi',
   'markdown.footnotes.backToReference': 'Nazad na referencu {{reference}}',
   'markdown.footnotes.label': 'Fusnote',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes mora biti zapis, mapa ili funkcija resolvera',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes za piece "{{pieceId}}" mora biti mapa objekta HTML atributa',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" nije važeći naziv atributa (na dijelu "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Vrijednost atributa pieceAttributes za "{{name}}" na dijelu "{{pieceId}}" mora biti string, logička vrijednost ili konačan broj',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes ne može postaviti "{{name}}" na dio "{{pieceId}}": renderer to odbija',
 }

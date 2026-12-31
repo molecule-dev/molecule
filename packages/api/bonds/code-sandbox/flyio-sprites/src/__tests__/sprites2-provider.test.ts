@@ -13,11 +13,56 @@ import type { PolicyRule } from '../types.js'
 interface MockSpriteState {
   record: SpriteV2Record
   files: Map<string, { data: Uint8Array; owner: string }>
+  dirs: Map<string, { owner: string; mode: number }>
   checkpoints: Map<
     string,
     SpriteV2Checkpoint & { files: Map<string, { data: Uint8Array; owner: string }> }
   >
   networkPolicy: PolicyRule[]
+}
+
+function createInitialDirs(): Map<string, { owner: string; mode: number }> {
+  return new Map([
+    ['/', { owner: '0:0', mode: 0o755 }],
+    ['/tmp', { owner: '0:0', mode: 0o1777 }],
+    ['/workspace', { owner: '1001:1001', mode: 0o755 }],
+    ['/etc', { owner: '0:0', mode: 0o755 }],
+    ['/mnt', { owner: '0:0', mode: 0o755 }],
+    ['/mnt/root-only', { owner: '0:0', mode: 0o755 }],
+  ])
+}
+
+function ensureMockDirs(
+  dirs: Map<string, { owner: string; mode: number }>,
+  targetDir: string,
+  actor: string,
+): { ok: boolean; error?: string } {
+  const clean = targetDir.replace(/\/+$/, '') || '/'
+  if (dirs.has(clean)) return { ok: true }
+  const parts = clean.split('/').filter(Boolean)
+  const missing: string[] = []
+  let existing = '/'
+  let cur = ''
+  for (const part of parts) {
+    cur += `/${part}`
+    if (dirs.has(cur)) {
+      existing = cur
+    } else {
+      missing.push(cur)
+    }
+  }
+  const parentMeta = dirs.get(existing) ?? { owner: '0:0', mode: 0o755 }
+  const canWrite = actor === '0:0' || parentMeta.owner === actor || (parentMeta.mode & 0o002) !== 0
+  if (!canWrite) {
+    return {
+      ok: false,
+      error: `mkdir: cannot create directory '${missing[0] ?? clean}': Permission denied`,
+    }
+  }
+  for (const dir of missing) {
+    dirs.set(dir, { owner: actor, mode: 0o755 })
+  }
+  return { ok: true }
 }
 
 /**
@@ -116,6 +161,7 @@ function createMockSpritesV2Server(opts?: {
       sprites.set(name, {
         record,
         files: new Map(),
+        dirs: createInitialDirs(),
         checkpoints: new Map(),
         networkPolicy: [],
       })
@@ -200,7 +246,12 @@ function createMockSpritesV2Server(opts?: {
 
     if (method === 'PUT' && rest === '/fs/write') {
       const targetPath = url.searchParams.get('path') ?? ''
+      const mkdirParents = url.searchParams.get('mkdirParents') !== 'false'
       const bytes = rawBody instanceof Uint8Array ? new Uint8Array(rawBody) : new Uint8Array()
+      if (mkdirParents) {
+        const parent = targetPath.slice(0, targetPath.lastIndexOf('/')) || '/'
+        ensureMockDirs(state.dirs, parent, '0:0')
+      }
       state.files.set(targetPath, { data: bytes, owner: '0:0' })
       return json({ path: targetPath, size: bytes.byteLength, mode: '0644' })
     }
@@ -258,6 +309,7 @@ function createMockSpritesV2Server(opts?: {
       sprites.set(newName, {
         record,
         files: forkedFiles,
+        dirs: createInitialDirs(),
         checkpoints: new Map(),
         networkPolicy: [],
       })
@@ -335,10 +387,26 @@ function createMockSpritesV2Server(opts?: {
         return asOut(new Uint8Array())
       }
 
+      // mkdir -p -- <dir>
+      if (argv[0] === 'mkdir' && argv[1] === '-p') {
+        const targetDir = argv[2] === '--' ? argv[3] : argv[2]
+        const actor = jsonBody?.user === 'root' ? '0:0' : '1001:1001'
+        const mk = ensureMockDirs(state.dirs, String(targetDir ?? ''), actor)
+        if (!mk.ok) return asOut(new Uint8Array(), `${mk.error}\n`, 1)
+        return asOut(new Uint8Array())
+      }
+
       // Inline small file write
       if (argv[2]?.includes('base64 -d > "$1"')) {
         const dest = argv[4]
         const b64 = argv[5]
+        const parent = dest.slice(0, dest.lastIndexOf('/')) || '/'
+        const mk = ensureMockDirs(state.dirs, parent, '1001:1001')
+        if (!mk.ok) return asOut(new Uint8Array(), `${mk.error}\n`, 1)
+        const parentMeta = state.dirs.get(parent)
+        if (parentMeta && parentMeta.owner !== '1001:1001' && (parentMeta.mode & 0o002) === 0) {
+          return asOut(new Uint8Array(), `sh: cannot create ${dest}: Permission denied\n`, 1)
+        }
         state.files.set(dest, {
           data: new Uint8Array(Buffer.from(b64, 'base64')),
           owner: '1001:1001',
@@ -346,12 +414,16 @@ function createMockSpritesV2Server(opts?: {
         return asOut(new Uint8Array())
       }
 
-      // chown
+      // chown [-h] owner -- target
       if (argv[0] === 'chown') {
-        const owner = argv[1]
-        const target = argv[3]
+        const dashIdx = argv.indexOf('--')
+        const noDeref = argv[1] === '-h'
+        const owner = noDeref ? argv[2] : argv[1]
+        const target = dashIdx >= 0 ? argv[dashIdx + 1] : argv[argv.length - 1]
         const existing = state.files.get(target)
         if (existing) existing.owner = owner
+        const existingDir = state.dirs.get(target)
+        if (existingDir) existingDir.owner = owner
         return asOut(new Uint8Array())
       }
 
@@ -534,15 +606,42 @@ describe('SpritesSandboxProvider (Sprites 2 native)', () => {
     expect(await sandbox.readFile('/workspace/small.txt')).toBe('hello')
     expect(state.files.get('/workspace/small.txt')?.owner).toBe('1001:1001')
 
-    // Larger binary file (> 4 KiB) -> PUT /fs/write + chown to 1001:1001
+    // Larger binary file (> 4 KiB) -> creates newly needed parent dirs as default user (1001:1001 0755),
+    // writes bytes via PUT /fs/write, and restores file ownership to 1001:1001.
     const payload = new Uint8Array(6000)
     for (let i = 0; i < payload.length; i++) payload[i] = i & 0xff
-    await sandbox.writeFileBytes!('/workspace/sub/data.bin', payload)
-    const roundTripped = await sandbox.readFileBytes!('/workspace/sub/data.bin')
+    await sandbox.writeFileBytes!('/workspace/sub/deep/data.bin', payload)
+    const roundTripped = await sandbox.readFileBytes!('/workspace/sub/deep/data.bin')
     expect(Array.from(roundTripped)).toEqual(Array.from(payload))
-    expect(state.files.get('/workspace/sub/data.bin')?.owner).toBe('1001:1001')
+    expect(state.files.get('/workspace/sub/deep/data.bin')?.owner).toBe('1001:1001')
+    expect(state.dirs.get('/workspace/sub')).toEqual({ owner: '1001:1001', mode: 0o755 })
+    expect(state.dirs.get('/workspace/sub/deep')).toEqual({ owner: '1001:1001', mode: 0o755 })
 
-    // System path -> PUT /fs/write, keeps root ownership (0:0)
+    // Large temp extractor (> 4 KiB) under /tmp/mol-fetch-*: newly created parent dir gets
+    // default-user ownership (0755, never 0777) while /tmp (0:0 01777) and / (0:0 0755) stay untouched.
+    const largeExtractor = 'const x = 1;\n'.repeat(600)
+    expect(Buffer.byteLength(largeExtractor, 'utf8')).toBeGreaterThan(4_096)
+    await sandbox.writeFile('/tmp/mol-fetch-abc123/extract.mjs', largeExtractor)
+    expect(state.files.get('/tmp/mol-fetch-abc123/extract.mjs')?.owner).toBe('1001:1001')
+    expect(state.dirs.get('/tmp/mol-fetch-abc123')).toEqual({ owner: '1001:1001', mode: 0o755 })
+    expect(state.dirs.get('/tmp')).toEqual({ owner: '0:0', mode: 0o1777 })
+    expect(state.dirs.get('/')).toEqual({ owner: '0:0', mode: 0o755 })
+
+    // Direct large write in /tmp never chowns /tmp itself.
+    await sandbox.writeFile('/tmp/direct-large.bin', 'z'.repeat(5_000))
+    expect(state.files.get('/tmp/direct-large.bin')?.owner).toBe('1001:1001')
+    expect(state.dirs.get('/tmp')).toEqual({ owner: '0:0', mode: 0o1777 })
+
+    // Pre-existing root-only parent dir: default user cannot create dirs there, so root-only
+    // directories stay root-owned (no privilege escalation).
+    await sandbox.writeFile('/mnt/root-only/sub/file.bin', 'r'.repeat(5_000))
+    expect(state.dirs.get('/mnt/root-only')).toEqual({ owner: '0:0', mode: 0o755 })
+    expect(state.dirs.get('/mnt/root-only/sub')).toEqual({ owner: '0:0', mode: 0o755 })
+
+    // System path -> PUT /fs/write, keeps root ownership (0:0) on file and created subdirs.
+    await sandbox.writeFile('/etc/sub/custom.conf', 'k=v\n'.repeat(1_500))
+    expect(state.files.get('/etc/sub/custom.conf')?.owner).toBe('0:0')
+    expect(state.dirs.get('/etc/sub')).toEqual({ owner: '0:0', mode: 0o755 })
     await sandbox.writeFile('/etc/custom.conf', 'k=v')
     expect(state.files.get('/etc/custom.conf')?.owner).toBe('0:0')
 

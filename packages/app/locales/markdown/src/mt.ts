@@ -14,4 +14,14 @@ export const mt: MarkdownTranslations = {
     'elementAttributes isemmi <{{element}}>, li markdown ma jipproduċix',
   'markdown.footnotes.backToReference': 'Lura għar-referenza {{reference}}',
   'markdown.footnotes.label': 'Noti tal-qiegħ',
+  'markdown.pieceAttributes.invalid':
+    "L-attributi tal-biċċa jridu jkunu funzjoni ta' rekord, Mappa, jew funzjoni ta' riżoluzzjoni",
+  'markdown.pieceAttributes.invalidMap':
+    'L-attributi tal-biċċa "{{pieceId}}" iridu jkunu mappa tal-oġġett tal-attributi HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" mhuwiex isem ta\' attribut validu (fuq il-biċċa "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Il-valur tal-pieceAttributes għal "{{name}}" fuq il-biċċa "{{pieceId}}" irid ikun string, boolean, jew numru finit',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes ma jistgħux jistabbilixxu "{{name}}" fuq il-biċċa "{{pieceId}}": ir-renderer jirrifjutaha',
 }

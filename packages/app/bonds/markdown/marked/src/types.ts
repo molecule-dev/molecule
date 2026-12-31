@@ -60,9 +60,113 @@ export interface MarkedConfig {
 }
 
 /**
+ * Kind of a top-level Markdown block returned by {@link parseMarkdownBlocks}.
+ */
+export type MarkdownBlockKind =
+  | 'heading'
+  | 'paragraph'
+  | 'code'
+  | 'blockquote'
+  | 'list'
+  | 'table'
+  | 'hr'
+  | 'html'
+  | 'footnotes'
+  | 'other'
+
+/**
+ * Kind of a nested annotatable piece inside a {@link MarkdownBlock}.
+ */
+export type MarkdownBlockPieceKind =
+  'heading' | 'paragraph' | 'blockquote-paragraph' | 'list-item' | 'table-row' | 'code' | 'other'
+
+/**
+ * One nested annotatable unit inside a {@link MarkdownBlock}, derived directly
+ * from `marked`'s token tree without post-hoc HTML parsing.
+ */
+export interface MarkdownBlockPiece {
+  /** Stable deterministic piece identifier (the block id for leaf blocks, or `<block.id>-p<index>` for nested children). */
+  id: string
+  /** Piece kind. */
+  kind: MarkdownBlockPieceKind
+  /** Rendered (and sanitized when `sanitize !== false`) HTML of this piece. */
+  html: string
+  /** Plain readable text extracted from the rendered HTML (decoded entities). */
+  text: string
+  /** Readable prose text with `<pre>...</pre>` block code excluded (inline `<code>` spans stay part of prose). */
+  proseText: string
+}
+
+/**
+ * One top-level block from a single Markdown parse, with both its sanitized
+ * HTML and its plain readable text so articles, feeds, provenance spans, and
+ * section summaries all derive from the exact same AST parse.
+ */
+export interface MarkdownBlock {
+  /** Stable block identifier (the heading's slug id, or `block-<index>`). */
+  id: string
+  /** Top-level block kind. */
+  kind: MarkdownBlockKind
+  /** Heading level (1-6), present when `kind === 'heading'`. */
+  depth?: number
+  /** Trimmed raw Markdown source of this block. */
+  markdown: string
+  /** Rendered (and sanitized when `sanitize !== false`) HTML of this block. */
+  html: string
+  /** Plain readable text extracted from the rendered HTML (decoded entities). */
+  text: string
+  /** Readable prose text with `<pre>...</pre>` block code excluded (inline `<code>` spans stay part of prose). */
+  proseText: string
+  /** Nested annotatable units derived directly from `marked`'s token tree. */
+  pieces: MarkdownBlockPiece[]
+}
+
+/**
+ * Result of {@link parseMarkdownBlocks}: canonical top-level blocks plus the
+ * concatenated document HTML and table of contents from the same parse.
+ */
+export interface ParsedMarkdownBlocks extends RenderedMarkdown {
+  /** Top-level document blocks in document order (reference definitions excluded). */
+  blocks: MarkdownBlock[]
+}
+
+/**
+ * Allowed value types in a per-piece HTML attribute map.
+ * `true` emits a bare boolean attribute (e.g. `data-mn-target`), `false`/`null`/`undefined`
+ * omits the attribute, and strings/numbers are escaped once and quoted.
+ */
+export type MarkdownPieceAttributeValue = string | boolean | number | null | undefined
+
+/**
+ * Map of HTML attributes to attach to a single rendered Markdown piece opening tag.
+ * Structurally compatible with `@molecule/app-margin-notes-html`'s `MarginNotesTargetAttrMap`.
+ */
+export type MarkdownPieceAttributeMap = Record<string, MarkdownPieceAttributeValue>
+
+/**
+ * Callback resolving render-time HTML attributes for each piece in a document.
+ * Receives the piece (with its stable `id`, `kind`, `text`, `proseText`, and base `html`)
+ * and its owning block.
+ */
+export type MarkdownPieceAttributesResolver = (
+  piece: MarkdownBlockPiece,
+  block: MarkdownBlock,
+) => MarkdownPieceAttributeMap | null | undefined
+
+/**
+ * Per-piece HTML attributes accepted by `MarkedRenderOptions.pieceAttributes`:
+ * either a static lookup keyed by stable `piece.id` (`Record` or `ReadonlyMap`)
+ * or a resolver callback invoked for each piece during rendering.
+ */
+export type MarkdownPieceAttributes =
+  | Record<string, MarkdownPieceAttributeMap | null | undefined>
+  | ReadonlyMap<string, MarkdownPieceAttributeMap | null | undefined>
+  | MarkdownPieceAttributesResolver
+
+/**
  * Per-call rendering options accepted by the marked provider and
  * {@link parseMarkdownBlocks}. Extends `@molecule/app-markdown`'s
- * `MarkdownOptions` with an optional `basePath` override.
+ * `MarkdownOptions` with optional `basePath` and render-time `pieceAttributes`.
  */
 export interface MarkedRenderOptions extends MarkdownOptions {
   /**
@@ -72,6 +176,20 @@ export interface MarkedRenderOptions extends MarkdownOptions {
    * `basePath` for one call.
    */
   basePath?: string
+  /**
+   * Optional per-piece HTML attributes attached directly to rendered piece
+   * opening tags (`<h1..h6>`, `<p>`, `<li>`, `<tr>`, `<pre>`, `<hr>`,
+   * `<blockquote>`, `<section>`) at render time without post-hoc HTML string
+   * surgery. Keyed by stable piece ID (`Record` or `ReadonlyMap`) or resolved
+   * dynamically via `(piece, block) => attrs`.
+   *
+   * Every attribute name is validated before emission (`href`, `src`, `srcdoc`,
+   * `formaction`, `xlink:href`, `id`, event handlers `on*`, and invalid HTML
+   * attribute names throw `I18nError`), every value is escaped once, and
+   * repeated identical text pieces, nested lists, blockquotes, and tables are
+   * addressed unambiguously by AST token identity.
+   */
+  pieceAttributes?: MarkdownPieceAttributes
 }
 
 /**

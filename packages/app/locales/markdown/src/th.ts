@@ -12,4 +12,14 @@ export const th: MarkdownTranslations = {
     'elementAttributes ระบุชื่อ <{{element}}> ซึ่ง markdown ไม่ได้สร้างขึ้น',
   'markdown.footnotes.backToReference': 'กลับไปที่การอ้างอิง {{reference}}',
   'markdown.footnotes.label': 'เชิงอรรถ',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes ต้องเป็นเรคอร์ด, แผนที่ หรือฟังก์ชันตัวแก้ไข',
+  'markdown.pieceAttributes.invalidMap':
+    'แอตทริบิวต์ของชิ้นส่วน "{{pieceId}}" ต้องเป็นแผนที่ออบเจ็กต์ของแอตทริบิวต์ HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" ไม่ใช่ชื่อแอตทริบิวต์ที่ถูกต้อง (สำหรับชิ้นส่วน "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'ค่า pieceAttributes สำหรับ "{{name}}" บนชิ้นส่วน "{{pieceId}}" ต้องเป็นสตริง บูลีน หรือจำนวนจำกัด',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes ไม่สามารถตั้งค่า "{{name}}" ให้กับชิ้นส่วน "{{pieceId}}" ได้ เนื่องจากตัวเรนเดอร์ปฏิเสธ',
 }

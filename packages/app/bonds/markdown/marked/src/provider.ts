@@ -41,7 +41,26 @@ import {
   type TocEntry,
 } from '@molecule/app-markdown'
 
-import type { MarkedConfig, MarkedProvider, MarkedRenderOptions } from './types.js'
+import type {
+  MarkdownBlock,
+  MarkdownBlockKind,
+  MarkdownBlockPiece,
+  MarkdownBlockPieceKind,
+  MarkdownPieceAttributeMap,
+  MarkdownPieceAttributes,
+  MarkedConfig,
+  MarkedProvider,
+  MarkedRenderOptions,
+  ParsedMarkdownBlocks,
+} from './types.js'
+
+export type {
+  MarkdownBlock,
+  MarkdownBlockKind,
+  MarkdownBlockPiece,
+  MarkdownBlockPieceKind,
+  ParsedMarkdownBlocks,
+} from './types.js'
 
 // ---------------------------------------------------------------------------
 // Escaping, slugs, URLs
@@ -314,11 +333,158 @@ function headingText(html: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// elementAttributes
+// elementAttributes & pieceAttributes
 // ---------------------------------------------------------------------------
 
 /** The `elementAttributes` option, keyed by the element it applies to. */
 type ElementAttributes = NonNullable<MarkdownOptions['elementAttributes']>
+
+/** Normalized, validated per-piece attributes keyed by lowercased HTML attribute name. */
+type ValidatedPieceAttrs = Map<string, { name: string; value: string | true }>
+
+/** Render-time per-piece attribute lookups keyed by AST token identity. */
+interface PieceAnnotations {
+  tokenAttrs: WeakMap<object, ValidatedPieceAttrs>
+  tableRowAttrs: WeakMap<Tokens.Table, Map<number, ValidatedPieceAttrs>>
+}
+
+/** Attribute names refused on per-piece annotations to preserve renderer ownership and XSS safety. */
+const REFUSED_PIECE_ATTRIBUTES = new Set([
+  'href',
+  'src',
+  'srcdoc',
+  'formaction',
+  'xlink:href',
+  'id',
+])
+
+/** Reports whether a per-piece attribute name is refused (`href`, `src`, `srcdoc`, `formaction`, `xlink:href`, `id`, or any `on*` event handler). */
+function isRefusedPieceAttribute(name: string): boolean {
+  const lower = name.toLowerCase()
+  return REFUSED_PIECE_ATTRIBUTES.has(lower) || lower.startsWith('on')
+}
+
+/** Reports whether an attribute name is invalid in HTML (empty, whitespace, quotes, `<`, `>`, `/`, `=`, or control characters). */
+function isInvalidPieceAttributeName(name: string): boolean {
+  if (name.length === 0 || /[\s"'<>/=]/.test(name)) return true
+  for (let i = 0; i < name.length; i += 1) {
+    const code = name.charCodeAt(i)
+    if (code <= 0x1f || code === 0x7f) return true
+  }
+  return false
+}
+
+/** Appends whitespace-separated CSS class tokens into `target` without duplicating existing tokens. */
+function appendUniqueClassTokens(target: string[], raw: string): void {
+  for (const token of raw.trim().split(/\s+/)) {
+    if (token && !target.includes(token)) target.push(token)
+  }
+}
+
+/**
+ * Validates and normalizes one per-piece attribute map, rejecting refused or
+ * invalid HTML attribute names and non-primitive or non-finite values.
+ *
+ * @param attrs - Caller-supplied attribute map for a single piece.
+ * @param pieceId - Piece identifier for error reporting.
+ * @returns Normalized map ready for render-time emission, or `null` when empty.
+ */
+function validatePieceAttributeMap(
+  attrs: MarkdownPieceAttributeMap,
+  pieceId: string,
+): ValidatedPieceAttrs | null {
+  if (typeof attrs !== 'object' || attrs === null || Array.isArray(attrs)) {
+    throw new I18nError(
+      'markdown.pieceAttributes.invalidMap',
+      { pieceId },
+      'pieceAttributes for piece "{{pieceId}}" must be an object map of HTML attributes',
+    )
+  }
+  const normalized: ValidatedPieceAttrs = new Map()
+  const classTokens: string[] = []
+  let hasClass = false
+
+  for (const [name, value] of Object.entries(attrs)) {
+    if (isRefusedPieceAttribute(name)) {
+      throw new I18nError(
+        'markdown.pieceAttributes.refused',
+        { pieceId, name },
+        'pieceAttributes cannot set "{{name}}" on piece "{{pieceId}}": the renderer refuses it',
+      )
+    }
+    if (isInvalidPieceAttributeName(name)) {
+      throw new I18nError(
+        'markdown.pieceAttributes.invalidName',
+        { pieceId, name },
+        '"{{name}}" is not a valid attribute name (on piece "{{pieceId}}")',
+      )
+    }
+    if (value === undefined || value === null || value === false) continue
+    if (
+      (typeof value === 'number' && !Number.isFinite(value)) ||
+      (typeof value !== 'string' && typeof value !== 'boolean' && typeof value !== 'number')
+    ) {
+      throw new I18nError(
+        'markdown.pieceAttributes.invalidValue',
+        { pieceId, name },
+        'pieceAttributes value for "{{name}}" on piece "{{pieceId}}" must be a string, boolean, or finite number',
+      )
+    }
+
+    const lower = name.toLowerCase()
+    if (lower === 'class') {
+      if (typeof value === 'boolean') continue
+      hasClass = true
+      appendUniqueClassTokens(classTokens, String(value))
+      continue
+    }
+    normalized.set(lower, { name, value: value === true ? true : String(value) })
+  }
+
+  if (hasClass && classTokens.length > 0) {
+    normalized.set('class', { name: 'class', value: classTokens.join(' ') })
+  }
+  return normalized.size > 0 ? normalized : null
+}
+
+/** Type guard narrowing a `ReadonlyMap` implementation cleanly without assuming `Map` prototype identity. */
+function isReadonlyPieceMap(
+  value: unknown,
+): value is ReadonlyMap<string, MarkdownPieceAttributeMap | null | undefined> {
+  return (
+    value instanceof Map ||
+    (typeof value === 'object' &&
+      value !== null &&
+      typeof (value as ReadonlyMap<unknown, unknown>).get === 'function' &&
+      typeof (value as ReadonlyMap<unknown, unknown>).entries === 'function')
+  )
+}
+
+/**
+ * Validates static `pieceAttributes` entries (`Record` or `ReadonlyMap`) before rendering
+ * so refused or invalid attribute names fail fast even when a key matches no piece.
+ *
+ * @param pieceAttributes - The `pieceAttributes` option, if any.
+ */
+function checkPieceAttributes(pieceAttributes: MarkdownPieceAttributes | undefined): void {
+  if (!pieceAttributes || typeof pieceAttributes === 'function') return
+  if (isReadonlyPieceMap(pieceAttributes)) {
+    for (const [pieceId, attrs] of pieceAttributes.entries()) {
+      if (attrs != null) validatePieceAttributeMap(attrs, String(pieceId))
+    }
+    return
+  }
+  if (typeof pieceAttributes !== 'object' || Array.isArray(pieceAttributes)) {
+    throw new I18nError(
+      'markdown.pieceAttributes.invalid',
+      {},
+      'pieceAttributes must be a record, Map, or resolver function',
+    )
+  }
+  for (const [pieceId, attrs] of Object.entries(pieceAttributes)) {
+    if (attrs != null) validatePieceAttributeMap(attrs, pieceId)
+  }
+}
 
 /** The heading elements by level, for `elementAttributes`. */
 const HEADING_ELEMENTS = [
@@ -341,25 +507,58 @@ function headingElement(depth: number): (typeof HEADING_ELEMENTS)[number] {
 }
 
 /**
- * Renders the `elementAttributes` entries for one element as HTML attribute
- * text, each value escaped exactly once.
+ * Renders the combined `elementAttributes` and optional per-piece attributes
+ * for one element as HTML attribute text, merging `class` tokens cleanly,
+ * deduplicating case-insensitively, and escaping every value exactly once.
  *
  * @param element - The element being rendered.
  * @param attributes - The `elementAttributes` option, if any.
  * @param omit - An attribute name handled separately (a class merged with the renderer's own), if any.
+ * @param pieceAttrs - Validated per-piece attributes for this specific token, if any.
  * @returns A leading-space attribute string, or `''` when the element has none.
  */
 function attributesFor(
   element: MarkdownElement,
   attributes: ElementAttributes | undefined,
   omit?: string,
+  pieceAttrs?: ValidatedPieceAttrs,
 ): string {
   const values = attributes?.[element]
-  if (!values) return ''
+  if (!pieceAttrs || pieceAttrs.size === 0) {
+    if (!values) return ''
+    let rendered = ''
+    for (const [name, value] of Object.entries(values)) {
+      if (name === omit) continue
+      rendered += ` ${name}="${escapeAttributeValue(value)}"`
+    }
+    return rendered
+  }
+
+  const omitLower = omit?.toLowerCase()
+  const merged = new Map<string, { name: string; value: string | true }>()
+  if (values) {
+    for (const [name, value] of Object.entries(values)) {
+      const lower = name.toLowerCase()
+      if (lower === omitLower) continue
+      merged.set(lower, { name, value })
+    }
+  }
+  for (const [lower, entry] of pieceAttrs.entries()) {
+    if (lower === omitLower) continue
+    if (lower === 'class' && merged.has('class')) {
+      const existing = merged.get('class')!
+      const tokens: string[] = []
+      if (typeof existing.value === 'string') appendUniqueClassTokens(tokens, existing.value)
+      if (typeof entry.value === 'string') appendUniqueClassTokens(tokens, entry.value)
+      if (tokens.length > 0) merged.set('class', { name: existing.name, value: tokens.join(' ') })
+      continue
+    }
+    merged.set(lower, entry)
+  }
+
   let rendered = ''
-  for (const [name, value] of Object.entries(values)) {
-    if (name === omit) continue
-    rendered += ` ${name}="${escapeAttributeValue(value)}"`
+  for (const { name, value } of merged.values()) {
+    rendered += value === true ? ` ${name}` : ` ${name}="${escapeAttributeValue(value)}"`
   }
   return rendered
 }
@@ -524,77 +723,6 @@ function resolve(config: MarkedConfig, options: MarkedRenderOptions | undefined)
 }
 
 /**
- * Kind of a top-level Markdown block returned by {@link parseMarkdownBlocks}.
- */
-export type MarkdownBlockKind =
-  | 'heading'
-  | 'paragraph'
-  | 'code'
-  | 'blockquote'
-  | 'list'
-  | 'table'
-  | 'hr'
-  | 'html'
-  | 'footnotes'
-  | 'other'
-
-/**
- * Kind of a nested annotatable piece inside a {@link MarkdownBlock}.
- */
-export type MarkdownBlockPieceKind =
-  'heading' | 'paragraph' | 'blockquote-paragraph' | 'list-item' | 'table-row' | 'code' | 'other'
-
-/**
- * One nested annotatable unit inside a {@link MarkdownBlock}, derived directly
- * from `marked`'s token tree without post-hoc HTML parsing.
- */
-export interface MarkdownBlockPiece {
-  /** Stable deterministic piece identifier (the block id for leaf blocks, or `<block.id>-p<index>` for nested children). */
-  id: string
-  /** Piece kind. */
-  kind: MarkdownBlockPieceKind
-  /** Rendered (and sanitized when `sanitize !== false`) HTML of this piece. */
-  html: string
-  /** Plain readable text extracted from the rendered HTML (decoded entities). */
-  text: string
-  /** Readable prose text with `<pre>...</pre>` block code excluded (inline `<code>` spans stay part of prose). */
-  proseText: string
-}
-
-/**
- * One top-level block from a single Markdown parse, with both its sanitized
- * HTML and its plain readable text so articles, feeds, provenance spans, and
- * section summaries all derive from the exact same AST parse.
- */
-export interface MarkdownBlock {
-  /** Stable block identifier (the heading's slug id, or `block-<index>`). */
-  id: string
-  /** Top-level block kind. */
-  kind: MarkdownBlockKind
-  /** Heading level (1-6), present when `kind === 'heading'`. */
-  depth?: number
-  /** Trimmed raw Markdown source of this block. */
-  markdown: string
-  /** Rendered (and sanitized when `sanitize !== false`) HTML of this block. */
-  html: string
-  /** Plain readable text extracted from the rendered HTML (decoded entities). */
-  text: string
-  /** Readable prose text with `<pre>...</pre>` block code excluded (inline `<code>` spans stay part of prose). */
-  proseText: string
-  /** Nested annotatable units derived directly from `marked`'s token tree. */
-  pieces: MarkdownBlockPiece[]
-}
-
-/**
- * Result of {@link parseMarkdownBlocks}: canonical top-level blocks plus the
- * concatenated document HTML and table of contents from the same parse.
- */
-export interface ParsedMarkdownBlocks extends RenderedMarkdown {
-  /** Top-level document blocks in document order (reference definitions excluded). */
-  blocks: MarkdownBlock[]
-}
-
-/**
  * Optional render-time capture maps populated during a single `marked.parser()`
  * pass so nested pieces reuse the exact rendered HTML without re-running
  * stateful renderers (heading slugging, `toc`, or loose task-list checkboxes).
@@ -606,15 +734,17 @@ interface RenderCapture {
 
 /**
  * Creates a fresh `Marked` instance with all Molecule sanitization, heading-id,
- * element-attribute, and GFM footnote extensions wired.
+ * element-attribute, per-piece annotation, and GFM footnote extensions wired.
  *
  * @param opts - Resolved options.
  * @param capture - Optional capture maps populated during rendering.
+ * @param annotations - Optional per-piece render-time attribute lookups.
  * @returns The `Marked` instance and its per-document `toc` accumulator.
  */
 function createMarkedInstance(
   opts: ResolvedOptions,
   capture?: RenderCapture,
+  annotations?: PieceAnnotations,
 ): { marked: Marked; toc: TocEntry[] } {
   const toc: TocEntry[] = []
   // One slugger per document: core's rule, or the configured `slugify` as the base, with the
@@ -636,7 +766,12 @@ function createMarkedInstance(
       heading(this: Renderer, token: Tokens.Heading): string {
         const inner = this.parser.parseInline(token.tokens ?? [])
         const text = headingText(inner)
-        const attributes = attributesFor(headingElement(token.depth), elementAttributes)
+        const attributes = attributesFor(
+          headingElement(token.depth),
+          elementAttributes,
+          undefined,
+          annotations?.tokenAttrs.get(token),
+        )
         let out: string
         if (!opts.headingIds) {
           out = `<h${token.depth}${attributes}>${inner}</h${token.depth}>\n`
@@ -650,16 +785,36 @@ function createMarkedInstance(
       },
       paragraph(this: Renderer, token: Tokens.Paragraph): string {
         const inner = this.parser.parseInline(token.tokens ?? [])
-        const out = `<p${attributesFor('p', elementAttributes)}>${inner}</p>\n`
+        const attributes = attributesFor(
+          'p',
+          elementAttributes,
+          undefined,
+          annotations?.tokenAttrs.get(token),
+        )
+        const out = `<p${attributes}>${inner}</p>\n`
         capture?.tokenHtml.set(token, out)
         return out
       },
       blockquote(this: Renderer, token: Tokens.Blockquote): string {
         const body = this.parser.parse(token.tokens ?? [])
-        return `<blockquote${attributesFor('blockquote', elementAttributes)}>\n${body}</blockquote>\n`
+        const attributes = attributesFor(
+          'blockquote',
+          elementAttributes,
+          undefined,
+          annotations?.tokenAttrs.get(token),
+        )
+        const out = `<blockquote${attributes}>\n${body}</blockquote>\n`
+        capture?.tokenHtml.set(token, out)
+        return out
       },
       hr(token: Tokens.Hr): string {
-        const out = `<hr${attributesFor('hr', elementAttributes)}>\n`
+        const attributes = attributesFor(
+          'hr',
+          elementAttributes,
+          undefined,
+          annotations?.tokenAttrs.get(token),
+        )
+        const out = `<hr${attributes}>\n`
         capture?.tokenHtml.set(token, out)
         return out
       },
@@ -706,7 +861,12 @@ function createMarkedInstance(
         const classes = [lang ? `language-${lang}` : '', userClass ?? ''].filter(Boolean).join(' ')
         const cls = classes ? ` class="${escapeAttributeValue(classes)}"` : ''
         const body = token.escaped ? token.text : escapeHtml(token.text)
-        const preAttributes = attributesFor('pre', elementAttributes)
+        const preAttributes = attributesFor(
+          'pre',
+          elementAttributes,
+          undefined,
+          annotations?.tokenAttrs.get(token),
+        )
         const codeAttributes = attributesFor('code', elementAttributes, 'class')
         const out = `<pre${preAttributes}><code${cls}${codeAttributes}>${body}\n</code></pre>\n`
         capture?.tokenHtml.set(token, out)
@@ -721,11 +881,56 @@ function createMarkedInstance(
         )
       },
       listitem(this: Renderer, item: Tokens.ListItem): string {
-        const out = withOpeningAttributes(
-          defaultRenderer.listitem.call(this, item),
+        // Non-mutating clone of marked's listitem rendering so loose task-list
+        // tokens stay pure across annotated render passes.
+        let itemBody = ''
+        let childTokens = item.tokens
+        if (item.task) {
+          const checkbox = this.checkbox({ checked: Boolean(item.checked) })
+          if (item.loose) {
+            if (item.tokens.length > 0 && item.tokens[0]?.type === 'paragraph') {
+              const firstPara = item.tokens[0] as Tokens.Paragraph
+              const innerTokens = firstPara.tokens
+              const clonedInnerTokens =
+                innerTokens && innerTokens.length > 0 && innerTokens[0]?.type === 'text'
+                  ? [
+                      {
+                        ...innerTokens[0],
+                        text: `${checkbox} ${(innerTokens[0] as Tokens.Text).text}`,
+                      },
+                      ...innerTokens.slice(1),
+                    ]
+                  : innerTokens
+              childTokens = [
+                {
+                  ...firstPara,
+                  text: `${checkbox} ${firstPara.text}`,
+                  ...(clonedInnerTokens !== undefined ? { tokens: clonedInnerTokens } : {}),
+                },
+                ...item.tokens.slice(1),
+              ]
+            } else {
+              childTokens = [
+                {
+                  type: 'text',
+                  raw: `${checkbox} `,
+                  text: `${checkbox} `,
+                },
+                ...item.tokens,
+              ]
+            }
+          } else {
+            itemBody += `${checkbox} `
+          }
+        }
+        itemBody += this.parser.parse(childTokens, Boolean(item.loose))
+        const attributes = attributesFor(
           'li',
-          attributesFor('li', elementAttributes),
+          elementAttributes,
+          undefined,
+          annotations?.tokenAttrs.get(item),
         )
+        const out = `<li${attributes}>${itemBody}</li>\n`
         capture?.tokenHtml.set(item, out)
         return out
       },
@@ -736,12 +941,23 @@ function createMarkedInstance(
       table(this: Renderer, token: Tokens.Table): string {
         // marked's own table markup, written here so each of its parts gets its attributes where
         // it is made (a cell's raw HTML can hold a `<tbody>` too).
-        const header = this.tablerow({
-          text: token.header.map((cell) => this.tablecell(cell)).join(''),
-        })
-        const bodyRows = token.rows.map((row) =>
-          this.tablerow({ text: row.map((cell) => this.tablecell(cell)).join('') }),
+        const rowAnnotations = annotations?.tableRowAttrs.get(token)
+        const headerAttrs = attributesFor(
+          'tr',
+          elementAttributes,
+          undefined,
+          rowAnnotations?.get(0),
         )
+        const header = `<tr${headerAttrs}>\n${token.header.map((cell) => this.tablecell(cell)).join('')}</tr>\n`
+        const bodyRows = token.rows.map((row, rowIndex) => {
+          const rowAttrs = attributesFor(
+            'tr',
+            elementAttributes,
+            undefined,
+            rowAnnotations?.get(rowIndex + 1),
+          )
+          return `<tr${rowAttrs}>\n${row.map((cell) => this.tablecell(cell)).join('')}</tr>\n`
+        })
         capture?.tableRows.set(token, [header, ...bodyRows])
         const rows = bodyRows.join('')
         const body = rows
@@ -810,11 +1026,23 @@ function createMarkedInstance(
       items += '</li>\n'
     }
     const sectionLabel = t('markdown.footnotes.label', undefined, { defaultValue: 'Footnotes' })
-    return (
-      `<section data-footnotes aria-label="${escapeAttributeValue(sectionLabel)}"` +
-      `${attributesFor('footnotes', elementAttributes)}>\n` +
+    const pieceAttrs = annotations?.tokenAttrs.get(token)
+    const filteredPieceAttrs = pieceAttrs
+      ? new Map(
+          [...pieceAttrs.entries()].filter(
+            ([lower]) => lower !== 'data-footnotes' && lower !== 'aria-label',
+          ),
+        )
+      : undefined
+    const effectiveAriaLabel = pieceAttrs?.get('aria-label')
+    const ariaLabelValue =
+      typeof effectiveAriaLabel?.value === 'string' ? effectiveAriaLabel.value : sectionLabel
+    const out =
+      `<section data-footnotes aria-label="${escapeAttributeValue(ariaLabelValue)}"` +
+      `${attributesFor('footnotes', elementAttributes, 'aria-label', filteredPieceAttrs)}>\n` +
       `<ol${attributesFor('ol', elementAttributes)}>\n${items}</ol>\n</section>\n`
-    )
+    capture?.tokenHtml.set(token, out)
+    return out
   }
 
   const footnoteRenderers: MarkedExtension = {
@@ -894,7 +1122,11 @@ function leafPieceKind(kind: MarkdownBlockKind): MarkdownBlockPieceKind {
   return 'other'
 }
 
-type RawBlockPiece = Omit<MarkdownBlockPiece, 'id'>
+type PieceTarget =
+  | { kind: 'token'; token: Token }
+  | { kind: 'table-row'; tableToken: Tokens.Table; rowIndex: number }
+
+type RawBlockPiece = Omit<MarkdownBlockPiece, 'id'> & { target: PieceTarget }
 
 /**
  * Walks nested tokens inside a container block (`blockquote`, `list`, `table`)
@@ -938,18 +1170,23 @@ function collectNestedPieces(
           html: itemHtml,
           text: plainTextFromHtml(itemHtml),
           proseText: proseTextFromHtml(itemHtml),
+          target: { kind: 'token', token: item },
         })
       }
       continue
     }
     if (child.type === 'table') {
-      for (const rowHtml of capture.tableRows.get(child as Tokens.Table) ?? []) {
+      const tableToken = child as Tokens.Table
+      const tableRows = capture.tableRows.get(tableToken) ?? []
+      for (let rowIndex = 0; rowIndex < tableRows.length; rowIndex++) {
+        const rowHtml = tableRows[rowIndex] ?? ''
         if (!rowHtml.trim()) continue
         out.push({
           kind: 'table-row',
           html: rowHtml,
           text: plainTextFromHtml(rowHtml),
           proseText: proseTextFromHtml(rowHtml),
+          target: { kind: 'table-row', tableToken, rowIndex },
         })
       }
       continue
@@ -962,6 +1199,7 @@ function collectNestedPieces(
         html: childHtml,
         text: plainTextFromHtml(childHtml),
         proseText: proseTextFromHtml(childHtml),
+        target: { kind: 'token', token: child },
       })
       continue
     }
@@ -973,6 +1211,7 @@ function collectNestedPieces(
         html: childHtml,
         text: plainTextFromHtml(childHtml),
         proseText: proseTextFromHtml(childHtml),
+        target: { kind: 'token', token: child },
       })
       continue
     }
@@ -984,6 +1223,7 @@ function collectNestedPieces(
         html: childHtml,
         text: plainTextFromHtml(childHtml),
         proseText: '',
+        target: { kind: 'token', token: child },
       })
       continue
     }
@@ -995,6 +1235,7 @@ function collectNestedPieces(
       html: childHtml,
       text: plainTextFromHtml(childHtml),
       proseText: proseTextFromHtml(childHtml),
+      target: { kind: 'token', token: child },
     })
   }
 }
@@ -1038,7 +1279,8 @@ function reserveGeneratedBlockId(startIndex: number, usedIds: Set<string>): stri
 }
 
 /**
- * Extracts annotatable pieces for one top-level block from `marked`'s token tree.
+ * Extracts annotatable pieces and their AST token targets for one top-level
+ * block from `marked`'s token tree.
  *
  * @param token - Top-level token.
  * @param id - Block identifier.
@@ -1050,7 +1292,7 @@ function reserveGeneratedBlockId(startIndex: number, usedIds: Set<string>): stri
  * @param marked - Configured `Marked` instance.
  * @param links - Shared reference link definitions.
  * @param usedIds - Already claimed identifiers across headings, blocks, and pieces.
- * @returns Ordered list of pieces for the block.
+ * @returns Ordered list of pieces and matching AST targets for the block.
  */
 function extractBlockPieces(
   token: Token,
@@ -1063,7 +1305,7 @@ function extractBlockPieces(
   marked: Marked,
   links: TokensList['links'],
   usedIds: Set<string>,
-): MarkdownBlockPiece[] {
+): { pieces: MarkdownBlockPiece[]; targets: PieceTarget[] } {
   if (kind === 'blockquote' || kind === 'list' || kind === 'table') {
     const rawPieces: RawBlockPiece[] = []
     if (kind === 'blockquote') {
@@ -1084,43 +1326,84 @@ function extractBlockPieces(
           html: itemHtml,
           text: plainTextFromHtml(itemHtml),
           proseText: proseTextFromHtml(itemHtml),
+          target: { kind: 'token', token: item },
         })
       }
     } else {
-      for (const rowHtml of capture.tableRows.get(token as Tokens.Table) ?? []) {
+      const tableToken = token as Tokens.Table
+      const tableRows = capture.tableRows.get(tableToken) ?? []
+      for (let rowIndex = 0; rowIndex < tableRows.length; rowIndex++) {
+        const rowHtml = tableRows[rowIndex] ?? ''
         if (!rowHtml.trim()) continue
         rawPieces.push({
           kind: 'table-row',
           html: rowHtml,
           text: plainTextFromHtml(rowHtml),
           proseText: proseTextFromHtml(rowHtml),
+          target: { kind: 'table-row', tableToken, rowIndex },
         })
       }
     }
     if (rawPieces.length > 0) {
-      return rawPieces.map((piece, index) => ({
-        id: reserveUniqueId(`${id}-p${index}`, usedIds),
-        ...piece,
-      }))
+      const pieces: MarkdownBlockPiece[] = []
+      const targets: PieceTarget[] = []
+      for (let index = 0; index < rawPieces.length; index++) {
+        const { target, ...pieceBody } = rawPieces[index]!
+        pieces.push({
+          id: reserveUniqueId(`${id}-p${index}`, usedIds),
+          ...pieceBody,
+        })
+        targets.push(target)
+      }
+      return { pieces, targets }
     }
-    return [{ id, kind: 'other', html, text, proseText }]
+    return {
+      pieces: [{ id, kind: 'other', html, text, proseText }],
+      targets: [{ kind: 'token', token }],
+    }
   }
 
-  return [
-    {
-      id,
-      kind: leafPieceKind(kind),
-      html,
-      text,
-      proseText,
-    },
-  ]
+  return {
+    pieces: [
+      {
+        id,
+        kind: leafPieceKind(kind),
+        html,
+        text,
+        proseText,
+      },
+    ],
+    targets: [{ kind: 'token', token }],
+  }
+}
+
+/**
+ * Resolves the raw per-piece attribute map from a static record, `Map`, or callback.
+ *
+ * @param source - Caller-supplied `pieceAttributes` option.
+ * @param piece - Target piece metadata.
+ * @param block - Owning block metadata.
+ * @returns Raw attribute map for the piece, or `undefined` when unannotated.
+ */
+function lookupPieceAttributes(
+  source: MarkdownPieceAttributes,
+  piece: MarkdownBlockPiece,
+  block: MarkdownBlock,
+): MarkdownPieceAttributeMap | null | undefined {
+  if (typeof source === 'function') return source(piece, block)
+  if (isReadonlyPieceMap(source)) return source.get(piece.id)
+  return Object.hasOwn(source, piece.id) ? source[piece.id] : undefined
 }
 
 /**
  * Parses a Markdown document ONCE into canonical top-level blocks with
  * sanitized HTML, plain text, code-free `proseText`, nested `pieces`, heading
  * ids, and full document `html` + `toc`.
+ *
+ * Pass `options.pieceAttributes` (a `Record<pieceId, attrs>`, `ReadonlyMap`,
+ * or `(piece, block) => attrs` resolver) to attach validated, escaped HTML
+ * attributes directly to rendered piece opening tags at render time without
+ * post-hoc HTML string replacement.
  *
  * Reference link definitions (`[id]: url`) and footnote definitions stay
  * resolved across every block because `tokens.links` is preserved during
@@ -1140,6 +1423,7 @@ export function parseMarkdownBlocks(
   config: MarkedConfig = {},
 ): ParsedMarkdownBlocks {
   checkElementAttributes(options?.elementAttributes)
+  checkPieceAttributes(options?.pieceAttributes)
   if (options?.components !== undefined) {
     throw new I18nError(
       'markdown.components.unsupported',
@@ -1166,6 +1450,7 @@ export function parseMarkdownBlocks(
     ...tokens.filter((token) => token.type === 'footnotes'),
   ]
   const blocks: MarkdownBlock[] = []
+  const blockPieceTargets: PieceTarget[][] = []
   const renderedBlocks: Array<{
     token: Token
     kind: MarkdownBlockKind
@@ -1224,7 +1509,7 @@ export function parseMarkdownBlocks(
   for (let index = 0; index < renderedBlocks.length; index++) {
     const entry = renderedBlocks[index]!
     const id = assignedIds[index]!
-    const pieces = extractBlockPieces(
+    const { pieces, targets } = extractBlockPieces(
       entry.token,
       id,
       entry.kind,
@@ -1236,6 +1521,7 @@ export function parseMarkdownBlocks(
       tokens.links,
       usedIds,
     )
+    blockPieceTargets.push(targets)
     blocks.push({
       id,
       kind: entry.kind,
@@ -1246,6 +1532,70 @@ export function parseMarkdownBlocks(
       proseText: entry.proseText,
       pieces,
     })
+  }
+
+  const pieceAttributes = options?.pieceAttributes
+  if (pieceAttributes !== undefined) {
+    const annotations: PieceAnnotations = {
+      tokenAttrs: new WeakMap(),
+      tableRowAttrs: new WeakMap(),
+    }
+    let hasAnnotations = false
+    for (let blockIdx = 0; blockIdx < blocks.length; blockIdx++) {
+      const block = blocks[blockIdx]!
+      const targets = blockPieceTargets[blockIdx]!
+      for (let pieceIdx = 0; pieceIdx < block.pieces.length; pieceIdx++) {
+        const piece = block.pieces[pieceIdx]!
+        const target = targets[pieceIdx]!
+        const raw = lookupPieceAttributes(pieceAttributes, piece, block)
+        if (raw == null) continue
+        const validated = validatePieceAttributeMap(raw, piece.id)
+        if (!validated) continue
+        hasAnnotations = true
+        if (target.kind === 'token') {
+          annotations.tokenAttrs.set(target.token, validated)
+        } else {
+          let rowMap = annotations.tableRowAttrs.get(target.tableToken)
+          if (!rowMap) {
+            rowMap = new Map()
+            annotations.tableRowAttrs.set(target.tableToken, rowMap)
+          }
+          rowMap.set(target.rowIndex, validated)
+        }
+      }
+    }
+
+    if (hasAnnotations) {
+      const annotatedCapture: RenderCapture = {
+        tokenHtml: new WeakMap(),
+        tableRows: new WeakMap(),
+      }
+      const { marked: annotatedMarked } = createMarkedInstance(opts, annotatedCapture, annotations)
+      for (let blockIdx = 0; blockIdx < renderedBlocks.length; blockIdx++) {
+        const entry = renderedBlocks[blockIdx]!
+        const block = blocks[blockIdx]!
+        const targets = blockPieceTargets[blockIdx]!
+        const single: TokensList = Object.assign([entry.token], { links: tokens.links })
+        const annotatedHtml = annotatedMarked.parser(single)
+        block.html = annotatedHtml
+        for (let pieceIdx = 0; pieceIdx < block.pieces.length; pieceIdx++) {
+          const piece = block.pieces[pieceIdx]!
+          const target = targets[pieceIdx]!
+          if (
+            block.pieces.length === 1 &&
+            target.kind === 'token' &&
+            target.token === entry.token
+          ) {
+            piece.html = annotatedHtml
+          } else if (target.kind === 'token') {
+            piece.html = annotatedCapture.tokenHtml.get(target.token) ?? piece.html
+          } else {
+            piece.html =
+              annotatedCapture.tableRows.get(target.tableToken)?.[target.rowIndex] ?? piece.html
+          }
+        }
+      }
+    }
   }
 
   return {
@@ -1267,12 +1617,17 @@ export function createProvider(config: MarkedConfig = {}): MarkedProvider {
     name: 'marked',
     render(markdown: string, options?: MarkedRenderOptions): RenderedMarkdown {
       checkElementAttributes(options?.elementAttributes)
+      checkPieceAttributes(options?.pieceAttributes)
       if (options?.components !== undefined) {
         throw new I18nError(
           'markdown.components.unsupported',
           {},
           'The marked provider cannot use components, because it returns an HTML string. Use elementAttributes to add attributes.',
         )
+      }
+      if (options?.pieceAttributes !== undefined) {
+        const { html, toc } = parseMarkdownBlocks(markdown, options, config)
+        return { html, toc }
       }
       return renderDocument(String(markdown ?? ''), resolve(config, options))
     },

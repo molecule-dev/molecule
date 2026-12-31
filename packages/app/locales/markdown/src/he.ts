@@ -12,4 +12,12 @@ export const he: MarkdownTranslations = {
     'elementAttributes מפרט את <{{element}}>, שאותו markdown אינו מייצר',
   'markdown.footnotes.backToReference': 'חזרה להפניה {{reference}}',
   'markdown.footnotes.label': 'הערות שוליים',
+  'markdown.pieceAttributes.invalid': 'pieceAttributes חייב להיות פונקציית רשומה, מפה או רזולוטור',
+  'markdown.pieceAttributes.invalidMap':
+    'מאפייני piece עבור piece "{{pieceId}}" חייבים להיות מפת אובייקטים של מאפייני HTML',
+  'markdown.pieceAttributes.invalidName': '"{{name}}" אינו שם מאפיין חוקי (בפריט "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'ערך pieceAttributes עבור "{{name}}" על חתיכה "{{pieceId}}" חייב להיות מחרוזת, מספר בוליאני או מספר סופי',
+  'markdown.pieceAttributes.refused':
+    'תכונת pieceAttributes אינה יכולה להגדיר "{{name}}" על חתיכה "{{pieceId}}": הרינדור מסרב לכך.',
 }

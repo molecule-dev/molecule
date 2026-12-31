@@ -13,4 +13,14 @@ export const ur: MarkdownTranslations = {
     'elementAttributes <{{element}}> کا نام لیتا ہے، جسے markdown پیدا نہیں کرتا',
   'markdown.footnotes.backToReference': 'حوالہ {{reference}} پر واپس جائیں',
   'markdown.footnotes.label': 'حواشی',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes ایک ریکارڈ، نقشہ، یا حل کرنے والا فنکشن ہونا چاہیے۔',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes for piece "{{pieceId}}" HTML اوصاف کا آبجیکٹ نقشہ ہونا چاہیے',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" ایک درست وصف کا نام نہیں ہے (ٹکڑے "{{pieceId}}" پر)',
+  'markdown.pieceAttributes.invalidValue':
+    'ٹکڑا "{{pieceId}}" پر "{{name}}" کے لیے pieceAttributes کی قدر سٹرنگ، بولین، یا محدود نمبر ہونی چاہیے',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes "{{name}}" کو ٹکڑا "{{pieceId}}" پر سیٹ نہیں کر سکتا: پیش کنندہ اس سے انکار کرتا ہے',
 }

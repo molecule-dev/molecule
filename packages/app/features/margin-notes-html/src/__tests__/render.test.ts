@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildMarginNotesTargetAttrs,
+  createMarginNotesPieceAttributes,
   escapeHtml,
   marginNotesTargetAttrs,
   mergeMarginNotesTargetAttrs,
@@ -344,6 +345,64 @@ describe('renderMarginNotes', () => {
     expect(target?.getAttribute('tabindex')).toBe('0')
     expect(doc.querySelector('[data-mn-note="s1"]')).not.toBeNull()
     expect(doc.querySelector('[data-mn-note="p1"]')).not.toBeNull()
+  })
+
+  it('builds a markdown pieceAttributes callback via createMarginNotesPieceAttributes', () => {
+    const resolver = createMarginNotesPieceAttributes(
+      (piece) => {
+        if (piece.id === 'quote-p1') return { noteIds: ['s1', 'p1'], marked: true }
+        if (piece.id === 'quote-p0') return { noteIds: [] }
+        if (piece.id === 'leaf-0') return { noteIds: ['s1'], marked: true }
+        return undefined
+      },
+      { markLabel: 'Written with AI' },
+    )
+
+    // Single-piece leaf blocks are skipped by default so renderMarginNotes owns the outer wrapper.
+    expect(
+      resolver(
+        { id: 'leaf-0', kind: 'paragraph' },
+        { id: 'leaf-0', pieces: [{ id: 'leaf-0', kind: 'paragraph' }] },
+      ),
+    ).toBeUndefined()
+
+    // Composite blocks annotate matching pieces and skip empty unmarked pieces.
+    const compositeBlock = {
+      id: 'quote',
+      pieces: [
+        { id: 'quote-p0', kind: 'blockquote-paragraph' },
+        { id: 'quote-p1', kind: 'blockquote-paragraph' },
+      ],
+    }
+    expect(resolver(compositeBlock.pieces[0]!, compositeBlock)).toBeUndefined()
+    expect(resolver(compositeBlock.pieces[1]!, compositeBlock)).toEqual({
+      'data-mn-target': true,
+      'data-mn-notes': 's1 p1',
+      tabindex: '0',
+      'data-mn-marked': true,
+      'aria-description': 'Written with AI',
+    })
+
+    // Opting into includeLeafBlocks annotates single-piece blocks too, honoring per-piece markLabel override.
+    const withLeaves = createMarginNotesPieceAttributes(
+      (piece) =>
+        piece.id === 'leaf-0'
+          ? { noteIds: ['s1'], marked: true, markLabel: 'Custom label' }
+          : undefined,
+      { markLabel: 'Default label', includeLeafBlocks: true },
+    )
+    expect(
+      withLeaves(
+        { id: 'leaf-0', kind: 'paragraph' },
+        { id: 'leaf-0', pieces: [{ id: 'leaf-0', kind: 'paragraph' }] },
+      ),
+    ).toEqual({
+      'data-mn-target': true,
+      'data-mn-notes': 's1',
+      tabindex: '0',
+      'data-mn-marked': true,
+      'aria-description': 'Custom label',
+    })
   })
 
   it('defaults to row alignment (no data-mn-align) and emits data-mn-align="first-target" when requested', () => {

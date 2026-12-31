@@ -14,4 +14,14 @@ export const fi: MarkdownTranslations = {
     'elementAttributes nimeää elementin <{{element}}>, jota markdown ei tuota',
   'markdown.footnotes.backToReference': 'Takaisin viitteeseen {{reference}}',
   'markdown.footnotes.label': 'Alaviitteet',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes-arvojen on oltava tietue-, kartta- tai ratkaisijafunktio',
+  'markdown.pieceAttributes.invalidMap':
+    'Kappaleen "{{pieceId}}" pieceAttribuuttien on oltava HTML-attribuuttien objektikartta.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" ei ole kelvollinen attribuutin nimi (kappaleelle "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Kappaleen "{{name}}" "{{pieceId}}" kohteelle määritetyn pieceAttributes-arvon on oltava merkkijono, totuusarvo tai äärellinen luku.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes ei voi asettaa "{{name}}" arvoa kappaleelle "{{pieceId}}": renderöintiohjelma hylkää sen',
 }

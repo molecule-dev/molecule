@@ -13,4 +13,14 @@ export const is: MarkdownTranslations = {
     'elementAttributes nefnir <{{element}}>, sem markdown framleiðir ekki',
   'markdown.footnotes.backToReference': 'Til baka í tilvísun {{reference}}',
   'markdown.footnotes.label': 'Neðanmálsgreinar',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes verður að vera record, Map eða resolver fall.',
+  'markdown.pieceAttributes.invalidMap':
+    'Eiginleikar piece fyrir piece "{{pieceId}}" verða að vera hlutakort af HTML eigindum',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" er ekki gilt eigindanafn (á hlutnum "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Gildi pieceAttributes fyrir "{{name}}" á stykkinu "{{pieceId}}" verður að vera strengur, Boolean eða endanleg tala.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes geta ekki stillt "{{name}}" á stykkið "{{pieceId}}": birtingaraðilinn hafnar því.',
 }

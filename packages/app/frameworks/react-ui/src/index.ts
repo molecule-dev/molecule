@@ -18,7 +18,7 @@
  * - **`InputProps`:** `type?`, `size?`, `align?` (`'left'` default), `label?`, `labelPosition?` (`'inside' | 'outside'`), `error?`, `hint?`, `leftElement?: ReactNode`, `rightElement?: ReactNode`, `clearable?`, `onClear?`, `clearLabel?`, `onChange?: EventHandler<KitFieldChangeEvent>` (`e.target.value: string`), `onValueChange?: (value: string) => void`.
  * - **`FormProps` / `ReactFormProps`:** `children?: ReactNode`, `submitting?: boolean`, `submitError?: unknown`, `onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>` (`data` includes the clicked named submitter via `FormData(form, submitter)`, and `meta?.submitter` carries `{ name?, value? }`), plus native `onSubmit`/`onReset`/`action`/`method`/`noValidate`.
  * - **`BadgeProps`:** `children?: ReactNode`, `color?: ColorVariant`, `variant?: 'solid' | 'outline' | 'subtle'`, `size?: Size`, `rounded?: boolean`.
- * - **`PageHeaderProps`:** `title?: string`, `description?: string`, `actions?: ReactNode`, `breadcrumbs?: Array<{ label: string; href?: string }>`, `children?: ReactNode`.
+ * - **`PageHeaderProps`:** `title?: string` (`PageHeader` renders `title` as an `<h1>` heading element when `title != null` or when both `title` and `children` are omitted; do not add a duplicate `<h1>`), `description?: string` (rendered as `<p>`), `actions?: ReactNode`, `breadcrumbs?: Array<{ label: string; href?: string }>`, `children?: ReactNode`.
  *
  * Server-backed boolean actions use `OptimisticToggleButton`: pass a loaded `value`, a
  * `commit(desired)` returning the confirmed boolean, and translated `activeLabel` and
@@ -88,7 +88,7 @@
  *     primitive icon/title/description/action variant.
  *   - `PageHeader` — also `@molecule/app-page-chrome-react` (adds `subtitle`, `icon`,
  *     `meta`, `emphasis` + a `<HeroSection>`). THIS one takes
- *     `title`/`description`/`actions`/`breadcrumbs`.
+ *     `title`/`description`/`actions`/`breadcrumbs` and renders `title` in an `<h1>` element.
  *   - `Pagination` — the low-level page-window control (no "showing X of Y" text, no
  *     page-size selector); for those use `<PaginationBar>` from
  *     `@molecule/app-pagination-bar-react`.

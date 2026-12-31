@@ -354,6 +354,77 @@ export function marginNotesTargetAttrs(options: MarginNotesTargetAttrsOptions): 
 }
 
 /**
+ * Minimal piece shape structurally compatible with `@molecule/app-markdown-marked`'s
+ * `MarkdownBlockPiece` (keeps this package decoupled from any markdown provider).
+ */
+export interface MarginNotesPieceLike {
+  readonly id: string
+  readonly kind?: string
+  readonly html?: string
+  readonly text?: string
+  readonly proseText?: string
+}
+
+/**
+ * Minimal block shape structurally compatible with `@molecule/app-markdown-marked`'s
+ * `MarkdownBlock`.
+ */
+export interface MarginNotesBlockLike {
+  readonly id: string
+  readonly pieces?: readonly MarginNotesPieceLike[]
+}
+
+/** Options for {@link createMarginNotesPieceAttributes}. */
+export interface CreateMarginNotesPieceAttributesOptions {
+  /** Default accessible label applied to marked pieces when the resolver omits `markLabel`. */
+  markLabel?: string
+  /**
+   * When `true`, also emit target attributes on single-piece leaf blocks (`pieces.length <= 1`).
+   * Defaults to `false` so leaf blocks rely on `renderMarginNotes`'s outer `[data-mn-block]`
+   * wrapper without creating nested focusable elements.
+   */
+  includeLeafBlocks?: boolean
+}
+
+/**
+ * Creates a render-time per-piece attribute resolver compatible with
+ * `@molecule/app-markdown-marked`'s `parseMarkdownBlocks(markdown, { pieceAttributes })`.
+ *
+ * By default, only annotates inner pieces of multi-piece composite blocks
+ * (`block.pieces.length > 1`, such as blockquotes, lists, and tables) so
+ * `targetsInHtml: true` blocks attach `data-mn-target`, `data-mn-notes`,
+ * `tabindex="0"`, `data-mn-marked`, and `aria-description` directly during
+ * rendering without post-hoc HTML string replacement.
+ *
+ * @param resolve - Returns target options for a piece, or `null`/`undefined` when unannotated.
+ * @param options - Optional default `markLabel` and `includeLeafBlocks` flag.
+ * @returns A callback returning a {@link MarginNotesTargetAttrMap} (or `undefined`).
+ */
+export function createMarginNotesPieceAttributes<
+  Piece extends MarginNotesPieceLike = MarginNotesPieceLike,
+  Block extends MarginNotesBlockLike = MarginNotesBlockLike,
+>(
+  resolve: (piece: Piece, block: Block) => MarginNotesTargetAttrsOptions | null | undefined,
+  options?: CreateMarginNotesPieceAttributesOptions,
+): (piece: Piece, block: Block) => MarginNotesTargetAttrMap | undefined {
+  const includeLeafBlocks = options?.includeLeafBlocks ?? false
+  const defaultMarkLabel = options?.markLabel
+  return (piece: Piece, block: Block): MarginNotesTargetAttrMap | undefined => {
+    if (!includeLeafBlocks && block.pieces && block.pieces.length <= 1) return undefined
+    const resolved = resolve(piece, block)
+    if (!resolved) return undefined
+    const hasNotes = parseNoteTokens(resolved.noteIds).length > 0
+    if (!hasNotes && !resolved.marked) return undefined
+    const markLabel = resolved.markLabel ?? defaultMarkLabel
+    return buildMarginNotesTargetAttrs({
+      noteIds: resolved.noteIds,
+      ...(resolved.marked ? { marked: true } : {}),
+      ...(markLabel !== undefined ? { markLabel } : {}),
+    })
+  }
+}
+
+/**
  * Emits accent attributes for a kind. Default slots 1..3 use `data-mn-accent`
  * without an inline `style` attribute so pages stay compliant with strict
  * `style-src 'self'` CSP; explicit `kind.accent` values or slots above 3 emit

@@ -13,4 +13,14 @@ export const hu: MarkdownTranslations = {
     'Az elementAttributes a(z) <{{element}}> elemet nevezi meg, amelyet a markdown nem állít elő',
   'markdown.footnotes.backToReference': 'Vissza a(z) {{reference}} hivatkozáshoz',
   'markdown.footnotes.label': 'Lábjegyzetek',
+  'markdown.pieceAttributes.invalid':
+    'A pieceAttributes-nek rekordnak, térképnek vagy feloldó függvénynek kell lennie.',
+  'markdown.pieceAttributes.invalidMap':
+    'A "{{pieceId}}" darab pieceAttribute-jainak HTML attribútumok objektumleképezésének kell lenniük.',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" nem érvényes attribútumnév (a(z) "{{pieceId}}" darabon)',
+  'markdown.pieceAttributes.invalidValue':
+    'A "{{name}}" darabon található "{{pieceId}}" pieceAttributes értékének karakterláncnak, logikai értéknek vagy véges számnak kell lennie.',
+  'markdown.pieceAttributes.refused':
+    'A pieceAttributes nem állíthatja be a "{{name}}" paramétert a(z "{{pieceId}}" típusú darabhoz: a renderelő elutasítja.',
 }

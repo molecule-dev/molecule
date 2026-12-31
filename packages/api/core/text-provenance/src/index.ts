@@ -6,52 +6,54 @@
  * `@molecule/api-agent-transcript-autodetect`); it returns each unit as
  * `human` or `ai`, the person's message each AI unit answered, the model that
  * wrote it, and the document's AI word share. Use
- * `createAttributionProjection()` once over original document units and store
- * auxiliary generated content (such as summaries or margin notes) separately
- * via `auxiliary` / `withAuxiliaryContent()` so authorship totals stay strictly
- * over article prose. `@molecule/api-text-provenance-overlap` is the standard
+ * `createAttributionProjection()`, `withAuxiliaryContent()`, and
+ * `serializeAttributionProjection()` (or `createPublishedProvenance()`) to emit
+ * a clean public JSON DTO where original authored `spans` and `models` stay
+ * strictly isolated from `auxiliary` generated content (such as summaries or
+ * margin notes). `@molecule/api-text-provenance-overlap` is the standard
  * provider.
  *
  * @example
  * ```typescript
  * import {
  *   createAttributionProjection,
- *   withAuxiliaryContent,
- *   collectAuthorshipModels,
+ *   serializeAttributionProjection,
  *   setProvider as setAttribution,
+ *   withAuxiliaryContent,
  * } from '@molecule/api-text-provenance'
- * import { readTranscriptFiles } from '@molecule/api-agent-transcript-autodetect'
  * import { provider as overlap } from '@molecule/api-text-provenance-overlap'
  *
  * setAttribution(overlap)
  *
- * const loaded = readTranscriptFiles('./transcripts', ['s1.md'])
  * const base = createAttributionProjection({
- *   paragraphs: ['Article prose.'],
- *   sessions: loaded.map((f) => f.session),
- *   requireMetadata: true,
+ *   paragraphs: ['Human authored article prose.'],
+ *   sessions: [],
  * })
- * const p = withAuxiliaryContent(base, [{ id: 's', kind: 'summary', text: 'TL;DR.' }])
- * console.log(p.aiShare, collectAuthorshipModels(p))
+ * const dto = serializeAttributionProjection(
+ *   withAuxiliaryContent(base, [
+ *     { id: 'sum-intro', kind: 'summary', sectionId: 'intro', contentHash: 'h1', text: 'TL;DR.' },
+ *   ]),
+ * )
+ * console.log(dto.words, dto.models, dto.auxiliary)
  * ```
  *
  * @example
  * ```typescript
  * // Build-time composition: explicitly declared transcripts, stable source units,
- * // multiple model identities, and separate auxiliary summaries.
+ * // multiple model identities, separate auxiliary summaries, and strict public DTO output.
  * import {
  *   createAttributionProjection,
- *   withAuxiliaryContent,
- *   collectAuthorshipModels,
+ *   serializeAttributionProjection,
  *   setProvider as setAttribution,
+ *   withAuxiliaryContent,
  *   type AuxiliaryProvenanceInput,
- *   type DocumentAttributionProjection,
+ *   type StrictPublishedProvenance,
  * } from '@molecule/api-text-provenance'
  * import { setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
  * import {
- *   readTranscriptFiles,
  *   prepareTranscriptArtifacts,
  *   provider as autodetect,
+ *   readTranscriptFiles,
  *   type PublishedTranscriptArtifact,
  * } from '@molecule/api-agent-transcript-autodetect'
  * import { provider as overlap } from '@molecule/api-text-provenance-overlap'
@@ -65,31 +67,26 @@
  *   declaredFiles: readonly string[]
  *   summaries?: readonly AuxiliaryProvenanceInput[]
  * }): {
- *   projection: DocumentAttributionProjection
- *   authorshipModels: readonly string[]
+ *   provenance: StrictPublishedProvenance
  *   publishedTranscripts: readonly PublishedTranscriptArtifact[]
  * } {
  *   // 1. Load ONLY explicitly declared transcript files (never sweep disk; undeclared files stay private).
  *   const loaded = readTranscriptFiles(input.transcriptDir, input.declaredFiles)
  *   const publishedTranscripts = prepareTranscriptArtifacts(loaded)
  *
- *   // 2. Freeze authorship ONCE over original article prose units across all declared sessions/models.
+ *   // 2. Freeze authorship ONCE over original document prose units across all declared sessions/models.
  *   const base = createAttributionProjection({
  *     paragraphs: input.units,
  *     sessions: loaded.map((f) => f.session),
- *     requireMetadata: true,
  *   })
  *
- *   // 3. Attach generated summaries strictly as auxiliary content: words, aiWords, aiShare,
- *   //    prompts, units, and authorshipModels stay unchanged over article prose only.
+ *   // 3. Attach generated summaries strictly as auxiliary content (keeping sectionId distinct from contentHash),
+ *   //    then serialize in strict mode: words, aiWords, aiShare, models, prompts, and spans cover original prose only.
  *   const projection = input.summaries?.length
  *     ? withAuxiliaryContent(base, input.summaries)
  *     : base
- *   return {
- *     projection,
- *     authorshipModels: collectAuthorshipModels(projection),
- *     publishedTranscripts,
- *   }
+ *   const provenance = serializeAttributionProjection(projection, { mode: 'strict' })
+ *   return { provenance, publishedTranscripts }
  * }
  * ```
  *
@@ -181,6 +178,21 @@
  *   Top-level `attribution.aiWords` is the sum of WHOLE `paragraph.words` across
  *   paragraphs classified `origin === 'ai'`, and `attribution.aiShare` is
  *   `words ? aiWords / words : 0`.
+ * - **Public publication serializer (`serializeAttributionProjection`, `createPublishedProvenance`):**
+ *   converts a `DocumentAttributionProjection` into a deeply frozen, JSON-safe
+ *   `PublishedProvenance` DTO (`{ version: 1, words, aiWords, aiShare, models,
+ *   prompts, spans, auxiliary }`) with explicit field allowlisting so internal
+ *   fields such as `source` indices never leak via raw object spread. Original
+ *   authored `spans` and `models` stay strictly separated from `auxiliary`
+ *   items; empty `sessions: []` always reports accurate real original word
+ *   counts (never `0` on non-empty prose). Auxiliary items carry distinct
+ *   `sectionId` (logical anchor/section identifier) and `contentHash`
+ *   (cache/content identity) fields so joined artifacts never conflate them.
+ *   Default `mode: 'strict'` throws `ProvenancePublicationError` with
+ *   structured diagnostics on missing `prompt`, missing `model`, or placeholder
+ *   model strings such as `'unknown'` instead of downgrading to `'human'` or
+ *   stamping `'unknown'`; `mode: 'lenient'` preserves `origin: 'ai'` with
+ *   unresolved fields omitted.
  * - **Immutable projection, multiple model identities, and separate auxiliary content:**
  *   derive `createAttributionProjection()` ONCE from the original document text
  *   units only. Multiple sessions and per-turn model identities are preserved on

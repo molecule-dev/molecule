@@ -13,4 +13,14 @@ export const da: MarkdownTranslations = {
     'elementAttributes navngiver <{{element}}>, som markdown ikke producerer',
   'markdown.footnotes.backToReference': 'Tilbage til reference {{reference}}',
   'markdown.footnotes.label': 'Fodnoter',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes skal være en record-, Map- eller resolverfunktion',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes for piece "{{pieceId}}" skal være et objektkort over HTML-attributter',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" er ikke et gyldigt attributnavn (på stykket "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'pieceAttributes-værdien for "{{name}}" på stykket "{{pieceId}}" skal være en streng, et boolsk tal eller et endeligt tal.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes kan ikke sætte "{{name}}" på stykket "{{pieceId}}": rendereren afviser det.',
 }

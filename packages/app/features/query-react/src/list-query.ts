@@ -9,19 +9,27 @@ import type { UseQueryResult } from './types.js'
 import { useQuery } from './useQuery.js'
 
 /**
- * One input of {@link useListQuery}. React reads every input afresh on each render, so a
- * source is the value itself; the other bindings also take a ref, accessor, store or signal.
+ * One input of {@link useListQuery}, exported from `@molecule/app-query-react`
+ * (not `@molecule/app-query`).
+ *
+ * In React, `ListQuerySource<T>` is a direct type alias for `T` (plain values
+ * read afresh on every render, with no ref, accessor, store, or signal wrapper).
  */
 export type ListQuerySource<T> = T
 
-/** Each input of {@link useListQuery} as a {@link ListQuerySource}. */
+/**
+ * Input record for {@link useListQuery}, mapping each key of `Values` to
+ * {@link ListQuerySource} (identical to `Readonly<Values>` in React).
+ * Must include `viewer: string | null` (`null` while auth is restoring).
+ */
 export type ListQueryInputs<Values> = {
   readonly [Key in keyof Values]: ListQuerySource<Values[Key]>
 }
 
 /**
- * The list route a list query reads: `useListRoute` from `@molecule/app-react` returns these
- * values (and more), so its result is passed as it is.
+ * The list route shape {@link useListQuery} reads (`{ canLoad, filters, pageSize, offset }`).
+ * `useListRoute` from `@molecule/app-react` returns these fields (and more),
+ * so pass its result directly.
  */
 export interface ListQueryRoute<Filter extends string = string> {
   /** False while a protected view waits for auth, is signed out, or is unavailable. */
@@ -45,11 +53,15 @@ export interface ListQueryState<Filter extends string = string> {
 }
 
 /**
- * Observe the page a URL list route points at. `read` builds the query from the current value of
- * each input (the signed-in `viewer`, request params, a parent record's id) and the route's
- * filters, page size and offset. The query is disabled (`null`, no request) while `viewer` is
- * null (auth is still being restored) or the route cannot load yet; a changed input or URL moves
- * the same observer to the new page.
+ * Observe the page a URL list route points at. Exported from
+ * `@molecule/app-query-react`.
+ *
+ * `read` receives the plain current values from `inputs` (with `viewer`
+ * narrowed to `string`) plus `list: ListQueryState<Filter>` (`{ filters,
+ * pageSize, offset }`). While `inputs.viewer === null` (auth restoring) or
+ * `!route.canLoad`, passes `null` to {@link useQuery} so the observer stays
+ * idle (`status: 'idle'`, `isLoading: false`, no request). Changing any input
+ * or route field moves the same observer to the new key.
  *
  * @example
  * ```tsx
@@ -59,11 +71,10 @@ export interface ListQueryState<Filter extends string = string> {
  * )
  * ```
  *
- * @param route - The list route, usually `useListRoute(...)` from `@molecule/app-react`.
- * @param inputs - The current values; `viewer` is the signed-in user's id, 'anonymous', or null
- *   while auth is restoring.
- * @param read - Builds the page's query options, e.g. a generated `articlesPage(...)`.
- * @returns The query state, as {@link useQuery} returns it.
+ * @param route - The list route (`ListQueryRoute<Filter>`), usually `useListRoute(...)` from `@molecule/app-react`.
+ * @param inputs - Plain input values (`ListQueryInputs<Values>`); `viewer` is the signed-in user's id, `'anonymous'`, or `null` while auth is restoring.
+ * @param read - Builds the page's `QueryOptions<T>`, e.g. `articles.list(...)` or `articles.listPage(...)`.
+ * @returns The {@link UseQueryResult} state (`data`, `status`, `error`, `isLoading`, `isFetching`, `isPreviousData`, `setData`, `refetch`).
  */
 export function useListQuery<
   T,

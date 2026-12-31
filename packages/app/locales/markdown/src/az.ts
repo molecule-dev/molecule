@@ -13,4 +13,14 @@ export const az: MarkdownTranslations = {
     'elementAttributes <{{element}}> adını çəkir, markdown isə onu yaratmır',
   'markdown.footnotes.backToReference': 'İstinad {{reference}}-ə qayıt',
   'markdown.footnotes.label': 'Dipnotlar',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes qeyd, Xəritə və ya həlledici funksiyası olmalıdır',
+  'markdown.pieceAttributes.invalidMap':
+    '"{{pieceId}}" parçası üçün pieceAttributes HTML atributlarının obyekt xəritəsi olmalıdır',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" etibarlı atribut adı deyil ( "{{pieceId}}" parçasında)',
+  'markdown.pieceAttributes.invalidValue':
+    '"{{name}}" "{{pieceId}}" üçün pieceAttributes dəyəri sətir, boolean və ya sonlu ədəd olmalıdır',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes "{{name}}" "{{pieceId}}" təyin edə bilmir: renderer bunu rədd edir',
 }

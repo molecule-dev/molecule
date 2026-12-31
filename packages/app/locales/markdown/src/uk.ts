@@ -13,4 +13,14 @@ export const uk: MarkdownTranslations = {
     'elementAttributes називає <{{element}}>, який markdown не створює',
   'markdown.footnotes.backToReference': 'Повернутися до посилання {{reference}}',
   'markdown.footnotes.label': 'Виноски',
+  'markdown.pieceAttributes.invalid':
+    'pieceAttributes має бути функцією типу record, Map або resolver',
+  'markdown.pieceAttributes.invalidMap':
+    'pieceAttributes для елемента "{{pieceId}}" має бути об\'єктною картою атрибутів HTML',
+  'markdown.pieceAttributes.invalidName':
+    '"{{name}}" не є коректною назвою атрибута (для елемента "{{pieceId}}")',
+  'markdown.pieceAttributes.invalidValue':
+    'Значення pieceAttributes для "{{name}}" на елементі "{{pieceId}}" має бути рядком, логічним значенням або скінченним числом.',
+  'markdown.pieceAttributes.refused':
+    'pieceAttributes не може встановити "{{name}}" для фрагмента "{{pieceId}}": рендерер відхиляє це',
 }
