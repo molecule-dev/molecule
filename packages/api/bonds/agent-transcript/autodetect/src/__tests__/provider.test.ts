@@ -133,7 +133,7 @@ describe('documented JSDoc examples', () => {
             .trim(),
         )
       }
-      expect(examples).toHaveLength(3)
+      expect(examples).toHaveLength(4)
 
       const options: ts.CompilerOptions = {
         target: ts.ScriptTarget.ES2022,
