@@ -2255,7 +2255,12 @@
     "markdown.elementAttributes.refused": "elementAttributes သည် <{{element}}> ပေါ်တွင် \"{{name}}\" ကို သတ်မှတ်၍ မရပါ- renderer က ပိုင်ဆိုင်သည်",
     "markdown.elementAttributes.unknownElement": "elementAttributes သည် <{{element}}> ကို အမည်ပေးသည်၊ markdown က မထုတ်လုပ်ပါ",
     "markdown.footnotes.backToReference": "ရည်ညွှန်းချက် {{reference}} သို့ ပြန်သွားရန်",
-    "markdown.footnotes.label": "အောက်ခြေမှတ်စုများ"
+    "markdown.footnotes.label": "အောက်ခြေမှတ်စုများ",
+    "markdown.pieceAttributes.invalid": "pieceAttributes များသည် record၊ Map သို့မဟုတ် resolver function တစ်ခု ဖြစ်ရမည်။",
+    "markdown.pieceAttributes.invalidMap": "piece \"{{pieceId}}\" အတွက် pieceAttributes များသည် HTML attributes များ၏ object map တစ်ခု ဖြစ်ရမည်။",
+    "markdown.pieceAttributes.invalidName": "\"{{name}}\" သည် မှန်ကန်သော attribute name မဟုတ်ပါ (အပိုင်း \"{{pieceId}}\")",
+    "markdown.pieceAttributes.invalidValue": "\"{{name}}\" \"{{pieceId}}\" အတွက် pieceAttributes တန်ဖိုးသည် string၊ boolean သို့မဟုတ် finite number ဖြစ်ရမည်။",
+    "markdown.pieceAttributes.refused": "pieceAttributes များသည် piece \"{{pieceId}}\" တွင် \"{{name}}\" သတ်မှတ်၍မရပါ : renderer သည် ၎င်းကို ငြင်းပယ်သည်။"
   },
   "@molecule/app-locales-medication-row": {
     "medication.prescribedBy": "ညွှန်ကြားသူ",

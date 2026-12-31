@@ -2257,7 +2257,12 @@
     "markdown.elementAttributes.refused": "elementAttributes não pode definir \"{{name}}\" em <{{element}}>: o renderizador é o dono",
     "markdown.elementAttributes.unknownElement": "elementAttributes nomeia <{{element}}>, que markdown não produz",
     "markdown.footnotes.backToReference": "Voltar para a referência {{reference}}",
-    "markdown.footnotes.label": "Notas de rodapé"
+    "markdown.footnotes.label": "Notas de rodapé",
+    "markdown.pieceAttributes.invalid": "Os atributos da peça devem ser um registro, um mapa ou uma função de resolução.",
+    "markdown.pieceAttributes.invalidMap": "Os atributos da peça \"{{pieceId}}\" devem ser um mapa de objetos de atributos HTML.",
+    "markdown.pieceAttributes.invalidName": "\"{{name}}\" não é um nome de atributo válido (na peça \"{{pieceId}}\")",
+    "markdown.pieceAttributes.invalidValue": "O valor do atributo \"{{name}}\" na peça \"{{pieceId}}\" deve ser uma string, um booleano ou um número finito.",
+    "markdown.pieceAttributes.refused": "pieceAttributes não pode definir \"{{name}}\" na peça \"{{pieceId}}\": o renderizador recusa."
   },
   "@molecule/app-locales-medication-row": {
     "medication.prescribedBy": "Prescrito por",

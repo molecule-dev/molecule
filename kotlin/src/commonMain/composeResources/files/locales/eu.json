@@ -2255,7 +2255,12 @@
     "markdown.elementAttributes.refused": "elementAttributes-ek ezin du \"{{name}}\" ezarri <{{element}}>-en: renderizatzailearena da",
     "markdown.elementAttributes.unknownElement": "elementAttributes-ek <{{element}}> izendatzen du, markdown-ek sortzen ez duena",
     "markdown.footnotes.backToReference": "Itzuli {{reference}} erreferentziara",
-    "markdown.footnotes.label": "Oin-oharrak"
+    "markdown.footnotes.label": "Oin-oharrak",
+    "markdown.pieceAttributes.invalid": "pieceAttributes erregistro, mapa edo ebazle funtzio bat izan behar du",
+    "markdown.pieceAttributes.invalidMap": "\"{{pieceId}}\" piezaren atributuak HTML atributuen objektu-mapa izan behar dira",
+    "markdown.pieceAttributes.invalidName": "\"{{name}}\" ez da atributu-izen baliozkoa ( \"{{pieceId}}\" piezan)",
+    "markdown.pieceAttributes.invalidValue": "\"{{name}}\" \"{{pieceId}}\" atalaren balioa kate bat, boolear bat edo zenbaki finitu bat izan behar da.",
+    "markdown.pieceAttributes.refused": "pieceAttributes-ek ezin du \"{{name}}\" ezarri \"{{pieceId}}\" piezan: errendatzaileak uko egiten dio"
   },
   "@molecule/app-locales-medication-row": {
     "medication.prescribedBy": "Agindua",
