@@ -15,9 +15,15 @@ import { createServer, type Server } from 'node:http'
 import { type Browser, chromium, type Page } from '@playwright/test'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { marginNotesScript, marginNotesScriptTag } from '../client.js'
+import {
+  getMarginNotesReadingLineTop,
+  marginNotesScript,
+  marginNotesScriptTag,
+  scrollMarginNotesSectionIntoView,
+} from '../client.js'
 import {
   buildMarginNotesTargetAttrs,
+  createMarginNotesPieceAttributes,
   escapeHtml,
   marginNotesTargetAttrs,
   mergeMarginNotesTargetAttrs,
@@ -2530,6 +2536,217 @@ describe('margin-notes-html real browser computed geometry', () => {
       } finally {
         await page.close()
         await context.close()
+      }
+    },
+  )
+
+  it(
+    'handles repeated paragraphs, composite lists, headings, switch states, empty notes, and exported reading-line helpers across desktop and phone',
+    { timeout: 25_000 },
+    async () => {
+      const pieceAttrs = createMarginNotesPieceAttributes(
+        (piece) =>
+          piece.id === 'list-sec-p1' ? { noteIds: ['n-list-2'], marked: true } : undefined,
+        { markLabel: 'Annotated item' },
+      )
+      const listBlock = {
+        id: 'list-sec',
+        pieces: [
+          { id: 'list-sec-p0', kind: 'list-item' },
+          { id: 'list-sec-p1', kind: 'list-item' },
+        ],
+      }
+      const listItem2Attrs = serializeMarginNotesTargetAttrs(
+        pieceAttrs(listBlock.pieces[1]!, listBlock)!,
+      )
+
+      const richOptions: RenderMarginNotesOptions = {
+        align: 'first-target',
+        markLabel: 'Annotated passage',
+        blocks: [
+          {
+            id: 'lead-a',
+            section: 'lead',
+            html: '<p>Repeated paragraph.</p>',
+            noteIds: ['s-lead'],
+          },
+          {
+            id: 'lead-b',
+            section: 'lead',
+            html: '<p>Repeated paragraph.</p><div style="height:240px"></div>',
+            noteIds: ['s-lead', 'n-lead-2'],
+            marked: true,
+          },
+          {
+            id: 'list-h',
+            section: 'lists',
+            html: '<h2>List Section</h2>',
+            noteIds: ['s-lists'],
+          },
+          {
+            id: 'list-sec',
+            section: 'lists',
+            targetsInHtml: true,
+            noteIds: ['s-lists', 'n-list-2'],
+            html: `<ul><li>Same item</li><li ${listItem2Attrs}>Same item</li></ul><div style="height:900px"></div>`,
+          },
+          {
+            id: 'end-h',
+            section: 'closing',
+            html: '<h2>Closing Heading</h2><p>Repeated paragraph.</p><div style="height:400px"></div>',
+            noteIds: ['s-close'],
+          },
+        ],
+        notes: [
+          { id: 's-lead', kind: 'summary', label: 'TL;DR', html: '<p>Lead summary.</p>' },
+          { id: 'n-lead-2', kind: 'note', label: 'Note', html: '<p>Second lead note.</p>' },
+          { id: 's-lists', kind: 'summary', label: 'TL;DR', html: '<p>Lists summary.</p>' },
+          { id: 'n-list-2', kind: 'note', label: 'Note', html: '<p>Second list item note.</p>' },
+          { id: 's-close', kind: 'summary', label: 'TL;DR', html: '<p>Closing summary.</p>' },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          { id: 'note', label: 'Notes', barLabel: 'Note', defaultOn: false, panel: 'tap' },
+        ],
+      }
+
+      // 1. Desktop (1280x900): repeated paragraphs, list item targets, hover/focus, and switch states.
+      const desktop = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await desktop.setContent(buildPageHtml(richOptions), { waitUntil: 'load' })
+        await desktop.click('[data-mn-switches="side"] [data-mn-kind="note"]')
+        await desktop.hover('#list-sec [data-mn-target][data-mn-notes~="n-list-2"]')
+
+        const desktopState = await desktop.evaluate(() => ({
+          sideNoteChecked: document
+            .querySelector('[data-mol-id="margin-notes-switch-side-note"]')!
+            .getAttribute('aria-checked'),
+          barNoteChecked: document
+            .querySelector('[data-mol-id="margin-notes-switch-bar-note"]')!
+            .getAttribute('aria-checked'),
+          listNoteEmphasized: document
+            .querySelector('[data-mn-note="n-list-2"]')!
+            .hasAttribute('data-mn-emphasis'),
+          leadNoteEmphasized: document
+            .querySelector('[data-mn-note="n-lead-2"]')!
+            .hasAttribute('data-mn-emphasis'),
+          listItemNoteDrift: Math.abs(
+            document.querySelector('[data-mn-note="n-list-2"]')!.getBoundingClientRect().top -
+              document
+                .querySelector('#list-sec [data-mn-target][data-mn-notes~="n-list-2"]')!
+                .getBoundingClientRect().top,
+          ),
+        }))
+        expect(desktopState.sideNoteChecked).toBe('true')
+        expect(desktopState.barNoteChecked).toBe('true')
+        expect(desktopState.listNoteEmphasized).toBe(true)
+        expect(desktopState.leadNoteEmphasized).toBe(false)
+        expect(desktopState.listItemNoteDrift).toBeLessThanOrEqual(3)
+
+        // Empty notes (hasNotes: false) renders centered prose with no gutter, bar, or switches.
+        const plainLayout = renderMarginNotes({
+          blocks: [
+            { id: 'h0', html: '<h2>Note-Free Page</h2>' },
+            { id: 'p0', html: '<p>Repeated paragraph.</p>' },
+          ],
+          notes: [],
+          kinds: richOptions.kinds,
+        })
+        expect(plainLayout.hasNotes).toBe(false)
+        await desktop.setContent(
+          '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+            `${marginNotesStyleTag()}</head><body><main>${plainLayout.html}</main></body></html>`,
+          { waitUntil: 'load' },
+        )
+        const plainCheck = await desktop.evaluate(() => ({
+          hasNotesAttr: document.querySelector('[data-mn-root]')!.hasAttribute('data-mn-has-notes'),
+          gutters: document.querySelectorAll('[data-mn-gutter]').length,
+          bars: document.querySelectorAll('[data-mn-bar]').length,
+          switches: document.querySelectorAll('[data-mn-switch]').length,
+        }))
+        expect(plainCheck).toEqual({ hasNotesAttr: false, gutters: 0, bars: 0, switches: 0 })
+      } finally {
+        await desktop.close()
+      }
+
+      // 2. Phone (390x844, hasTouch: true): verify exported reading-line helpers across sticky & non-sticky headers.
+      const layout = renderMarginNotes(richOptions)
+      const helperScript =
+        `<script>` +
+        `window.__resolveRowAnchor = (row) => row.querySelector('[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)') ?? row.querySelector('[data-mn-prose]') ?? row;` +
+        `window.__getReadingLineTop = ${getMarginNotesReadingLineTop.toString()};` +
+        `window.__scrollSectionIntoView = ${scrollMarginNotesSectionIntoView
+          .toString()
+          .replace(/\bgetMarginNotesReadingLineTop\b/g, 'window.__getReadingLineTop')
+          .replace(/\bresolveRowAnchor\b/g, 'window.__resolveRowAnchor')};` +
+        `</script>`
+
+      const makePhonePage = (headerPosition: 'relative' | 'sticky', stickyTop: string): string =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        `${marginNotesStyleTag()}` +
+        `<style>*{box-sizing:border-box;}:root{--header-height:64px;--mn-sticky-top:${stickyTop};}` +
+        `body{margin:0;font-family:system-ui,sans-serif;}` +
+        `.site-header{position:${headerPosition};top:0;z-index:30;height:64px;background:#fff;border-bottom:1px solid #ddd;}` +
+        `main{padding:16px;}h2{margin:40px 0 12px;}p,ul{margin:0 0 16px;}</style></head><body>` +
+        `<header class="site-header">Header</header><main>${layout.html}</main>` +
+        `${marginNotesScriptTag()}${helperScript}</body></html>`
+
+      const phoneCtx = await browser!.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const phone = await phoneCtx.newPage()
+      try {
+        for (const [headerPos, stickyTopCss, expectedTopPad] of [
+          ['relative', '1.5rem', 24],
+          ['sticky', 'calc(var(--header-height) + 1rem)', 80],
+        ] as const) {
+          await phone.setContent(makePhonePage(headerPos, stickyTopCss), { waitUntil: 'load' })
+          await phone.waitForTimeout(80)
+
+          const measured = await phone.evaluate(() => {
+            const w = window as unknown as {
+              __getReadingLineTop: (el: HTMLElement) => number
+              __scrollSectionIntoView: (el: HTMLElement) => number
+            }
+            const root = document.querySelector<HTMLElement>('[data-mn-root]')!
+            const topPad = w.__getReadingLineTop(root)
+            const listRow = document.querySelector<HTMLElement>('[data-mn-section="lists"]')!
+            w.__scrollSectionIntoView(listRow)
+            return { topPad }
+          })
+          expect(measured.topPad, `${headerPos} topPad`).toBeCloseTo(expectedTopPad, 1)
+          await phone.waitForTimeout(120)
+
+          // Active follow note switched cleanly from lead to lists section!
+          const afterScroll = await phone.evaluate(() =>
+            [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
+              (n) => n.getAttribute('data-mn-note'),
+            ),
+          )
+          expect(afterScroll, `${headerPos} follow notes`).toEqual(['s-lists'])
+
+          // Tap the annotated second identical list item -> opens n-list-2 alongside s-lists.
+          await phone.tap('#list-sec [data-mn-target][data-mn-notes~="n-list-2"]')
+          await phone.waitForTimeout(100)
+          const afterTap = await phone.evaluate(() =>
+            [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
+              (n) => n.getAttribute('data-mn-note'),
+            ),
+          )
+          expect(afterTap, `${headerPos} after tap`).toEqual(['s-lists', 'n-list-2'])
+        }
+      } finally {
+        await phone.close()
+        await phoneCtx.close()
       }
     },
   )

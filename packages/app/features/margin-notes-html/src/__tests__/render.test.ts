@@ -603,3 +603,175 @@ describe('the margin mark without a name', () => {
     expect(mark?.hasAttribute('aria-label')).toBe(false)
   })
 })
+
+describe('repeated paragraphs, lists, headings, empty notes, switch states, and compact Quick Start doc', () => {
+  it('annotates repeated identical paragraphs, composite list items, and multi-heading sections unambiguously by ID', () => {
+    const pieceAttrs = createMarginNotesPieceAttributes(
+      (piece) => {
+        if (piece.id === 'list-1-p1') return { noteIds: ['n-list-2'], marked: true }
+        return undefined
+      },
+      { markLabel: 'Annotated item' },
+    )
+    const listBlock = {
+      id: 'list-1',
+      pieces: [
+        { id: 'list-1-p0', kind: 'list-item' },
+        { id: 'list-1-p1', kind: 'list-item' },
+      ],
+    }
+    expect(pieceAttrs(listBlock.pieces[0]!, listBlock)).toBeUndefined()
+    const item2Attrs = serializeMarginNotesTargetAttrs(pieceAttrs(listBlock.pieces[1]!, listBlock)!)
+
+    const out = renderMarginNotes({
+      align: 'first-target',
+      markLabel: 'Annotated passage',
+      blocks: [
+        { id: 'lead-1', section: 'lead', html: '<p>Repeated paragraph.</p>', noteIds: ['s-lead'] },
+        {
+          id: 'lead-2',
+          section: 'lead',
+          html: '<p>Repeated paragraph.</p>',
+          noteIds: ['s-lead', 'p-lead-2'],
+          marked: true,
+        },
+        { id: 'sec-1-h', section: 'sec-1', html: '<h2>First Heading</h2>', noteIds: ['s-1'] },
+        {
+          id: 'list-1',
+          section: 'sec-1',
+          targetsInHtml: true,
+          noteIds: ['s-1', 'n-list-2'],
+          html: `<ul><li>Same item</li><li ${item2Attrs}>Same item</li></ul>`,
+        },
+        { id: 'sec-2-h', section: 'sec-2', html: '<h2>Second Heading</h2>' },
+        { id: 'sec-2-p', section: 'sec-2', html: '<p>Repeated paragraph.</p>' },
+      ],
+      notes: [
+        { id: 's-lead', kind: 'summary', label: 'TL;DR', html: '<p>Lead summary.</p>' },
+        { id: 'p-lead-2', kind: 'note', label: 'Note', html: '<p>Second lead paragraph.</p>' },
+        { id: 's-1', kind: 'summary', label: 'TL;DR', html: '<p>Section one summary.</p>' },
+        { id: 'n-list-2', kind: 'note', label: 'Note', html: '<p>Second identical list item.</p>' },
+      ],
+      kinds: [
+        {
+          id: 'summary',
+          label: 'Summaries',
+          barLabel: 'Summary',
+          defaultOn: true,
+          panel: 'follow',
+        },
+        { id: 'note', label: 'Notes', barLabel: 'Note', defaultOn: false, panel: 'tap' },
+      ],
+    })
+
+    const doc = parse(out.switchesHtml + out.html)
+    const rows = [...doc.querySelectorAll('[data-mn-row]')]
+    expect(rows.map((r) => r.getAttribute('data-mn-section'))).toEqual(['lead', 'sec-1', 'sec-2'])
+
+    // Only the second repeated lead paragraph is marked and carries p-lead-2.
+    expect(doc.querySelector('#lead-1')?.getAttribute('data-mn-notes')).toBe('s-lead')
+    expect(doc.querySelector('#lead-1')?.hasAttribute('data-mn-marked')).toBe(false)
+    expect(doc.querySelector('#lead-2')?.getAttribute('data-mn-notes')).toBe('s-lead p-lead-2')
+    expect(doc.querySelector('#lead-2')?.hasAttribute('data-mn-marked')).toBe(true)
+
+    // Only the second identical <li> carries data-mn-target / data-mn-notes / data-mn-marked.
+    const listItems = [...doc.querySelectorAll('#list-1 li')]
+    expect(listItems).toHaveLength(2)
+    expect(listItems[0]?.hasAttribute('data-mn-target')).toBe(false)
+    expect(listItems[1]?.getAttribute('data-mn-notes')).toBe('n-list-2')
+    expect(listItems[1]?.hasAttribute('data-mn-marked')).toBe(true)
+    expect(listItems[1]?.getAttribute('aria-description')).toBe('Annotated item')
+
+    // Switch states reflect defaultOn accurately across both desktop and phone bars.
+    expect(
+      doc
+        .querySelector('[data-mol-id="margin-notes-switch-side-summary"]')
+        ?.getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(
+      doc
+        .querySelector('[data-mol-id="margin-notes-switch-bar-summary"]')
+        ?.getAttribute('aria-checked'),
+    ).toBe('true')
+    expect(
+      doc
+        .querySelector('[data-mol-id="margin-notes-switch-side-note"]')
+        ?.getAttribute('aria-checked'),
+    ).toBe('false')
+    expect(
+      doc
+        .querySelector('[data-mol-id="margin-notes-switch-bar-note"]')
+        ?.getAttribute('aria-checked'),
+    ).toBe('false')
+    expect(doc.querySelector('[data-mn-note="s-1"]')?.hasAttribute('hidden')).toBe(false)
+    expect(doc.querySelector('[data-mn-note="n-list-2"]')?.hasAttribute('hidden')).toBe(true)
+
+    // Heading-only unnoted section stays separate with zero leaked notes.
+    expect(rows[2]?.getAttribute('data-mn-row-notes')).toBe('')
+    expect(rows[2]?.querySelectorAll('[data-mn-note]')).toHaveLength(0)
+  })
+
+  it('produces plain prose with hasNotes: false and no switches, gutter, or bar when notes are empty or unreferenced', () => {
+    const emptyOut = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'h0', section: 'intro', html: '<h2>Plain Heading</h2>' },
+        { id: 'p0', section: 'intro', html: '<p>Plain paragraph.</p>', noteIds: ['missing-note'] },
+      ],
+      notes: [],
+      kinds,
+    })
+
+    expect(emptyOut.hasNotes).toBe(false)
+    expect(emptyOut.switchesHtml).toBe('')
+    const doc = parse(emptyOut.html)
+    const root = doc.querySelector('[data-mn-root]')
+    expect(root).not.toBeNull()
+    expect(root?.hasAttribute('data-mn-has-notes')).toBe(false)
+    expect(doc.querySelector('[data-mn-gutter]')).toBeNull()
+    expect(doc.querySelector('[data-mn-bar]')).toBeNull()
+    expect(doc.querySelector('[data-mn-switch]')).toBeNull()
+    expect(doc.querySelector('#p0')?.hasAttribute('data-mn-notes')).toBe(false)
+    expect(doc.querySelector('#p0')?.hasAttribute('tabindex')).toBe(false)
+  })
+
+  it('keeps the top module JSDoc and Quick Start compact (< 5,500 chars) with zero em-dashes', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { dirname, resolve } = await import('node:path')
+    const { fileURLToPath } = await import('node:url')
+    const pkgDir = import.meta.url.startsWith('file:')
+      ? resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+      : process.cwd()
+    const indexSrc = readFileSync(resolve(pkgDir, 'src/index.ts'), 'utf8')
+    expect(indexSrc.includes('\u2014')).toBe(false)
+
+    const doc = indexSrc
+      .slice(indexSrc.indexOf('/**') + 3, indexSrc.indexOf('*/'))
+      .replace(/^\s*\*\s?/gm, '')
+    const topBeforeRemarks = doc.split('@remarks')[0]!
+    // Top module description + Quick Start examples (plus ~350 chars README banner/framing) stay < 5,500 chars.
+    expect(topBeforeRemarks.trim().length + 350).toBeLessThan(5_500)
+    expect(topBeforeRemarks).toContain('parseMarkdownBlocks')
+    expect(topBeforeRemarks).toContain('createMarginNotesPieceAttributes')
+    expect(topBeforeRemarks).toContain('renderMarginNotes')
+    expect(topBeforeRemarks).toContain('marginNotesCss')
+    expect(topBeforeRemarks).toContain('marginNotesScript')
+    expect(topBeforeRemarks).toContain('getMarginNotesReadingLineTop')
+    expect(topBeforeRemarks).toContain('scrollMarginNotesSectionIntoView')
+    expect(topBeforeRemarks).toContain('hasTouch: true')
+    expect(topBeforeRemarks).toContain('768px')
+    for (const cssVar of [
+      '--mn-measure',
+      '--mn-gutter',
+      '--mn-gap',
+      '--mn-prose-size',
+      '--mn-line-height',
+      '--mn-note-scale',
+      '--mn-sticky-top',
+      '--mn-accent-1',
+      '--mn-surface',
+    ]) {
+      expect(topBeforeRemarks, cssVar).toContain(cssVar)
+    }
+  })
+})

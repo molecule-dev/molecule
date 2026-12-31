@@ -18,8 +18,10 @@ import type {
   ProvenancePublicationDiagnostic,
   ProvenancePublicationMode,
   PublishedAuxiliaryItem,
+  PublishedAuxiliarySpan,
   PublishedProvenance,
   PublishedProvenanceSpan,
+  PublishedProvenanceView,
   SerializeAttributionProjectionOptions,
   StrictPublishedProvenance,
   StrictPublishedProvenanceSpan,
@@ -392,14 +394,32 @@ export function createAttributionProjection(
   const sumAiWords = units
     .filter((unit) => unit.origin === 'ai')
     .reduce((sum, unit) => sum + unit.words, 0)
+  const expectedShare = sumWords > 0 ? sumAiWords / sumWords : 0
   const needsTotalFix =
-    repairedWords || !Number.isFinite(attribution.words) || (attribution.words <= 0 && sumWords > 0)
+    repairedWords ||
+    !Number.isFinite(attribution.words) ||
+    !Number.isFinite(attribution.aiWords) ||
+    !Number.isFinite(attribution.aiShare) ||
+    attribution.words !== sumWords ||
+    attribution.aiWords !== sumAiWords ||
+    Math.abs(attribution.aiShare - expectedShare) > 1e-12
   const words = needsTotalFix ? sumWords : attribution.words
   const aiWords = needsTotalFix ? sumAiWords : attribution.aiWords
-  const aiShare = needsTotalFix ? (words > 0 ? aiWords / words : 0) : attribution.aiShare
+  const aiShare = needsTotalFix ? expectedShare : attribution.aiShare
+
+  const derivedPrompts: string[] = []
+  const seenDerivedPrompts = new Set<string>()
+  for (const unit of units) {
+    if (unit.origin !== 'ai') continue
+    const prompt = normalizeOptionalMetadata(unit.prompt)
+    if (prompt !== undefined && !seenDerivedPrompts.has(prompt)) {
+      seenDerivedPrompts.add(prompt)
+      derivedPrompts.push(prompt)
+    }
+  }
 
   const frozenUnits = Object.freeze(units)
-  const frozenPrompts = freezePromptsDefensively(attribution.prompts)
+  const frozenPrompts = Object.freeze(derivedPrompts)
   const frozenAuxiliary = freezeAuxiliaryItems(input.auxiliary, frozenUnits.length)
 
   return Object.freeze({
@@ -512,6 +532,78 @@ function resolvePublicationMode(
   if (options?.mode !== undefined) return options.mode
   if (options?.strict !== undefined) return options.strict ? 'strict' : 'lenient'
   return 'strict'
+}
+
+/**
+ * Normalizes and validates auxiliary items for public DTO publication in
+ * strict or lenient mode.
+ *
+ * @param items - Auxiliary items to serialize.
+ * @param spanCount - Original document span count for `unitIndex` bounds checks.
+ * @param isStrict - Whether contradictory `available: true` items without text throw.
+ * @param diagnostics - Mutable diagnostics collector for strict mode.
+ * @returns Frozen array of public {@link PublishedAuxiliaryItem} records.
+ */
+function serializeAuxiliaryItems(
+  items: readonly AuxiliaryProvenanceInput[] | undefined,
+  spanCount: number,
+  isStrict: boolean,
+  diagnostics: ProvenancePublicationDiagnostic[],
+): readonly PublishedAuxiliaryItem[] {
+  const normalizedAuxiliary = freezeAuxiliaryItems(items, spanCount)
+  const publishedAuxiliary: PublishedAuxiliaryItem[] = []
+
+  for (const item of normalizedAuxiliary) {
+    const base = {
+      id: item.id,
+      kind: item.kind,
+      ...(item.sectionId !== undefined ? { sectionId: item.sectionId } : {}),
+      ...(item.contentHash !== undefined ? { contentHash: item.contentHash } : {}),
+      ...(item.unitIndex !== undefined ? { unitIndex: item.unitIndex } : {}),
+    }
+
+    if (item.available) {
+      if (!item.text) {
+        if (isStrict) {
+          diagnostics.push({
+            auxiliaryId: item.id,
+            message: `auxiliary item "${item.id}" is marked available without text`,
+          })
+          continue
+        }
+        publishedAuxiliary.push(
+          Object.freeze({
+            ...base,
+            available: false as const,
+            ...(item.reason !== undefined ? { reason: item.reason } : {}),
+          }),
+        )
+        continue
+      }
+
+      const auxModel = isUnresolvedModelMetadata(item.model) ? undefined : item.model
+      publishedAuxiliary.push(
+        Object.freeze({
+          ...base,
+          available: true as const,
+          text: item.text,
+          ...(auxModel !== undefined ? { model: auxModel } : {}),
+          ...(item.prompt !== undefined ? { prompt: item.prompt } : {}),
+        }),
+      )
+      continue
+    }
+
+    publishedAuxiliary.push(
+      Object.freeze({
+        ...base,
+        available: false as const,
+        ...(item.reason !== undefined ? { reason: item.reason } : {}),
+      }),
+    )
+  }
+
+  return Object.freeze(publishedAuxiliary)
 }
 
 /**
@@ -655,58 +747,12 @@ export function serializeAttributionProjection(
     spans.push(aiSpan)
   }
 
-  const normalizedAuxiliary = freezeAuxiliaryItems(projection.auxiliary, projection.units.length)
-  const publishedAuxiliary: PublishedAuxiliaryItem[] = []
-
-  for (const item of normalizedAuxiliary) {
-    const base = {
-      id: item.id,
-      kind: item.kind,
-      ...(item.sectionId !== undefined ? { sectionId: item.sectionId } : {}),
-      ...(item.contentHash !== undefined ? { contentHash: item.contentHash } : {}),
-      ...(item.unitIndex !== undefined ? { unitIndex: item.unitIndex } : {}),
-    }
-
-    if (item.available) {
-      if (!item.text) {
-        if (isStrict) {
-          diagnostics.push({
-            auxiliaryId: item.id,
-            message: `auxiliary item "${item.id}" is marked available without text`,
-          })
-          continue
-        }
-        publishedAuxiliary.push(
-          Object.freeze({
-            ...base,
-            available: false as const,
-            ...(item.reason !== undefined ? { reason: item.reason } : {}),
-          }),
-        )
-        continue
-      }
-
-      const auxModel = isUnresolvedModelMetadata(item.model) ? undefined : item.model
-      publishedAuxiliary.push(
-        Object.freeze({
-          ...base,
-          available: true as const,
-          text: item.text,
-          ...(auxModel !== undefined ? { model: auxModel } : {}),
-          ...(item.prompt !== undefined ? { prompt: item.prompt } : {}),
-        }),
-      )
-      continue
-    }
-
-    publishedAuxiliary.push(
-      Object.freeze({
-        ...base,
-        available: false as const,
-        ...(item.reason !== undefined ? { reason: item.reason } : {}),
-      }),
-    )
-  }
+  const publishedAuxiliary = serializeAuxiliaryItems(
+    projection.auxiliary,
+    projection.units.length,
+    isStrict,
+    diagnostics,
+  )
 
   if (isStrict && diagnostics.length > 0) {
     throw new ProvenancePublicationError(diagnostics)
@@ -722,7 +768,139 @@ export function serializeAttributionProjection(
     models: Object.freeze(models),
     prompts: Object.freeze(prompts),
     spans: Object.freeze(spans),
-    auxiliary: Object.freeze(publishedAuxiliary),
+    auxiliary: publishedAuxiliary,
+  })
+}
+
+/**
+ * Returns a new deeply frozen {@link PublishedProvenance} DTO with `auxiliary`
+ * replaced while keeping original document `words`, `aiWords`, `aiShare`,
+ * `models`, `prompts`, and `spans` strictly isolated and unchanged.
+ *
+ * @param provenance - Existing public provenance DTO derived from original document units.
+ * @param auxiliary - Replacement auxiliary generated items (pass `[]` to clear).
+ * @param options - Optional strict (default) or lenient validation mode for auxiliary items.
+ * @returns New deeply frozen public provenance DTO with identical original authorship fields.
+ */
+export function withPublishedAuxiliary<
+  TSpan extends PublishedProvenanceSpan = PublishedProvenanceSpan,
+>(
+  provenance: PublishedProvenance<TSpan>,
+  auxiliary: readonly AuxiliaryProvenanceInput[],
+  options?: SerializeAttributionProjectionOptions,
+): PublishedProvenance<TSpan> {
+  if (!provenance || !Array.isArray(provenance.spans)) {
+    throw new Error('Published provenance requires a spans array')
+  }
+  const mode = resolvePublicationMode(options)
+  const isStrict = mode === 'strict'
+  const diagnostics: ProvenancePublicationDiagnostic[] = []
+  const publishedAuxiliary = serializeAuxiliaryItems(
+    auxiliary,
+    provenance.spans.length,
+    isStrict,
+    diagnostics,
+  )
+  if (isStrict && diagnostics.length > 0) {
+    throw new ProvenancePublicationError(diagnostics)
+  }
+
+  const frozenSpans = Object.isFrozen(provenance.spans)
+    ? provenance.spans
+    : Object.freeze(
+        provenance.spans.map((span) => (Object.isFrozen(span) ? span : Object.freeze({ ...span }))),
+      )
+  const frozenModels = Object.isFrozen(provenance.models)
+    ? provenance.models
+    : Object.freeze([...provenance.models])
+  const frozenPrompts = Object.isFrozen(provenance.prompts)
+    ? provenance.prompts
+    : Object.freeze([...provenance.prompts])
+
+  return Object.freeze({
+    version: 1 as const,
+    words: provenance.words,
+    aiWords: provenance.aiWords,
+    aiShare: provenance.aiShare,
+    models: frozenModels,
+    prompts: frozenPrompts,
+    spans: frozenSpans,
+    auxiliary: publishedAuxiliary,
+  })
+}
+
+/**
+ * Projects available auxiliary generated items from a {@link PublishedProvenance}
+ * DTO into deeply frozen {@link PublishedAuxiliarySpan} records for callers that
+ * render or inspect generated auxiliary spans alongside original document spans.
+ *
+ * Unavailable items (`available: false`) are omitted cleanly, and original
+ * `words`, `aiWords`, `aiShare`, `models`, `prompts`, and `spans` remain
+ * strictly unaffected.
+ *
+ * @param provenance - Published provenance DTO (or an object containing `auxiliary`).
+ * @returns Deeply frozen array of available auxiliary spans in declaration order.
+ */
+export function projectAuxiliarySpans(
+  provenance: Pick<PublishedProvenance, 'auxiliary'>,
+): readonly PublishedAuxiliarySpan[] {
+  if (!provenance || !Array.isArray(provenance.auxiliary) || provenance.auxiliary.length === 0) {
+    return Object.freeze([])
+  }
+  const spans: PublishedAuxiliarySpan[] = []
+  for (const item of provenance.auxiliary) {
+    if (!item || !item.available) continue
+    const text = normalizeOptionalMetadata(item.text)
+    if (!text) continue
+    const model = isUnresolvedModelMetadata(item.model)
+      ? undefined
+      : normalizeOptionalMetadata(item.model)
+    const prompt = normalizeOptionalMetadata(item.prompt)
+    const sectionId = normalizeOptionalMetadata(item.sectionId)
+    const contentHash = normalizeOptionalMetadata(item.contentHash)
+    spans.push(
+      Object.freeze({
+        id: item.id,
+        kind: item.kind,
+        origin: 'ai' as const,
+        auxiliary: true as const,
+        text,
+        words: countDocumentWords(text),
+        ...(sectionId !== undefined ? { sectionId } : {}),
+        ...(contentHash !== undefined ? { contentHash } : {}),
+        ...(model !== undefined ? { model } : {}),
+        ...(prompt !== undefined ? { prompt } : {}),
+        ...(item.unitIndex !== undefined ? { unitIndex: item.unitIndex } : {}),
+      }),
+    )
+  }
+  return Object.freeze(spans)
+}
+
+/**
+ * Projects a {@link PublishedProvenance} DTO into a deeply frozen
+ * {@link PublishedProvenanceView} exposing original `spans` alongside available
+ * generated `auxiliarySpans` while keeping original `words`, `aiWords`,
+ * `aiShare`, `models`, `prompts`, and `spans` strictly isolated.
+ *
+ * @param provenance - Published provenance DTO derived from original document units.
+ * @returns Deeply frozen view with `provenance`, `spans`, and `auxiliarySpans`.
+ */
+export function projectPublishedProvenance<
+  TSpan extends PublishedProvenanceSpan = PublishedProvenanceSpan,
+>(provenance: PublishedProvenance<TSpan>): PublishedProvenanceView<TSpan> {
+  if (!provenance || !Array.isArray(provenance.spans)) {
+    throw new Error('Published provenance requires a spans array')
+  }
+  const frozenSpans = Object.isFrozen(provenance.spans)
+    ? provenance.spans
+    : Object.freeze(
+        provenance.spans.map((span) => (Object.isFrozen(span) ? span : Object.freeze({ ...span }))),
+      )
+  return Object.freeze({
+    provenance,
+    spans: frozenSpans,
+    auxiliarySpans: projectAuxiliarySpans(provenance),
   })
 }
 

@@ -52,6 +52,67 @@ const PLACEHOLDER_MODEL_VALUES = new Set([
 export type PublishedSummaryUnavailableReason = SummaryUnavailableReason | 'missing-metadata'
 
 /**
+ * Policy controlling terminal handling when a configured summarization provider
+ * fails or exhausts bounded retries with invalid/over-cap output (distinct from
+ * intentional keyless/offline misses `'provider-missing'` / `'offline-cache-miss'`
+ * or `'empty-input'`).
+ *
+ * - `'unavailable'` (default): record `{ available: false, reason, error? }`
+ *   and return the batch result without throwing.
+ * - `'throw'`: throw {@link PublishedSummaryProviderError} when any item fails
+ *   due to a configured provider error, exhausted-retry cap/output rejection, or
+ *   missing required metadata, while still allowing keyless/offline misses and
+ *   empty inputs to resolve cleanly to `{ available: false }`.
+ */
+export type PublishedSummaryFailurePolicy = 'unavailable' | 'throw'
+
+const CONFIGURED_PROVIDER_FAILURE_REASONS = new Set<PublishedSummaryUnavailableReason>([
+  'provider-error',
+  'cap-exceeded',
+  'invalid-output',
+  'missing-metadata',
+])
+
+/**
+ * Returns `true` when `reason` indicates a configured provider broke, exhausted
+ * retries without a compliant summary, or violated `requireMetadata: true`
+ * (as opposed to keyless/offline cache misses `'provider-missing'` /
+ * `'offline-cache-miss'` or `'empty-input'`).
+ *
+ * @param reason - Machine-readable unavailability reason on a published summary.
+ * @returns `true` when `reason` is a configured-provider terminal failure.
+ */
+export function isProviderFailureReason(reason: PublishedSummaryUnavailableReason): boolean {
+  return CONFIGURED_PROVIDER_FAILURE_REASONS.has(reason)
+}
+
+/**
+ * Error thrown by {@link createPublishedSummaries} when `onProviderError: 'throw'`
+ * or `onFailure: 'throw'` is configured and one or more items fail due to a
+ * configured provider error, exhausted-retry invalid/over-cap output, or
+ * missing required metadata.
+ */
+export class PublishedSummaryProviderError extends Error {
+  /** Structured per-item failure details for every configured-provider failure in the batch. */
+  readonly failures: readonly PublishedSummaryFailure[]
+
+  /**
+   * Creates a provider failure error holding deeply frozen failure records.
+   *
+   * @param failures - One or more configured-provider failure records.
+   */
+  constructor(failures: readonly PublishedSummaryFailure[]) {
+    const frozen = Object.freeze(failures.map((f) => Object.freeze({ ...f })))
+    const detail = frozen
+      .map((f) => `${f.id} (${f.reason}${f.error ? `: ${f.error}` : ''})`)
+      .join('; ')
+    super(`Configured summarization provider failed for ${frozen.length} item(s): ${detail}`)
+    this.name = 'PublishedSummaryProviderError'
+    this.failures = frozen
+  }
+}
+
+/**
  * A validated, directly publishable summary record.
  *
  * Every available record has already passed strict cap validation
@@ -180,11 +241,30 @@ export interface PublishedSummariesStats {
 export interface CreatePublishedSummariesOptions
   extends Omit<SummarizeBatchStrictOptions, 'onFailure'>, PublishedSummaryOptions {
   /**
-   * Optional callback invoked once for every item that resolves to
-   * `{ available: false }` (including `'missing-metadata'` when
-   * `requireMetadata: true`).
+   * Terminal failure policy or per-item failure observer:
+   * - `'unavailable'` (default): return `{ available: false, reason, error? }`
+   *   for unavailable items without throwing.
+   * - `'throw'`: throw {@link PublishedSummaryProviderError} when any item fails
+   *   due to a configured provider error, exhausted-retry cap/output rejection,
+   *   or `missing-metadata`, while keeping keyless/offline misses
+   *   (`'provider-missing'`, `'offline-cache-miss'`) and `'empty-input'` as
+   *   explicit `{ available: false }` records.
+   * - `(failure) => void`: callback invoked once for every item that resolves to
+   *   `{ available: false }` (including `'missing-metadata'` when
+   *   `requireMetadata: true`).
    */
-  onFailure?: (failure: PublishedSummaryFailure) => void
+  onFailure?: PublishedSummaryFailurePolicy | ((failure: PublishedSummaryFailure) => void)
+  /**
+   * Explicit policy or observer specifically for configured-provider terminal
+   * failures (`'provider-error'`, `'cap-exceeded'`, `'invalid-output'`,
+   * `'missing-metadata'`), excluding keyless/offline cache misses
+   * (`'provider-missing'`, `'offline-cache-miss'`) and `'empty-input'`:
+   * - `'unavailable'` (default): record `{ available: false }` and continue.
+   * - `'throw'`: throw {@link PublishedSummaryProviderError} after the batch
+   *   completes (so any succeeded siblings still persist when `saveCache: true`).
+   * - `(failure) => void`: callback invoked only for configured-provider failures.
+   */
+  onProviderError?: PublishedSummaryFailurePolicy | ((failure: PublishedSummaryFailure) => void)
 }
 
 /** Immutable publication bundle returned by {@link createPublishedSummaries}. */
@@ -334,6 +414,55 @@ export function toPublishedSummaryRecord(
   })
 }
 
+/** Validates and resolves `onFailure` and `onProviderError` terminal failure policies and callbacks. */
+function resolveTerminalFailureHandling(options: CreatePublishedSummariesOptions): {
+  policy: PublishedSummaryFailurePolicy
+  onFailureCallback?: (failure: PublishedSummaryFailure) => void
+  onProviderErrorCallback?: (failure: PublishedSummaryFailure) => void
+} {
+  let onFailurePolicy: PublishedSummaryFailurePolicy | undefined
+  let onFailureCallback: ((failure: PublishedSummaryFailure) => void) | undefined
+  if (typeof options.onFailure === 'function') {
+    onFailureCallback = options.onFailure
+  } else if (options.onFailure !== undefined) {
+    if (options.onFailure !== 'unavailable' && options.onFailure !== 'throw') {
+      throw new RangeError(
+        `Invalid createPublishedSummaries onFailure policy: ${JSON.stringify(options.onFailure)} (expected 'unavailable', 'throw', or a callback)`,
+      )
+    }
+    onFailurePolicy = options.onFailure
+  }
+
+  let onProviderErrorPolicy: PublishedSummaryFailurePolicy | undefined
+  let onProviderErrorCallback: ((failure: PublishedSummaryFailure) => void) | undefined
+  if (typeof options.onProviderError === 'function') {
+    onProviderErrorCallback = options.onProviderError
+  } else if (options.onProviderError !== undefined) {
+    if (options.onProviderError !== 'unavailable' && options.onProviderError !== 'throw') {
+      throw new RangeError(
+        `Invalid createPublishedSummaries onProviderError policy: ${JSON.stringify(options.onProviderError)} (expected 'unavailable', 'throw', or a callback)`,
+      )
+    }
+    onProviderErrorPolicy = options.onProviderError
+  }
+
+  if (
+    onFailurePolicy !== undefined &&
+    onProviderErrorPolicy !== undefined &&
+    onFailurePolicy !== onProviderErrorPolicy
+  ) {
+    throw new RangeError(
+      `Conflicting createPublishedSummaries failure policies: onFailure="${onFailurePolicy}" disagrees with onProviderError="${onProviderErrorPolicy}"`,
+    )
+  }
+
+  return {
+    policy: onProviderErrorPolicy ?? onFailurePolicy ?? 'unavailable',
+    onFailureCallback,
+    onProviderErrorCallback,
+  }
+}
+
 /**
  * Summarizes an ordered batch of items via {@link summarizeBatchStrict} and
  * returns immutable, discriminated {@link PublishedSummary} records ready for
@@ -345,11 +474,17 @@ export function toPublishedSummaryRecord(
  * and `contentKey`, while only uncached or conflicting items resolve to
  * `{ available: false, reason: 'provider-missing' }` (or `'offline-cache-miss'`
  * when `offline: true`). Accepted summaries have already passed strict cap
- * enforcement and should be published directly without a second local validator
- * or extractive prose-copying fallback.
+ * enforcement and should be published unchanged without a regex sentence
+ * splitter, second local validator, or extractive prose-copying fallback.
+ *
+ * Pass `onProviderError: 'throw'` (or `onFailure: 'throw'`) when a configured
+ * provider breaking or exhausting retries with invalid/over-cap output must
+ * fail the build loudly with {@link PublishedSummaryProviderError}, while still
+ * allowing keyless/offline misses (`'provider-missing'`, `'offline-cache-miss'`)
+ * to resolve cleanly to `{ available: false }`.
  *
  * @param items - Ordered list of `{ id, input }` entries to summarize.
- * @param options - Cache, concurrency, providers (including `[]`), defaults, metadata check, and failure callback.
+ * @param options - Cache, concurrency, providers (including `[]`), defaults, metadata check, and failure policy/callbacks.
  * @returns Frozen {@link PublishedSummariesResult} containing ordered `items`, `byId`, and `stats`.
  */
 export function createPublishedSummaries(
@@ -364,6 +499,9 @@ export async function createPublishedSummaries(
   items: readonly BatchSummaryItem[],
   options: CreatePublishedSummariesOptions,
 ): Promise<PublishedSummariesResult> {
+  const { policy, onFailureCallback, onProviderErrorCallback } =
+    resolveTerminalFailureHandling(options)
+
   const seenIds = new Set<string>()
   const effectiveItems: Array<{ id: string; input: SummarizeInput }> = []
   for (const item of items) {
@@ -395,6 +533,7 @@ export async function createPublishedSummaries(
 
   const publishedItems: PublishedSummary[] = []
   const byId: Record<string, PublishedSummary> = {}
+  const providerFailures: PublishedSummaryFailure[] = []
   let available = 0
   let unavailable = 0
   let cached = 0
@@ -411,16 +550,27 @@ export async function createPublishedSummaries(
       if (record.cached) cached += 1
     } else {
       unavailable += 1
-      if (options.onFailure) {
-        options.onFailure({
-          id: record.id,
-          contentKey: record.contentKey,
-          reason: record.reason,
-          ...(record.error !== undefined ? { error: record.error } : {}),
-          ...(record.cacheKey !== undefined ? { cacheKey: record.cacheKey } : {}),
-        })
+      const failure: PublishedSummaryFailure = Object.freeze({
+        id: record.id,
+        contentKey: record.contentKey,
+        reason: record.reason,
+        ...(record.error !== undefined ? { error: record.error } : {}),
+        ...(record.cacheKey !== undefined ? { cacheKey: record.cacheKey } : {}),
+      })
+      if (onFailureCallback) {
+        onFailureCallback(failure)
+      }
+      if (isProviderFailureReason(record.reason)) {
+        providerFailures.push(failure)
+        if (onProviderErrorCallback) {
+          onProviderErrorCallback(failure)
+        }
       }
     }
+  }
+
+  if (policy === 'throw' && providerFailures.length > 0) {
+    throw new PublishedSummaryProviderError(providerFailures)
   }
 
   return Object.freeze({

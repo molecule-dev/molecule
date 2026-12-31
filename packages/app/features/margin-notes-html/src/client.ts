@@ -1266,55 +1266,63 @@ export function getMarginNotesReadingLineTop(root: HTMLElement): number {
   const doc = root.ownerDocument
   const win = doc?.defaultView
   if (!doc || !win || typeof win.getComputedStyle !== 'function') return 0
-  const raw = win.getComputedStyle(root).getPropertyValue('--mn-sticky-top').trim()
+  const raw =
+    win.getComputedStyle(root).getPropertyValue('--mn-sticky-top').trim() ||
+    root.style.getPropertyValue('--mn-sticky-top').trim()
   if (!raw || raw === '0') return 0
 
-  let px = 0
+  let px: number | null = null
   if (/^-?\d+(?:\.\d+)?px$/.test(raw)) {
     px = parseFloat(raw)
   } else {
     const base = parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
     if (/^-?\d+(?:\.\d+)?rem$/.test(raw)) {
       px = parseFloat(raw) * base
-    } else if (typeof doc.createElement === 'function' && root.isConnected) {
-      const probe = doc.createElement('div')
-      probe.setAttribute('aria-hidden', 'true')
-      probe.style.position = 'fixed'
-      probe.style.top = 'var(--mn-sticky-top,0px)'
-      probe.style.left = '0'
-      probe.style.right = 'auto'
-      probe.style.bottom = 'auto'
-      probe.style.width = '0'
-      probe.style.height = '0'
-      probe.style.margin = '0'
-      probe.style.padding = '0'
-      probe.style.border = '0'
-      probe.style.visibility = 'hidden'
-      probe.style.pointerEvents = 'none'
-      root.appendChild(probe)
-      try {
-        const computedTop = win.getComputedStyle(probe).top.trim()
-        if (/^-?\d+(?:\.\d+)?px$/.test(computedTop)) {
-          px = parseFloat(computedTop)
-        } else {
-          const rectTop = probe.getBoundingClientRect().top
-          probe.style.top = '0px'
-          const zeroTop = probe.getBoundingClientRect().top
-          px = rectTop - zeroTop
+    } else {
+      if (typeof doc.createElement === 'function' && root.isConnected) {
+        const probe = doc.createElement('div')
+        probe.setAttribute('aria-hidden', 'true')
+        probe.style.position = 'fixed'
+        probe.style.top = 'var(--mn-sticky-top,0px)'
+        probe.style.left = '0'
+        probe.style.right = 'auto'
+        probe.style.bottom = 'auto'
+        probe.style.width = '0'
+        probe.style.height = '0'
+        probe.style.margin = '0'
+        probe.style.padding = '0'
+        probe.style.border = '0'
+        probe.style.visibility = 'hidden'
+        probe.style.pointerEvents = 'none'
+        root.appendChild(probe)
+        try {
+          const computedTop = win.getComputedStyle(probe).top.trim()
+          if (/^-?\d+(?:\.\d+)?px$/.test(computedTop)) {
+            px = parseFloat(computedTop)
+          } else {
+            const rectTop = probe.getBoundingClientRect().top
+            probe.style.top = '0px'
+            const zeroTop = probe.getBoundingClientRect().top
+            const delta = rectTop - zeroTop
+            if (Number.isFinite(delta) && delta !== 0) px = delta
+          }
+        } finally {
+          probe.remove()
         }
-      } finally {
-        probe.remove()
       }
-    } else if (/^-?\d+(?:\.\d+)?(?:vh|svh|dvh|lvh)$/.test(raw)) {
-      px = (parseFloat(raw) * win.innerHeight) / 100
-    } else if (/^-?\d+(?:\.\d+)?vw$/.test(raw)) {
-      px = (parseFloat(raw) * win.innerWidth) / 100
-    } else if (/^-?\d+(?:\.\d+)?em$/.test(raw)) {
-      const rootSize = parseFloat(win.getComputedStyle(root).fontSize) || base
-      px = parseFloat(raw) * rootSize
+      if (px === null) {
+        if (/^-?\d+(?:\.\d+)?(?:vh|svh|dvh|lvh)$/.test(raw)) {
+          px = (parseFloat(raw) * win.innerHeight) / 100
+        } else if (/^-?\d+(?:\.\d+)?vw$/.test(raw)) {
+          px = (parseFloat(raw) * win.innerWidth) / 100
+        } else if (/^-?\d+(?:\.\d+)?em$/.test(raw)) {
+          const rootSize = parseFloat(win.getComputedStyle(root).fontSize) || base
+          px = parseFloat(raw) * rootSize
+        }
+      }
     }
   }
-  if (!Number.isFinite(px) || px <= 0) return 0
+  if (px === null || !Number.isFinite(px) || px <= 0) return 0
   return Math.min(px, win.innerHeight * 0.45)
 }
 

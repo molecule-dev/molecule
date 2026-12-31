@@ -49,7 +49,7 @@ describe('the bundled reader', () => {
     }
   })
 
-  it('reads a hand-written chat as a Markdown chat, never as a harness — and the harness list refuses it', () => {
+  it('reads a hand-written chat as a Markdown chat, never as a harness, and the harness list refuses it', () => {
     // A "Human:/Assistant:" imitation is not any harness's real export.
     const imitation = 'Claude Code · 2026-08-14\n\nHuman: write a post\n\nAssistant: Here it is.\n'
     expect(provider.read({ text: imitation }).format).toBe('markdown-chat')
@@ -134,6 +134,10 @@ describe('documented JSDoc examples', () => {
         )
       }
       expect(examples).toHaveLength(4)
+      expect(examples[0]!.length).toBeLessThan(750)
+      expect(src).not.toContain('\u2014')
+      expect(readFileSync(join(__dirname, '..', 'files.ts'), 'utf8')).not.toContain('\u2014')
+      expect(readFileSync(join(__dirname, '..', 'provider.ts'), 'utf8')).not.toContain('\u2014')
 
       const options: ts.CompilerOptions = {
         target: ts.ScriptTarget.ES2022,
@@ -179,16 +183,24 @@ describe('documented JSDoc examples', () => {
         throw new Error(`Unexpected import: ${spec}`)
       }
 
-      // Execute Example 0: concise declared-file loader Quick Start.
+      // Execute Example 0: concise declared-file loader Quick Start with mixed bare & prefixed paths.
       const quickDir = mkdtempSync(join(tmpdir(), 'mol-autodetect-qs-'))
       try {
+        const postDir = join(quickDir, 'my-post')
+        nodeFs.mkdirSync(postDir, { recursive: true })
         writeFileSync(
-          join(quickDir, 'session-1.md'),
+          join(postDir, 'session-1.md'),
           ['Model: claude-haiku-4-5', '', '## User', 'Hi', '', '## Assistant', 'Ok.'].join('\n'),
+        )
+        writeFileSync(
+          join(postDir, 'session-2.md'),
+          ['Model: gpt-5.2', '', '## User', 'Follow up', '', '## Assistant', 'Done.'].join('\n'),
         )
         const qsLogs: unknown[][] = []
         const { outputText: outQs } = ts.transpileModule(
-          examples[0]!.replace("'./transcripts'", JSON.stringify(quickDir)),
+          examples[0]!
+            .replace("'./transcripts/my-post'", JSON.stringify(postDir))
+            .replace("'./transcripts'", JSON.stringify(quickDir)),
           { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
         )
         const modQs: { exports: Record<string, unknown> } = { exports: {} }
@@ -198,7 +210,9 @@ describe('documented JSDoc examples', () => {
           exports: modQs.exports,
           console: { log: (...args: unknown[]) => qsLogs.push(args) },
         })
-        expect(qsLogs[0]).toEqual([['session-1.md: claude-haiku-4-5']])
+        expect(qsLogs[0]).toEqual([
+          ['session-1.md: claude-haiku-4-5', 'my-post/session-2.md: gpt-5.2'],
+        ])
       } finally {
         rmSync(quickDir, { recursive: true, force: true })
       }

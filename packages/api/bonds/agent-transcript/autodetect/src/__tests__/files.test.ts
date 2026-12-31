@@ -1,10 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { prepareTranscriptArtifacts, readTranscriptFiles } from '../files.js'
+import {
+  prepareTranscriptArtifacts,
+  readTranscriptFiles,
+  resolveTranscriptFilePath,
+} from '../files.js'
 
 const SAMPLE_CHAT = [
   'Model: deepseek-chat',
@@ -132,5 +136,187 @@ describe('readTranscriptFiles', () => {
     expect(() =>
       prepareTranscriptArtifacts(nested, { outputName: () => 'sub\\session.md' }),
     ).toThrow(/forbidden/i)
+    expect(() => prepareTranscriptArtifacts(nested, { outputName: () => 'bad\0name.md' })).toThrow(
+      /forbidden/i,
+    )
+  })
+
+  it('resolves mixed bare and prefixed declared paths independently across explicit permitted roots without mutating shared roots', () => {
+    const sharedRoot = makeDir()
+    const postDir = join(sharedRoot, 'post-slug')
+    const sharedSubdir = join(sharedRoot, 'shared')
+    mkdirSync(postDir, { recursive: true })
+    mkdirSync(sharedSubdir, { recursive: true })
+
+    writeFileSync(join(postDir, 'session-a.txt'), SAMPLE_CHAT)
+    writeFileSync(join(postDir, 'session-b.md'), SECOND_MODEL_CHAT)
+    writeFileSync(join(postDir, 'session-c.md'), SAMPLE_CHAT)
+    writeFileSync(join(sharedSubdir, 'session-d.md'), SECOND_MODEL_CHAT)
+    // Undeclared files in both roots stay strictly private.
+    writeFileSync(join(postDir, 'private-a.md'), SAMPLE_CHAT)
+    writeFileSync(join(sharedRoot, 'private-root.md'), SAMPLE_CHAT)
+
+    const roots = [postDir, sharedRoot] as const
+    // Interleave bare and prefixed paths: resolving a prefixed path against sharedRoot MUST NOT
+    // mutate roots for subsequent bare sibling entries.
+    const loaded = readTranscriptFiles(roots, [
+      'session-a.txt',
+      'post-slug/session-b.md',
+      'session-c.md',
+      'shared/session-d.md',
+    ])
+
+    expect(loaded.map((f) => f.fileName)).toEqual([
+      'session-a.txt',
+      'post-slug/session-b.md',
+      'session-c.md',
+      'shared/session-d.md',
+    ])
+    expect(loaded.map((f) => f.path)).toEqual([
+      realpathSync(join(postDir, 'session-a.txt')),
+      realpathSync(join(postDir, 'session-b.md')),
+      realpathSync(join(postDir, 'session-c.md')),
+      realpathSync(join(sharedSubdir, 'session-d.md')),
+    ])
+    expect(loaded.map((f) => f.session.model)).toEqual([
+      'deepseek-chat',
+      'claude-sonnet-4',
+      'deepseek-chat',
+      'claude-sonnet-4',
+    ])
+
+    // Duplicate resolution to the exact same underlying file via bare + prefixed forms fails loudly.
+    expect(() => readTranscriptFiles(roots, ['session-a.txt', 'post-slug/session-a.txt'])).toThrow(
+      /resolves to the same file/i,
+    )
+
+    // Flat outputName collisions (including case-insensitive) fail loudly in prepareTranscriptArtifacts.
+    writeFileSync(join(sharedSubdir, 'SESSION-A.txt'), SECOND_MODEL_CHAT)
+    const mixedCaseCollision = readTranscriptFiles(roots, ['session-a.txt', 'shared/SESSION-A.txt'])
+    expect(() =>
+      prepareTranscriptArtifacts(mixedCaseCollision, {
+        outputName: (file) => basename(file.fileName),
+      }),
+    ).toThrow(/Duplicate transcript output name/i)
+  })
+
+  it('enforces per-root symlink containment, broken-symlink rejection, and traversal checks across multiple permitted roots', () => {
+    const outer = makeDir()
+    const sharedRoot = join(outer, 'transcripts')
+    const postDir = join(sharedRoot, 'post-slug')
+    const otherPostDir = join(sharedRoot, 'other-post')
+    mkdirSync(postDir, { recursive: true })
+    mkdirSync(otherPostDir, { recursive: true })
+
+    writeFileSync(join(outer, 'outside-secret.md'), SAMPLE_CHAT)
+    writeFileSync(join(otherPostDir, 'other-secret.md'), SECOND_MODEL_CHAT)
+    writeFileSync(join(sharedRoot, 'legit-fallback.md'), SAMPLE_CHAT)
+
+    // Symlink in postDir escaping outside ALL permitted roots.
+    symlinkSync(join(outer, 'outside-secret.md'), join(postDir, 'escape-outer.md'))
+    // Symlink in postDir escaping to a sibling directory under sharedRoot (outside postDir!).
+    symlinkSync(join(otherPostDir, 'other-secret.md'), join(postDir, 'escape-sibling.md'))
+    // Broken symlink in postDir sharing name with a file in sharedRoot must reject, never fall through.
+    symlinkSync(join(outer, 'does-not-exist.md'), join(postDir, 'legit-fallback.md'))
+    // Symlink in sharedRoot escaping outside sharedRoot.
+    symlinkSync(join(outer, 'outside-secret.md'), join(sharedRoot, 'root-escape.md'))
+
+    const roots = [postDir, sharedRoot]
+
+    expect(() => readTranscriptFiles(roots, ['escape-outer.md'])).toThrow(/outside base directory/i)
+    expect(() => readTranscriptFiles(roots, ['escape-sibling.md'])).toThrow(
+      /outside base directory/i,
+    )
+    expect(() => readTranscriptFiles(roots, ['legit-fallback.md'])).toThrow(/broken/i)
+    expect(() => readTranscriptFiles(roots, ['root-escape.md'])).toThrow(/outside base directory/i)
+
+    // Nested traversal, Windows drive prefixes, backslashes, leading /, empty/dot segments, and NUL bytes.
+    for (const badPath of [
+      'post-slug/../other-post/other-secret.md',
+      '../outside-secret.md',
+      '/etc/passwd',
+      'C:session.txt',
+      'C:/session.txt',
+      'post-slug\\session.txt',
+      './session.txt',
+      'post-slug//session.txt',
+      'session\0.txt',
+    ]) {
+      expect(() => resolveTranscriptFilePath(roots, badPath), badPath).toThrow(/forbidden/i)
+    }
+
+    // Missing first root still resolves cleanly against an existing second permitted root.
+    const missingFirst = join(sharedRoot, 'nonexistent-post')
+    const resolved = resolveTranscriptFilePath(
+      [missingFirst, sharedRoot],
+      'other-post/other-secret.md',
+    )
+    expect(Object.isFrozen(resolved)).toBe(true)
+    expect(resolved).toEqual({
+      fileName: 'other-post/other-secret.md',
+      path: realpathSync(join(otherPostDir, 'other-secret.md')),
+      root: realpathSync(sharedRoot),
+    })
+
+    // All missing roots, empty roots array, non-directory root, or invalid root strings fail loudly.
+    expect(() =>
+      resolveTranscriptFilePath([missingFirst, join(outer, 'also-missing')], 'session.md'),
+    ).toThrow(/None of the permitted transcript directories exist/i)
+    expect(() => readTranscriptFiles([], ['session.md'])).toThrow(
+      /At least one permitted transcript root/i,
+    )
+    expect(() => resolveTranscriptFilePath(join(outer, 'outside-secret.md'), 'session.md')).toThrow(
+      /not a directory/i,
+    )
+    expect(() => resolveTranscriptFilePath(['   '], 'session.md')).toThrow(
+      /Invalid transcript root directory/i,
+    )
+    expect(() => resolveTranscriptFilePath(['bad\0dir'], 'session.md')).toThrow(
+      /Invalid transcript root directory/i,
+    )
+  })
+
+  it('deeply freezes prepared transcript artifacts including nested session, turns, and file writes', () => {
+    const dir = makeDir()
+    writeFileSync(join(dir, 'session.md'), SAMPLE_CHAT)
+
+    const loaded = readTranscriptFiles(dir, ['session.md'])
+    loaded[0]!.session.turns[1]!.files.push({
+      path: 'src/app.ts',
+      kind: 'create',
+      text: 'export const x = 1\n',
+      complete: true,
+    })
+
+    const artifacts = prepareTranscriptArtifacts(loaded)
+
+    // Mutate caller's loaded objects after prepareTranscriptArtifacts().
+    loaded[0]!.text = 'tampered text'
+    loaded[0]!.session.model = 'tampered-model'
+    loaded[0]!.session.turns[0]!.text = 'tampered prompt'
+    loaded[0]!.session.turns[1]!.files[0]!.text = 'tampered file'
+
+    expect(Object.isFrozen(artifacts)).toBe(true)
+    expect(Object.isFrozen(artifacts[0])).toBe(true)
+    expect(Object.isFrozen(artifacts[0]!.session)).toBe(true)
+    expect(Object.isFrozen(artifacts[0]!.session.turns)).toBe(true)
+    expect(Object.isFrozen(artifacts[0]!.session.turns[0])).toBe(true)
+    expect(Object.isFrozen(artifacts[0]!.session.turns[1]!.files)).toBe(true)
+    expect(Object.isFrozen(artifacts[0]!.session.turns[1]!.files[0])).toBe(true)
+
+    expect(artifacts[0]!.text).toBe(SAMPLE_CHAT)
+    expect(artifacts[0]!.session.model).toBe('deepseek-chat')
+    expect(artifacts[0]!.session.turns[0]!.text).toBe('Write an introduction.')
+    expect(artifacts[0]!.session.turns[1]!.files[0]!.text).toBe('export const x = 1\n')
+
+    expect(() => {
+      ;(artifacts as unknown as unknown[]).push({})
+    }).toThrow(TypeError)
+    expect(() => {
+      ;(artifacts[0] as unknown as { outputName: string }).outputName = 'mutated.md'
+    }).toThrow(TypeError)
+    expect(() => {
+      ;(artifacts[0]!.session as { model?: string }).model = 'mutated'
+    }).toThrow(TypeError)
   })
 })

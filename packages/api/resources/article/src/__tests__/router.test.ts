@@ -16,7 +16,10 @@ import {
   ARTICLE_LIMITS,
   ArticleFeatureUnavailableError,
   assertArticleFeaturePackage,
+  checkArticleResourceAccess,
   createArticleSchema,
+  listArticles,
+  resolveArticleResourceId,
   updateArticleSchema,
   verifyArticleFeatureAvailability,
 } from '../index.js'
@@ -685,6 +688,134 @@ describe('createArticleRouter', () => {
     expect(created.status).toBe(201)
     const slug = (created.body as { slug: string }).slug
     expect((await call(`/articles/${slug}`)).status).toBe(200)
+  })
+
+  it('enforces router vs direct listArticles() contract, query params/pagination, and comment access policy', async () => {
+    const { call } = await start()
+
+    const alicePub = await call('/articles', 'POST', 'alice', {
+      title: 'Alpha Guide',
+      body: 'Searchable needle body',
+      tagList: ['TypeScript'],
+      status: 'published',
+    })
+    const aliceDraft = await call('/articles', 'POST', 'alice', {
+      title: 'Alpha Secret Draft',
+      body: 'Private draft needle',
+      tagList: ['TypeScript'],
+      status: 'draft',
+    })
+    const bobPub = await call('/articles', 'POST', 'bob', {
+      title: 'Beta Release',
+      body: 'Another published post',
+      tagList: ['Node'],
+      status: 'published',
+    })
+    expect(alicePub.status).toBe(201)
+    expect(aliceDraft.status).toBe(201)
+    expect(bobPub.status).toBe(201)
+
+    const alicePubRec = alicePub.body as { id: string; slug: string }
+    const aliceDraftRec = aliceDraft.body as { id: string; slug: string }
+
+    // Router: invalid status -> 400.
+    expect((await call('/articles?status=archived', 'GET', 'alice')).status).toBe(400)
+
+    // Router: signed-in author status=draft returns only own drafts; status=all returns own drafts + published.
+    const ownDrafts = await call('/articles?status=draft', 'GET', 'alice')
+    expect(ownDrafts.status).toBe(200)
+    expect(ownDrafts.body).toMatchObject({ total: 1, limit: 20, offset: 0 })
+    expect((ownDrafts.body as { data: Array<{ slug: string }> }).data.map((a) => a.slug)).toEqual([
+      aliceDraftRec.slug,
+    ])
+
+    const ownAll = await call('/articles?status=all', 'GET', 'alice')
+    expect(ownAll.status).toBe(200)
+    expect(ownAll.body).toMatchObject({ total: 2, limit: 20, offset: 0 })
+    expect((ownAll.body as { data: Array<{ slug: string }> }).data.map((a) => a.slug)).toEqual([
+      aliceDraftRec.slug,
+      alicePubRec.slug,
+    ])
+
+    // Router: combined q, tag, authorId, limit, offset pagination envelope.
+    const filtered = await call('/articles?q=needle&tag=TypeScript&authorId=alice&limit=1&offset=0')
+    expect(filtered.status).toBe(200)
+    expect(filtered.body).toMatchObject({ total: 1, limit: 1, offset: 0 })
+    expect((filtered.body as { data: Array<{ slug: string }> }).data.map((a) => a.slug)).toEqual([
+      alicePubRec.slug,
+    ])
+
+    // Direct listArticles() contrast: never throws on unauthorized draft/all;
+    // draft returns empty page, all falls back to published only.
+    const directDraftAnon = await listArticles({ status: 'draft' })
+    expect(directDraftAnon).toEqual({ data: [], total: 0, limit: 20, offset: 0 })
+
+    const directDraftCross = await listArticles({
+      status: 'draft',
+      authorId: 'alice',
+      viewerId: 'bob',
+    })
+    expect(directDraftCross).toEqual({ data: [], total: 0, limit: 20, offset: 0 })
+
+    const directAllAnon = await listArticles({ status: 'all' })
+    expect(directAllAnon.total).toBe(2)
+    expect(directAllAnon.data.every((a) => a.status === 'published')).toBe(true)
+
+    const directAllCross = await listArticles({
+      status: 'all',
+      authorId: 'alice',
+      viewerId: 'bob',
+    })
+    expect(directAllCross.total).toBe(1)
+    expect(directAllCross.data.map((a) => a.slug)).toEqual([alicePubRec.slug])
+
+    // Registered article resource access policy + slug-to-UUID resolver for comment authorization.
+    expect(await resolveArticleResourceId({ resourceId: alicePubRec.slug })).toBe(alicePubRec.id)
+    expect(await resolveArticleResourceId({ resourceId: aliceDraftRec.slug })).toBe(
+      aliceDraftRec.id,
+    )
+    expect(
+      await checkArticleResourceAccess({
+        resourceId: aliceDraftRec.slug,
+        action: 'create',
+        viewerId: 'alice',
+      }),
+    ).toBe(false)
+    expect(
+      await checkArticleResourceAccess({
+        resourceId: aliceDraftRec.slug,
+        action: 'read',
+        viewerId: 'bob',
+      }),
+    ).toBe(false)
+    expect(
+      await checkArticleResourceAccess({
+        resourceId: aliceDraftRec.slug,
+        action: 'read',
+        viewerId: 'alice',
+      }),
+    ).toBe(true)
+    expect(
+      await checkArticleResourceAccess({
+        resourceId: alicePubRec.slug,
+        action: 'create',
+        viewerId: 'bob',
+      }),
+    ).toBe(true)
+    expect(
+      await checkArticleResourceAccess({
+        resourceId: alicePubRec.slug,
+        action: 'moderate',
+        viewerId: 'alice',
+      }),
+    ).toBe(true)
+    expect(
+      await checkArticleResourceAccess({
+        resourceId: alicePubRec.slug,
+        action: 'moderate',
+        viewerId: 'bob',
+      }),
+    ).toBe(false)
   })
 
   it('runs cleanly on a standalone database without follows or reactions tables by default (M6)', async () => {

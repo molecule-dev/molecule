@@ -40,9 +40,10 @@ afterEach(async () => {
 function rawRequest(
   port: number,
   rawPath: string,
+  method = 'GET',
 ): Promise<{ status: number; headers: http.IncomingHttpHeaders; body: string }> {
   return new Promise((resolveReq, rejectReq) => {
-    const req = http.request({ host: '127.0.0.1', port, path: rawPath, method: 'GET' }, (res) => {
+    const req = http.request({ host: '127.0.0.1', port, path: rawPath, method }, (res) => {
       const chunks: Buffer[] = []
       res.on('data', (chunk: Buffer) => chunks.push(chunk))
       res.on('end', () => {
@@ -413,6 +414,89 @@ describe('createStaticPreviewServer', () => {
     expect(sseA.chunks.join('')).not.toContain('build-b-1')
   })
 
+  it('redirects GET and HEAD / to basePath with 302 (preserving query strings), respects redirectRoot: false, and preserves 404/403 behavior', async () => {
+    const root = await makeTempDir()
+    const outDir = join(root, 'dist')
+    const mounted = join(outDir, 'blog')
+    await mkdir(mounted, { recursive: true })
+    await writeFile(
+      join(mounted, 'index.html'),
+      '<!doctype html><html><body>Blog Home</body></html>',
+    )
+    await writeFile(join(mounted, '404.html'), '<!doctype html><html><body>Blog 404</body></html>')
+    const outsideSecret = join(root, 'secret.txt')
+    await writeFile(outsideSecret, 'TOP_SECRET')
+    await symlink(outsideSecret, join(mounted, 'escape.txt'))
+
+    // Default redirectRoot: true redirects GET and HEAD / to /blog/ (preserving query string).
+    const server = createStaticPreviewServer({ outDir, basePath: '/blog/', mountBasePath: true })
+    closeables.push(() => server.closeGracefully())
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    const { port } = server.address() as AddressInfo
+
+    const getRoot = await rawRequest(port, '/', 'GET')
+    expect(getRoot.status).toBe(302)
+    expect(getRoot.headers.location).toBe('/blog/')
+
+    const getRootQuery = await rawRequest(port, '/?tab=notes&v=2', 'GET')
+    expect(getRootQuery.status).toBe(302)
+    expect(getRootQuery.headers.location).toBe('/blog/?tab=notes&v=2')
+
+    const headRoot = await rawRequest(port, '/', 'HEAD')
+    expect(headRoot.status).toBe(302)
+    expect(headRoot.headers.location).toBe('/blog/')
+    expect(headRoot.body).toBe('')
+
+    const headRootQuery = await rawRequest(port, '/?preview=1', 'HEAD')
+    expect(headRootQuery.status).toBe(302)
+    expect(headRootQuery.headers.location).toBe('/blog/?preview=1')
+    expect(headRootQuery.body).toBe('')
+
+    // Non-GET/HEAD requests to / must stay 404.
+    for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
+      const res = await rawRequest(port, '/', method)
+      expect(res.status, `${method} /`).toBe(404)
+    }
+
+    // Bare baseNoTrail still redirects 301 -> /blog/.
+    const bareBase = await rawRequest(port, '/blog?x=1', 'GET')
+    expect(bareBase.status).toBe(301)
+    expect(bareBase.headers.location).toBe('/blog/?x=1')
+
+    // Unrelated outside path stays 404; missing subpath serves custom 404.html.
+    expect((await rawRequest(port, '/other/')).status).toBe(404)
+    const missingSub = await rawRequest(port, '/blog/missing/')
+    expect(missingSub.status).toBe(404)
+    expect(missingSub.body).toContain('Blog 404')
+
+    // Path traversal and symlink escapes stay 403.
+    for (const badPath of [
+      '/../secret.txt',
+      '/%2e%2e/secret.txt',
+      '/blog/../secret.txt',
+      '/blog/escape.txt',
+    ]) {
+      const res = await rawRequest(port, badPath)
+      expect(res.status, badPath).toBe(403)
+      expect(res.body).not.toContain('TOP_SECRET')
+    }
+
+    // Explicit redirectRoot: false returns 404 for GET and HEAD /.
+    const noRedirectServer = createStaticPreviewServer(
+      { outDir, basePath: '/blog/', mountBasePath: true },
+      { redirectRoot: false },
+    )
+    closeables.push(() => noRedirectServer.closeGracefully())
+    await new Promise<void>((r) => noRedirectServer.listen(0, '127.0.0.1', r))
+    const noRedirectPort = (noRedirectServer.address() as AddressInfo).port
+
+    expect((await rawRequest(noRedirectPort, '/', 'GET')).status).toBe(404)
+    expect((await rawRequest(noRedirectPort, '/?tab=notes', 'GET')).status).toBe(404)
+    expect((await rawRequest(noRedirectPort, '/', 'HEAD')).status).toBe(404)
+    expect((await rawRequest(noRedirectPort, '/blog', 'GET')).status).toBe(301)
+    expect((await rawRequest(noRedirectPort, '/blog/', 'GET')).status).toBe(200)
+  })
+
   it('closes an unbound server cleanly without throwing a forceCloseTimer ReferenceError', async () => {
     const rawUnbound = http.createServer()
     await expect(closeServerGracefully(rawUnbound)).resolves.toBeUndefined()
@@ -606,5 +690,69 @@ describe('startStaticDevServer', () => {
     await writeFile(join(postsDir, 'a.md'), '# Modified after failed startup\n')
     await new Promise((r) => setTimeout(r, 60))
     expect(rebuildCalls).toBe(1)
+  })
+
+  it('forwards redirectRoot on subpath dev servers (default 302 on GET/HEAD /, opt-out returns 404)', async () => {
+    const root = await makeTempDir()
+    const outDir = join(root, 'dist')
+    const site = resolveSiteConfig({
+      rootDir: root,
+      outDir,
+      basePath: '/blog/',
+      mountBasePath: true,
+      title: 'Subpath Dev Site',
+      loadDotEnv: false,
+      env: {},
+    })
+    const runBuild = async (): Promise<void> => {
+      await buildSite({
+        site: { ...site, loadDotEnv: false, env: {} },
+        render: {
+          homePage: () => '<!doctype html><html><body><h1>Subpath Blog</h1></body></html>\n',
+        },
+        outputs: { rss: false, atom: false },
+      })
+    }
+
+    // Default redirectRoot: true redirects GET and HEAD / to /blog/ (preserving query string).
+    const defaultHandle = await startStaticDevServer({
+      site,
+      build: runBuild,
+      port: 0,
+      watch: false,
+      registerSignalHandlers: false,
+      serverOptions: { sseKeepAliveMs: 0 },
+    })
+    closeables.push(() => defaultHandle.close())
+
+    const rootGet = await rawRequest(defaultHandle.port, '/?mode=preview', 'GET')
+    expect(rootGet.status).toBe(302)
+    expect(rootGet.headers.location).toBe('/blog/?mode=preview')
+
+    const rootHead = await rawRequest(defaultHandle.port, '/', 'HEAD')
+    expect(rootHead.status).toBe(302)
+    expect(rootHead.headers.location).toBe('/blog/')
+
+    expect((await rawRequest(defaultHandle.port, '/', 'POST')).status).toBe(404)
+    expect((await rawRequest(defaultHandle.port, '/other/', 'GET')).status).toBe(404)
+    const blogHome = await rawRequest(defaultHandle.port, '/blog/', 'GET')
+    expect(blogHome.status).toBe(200)
+    expect(blogHome.body).toContain('Subpath Blog')
+
+    // Opting out via top-level redirectRoot: false returns 404 for /.
+    const disabledHandle = await startStaticDevServer({
+      site,
+      build: runBuild,
+      port: 0,
+      watch: false,
+      redirectRoot: false,
+      registerSignalHandlers: false,
+      serverOptions: { sseKeepAliveMs: 0 },
+    })
+    closeables.push(() => disabledHandle.close())
+
+    expect((await rawRequest(disabledHandle.port, '/', 'GET')).status).toBe(404)
+    expect((await rawRequest(disabledHandle.port, '/', 'HEAD')).status).toBe(404)
+    expect((await rawRequest(disabledHandle.port, '/blog/', 'GET')).status).toBe(200)
   })
 })

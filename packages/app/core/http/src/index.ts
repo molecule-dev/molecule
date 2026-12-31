@@ -4,10 +4,25 @@
  * Provides a unified HTTP client API that works across different
  * HTTP libraries (fetch, axios, ky, etc.).
  *
- * **The body is the SECOND argument: `post(url, data, config?)` — likewise `put` and `patch`,
+ * ### Exports & Error Contract
+ *
+ * - **Client & verbs:** `getClient()`, `setClient(client)`, `createFetchClient(config?: HttpClientConfig)`
+ *   (`baseURL`, `authScheme`, `headers`, `timeout`, `withCredentials`, `retry`), `setAuthTokenSource(resolver)`,
+ *   `setAuthGate(...)`, `awaitAuthGate(...)`. Verb methods on `HttpClient` (and root helpers `get`, `post`,
+ *   `put`, `patch`, `del`) resolve to `HttpResponse<T>` (`{ data, status, statusText, headers, config }`).
+ * - **`HttpError` & error helpers:** `HttpError` (class) and `isHttpError(err): err is HttpError`
+ *   (also matches branded `AuthError` from `@molecule/app-auth` across copies). Instance fields on
+ *   `HttpError`: `status: number` (HTTP status, or `0` when aborted/offline), `response?: HttpResponse`
+ *   (the parsed server payload is **`err.response?.data`**, not `err.body`; `AuthError` exposes the same
+ *   parsed payload on both `.body` and `.response?.data`), `config?: FullRequestConfig` (`method`, redacted
+ *   `url`), `errorKey?: string`, `aborted: boolean`, `message: string`. Helpers: `isAuthFailure(err)`
+ *   (`status === 401 || status === 403`), `isNoResponse(err)` (`status === 0`), `isAborted(err)`
+ *   (`aborted === true`), and `serverErrorMessage(err)` (reads `err.response?.data` `.error` or `.message`).
+ *
+ * **The body is the SECOND argument: `post(url, data, config?)` (likewise `put` and `patch`),
  * and the response is `HttpResponse<T>` (read `.data` for the body).** `data` IS the request
  * body; a plain object is serialized as the JSON body. Passing `{ data: body }` there is NOT a
- * config object — it makes the wire body `{"data":{…}}`, so the API sees an object whose only
+ * config object: it makes the wire body `{"data":{…}}`, so the API sees an object whose only
  * key is `data`, finds none of the fields it validates, and answers
  * `422 {"errors":{"username":["can't be blank"],…}}`. Write `post('/users', { user })`, never
  * `post('/users', { data: { user } })`. The config object (headers, params, timeout,
@@ -15,7 +30,7 @@
  * inside an options object, because there that object IS the config.
  *
  * **List responses:** `unwrapList<T>(response)` accepts a bare array, a `data` envelope,
- * or a named list such as `{ articles: T[], articlesCount: number }` or
+ * or a named list such as `{ records: T[], recordsCount: number }` or
  * `{ items: T[], count: number }`, in both raw-body and `HttpResponse` forms. It selects
  * the single collection array only when every sibling is list metadata (pagination,
  * `meta`, `links`, or a numeric `<collection>Count` / `<collection>_count`). Metadata keys
@@ -44,31 +59,31 @@
  *     setPlants(res.data)
  *   }
  *   // Body-carrying verbs take the body as the SECOND argument:
- *   //   http.post('/plants', plant)      — wire body is `plant`
- *   //   http.post('/plants', { data: plant })  — WRONG: wire body is `{"data": plant}`
+ *   //   http.post('/plants', plant)            -> wire body is `plant`
+ *   //   http.post('/plants', { data: plant })  -> WRONG: wire body is `{"data": plant}`
  *   // http.put(url, body), http.patch(url, body) and http.delete(url) are also available.
  * }
  * ```
  *
  * @remarks
  * Make ALL API calls through this client (via the framework hook `useHttpClient()` in
- * React / the Vue composable) — it carries the configured `baseURL`, auth headers, and
- * interceptors. Do NOT call `fetch()` / `axios` directly in components — that bypasses auth
+ * React / the Vue composable): it carries the configured `baseURL`, auth headers, and
+ * interceptors. Do NOT call `fetch()` / `axios` directly in components: that bypasses auth
  * + base-URL config and breaks when the transport is swapped.
  *
  * Two mistakes that break in preview/production (seen in real imported apps):
  * - **Pass RELATIVE paths; never a hardcoded host.** Use `'/plants'` (the BONDED client's
- *   `baseURL` — `'/api'` in a scaffold — is prepended), NOT `'/api/plants'`, and NEVER an
+ *   `baseURL`, `'/api'` in a scaffold, is prepended), NOT `'/api/plants'`, and NEVER an
  *   absolute dev URL like `'http://localhost:4000/api/…'`. A hardcoded `localhost`/host works on
  *   the author's machine, then fails cross-origin (CORS) in the preview and points at the wrong
  *   server in production. The base URL is configured ONCE (via `setClient`), not per call.
  * - **`getClient()` itself knows no baseURL.** Its same-origin fallback while nothing is
- *   bonded has `baseURL: ''`, so `getClient().get('/items')` requests the PAGE origin — in
+ *   bonded has `baseURL: ''`, so `getClient().get('/items')` requests the PAGE origin: in
  *   dev the Vite server answers its own `index.html` with a 200, and the HTML arrives as
  *   `data`, and the API then validates none of the fields it was sent. A scaffold bonds
  *   `'/api'`. A handle captured before setup follows the client bonded later, including
  *   extracted methods. An explicitly constructed client stays independent and must pass `{ baseURL }`.
- * - **The client is PUBLIC — never put a secret in it.** Anything the browser sends (an API
+ * - **The client is PUBLIC: never put a secret in it.** Anything the browser sends (an API
  *   key, a service-role / `sk_…` key, a signing secret) is visible to every user. Secrets
  *   stay in YOUR API; the browser calls your API and the API uses the secret server-side.
  *   Only a publishable/public key may ever be client-side.
@@ -78,7 +93,7 @@
  * `AuthClientConfig.storage`; use the bonded client instead of reading storage
  * or hand-attaching headers in each component.
  * An API that wants another scheme than `Bearer` (`Authorization: Token <jwt>`) passes
- * `authScheme: 'Token'` to the client's CONSTRUCTOR — `setClient(createFetchClient({ baseURL,
+ * `authScheme: 'Token'` to the client's CONSTRUCTOR: `setClient(createFetchClient({ baseURL,
  * authScheme: 'Token' }))`, or the bonded provider's constructor
  * (`createAxiosClient({ … })` from `@molecule/app-http-axios`). It is NOT a property of
  * `getClient()`'s result: that is a built client, and `client.authScheme = 'Token'` is a type
@@ -130,12 +145,12 @@
  * `createDefaultAuthClientWithHttpSync`, which registers the auth client's token source with
  * `setAuthTokenSource`: the client reads it on each request, so a session adopted mid-page by
  * `setSession()` or an OAuth callback's `setAccessToken()` is sent instead of the previous
- * account's token — `setAuthTokenSource` says which request first carries it on a transport
+ * account's token; `setAuthTokenSource` says which request first carries it on a transport
  * without `setAuthTokenResolver`), because `setAuthGate` alone sends no `Authorization` header.
  *
  * **The gate never holds its own restore's request.** A request the settle function issues
  * while it runs (its call reaches this client before the function awaits anything) is part of
- * the restore it is waiting for, so it goes out immediately — `setAuthGate(() =>
+ * the restore it is waiting for, so it goes out immediately: `setAuthGate(() =>
  * restoreSession())` does not deadlock even when `restoreSession` uses this client. A restore
  * that awaits something else first and only then calls the client reaches it after that
  * window, and that request must opt out of the gate: `http.get(currentUserEndpoint, {
@@ -143,7 +158,7 @@
  * settles, and every request the gate holds stalls until it times out (3 s).
  * `@molecule/app-auth`'s own restore does not need it (it calls `fetch`, not this client).
  *
- * **A failed request's `status` is `0` when NO response arrived — never read it as
+ * **A failed request's `status` is `0` when NO response arrived: never read it as
  * "signed out".** An aborted request (an `AbortController` signal, a component's
  * effect cleanup, a route change tearing the fetch down) and a network outage both
  * throw an `HttpError` with `status === 0`; the aborted ones also carry
@@ -151,7 +166,7 @@
  * Neither says anything about the session. To decide whether a session ended, use
  * `isAuthFailure(err)` (401/403 only); `isNoResponse(err)` identifies the no-response
  * case so a caller can stay silent instead of reporting an outage. **Do not write
- * `err instanceof HttpError && err.status < 500` as a sign-out check** — it clears
+ * `err instanceof HttpError && err.status < 500` as a sign-out check**: it clears
  * the session on every aborted navigation request.
  *
  * Every non-ok response rejected by `@molecule/app-auth` also satisfies

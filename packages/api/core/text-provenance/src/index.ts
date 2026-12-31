@@ -1,40 +1,42 @@
 /**
  * Which paragraphs of a document an AI wrote, and the prompt and model behind each.
  *
- * Give it the document's original stable prose blocks and the explicitly
- * declared coding-agent sessions that wrote them (loaded with
- * `@molecule/api-agent-transcript-autodetect`); it returns each unit as
- * `human` or `ai`, the person's message each AI unit answered, the model that
- * wrote it, and the document's AI word share. Use
- * `createAttributionProjection()`, `withAuxiliaryContent()`, and
- * `serializeAttributionProjection()` (or `createPublishedProvenance()`) to emit
- * a clean public JSON DTO where original authored `spans` and `models` stay
- * strictly isolated from `auxiliary` generated content (such as summaries or
- * margin notes). `@molecule/api-text-provenance-overlap` is the standard
- * provider.
+ * Call `createPublishedProvenance()` (default `mode: 'strict'`) directly to
+ * produce a deeply frozen public JSON DTO
+ * `{ version: 1, words, aiWords, aiShare, models, prompts, spans, auxiliary }`
+ * from the document's original stable prose blocks and explicitly declared
+ * coding-agent sessions (loaded with `@molecule/api-agent-transcript-autodetect`).
+ * Always use `createPublishedProvenance()` (strict mode) instead of
+ * hand-assembling public JSON from raw `attributeText()`: never downgrade span
+ * origins without recomputing totals, and never substitute an unrelated
+ * session's model. Attach generated summaries or margin notes via `auxiliary`
+ * or `withPublishedAuxiliary()` and project available auxiliary spans via
+ * `projectAuxiliarySpans()` / `projectPublishedProvenance()` so original
+ * `words`, `aiWords`, `aiShare`, `models`, `prompts`, and `spans` stay strictly
+ * isolated from auxiliary content. `@molecule/api-text-provenance-overlap` is
+ * the standard provider.
  *
  * @example
  * ```typescript
  * import {
- *   createAttributionProjection,
- *   serializeAttributionProjection,
+ *   createPublishedProvenance,
+ *   projectAuxiliarySpans,
  *   setProvider as setAttribution,
- *   withAuxiliaryContent,
  * } from '@molecule/api-text-provenance'
  * import { provider as overlap } from '@molecule/api-text-provenance-overlap'
  *
  * setAttribution(overlap)
  *
- * const base = createAttributionProjection({
+ * const dto = createPublishedProvenance({
  *   paragraphs: ['Human authored article prose.'],
  *   sessions: [],
- * })
- * const dto = serializeAttributionProjection(
- *   withAuxiliaryContent(base, [
+ *   auxiliary: [
  *     { id: 'sum-intro', kind: 'summary', sectionId: 'intro', contentHash: 'h1', text: 'TL;DR.' },
- *   ]),
- * )
- * console.log(dto.words, dto.models, dto.auxiliary)
+ *   ],
+ * })
+ * // { version: 1, words, aiWords, aiShare, models, prompts, spans, auxiliary }
+ * const auxSpans = projectAuxiliarySpans(dto)
+ * console.log(dto.version, dto.words, dto.aiWords, dto.aiShare, dto.models, auxSpans)
  * ```
  *
  * @example
@@ -42,12 +44,12 @@
  * // Build-time composition: explicitly declared transcripts, stable source units,
  * // multiple model identities, separate auxiliary summaries, and strict public DTO output.
  * import {
- *   createAttributionProjection,
- *   serializeAttributionProjection,
+ *   createPublishedProvenance,
+ *   projectPublishedProvenance,
  *   setProvider as setAttribution,
- *   withAuxiliaryContent,
  *   type AuxiliaryProvenanceInput,
- *   type StrictPublishedProvenance,
+ *   type PublishedProvenanceView,
+ *   type StrictPublishedProvenanceSpan,
  * } from '@molecule/api-text-provenance'
  * import { setProvider as setTranscriptReader } from '@molecule/api-agent-transcript'
  * import {
@@ -63,30 +65,27 @@
  *
  * export function buildDocumentProvenance(input: {
  *   units: readonly string[]
- *   transcriptDir: string
+ *   transcriptDir: string | readonly string[]
  *   declaredFiles: readonly string[]
  *   summaries?: readonly AuxiliaryProvenanceInput[]
  * }): {
- *   provenance: StrictPublishedProvenance
+ *   view: PublishedProvenanceView<StrictPublishedProvenanceSpan>
  *   publishedTranscripts: readonly PublishedTranscriptArtifact[]
  * } {
  *   // 1. Load ONLY explicitly declared transcript files (never sweep disk; undeclared files stay private).
  *   const loaded = readTranscriptFiles(input.transcriptDir, input.declaredFiles)
  *   const publishedTranscripts = prepareTranscriptArtifacts(loaded)
  *
- *   // 2. Freeze authorship ONCE over original document prose units across all declared sessions/models.
- *   const base = createAttributionProjection({
+ *   // 2. Build the strict public DTO in one call (mode: 'strict' default).
+ *   //    words, aiWords, aiShare, models, prompts, and spans cover original prose only.
+ *   const provenance = createPublishedProvenance({
  *     paragraphs: input.units,
  *     sessions: loaded.map((f) => f.session),
+ *     ...(input.summaries?.length ? { auxiliary: input.summaries } : {}),
  *   })
  *
- *   // 3. Attach generated summaries strictly as auxiliary content (keeping sectionId distinct from contentHash),
- *   //    then serialize in strict mode: words, aiWords, aiShare, models, prompts, and spans cover original prose only.
- *   const projection = input.summaries?.length
- *     ? withAuxiliaryContent(base, input.summaries)
- *     : base
- *   const provenance = serializeAttributionProjection(projection, { mode: 'strict' })
- *   return { provenance, publishedTranscripts }
+ *   // 3. Project original spans alongside available auxiliary spans without altering original totals.
+ *   return { view: projectPublishedProvenance(provenance), publishedTranscripts }
  * }
  * ```
  *
@@ -164,6 +163,17 @@
  * @remarks
  * ### Behavioral Guarantees
  *
+ * - **Always publish via `createPublishedProvenance()` (default `mode: 'strict'`):**
+ *   use `createPublishedProvenance()` instead of hand-assembling public JSON
+ *   from raw `attributeText()`. Never downgrade span origins without
+ *   recomputing `words`, `aiWords`, `aiShare`, `models`, and `prompts`, and
+ *   never substitute an unrelated session's model when a matched turn or
+ *   session omits `model`. In default `'strict'` mode, missing `prompt`,
+ *   missing `model`, or placeholder model values such as `'unknown'` throw
+ *   `ProvenancePublicationError` with structured diagnostics instead of
+ *   silently downgrading to `'human'` or stamping `'unknown'`. In
+ *   `mode: 'lenient'`, unresolved AI units stay `origin: 'ai'` with unresolved
+ *   fields omitted and totals recomputed accurately from original units.
  * - **3-word n-gram overlap and user-overlap exclusion:** providers such as
  *   `@molecule/api-text-provenance-overlap` compare normalized 3-word sequences
  *   (`SHINGLE = 3`) from assistant replies and written files against user turns.
@@ -178,8 +188,8 @@
  *   Top-level `attribution.aiWords` is the sum of WHOLE `paragraph.words` across
  *   paragraphs classified `origin === 'ai'`, and `attribution.aiShare` is
  *   `words ? aiWords / words : 0`.
- * - **Public publication serializer (`serializeAttributionProjection`, `createPublishedProvenance`):**
- *   converts a `DocumentAttributionProjection` into a deeply frozen, JSON-safe
+ * - **Public publication serializer (`createPublishedProvenance`, `serializeAttributionProjection`):**
+ *   converts original document units into a deeply frozen, JSON-safe
  *   `PublishedProvenance` DTO (`{ version: 1, words, aiWords, aiShare, models,
  *   prompts, spans, auxiliary }`) with explicit field allowlisting so internal
  *   fields such as `source` indices never leak via raw object spread. Original
@@ -188,33 +198,32 @@
  *   counts (never `0` on non-empty prose). Auxiliary items carry distinct
  *   `sectionId` (logical anchor/section identifier) and `contentHash`
  *   (cache/content identity) fields so joined artifacts never conflate them.
- *   Default `mode: 'strict'` throws `ProvenancePublicationError` with
- *   structured diagnostics on missing `prompt`, missing `model`, or placeholder
- *   model strings such as `'unknown'` instead of downgrading to `'human'` or
- *   stamping `'unknown'`; `mode: 'lenient'` preserves `origin: 'ai'` with
- *   unresolved fields omitted.
- * - **Immutable projection, multiple model identities, and separate auxiliary content:**
- *   derive `createAttributionProjection()` ONCE from the original document text
- *   units only. Multiple sessions and per-turn model identities are preserved on
- *   each AI unit (`unit.model`, `unit.source`), and `collectAuthorshipModels()`
- *   lists distinct authoring models over `projection.units` only. String
- *   metadata (`id`, `kind`, `prompt`, `model`) is trimmed, whitespace-only
- *   required metadata is rejected, and duplicate auxiliary `id`s throw. Store
- *   auxiliary generated content (summaries, margin notes, callouts) in
- *   `projection.auxiliary` via `auxiliary` / `withAuxiliaryContent()` /
- *   `appendAuxiliaryContent()`, which defensively clone and deep-freeze incoming
- *   mutable projections (such as JSON-restored plain objects). Auxiliary items
- *   are deeply frozen outside the document units and can NEVER alter `words`,
- *   `aiWords`, `aiShare`, `prompts`, `units`, or `collectAuthorshipModels()`.
+ * - **Typed auxiliary span projection (`withPublishedAuxiliary`, `projectAuxiliarySpans`, `projectPublishedProvenance`):**
+ *   callers that need generated auxiliary spans (summaries, margin notes,
+ *   callouts) alongside original document spans can attach them via
+ *   `auxiliary` / `withPublishedAuxiliary()` and project available items via
+ *   `projectAuxiliarySpans()` or `projectPublishedProvenance()`. Unavailable
+ *   auxiliary items (`available: false`) stay in `dto.auxiliary` for JSON
+ *   serialization and are omitted from `auxiliarySpans`. Auxiliary items are
+ *   deeply frozen outside original units and can NEVER alter `words`,
+ *   `aiWords`, `aiShare`, `models`, `prompts`, `spans`, or
+ *   `collectAuthorshipModels()`.
+ * - **Immutable multi-step projection (`createAttributionProjection`, `withAuxiliaryContent`, `appendAuxiliaryContent`):**
+ *   derives an immutable `DocumentAttributionProjection` once from original
+ *   document units, reconciling `words`, `aiWords`, `aiShare`, and `prompts`
+ *   directly from units. Multiple sessions and per-turn model identities are
+ *   preserved on each AI unit (`unit.model`, `unit.source`), string metadata is
+ *   trimmed, whitespace-only required metadata is rejected, and duplicate
+ *   auxiliary `id`s throw.
  * - **Explicit transcript publication and safe loading:** always load declared
- *   transcript files via `readTranscriptFiles(dir, declaredFiles)` and prepare
- *   published copies via `prepareTranscriptArtifacts(loaded)` so undeclared
- *   files on disk stay private, symlinks stay contained, duplicate output names
- *   fail loudly, and missing files throw. Server-only (throws in browser
- *   bundles); run at build time and emit `provenance.json` inside staging. Do
- *   not look a span's prompt up in `prompts` by index; read `unit.prompt` and
- *   `unit.model` directly. No declared transcripts means all units are `'human'`
- *   and `aiShare` is `0`.
+ *   transcript files via `readTranscriptFiles(roots, declaredFiles)` and
+ *   prepare published copies via `prepareTranscriptArtifacts(loaded)` so
+ *   undeclared files on disk stay private, symlinks stay contained, duplicate
+ *   output names fail loudly, and missing files throw. Server-only (throws in
+ *   browser bundles); run at build time and emit `provenance.json` inside
+ *   staging. Do not look a span's prompt up in `prompts` by index; read
+ *   `span.prompt` and `span.model` directly. No declared transcripts means all
+ *   units are `'human'` and `aiShare` is `0`.
  *
  * @module
  */

@@ -102,6 +102,12 @@ export interface StaticPreviewServerOptions {
   liveReloadPath?: string
   /** Keepalive comment interval in ms for SSE connections (default `15_000`; `0` disables). */
   sseKeepAliveMs?: number
+  /**
+   * When `site.basePath` is a non-root subpath (such as `'/blog/'`), respond
+   * with HTTP `302` (`Location: ${basePath}${querySuffix}`) for `GET` and `HEAD`
+   * requests to `'/'`. Defaults to `true`; set `false` to return `404` for `'/'`.
+   */
+  redirectRoot?: boolean
   /** Additional or overriding file extension MIME types. */
   mimeTypes?: Record<string, string>
   /** Retry attempts when `outDir` is mid-swap (default `6`). */
@@ -379,13 +385,15 @@ export function closeServerGracefully(server: Server, timeoutMs = 250): Promise<
 
 /**
  * Create a local static preview HTTP server with canonical trailing-slash
- * redirects, `basePath` mounting, swap-retry asset reads, strict path-traversal
- * and symlink containment, and optional isolated SSE live reload.
+ * redirects, `basePath` mounting, optional root-to-`basePath` `302` redirect
+ * (`redirectRoot`, default `true` for `GET`/`HEAD /`), swap-retry asset reads,
+ * strict path-traversal and symlink containment, and optional isolated SSE live
+ * reload.
  *
  * Each server instance owns its own isolated SSE client set and keepalive timer.
  *
  * @param site - Site output directory and `basePath` mounting config.
- * @param options - Optional live-reload, MIME, and swap-retry configuration.
+ * @param options - Optional live-reload, `redirectRoot`, MIME, and swap-retry configuration.
  * @returns Node HTTP `Server` augmented with `notifyReload`, `closeClients`, and `closeGracefully`.
  */
 export function createStaticPreviewServer(
@@ -394,6 +402,7 @@ export function createStaticPreviewServer(
 ): StaticPreviewServer {
   const basePath = normalizeBasePath(site.basePath)
   const baseNoTrail = basePath === '/' ? '' : basePath.replace(/\/$/, '')
+  const redirectRoot = options.redirectRoot !== false
   const serveRoot = resolveMountedDir(site.outDir, basePath, site.mountBasePath)
   const mimeTypes: Record<string, string> = { ...DEFAULT_MIME_TYPES, ...options.mimeTypes }
   const retryAttempts = Math.max(1, options.swapRetryAttempts ?? DEFAULT_SWAP_RETRY_ATTEMPTS)
@@ -502,6 +511,16 @@ export function createStaticPreviewServer(
       return
     }
 
+    if (
+      baseNoTrail &&
+      redirectRoot &&
+      urlPath === '/' &&
+      (req.method === 'GET' || req.method === 'HEAD')
+    ) {
+      res.writeHead(302, { Location: `${basePath}${querySuffix}` })
+      res.end()
+      return
+    }
     if (baseNoTrail && urlPath === baseNoTrail) {
       res.writeHead(301, { Location: `${basePath}${querySuffix}` })
       res.end()
@@ -754,6 +773,12 @@ export interface StartStaticDevServerOptions<TBuildResult = unknown> {
   debounceMs?: number
   /** Enable SSE live reload (default `true`). */
   liveReload?: boolean
+  /**
+   * Redirect `GET`/`HEAD` requests for `'/'` with HTTP `302` to `site.basePath`
+   * (preserving query strings) when `site.basePath` is a subpath (default `true`;
+   * forwarded to {@link createStaticPreviewServer}).
+   */
+  redirectRoot?: boolean
   /** Additional preview server options. */
   serverOptions?: Omit<StaticPreviewServerOptions, 'liveReload'>
   /** Maximum ms to drain an in-flight build during shutdown (default `6_000`). */
@@ -907,6 +932,7 @@ export async function startStaticDevServer<TBuildResult = unknown>(
 
     server = createStaticPreviewServer(site, {
       ...options.serverOptions,
+      ...(options.redirectRoot !== undefined ? { redirectRoot: options.redirectRoot } : {}),
       liveReload,
     })
 

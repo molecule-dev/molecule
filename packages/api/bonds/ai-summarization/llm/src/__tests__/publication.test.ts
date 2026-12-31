@@ -1,6 +1,6 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -12,12 +12,19 @@ import {
 } from '@molecule/api-ai-summarization'
 import { unbond } from '@molecule/api-bond'
 
-import { createFileSummaryCache, summaryContentKey, summaryKey } from '../cache.js'
+import {
+  createFileSummaryCache,
+  type SummaryCache,
+  summaryContentKey,
+  summaryKey,
+} from '../cache.js'
 import { createProvider } from '../provider.js'
 import {
   createPublishedSummaries,
+  isProviderFailureReason,
   type PublishedSummary,
   type PublishedSummaryFailure,
+  PublishedSummaryProviderError,
   toPublishedSummaryRecord,
 } from '../publication.js'
 
@@ -608,5 +615,498 @@ describe('published summaries helper (M1)', () => {
         { available: false, reason: 'provider-missing' },
       ),
     ).toThrow(/Invalid published summary item id/)
+  })
+
+  it('preserves domain names, version numbers, abbreviations, and Unicode punctuation without regex truncation', async () => {
+    const cjkStop = String.fromCodePoint(0x3002)
+    const fullwidthBang = String.fromCodePoint(0xff01)
+    const arabicQuestion = String.fromCodePoint(0x061f)
+    const devanagariDanda = String.fromCodePoint(0x0964)
+    const rocket = String.fromCodePoint(0x1f680)
+    const cjkText = `${String.fromCodePoint(0x65b0, 0x6a5f, 0x80fd, 0x3092, 0x516c, 0x958b)}${cjkStop}`
+
+    const expectedByPrompt: Record<string, string> = {
+      'src-domain-1': 'Example.dev launches faster static builds for modern documentation teams.',
+      'src-domain-2': 'Built on node.js for predictable server workflows and clean streams.',
+      'src-version': 'Release v2.1.4 improves retry latency across distributed cache builds.',
+      'src-abbrev-1': 'Supports e.g. static sites, changelogs, and API guides cleanly.',
+      'src-abbrev-2': 'Dr. Smith reviewed the release checklist before shipping updates.',
+      'src-cjk': cjkText,
+      'src-bang': `Fast rollout ready${fullwidthBang}`,
+      'src-arabic': `Is the cache warm${arabicQuestion}`,
+      'src-devanagari': `Build verified cleanly${devanagariDanda}`,
+      'src-emoji': `Example.dev ships ${rocket} v2.1.4 on node.js.`,
+    }
+
+    const ai: AIProvider = {
+      name: 'punctuation-vendor',
+      async *chat(params) {
+        const key = String(params.messages[0]?.content ?? '')
+        yield { type: 'text' as const, content: expectedByPrompt[key] ?? 'Fallback.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 10, outputTokens: 8 },
+          provider: { model: 'punctuation-model-v1' },
+        }
+      },
+    }
+
+    const cache = createFileSummaryCache(tempCacheFile())
+    const res = await createPublishedSummaries(
+      Object.keys(expectedByPrompt).map((id) => ({ id, input: { text: id } })),
+      {
+        cache,
+        summarizers: [createProvider({ aiProvider: ai })],
+        defaults: { format: 'tldr', maxWords: 16, maxCharacters: 90, sentences: 1 },
+        prompt: 'section-tldr-v1',
+        saveCache: true,
+        requireMetadata: true,
+      },
+    )
+
+    expect(res.stats).toEqual({
+      total: Object.keys(expectedByPrompt).length,
+      available: Object.keys(expectedByPrompt).length,
+      unavailable: 0,
+      cached: 0,
+    })
+    for (const [id, expected] of Object.entries(expectedByPrompt)) {
+      const row = res.byId[id]
+      expect(row?.available, id).toBe(true)
+      if (row?.available) {
+        expect(row.summary, id).toBe(expected)
+        expect(row.model, id).toBe('punctuation-model-v1')
+        expect(row.prompt, id).toBe('section-tldr-v1')
+      }
+    }
+
+    // Reopen offline with summarizers: [] and confirm every preserved summary replays unchanged.
+    const replay = await createPublishedSummaries(
+      Object.keys(expectedByPrompt).map((id) => ({ id, input: { text: id } })),
+      {
+        cache: createFileSummaryCache(cache.file),
+        summarizers: [],
+        defaults: { format: 'tldr', maxWords: 16, maxCharacters: 90, sentences: 1 },
+        requireMetadata: true,
+      },
+    )
+    expect(replay.stats.cached).toBe(Object.keys(expectedByPrompt).length)
+    for (const [id, expected] of Object.entries(expectedByPrompt)) {
+      const row = replay.byId[id]
+      expect(row?.available, id).toBe(true)
+      if (row?.available) expect(row.summary, id).toBe(expected)
+    }
+  })
+
+  it('rejects incomplete sentences, over-cap word/char/sentence responses, and invalid cached summaries on read', async () => {
+    const file = tempCacheFile()
+    const defaults = { format: 'tldr' as const, maxWords: 6, maxCharacters: 45, sentences: 1 }
+
+    // Seed cache with multiple invalid rows violating word, character, sentence, and completeness rules.
+    const invalidSeeds: Array<{ id: string; text: string; cachedSummary: string }> = [
+      {
+        id: 'cached-over-words',
+        text: 'Prose with cached over-word entry.',
+        cachedSummary: 'One two three four five six seven.',
+      },
+      {
+        id: 'cached-over-chars',
+        text: 'Prose with cached over-char entry.',
+        cachedSummary: 'Supercalifragilisticexpialidocious documentation summary.',
+      },
+      {
+        id: 'cached-multi-sentence',
+        text: 'Prose with two cached sentences.',
+        cachedSummary: 'First sentence. Second sentence.',
+      },
+      {
+        id: 'cached-incomplete',
+        text: 'Prose with cached trailing fragment.',
+        cachedSummary: 'Trailing fragment without period',
+      },
+    ]
+
+    const entries: Record<string, Record<string, unknown>> = {}
+    for (const seed of invalidSeeds) {
+      const input = { ...defaults, text: seed.text }
+      entries[summaryKey({ ...input, model: 'stale-v1', provider: 'stale-vendor' })] = {
+        summary: seed.cachedSummary,
+        withinCap: true,
+        model: 'stale-v1',
+        provider: 'stale-vendor',
+        prompt: 'stale-prompt',
+        contentKey: summaryContentKey(input),
+      }
+    }
+    writeFileSync(file, JSON.stringify({ version: 1, entries }, null, 2), 'utf8')
+
+    // Offline read with summarizers: [] revalidates every row and rejects all four invalid cached rows.
+    const offlineCheck = await createPublishedSummaries(
+      invalidSeeds.map((s) => ({ id: s.id, input: { text: s.text } })),
+      { cache: createFileSummaryCache(file), summarizers: [], defaults },
+    )
+    expect(offlineCheck.stats).toEqual({ total: 4, available: 0, unavailable: 4, cached: 0 })
+    for (const row of offlineCheck.items) {
+      expect(row.available).toBe(false)
+      if (!row.available) {
+        expect(row.reason).toBe('provider-missing')
+        expect('summary' in row).toBe(false)
+      }
+    }
+
+    // Online call rejects bad fresh outputs (incomplete, over-words, over-chars, >sentences) and caches nothing.
+    const badFreshByText: Record<string, string> = {
+      'fresh-incomplete': 'Missing terminal punctuation',
+      'fresh-function-word': 'Summary stops right on the.',
+      'fresh-over-words': 'One two three four five six seven words.',
+      'fresh-over-chars': 'Uncharacteristically lengthy architectural summarization.',
+      'fresh-two-sentences': 'Sentence one. Sentence two.',
+    }
+    const customBadSummarizer: AISummarizationProvider = {
+      name: 'bad-custom',
+      summarize: async (inp) => ({
+        summary: badFreshByText[inp.text] ?? '',
+        withinCap: true,
+        model: 'bad-model-v1',
+        prompt: 'p1',
+      }),
+    }
+    const badCache = createFileSummaryCache(tempCacheFile())
+    const badRes = await createPublishedSummaries(
+      Object.keys(badFreshByText).map((id) => ({ id, input: { text: id, attempts: 1 } })),
+      { cache: badCache, summarizers: [customBadSummarizer], defaults },
+    )
+    expect(badRes.stats).toEqual({ total: 5, available: 0, unavailable: 5, cached: 0 })
+    expect(badRes.byId['fresh-incomplete']).toMatchObject({
+      available: false,
+      reason: 'invalid-output',
+    })
+    expect(badRes.byId['fresh-function-word']).toMatchObject({
+      available: false,
+      reason: 'invalid-output',
+    })
+    expect(badRes.byId['fresh-over-words']).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+    })
+    expect(badRes.byId['fresh-over-chars']).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+    })
+    expect(badRes.byId['fresh-two-sentences']).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+    })
+    expect(badCache.entries()).toEqual({})
+  })
+
+  it('enforces explicit terminal failure policy (onProviderError / onFailure: throw) while keeping keyless and offline misses non-throwing', async () => {
+    const defaults = { format: 'tldr' as const, maxWords: 10 }
+
+    expect(isProviderFailureReason('provider-error')).toBe(true)
+    expect(isProviderFailureReason('cap-exceeded')).toBe(true)
+    expect(isProviderFailureReason('invalid-output')).toBe(true)
+    expect(isProviderFailureReason('missing-metadata')).toBe(true)
+    expect(isProviderFailureReason('provider-missing')).toBe(false)
+    expect(isProviderFailureReason('offline-cache-miss')).toBe(false)
+    expect(isProviderFailureReason('empty-input')).toBe(false)
+
+    // 1. Keyless cold build (summarizers: []) and offline: true misses do NOT throw even with onProviderError: 'throw' or onFailure: 'throw'.
+    const providerErrorCbCalls: PublishedSummaryFailure[] = []
+    const coldThrowPolicy = await createPublishedSummaries(
+      [
+        { id: 'cold-item', input: { text: 'Uncached prose in keyless build.' } },
+        { id: 'blank-item', input: { text: '   ' } },
+      ],
+      {
+        cache: createFileSummaryCache(tempCacheFile()),
+        summarizers: [],
+        defaults,
+        onFailure: 'throw',
+        onProviderError: (f) => providerErrorCbCalls.push(f),
+      },
+    )
+    expect(coldThrowPolicy.byId['cold-item']).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+    })
+    expect(coldThrowPolicy.byId['blank-item']).toMatchObject({
+      available: false,
+      reason: 'empty-input',
+    })
+    expect(providerErrorCbCalls).toEqual([])
+
+    const offlineThrowPolicy = await createPublishedSummaries(
+      [{ id: 'offline-miss', input: { text: 'Offline uncached prose.' } }],
+      {
+        cache: createFileSummaryCache(tempCacheFile()),
+        offline: true,
+        defaults,
+        onProviderError: 'throw',
+      },
+    )
+    expect(offlineThrowPolicy.byId['offline-miss']).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+    })
+
+    // 2. Configured provider error throws PublishedSummaryProviderError under onProviderError: 'throw'
+    //    while still caching succeeded siblings when saveCache: true and invoking onFailure observer.
+    const cacheFile = tempCacheFile()
+    const mixedAi: AIProvider = {
+      name: 'mixed-vendor',
+      async *chat(params) {
+        const text = String(params.messages[0]?.content ?? '')
+        if (text.includes('TRIGGER_503')) {
+          yield { type: 'error' as const, message: 'HTTP 503 upstream down' }
+          return
+        }
+        if (text.includes('TRIGGER_OVERCAP')) {
+          yield {
+            type: 'text' as const,
+            content:
+              'This reply intentionally exceeds the ten word ceiling by a very large margin every single time.',
+          }
+          yield {
+            type: 'done' as const,
+            usage: { inputTokens: 8, outputTokens: 8 },
+            provider: { model: 'mixed-v1' },
+          }
+          return
+        }
+        yield { type: 'text' as const, content: 'Valid sibling summary.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 8, outputTokens: 4 },
+          provider: { model: 'mixed-v1' },
+        }
+      },
+    }
+    const observedAllFailures: PublishedSummaryFailure[] = []
+    let caughtError: unknown
+    try {
+      await createPublishedSummaries(
+        [
+          { id: 'ok-sibling', input: { text: 'Healthy section prose.' } },
+          { id: 'broken-http', input: { text: 'TRIGGER_503 section prose.' } },
+          { id: 'broken-cap', input: { text: 'TRIGGER_OVERCAP section prose.', attempts: 2 } },
+        ],
+        {
+          cache: createFileSummaryCache(cacheFile),
+          summarizers: [createProvider({ aiProvider: mixedAi })],
+          defaults,
+          prompt: 'tldr-v1',
+          saveCache: true,
+          onFailure: (f) => observedAllFailures.push(f),
+          onProviderError: 'throw',
+        },
+      )
+    } catch (error) {
+      caughtError = error
+    }
+
+    expect(caughtError).toBeInstanceOf(PublishedSummaryProviderError)
+    const providerErr = caughtError as PublishedSummaryProviderError
+    expect(providerErr.failures).toHaveLength(2)
+    expect(Object.isFrozen(providerErr.failures)).toBe(true)
+    expect(Object.isFrozen(providerErr.failures[0])).toBe(true)
+    expect(providerErr.failures[0]).toMatchObject({
+      id: 'broken-http',
+      reason: 'provider-error',
+      error: expect.stringContaining('HTTP 503 upstream down'),
+    })
+    expect(providerErr.failures[1]).toMatchObject({
+      id: 'broken-cap',
+      reason: 'cap-exceeded',
+    })
+    expect(providerErr.message).toContain('broken-http')
+    expect(providerErr.message).toContain('broken-cap')
+    expect(observedAllFailures).toHaveLength(2)
+
+    // Succeeded sibling was persisted cleanly to disk despite sibling provider errors.
+    const persisted = createFileSummaryCache(cacheFile)
+    const replayOk = await createPublishedSummaries(
+      [{ id: 'ok-sibling', input: { text: 'Healthy section prose.' } }],
+      { cache: persisted, summarizers: [], defaults },
+    )
+    expect(replayOk.byId['ok-sibling']).toMatchObject({
+      available: true,
+      summary: 'Valid sibling summary.',
+      model: 'mixed-v1',
+      cached: true,
+    })
+
+    // 3. onFailure: 'throw' also catches missing-metadata when requireMetadata: true.
+    const noMetaSummarizer: AISummarizationProvider = {
+      name: 'no-meta',
+      summarize: async () => ({ summary: 'Short summary.', withinCap: true }),
+    }
+    await expect(
+      createPublishedSummaries([{ id: 'no-meta-item', input: { text: 'Section text.' } }], {
+        cache: createFileSummaryCache(tempCacheFile()),
+        summarizers: [noMetaSummarizer],
+        defaults,
+        requireMetadata: true,
+        onFailure: 'throw',
+      }),
+    ).rejects.toThrow(PublishedSummaryProviderError)
+
+    // 4. Conflicting or invalid policies fail fast with RangeError.
+    await expect(
+      createPublishedSummaries([], {
+        cache: createFileSummaryCache(tempCacheFile()),
+        summarizers: [],
+        onFailure: 'throw',
+        onProviderError: 'unavailable',
+      }),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      createPublishedSummaries([], {
+        cache: createFileSummaryCache(tempCacheFile()),
+        summarizers: [],
+        onProviderError: 'invalid-policy' as never,
+      }),
+    ).rejects.toThrow(RangeError)
+  })
+
+  it('surfaces failed cache writes cleanly without leaving orphan temp files', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mol-cache-write-fail-'))
+    // Target path is an existing directory so renameSync(tmp, targetDir) fails.
+    const targetDirAsFile = join(dir, 'summaries.json')
+    mkdirSync(targetDirAsFile)
+
+    const cache = createFileSummaryCache(targetDirAsFile)
+    const ai = makeAiProvider(['Concise valid summary.'], 'write-fail-v1', 'vendor-w')
+
+    await expect(
+      createPublishedSummaries([{ id: 'sec-1', input: { text: 'Some article section.' } }], {
+        cache,
+        summarizers: [createProvider({ aiProvider: ai.ai })],
+        defaults: { format: 'tldr', maxWords: 10 },
+        saveCache: true,
+      }),
+    ).rejects.toThrow()
+
+    // Orphan .tmp file created before renameSync MUST be cleaned up.
+    const leftovers = readdirSync(dir).filter((name) => name.endsWith('.tmp'))
+    expect(leftovers).toEqual([])
+
+    // Parent path is an existing regular file so mkdirSync fails cleanly.
+    const parentFile = join(dir, 'not-a-directory')
+    writeFileSync(parentFile, 'regular-file', 'utf8')
+    const badParentCache = createFileSummaryCache(join(parentFile, 'summaries.json'))
+    badParentCache.set('k', { summary: 'One.' })
+    expect(() => badParentCache.save()).toThrow()
+
+    // Custom cache throwing on save() propagates loudly when saveCache: true.
+    const throwingCache: SummaryCache = {
+      file: '/virtual/readonly.json',
+      get: () => undefined,
+      set: () => {},
+      entries: () => ({}),
+      save: () => {
+        throw new Error('ENOSPC: disk full')
+      },
+    }
+    await expect(
+      createPublishedSummaries([{ id: 'sec-2', input: { text: 'Another section.' } }], {
+        cache: throwingCache,
+        summarizers: [createProvider({ aiProvider: ai.ai })],
+        defaults: { format: 'tldr', maxWords: 10 },
+        saveCache: true,
+      }),
+    ).rejects.toThrow(/ENOSPC: disk full/)
+  })
+
+  it('supports independent provider swap over a shared cache with isolated keys and actual responding models', async () => {
+    const file = tempCacheFile()
+    const defaults = { format: 'tldr' as const, maxWords: 14, maxCharacters: 120 }
+    const text = 'Shared technical section describing streaming deployments and rollbacks.'
+
+    const providerA = makeAiProvider(
+      ['Provider A describes streaming deployments cleanly.'],
+      'provider-a-actual-v1',
+      'vendor-alpha',
+    )
+    const providerB = makeAiProvider(
+      ['Provider B summarizes streaming deployments and rollbacks.'],
+      'provider-b-actual-v2',
+      'vendor-beta',
+    )
+
+    // Run 1: summarize with Provider A.
+    const cache1 = createFileSummaryCache(file)
+    const resA = await createPublishedSummaries([{ id: 'deploy', input: { text } }], {
+      cache: cache1,
+      summarizers: [createProvider({ aiProvider: providerA.ai, model: 'alias-shared' })],
+      defaults,
+      prompt: 'tldr-v1',
+      saveCache: true,
+      requireMetadata: true,
+    })
+    expect(providerA.calls).toBe(1)
+    expect(resA.byId.deploy).toMatchObject({
+      available: true,
+      summary: 'Provider A describes streaming deployments cleanly.',
+      model: 'provider-a-actual-v1',
+      prompt: 'tldr-v1',
+      cached: false,
+    })
+
+    // Run 2: independently swap to Provider B over the SAME cache file and same alias model.
+    // Provider B MUST run independently, write its own isolated cache key, and report its own model.
+    const cache2 = createFileSummaryCache(file)
+    const resB = await createPublishedSummaries([{ id: 'deploy', input: { text } }], {
+      cache: cache2,
+      summarizers: [createProvider({ aiProvider: providerB.ai, model: 'alias-shared' })],
+      defaults,
+      prompt: 'tldr-v1',
+      saveCache: true,
+      requireMetadata: true,
+    })
+    expect(providerB.calls).toBe(1)
+    expect(resB.byId.deploy).toMatchObject({
+      available: true,
+      summary: 'Provider B summarizes streaming deployments and rollbacks.',
+      model: 'provider-b-actual-v2',
+      prompt: 'tldr-v1',
+      cached: false,
+    })
+    expect(resA.byId.deploy).toBeDefined()
+    expect(resB.byId.deploy).toBeDefined()
+    expect(resB.byId.deploy!.cacheKey).toBeDefined()
+    expect(resB.byId.deploy!.cacheKey).not.toBe(resA.byId.deploy!.cacheKey)
+    expect(resB.byId.deploy!.contentKey).toBe(resA.byId.deploy!.contentKey)
+
+    // Run 3: swapping back to Provider A hits A's preserved cache entry with zero new calls.
+    const cache3 = createFileSummaryCache(file)
+    const replayA = await createPublishedSummaries([{ id: 'deploy', input: { text } }], {
+      cache: cache3,
+      summarizers: [createProvider({ aiProvider: providerA.ai, model: 'alias-shared' })],
+      defaults,
+      requireMetadata: true,
+    })
+    expect(providerA.calls).toBe(1)
+    expect(replayA.byId.deploy).toMatchObject({
+      available: true,
+      summary: 'Provider A describes streaming deployments cleanly.',
+      model: 'provider-a-actual-v1',
+      cached: true,
+    })
+  })
+
+  it('keeps src/index.ts, src/publication.ts, and src/cache.ts free of em-dashes and documents unchanged publication', () => {
+    const srcDir = join(dirname(__filename), '..')
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    const pubSrc = readFileSync(join(srcDir, 'publication.ts'), 'utf8')
+    const cacheSrc = readFileSync(join(srcDir, 'cache.ts'), 'utf8')
+
+    expect(indexSrc).not.toContain('\u2014')
+    expect(pubSrc).not.toContain('\u2014')
+    expect(cacheSrc).not.toContain('\u2014')
+    expect(indexSrc).toContain('createPublishedSummaries')
+    expect(indexSrc).toContain('example.dev')
+    expect(indexSrc).toContain('v2.1')
+    expect(indexSrc).toContain('{ available: false }')
   })
 })

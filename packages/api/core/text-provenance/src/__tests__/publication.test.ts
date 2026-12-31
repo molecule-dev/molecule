@@ -1,14 +1,21 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import type { AgentSession } from '@molecule/api-agent-transcript'
 import { unbond } from '@molecule/api-bond'
 
 import {
   collectAuthorshipModels,
   createAttributionProjection,
   createPublishedProvenance,
+  projectAuxiliarySpans,
+  projectPublishedProvenance,
   ProvenancePublicationError,
   serializeAttributionProjection,
   withAuxiliaryContent,
+  withPublishedAuxiliary,
 } from '../projection.js'
 import { setProvider } from '../provider.js'
 import type {
@@ -494,5 +501,363 @@ describe('public provenance projection serializer (M2)', () => {
 
     const lenient = serializeAttributionProjection(base, { mode: 'lenient' })
     expect(lenient.auxiliary).toEqual([{ id: 'broken-aux', kind: 'summary', available: false }])
+  })
+
+  it('never substitutes an unrelated session model when a matched AI span lacks model metadata', () => {
+    const paragraphs = [
+      'Human intro line.',
+      'Drafted by a session whose transcript omitted model metadata.',
+      'Drafted by a second session with an explicit model.',
+    ]
+    const sessionMissingModel: AgentSession = {
+      format: 'markdown-chat',
+      harness: 'Markdown chat',
+      turns: [
+        { role: 'user', text: 'Write paragraph one.', files: [] },
+        { role: 'assistant', text: paragraphs[1]!, files: [] },
+      ],
+    }
+    const unrelatedSessionWithModel: AgentSession = {
+      format: 'codex',
+      harness: 'Codex CLI',
+      model: 'unrelated-session-model-v9',
+      turns: [
+        { role: 'user', text: 'Write something unrelated.', files: [] },
+        {
+          role: 'assistant',
+          text: 'Completely unrelated content not present in the article.',
+          model: 'unrelated-session-model-v9',
+          files: [],
+        },
+      ],
+    }
+    const secondMatchingSession: AgentSession = {
+      format: 'claude-code',
+      harness: 'Claude Code',
+      model: 'matched-model-v2',
+      turns: [
+        { role: 'user', text: 'Write paragraph two.', files: [] },
+        { role: 'assistant', text: paragraphs[2]!, model: 'matched-model-v2', files: [] },
+      ],
+    }
+
+    const provider: TextProvenanceProvider = {
+      attribute: ({ paragraphs: ps }) => ({
+        paragraphs: [
+          { index: 0, origin: 'human', words: 3, aiWords: 0 },
+          {
+            index: 1,
+            origin: 'ai',
+            words: 9,
+            aiWords: 9,
+            prompt: 'Write paragraph one.',
+            source: { session: 0, turn: 1 },
+          },
+          {
+            index: 2,
+            origin: 'ai',
+            words: 9,
+            aiWords: 9,
+            prompt: 'Write paragraph two.',
+            model: 'matched-model-v2',
+            source: { session: 2, turn: 1 },
+          },
+        ],
+        words: ps.length > 0 ? 21 : 0,
+        aiWords: 18,
+        aiShare: 18 / 21,
+        prompts: ['Write paragraph one.', 'Write paragraph two.'],
+      }),
+    }
+
+    // Strict mode (default) rejects unit 1 instead of borrowing unrelated-session-model-v9 or downgrading.
+    let strictError: unknown
+    try {
+      createPublishedProvenance({
+        paragraphs,
+        sessions: [sessionMissingModel, unrelatedSessionWithModel, secondMatchingSession],
+        provider,
+      })
+    } catch (error) {
+      strictError = error
+    }
+    expect(strictError).toBeInstanceOf(ProvenancePublicationError)
+    const pubErr = strictError as ProvenancePublicationError
+    expect(pubErr.diagnostics).toEqual([
+      {
+        unitIndex: 1,
+        missing: ['model'],
+        message: 'unit 1 has missing model',
+      },
+    ])
+
+    // Lenient mode preserves unit 1 as origin: 'ai' with no model, never substitutes the unrelated model,
+    // and keeps accurate totals over all original units.
+    const lenient = createPublishedProvenance({
+      paragraphs,
+      sessions: [sessionMissingModel, unrelatedSessionWithModel, secondMatchingSession],
+      provider,
+      mode: 'lenient',
+    })
+    expect(lenient.words).toBe(21)
+    expect(lenient.aiWords).toBe(18)
+    expect(lenient.aiShare).toBeCloseTo(18 / 21)
+    expect(lenient.models).toEqual(['matched-model-v2'])
+    expect(lenient.models).not.toContain('unrelated-session-model-v9')
+    expect(lenient.spans[1]).toEqual({
+      index: 1,
+      text: paragraphs[1],
+      origin: 'ai',
+      words: 9,
+      aiWords: 9,
+      prompt: 'Write paragraph one.',
+    })
+    expect('model' in lenient.spans[1]!).toBe(false)
+    expect(lenient.spans[2]).toEqual({
+      index: 2,
+      text: paragraphs[2],
+      origin: 'ai',
+      words: 9,
+      aiWords: 9,
+      prompt: 'Write paragraph two.',
+      model: 'matched-model-v2',
+    })
+  })
+
+  it('recomputes accurate original totals when stale Attribution or projection totals disagree with spans', () => {
+    const paragraphs = [
+      'Human paragraph with four words.',
+      'Second paragraph downgraded to human.',
+      'Third paragraph authored by AI.',
+    ]
+    // Simulate a stale Attribution where unit 1 was downgraded to 'human' without updating top-level totals/prompts.
+    const staleAttribution: Attribution = {
+      paragraphs: [
+        { index: 0, origin: 'human', words: 5, aiWords: 0 },
+        { index: 1, origin: 'human', words: 5, aiWords: 5 },
+        {
+          index: 2,
+          origin: 'ai',
+          words: 5,
+          aiWords: 5,
+          prompt: 'Write paragraph three.',
+          model: 'author-v1',
+        },
+      ],
+      words: 15,
+      aiWords: 10, // stale: includes downgraded unit 1
+      aiShare: 10 / 15, // stale
+      prompts: ['Stale downgraded prompt.', 'Write paragraph three.'],
+    }
+
+    const projection = createAttributionProjection({ paragraphs, attribution: staleAttribution })
+    expect(projection.words).toBe(15)
+    expect(projection.aiWords).toBe(5)
+    expect(projection.aiShare).toBeCloseTo(5 / 15)
+    expect(projection.prompts).toEqual(['Write paragraph three.'])
+
+    const dto = createPublishedProvenance({ paragraphs, attribution: staleAttribution })
+    expect(dto.words).toBe(15)
+    expect(dto.aiWords).toBe(5)
+    expect(dto.aiShare).toBeCloseTo(5 / 15)
+    expect(dto.models).toEqual(['author-v1'])
+    expect(dto.prompts).toEqual(['Write paragraph three.'])
+    expect(dto.spans.map((s) => s.origin)).toEqual(['human', 'human', 'ai'])
+
+    // Stale JSON-restored projection with inflated aiWords / aiShare is also reconciled on serialization.
+    const staleProjection: DocumentAttributionProjection = {
+      units: [
+        { index: 0, text: paragraphs[0]!, origin: 'human', words: 5, aiWords: 0 },
+        { index: 1, text: paragraphs[1]!, origin: 'human', words: 5, aiWords: 0 },
+      ],
+      words: 99,
+      aiWords: 50,
+      aiShare: 0.5,
+      prompts: ['Orphan prompt'],
+      auxiliary: [],
+    }
+    const reconciled = serializeAttributionProjection(staleProjection)
+    expect(reconciled.words).toBe(10)
+    expect(reconciled.aiWords).toBe(0)
+    expect(reconciled.aiShare).toBe(0)
+    expect(reconciled.models).toEqual([])
+    expect(reconciled.prompts).toEqual([])
+  })
+
+  it('projects available generated auxiliary spans alongside original spans while keeping original totals and models strictly isolated', () => {
+    const paragraphs = [
+      'Original human authored opening section.',
+      'Original AI authored implementation section.',
+    ]
+    const attribution: Attribution = {
+      paragraphs: [
+        { index: 0, origin: 'human', words: 5, aiWords: 0 },
+        {
+          index: 1,
+          origin: 'ai',
+          words: 5,
+          aiWords: 5,
+          prompt: 'Describe the implementation.',
+          model: 'author-model-v1',
+        },
+      ],
+      words: 10,
+      aiWords: 5,
+      aiShare: 0.5,
+      prompts: ['Describe the implementation.'],
+    }
+
+    const baseDto = createPublishedProvenance({ paragraphs, attribution })
+    const withAuxDto = withPublishedAuxiliary(baseDto, [
+      {
+        id: 'sum-0',
+        kind: 'summary',
+        sectionId: 'opening',
+        contentHash: 'hash-0',
+        text: 'Concise summary of the opening section.',
+        model: 'summary-model-v2',
+        prompt: 'section-tldr-v1',
+        unitIndex: 0,
+      },
+      {
+        id: 'sum-1',
+        kind: 'summary',
+        sectionId: 'implementation',
+        contentHash: 'hash-1',
+        available: false,
+        reason: 'provider-missing',
+        unitIndex: 1,
+      },
+      {
+        id: 'note-1',
+        kind: 'note',
+        sectionId: 'implementation',
+        contentHash: 'hash-2',
+        text: 'Side note generated by another model.',
+        model: 'unknown',
+        unitIndex: 1,
+      },
+    ])
+
+    // Original totals, models, prompts, and spans are strictly identical before and after attaching auxiliary items.
+    expect(withAuxDto.version).toBe(1)
+    expect(withAuxDto.words).toBe(10)
+    expect(withAuxDto.aiWords).toBe(5)
+    expect(withAuxDto.aiShare).toBe(0.5)
+    expect(withAuxDto.models).toEqual(['author-model-v1'])
+    expect(withAuxDto.prompts).toEqual(['Describe the implementation.'])
+    expect(withAuxDto.spans).toEqual(baseDto.spans)
+    expect(Object.isFrozen(withAuxDto)).toBe(true)
+    expect(Object.isFrozen(withAuxDto.auxiliary)).toBe(true)
+
+    // DTO JSON retains both available and unavailable auxiliary records, with placeholder model stripped.
+    expect(withAuxDto.auxiliary).toHaveLength(3)
+    expect(withAuxDto.auxiliary[1]).toEqual({
+      id: 'sum-1',
+      kind: 'summary',
+      sectionId: 'implementation',
+      contentHash: 'hash-1',
+      unitIndex: 1,
+      available: false,
+      reason: 'provider-missing',
+    })
+    expect('model' in withAuxDto.auxiliary[2]!).toBe(false)
+
+    // Typed auxiliary span projection exposes ONLY available items alongside original spans.
+    const view = projectPublishedProvenance(withAuxDto)
+    expect(Object.isFrozen(view)).toBe(true)
+    expect(Object.isFrozen(view.auxiliarySpans)).toBe(true)
+    expect(Object.isFrozen(view.auxiliarySpans[0])).toBe(true)
+    expect(view.provenance).toBe(withAuxDto)
+    expect(view.spans).toBe(withAuxDto.spans)
+    expect(view.auxiliarySpans).toEqual([
+      {
+        id: 'sum-0',
+        kind: 'summary',
+        origin: 'ai',
+        auxiliary: true,
+        text: 'Concise summary of the opening section.',
+        words: 6,
+        sectionId: 'opening',
+        contentHash: 'hash-0',
+        model: 'summary-model-v2',
+        prompt: 'section-tldr-v1',
+        unitIndex: 0,
+      },
+      {
+        id: 'note-1',
+        kind: 'note',
+        origin: 'ai',
+        auxiliary: true,
+        text: 'Side note generated by another model.',
+        words: 6,
+        sectionId: 'implementation',
+        contentHash: 'hash-2',
+        unitIndex: 1,
+      },
+    ])
+    expect(projectAuxiliarySpans(withAuxDto)).toEqual(view.auxiliarySpans)
+
+    // Clearing auxiliary items preserves original authorship and yields empty auxiliarySpans.
+    const cleared = withPublishedAuxiliary(withAuxDto, [])
+    expect(cleared.words).toBe(10)
+    expect(cleared.aiWords).toBe(5)
+    expect(cleared.models).toEqual(['author-model-v1'])
+    expect(projectAuxiliarySpans(cleared)).toEqual([])
+
+    // Strict mode on withPublishedAuxiliary rejects available: true without text; lenient normalizes it.
+    expect(() =>
+      withPublishedAuxiliary(baseDto, [{ id: 'bad', kind: 'summary', available: true }]),
+    ).toThrow(ProvenancePublicationError)
+    const lenientAux = withPublishedAuxiliary(
+      baseDto,
+      [{ id: 'bad', kind: 'summary', available: true }],
+      { mode: 'lenient' },
+    )
+    expect(lenientAux.auxiliary).toEqual([{ id: 'bad', kind: 'summary', available: false }])
+    expect(projectAuxiliarySpans(lenientAux)).toEqual([])
+
+    // Zero-session document with auxiliary items keeps 0 AI share and empty models.
+    const humanOnlyWithAux = createPublishedProvenance({
+      paragraphs: ['Purely human prose across five words.'],
+      sessions: [],
+      auxiliary: [
+        {
+          id: 'sum-human',
+          kind: 'summary',
+          sectionId: 'lead',
+          contentHash: 'h-lead',
+          text: 'Summary written by summarizer.',
+          model: 'summary-only-model',
+          unitIndex: 0,
+        },
+      ],
+    })
+    expect(humanOnlyWithAux.words).toBe(6)
+    expect(humanOnlyWithAux.aiWords).toBe(0)
+    expect(humanOnlyWithAux.aiShare).toBe(0)
+    expect(humanOnlyWithAux.models).toEqual([])
+    expect(humanOnlyWithAux.spans.every((s) => s.origin === 'human')).toBe(true)
+    expect(projectAuxiliarySpans(humanOnlyWithAux)).toHaveLength(1)
+  })
+
+  it('leads src/index.ts Quick Start with createPublishedProvenance and contains zero em-dashes', () => {
+    const indexSrc = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8')
+    const projectionSrc = readFileSync(join(__dirname, '..', 'projection.ts'), 'utf8')
+    const typesSrc = readFileSync(join(__dirname, '..', 'types.ts'), 'utf8')
+
+    expect(indexSrc).not.toContain('\u2014')
+    expect(projectionSrc).not.toContain('\u2014')
+    expect(typesSrc).not.toContain('\u2014')
+
+    const firstExampleMatch = indexSrc.match(/@example\s*\n\s*\*\s*```typescript\n([\s\S]*?)```/)
+    expect(firstExampleMatch).not.toBeNull()
+    const quickStart = firstExampleMatch![1]!
+      .split('\n')
+      .map((line) => line.replace(/^\s*\*\s?/, ''))
+      .join('\n')
+      .trim()
+    expect(quickStart).toContain('createPublishedProvenance(')
+    expect(quickStart.length).toBeLessThan(750)
   })
 })

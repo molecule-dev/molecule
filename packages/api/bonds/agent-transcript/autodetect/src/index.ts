@@ -5,9 +5,12 @@
  * Tries each bundled harness reader's `detect()` in fixed order (Claude Code,
  * Codex CLI, Molecule IDE, Gemini CLI, Cline/Roo Code, OpenCode, optional Pi
  * peer, GitHub Copilot Chat, Cursor, Aider) and falls back to generic Markdown
- * chat (`'markdown-chat'`) last. Use `readTranscriptFiles()` and
- * `prepareTranscriptArtifacts()` to load and publish ONLY explicitly declared
- * transcript files with symlink containment and duplicate output-name checks.
+ * chat (`'markdown-chat'`) last. Use `readTranscriptFiles()` (with one root or
+ * an explicit ordered list of permitted roots), `resolveTranscriptFilePath()`,
+ * and `prepareTranscriptArtifacts()` to load and publish ONLY explicitly
+ * declared transcript files with per-root symlink containment, independent
+ * path resolution across sibling entries, duplicate output-name checks, and
+ * deeply frozen immutable artifacts.
  *
  * @example
  * ```typescript
@@ -20,8 +23,11 @@
  *
  * setReader(autodetect)
  *
- * // Load ONLY explicitly declared transcript files (undeclared files stay private).
- * const loaded = readTranscriptFiles('./transcripts', ['session-1.md'])
+ * // Resolve mixed bare & prefixed paths independently against explicit permitted roots.
+ * const loaded = readTranscriptFiles(
+ *   ['./transcripts/my-post', './transcripts'],
+ *   ['session-1.md', 'my-post/session-2.md'],
+ * )
  * const artifacts = prepareTranscriptArtifacts(loaded)
  * console.log(artifacts.map((a) => `${a.outputName}: ${a.session.model ?? 'unknown'}`))
  * ```
@@ -52,7 +58,7 @@
  *
  * export function buildDocumentProvenance(input: {
  *   units: readonly string[]
- *   transcriptDir: string
+ *   transcriptDir: string | readonly string[]
  *   declaredFiles: readonly string[]
  *   summaries?: readonly AuxiliaryProvenanceInput[]
  * }): {
@@ -177,17 +183,27 @@
  *   optional `@molecule/api-agent-transcript-pi` when installed, `copilot-chat`,
  *   `cursor`, `aider`) and tries `@molecule/api-agent-transcript-markdown-chat`
  *   LAST so generic speaker headings never claim a real harness export.
- * - **Explicit declaration, safe file loading, and publication:** accepts
- *   `{ text, fileName? }` via `readTranscript()` or explicit file lists via
- *   `readTranscriptFiles(dir, files, { reader?, strict? })`. Never scans
+ * - **Explicit declaration, independent multi-root resolution, and immutable publication:**
+ *   accepts `{ text, fileName? }` via `readTranscript()`, explicit single-path
+ *   resolution via `resolveTranscriptFilePath(roots, fileName)`, or explicit
+ *   file lists via `readTranscriptFiles(roots, files, { reader?, strict? })`.
+ *   Pass either a single base directory or an explicit ordered list of
+ *   permitted roots (for example `[join(transcriptsRoot, slug), transcriptsRoot]`):
+ *   each declared relative path (bare filenames such as `'session.txt'` or
+ *   prefixed relative paths such as `'post-slug/session.txt'`) is resolved
+ *   independently without mutating a shared directory across sibling entries.
+ *   Never write a hand-rolled prefix-stripping normalizer and never scan
  *   directories for undeclared files: undeclared files on disk stay private.
- *   Returns `[]` when `files` is empty; otherwise verifies `dir` realpath
+ *   Returns `[]` when `files` is empty; otherwise verifies per-root realpath
  *   containment and rejects empty names, NUL bytes, backslashes,
- *   absolute/drive paths, `.`/`..` segments, duplicates, missing/non-regular
- *   files, and escaping symlinks. Unrecognized files throw when `strict: true`
- *   (default) or skip when `strict: false`. Pass loaded transcripts through
+ *   absolute/drive paths, `.`/`..` segments, duplicate names or duplicate
+ *   resolved files, missing/non-regular files, broken symlinks, and escaping
+ *   symlinks. Unrecognized files throw when `strict: true` (default) or skip
+ *   when `strict: false`. Pass loaded transcripts through
  *   `prepareTranscriptArtifacts(loaded, { outputName? })` before writing static
- *   copies so traversal and duplicate/case-colliding output names fail loudly.
+ *   copies so traversal and exact/case-insensitive duplicate output names fail
+ *   loudly and returned artifacts (including `session` clones) are deeply
+ *   frozen with `Object.freeze`.
  * - **Role filtering, merged turns, and multi-model identity:** `session.turns`
  *   contains normalized `{ role: 'user' | 'assistant', text, timestamp?, model?,
  *   files }`. User turns hold only human-typed text (`files: []`); injected

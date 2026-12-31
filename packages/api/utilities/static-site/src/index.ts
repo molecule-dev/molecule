@@ -37,8 +37,14 @@
  *   draft exclusion; emits sitemap.xml, rss.xml, atom.xml, llms.txt,
  *   posts.json, raw `.md`.
  * - **Dev:** `startStaticDevServer()` (127.0.0.1, PORT 4173, 0 ephemeral,
- *   `watchDirs`, `liveReload: true`) vs `createStaticPreviewServer()`
- *   (`liveReload: false` default).
+ *   `watchDirs`, `liveReload: true`, `redirectRoot: true`) vs
+ *   `createStaticPreviewServer()` (`liveReload: false`, `redirectRoot: true`
+ *   default). When `basePath` is a subpath (for example `'/blog/'`),
+ *   `redirectRoot: true` redirects `GET`/`HEAD /` with `302` to
+ *   `${basePath}${query}` while keeping `/other/` as `404`, non-`GET`/`HEAD` on
+ *   `/` as `404`, missing pages under `basePath` as custom `404.html`, and
+ *   traversal/symlink escapes as `403` (pass `redirectRoot: false` to return
+ *   `404` on `'/'`).
  * - **Safety:** atomic staging, rollback, secret/link checks via
  *   `publishStagedBuild()`; `assertSafeOutDir()` + lexical/realpath
  *   traversal/symlink `403`.

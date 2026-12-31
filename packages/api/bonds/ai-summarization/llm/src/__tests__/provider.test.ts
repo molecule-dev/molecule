@@ -20,7 +20,7 @@ import {
 } from '../provider.js'
 
 // ---------------------------------------------------------------------------
-// Fake AI provider — records the params it received so we can assert the prompt.
+// Fake AI provider: records the params it received so we can assert the prompt.
 // ---------------------------------------------------------------------------
 
 /**
@@ -204,7 +204,7 @@ describe('ai-summarization-llm provider', () => {
       expect(calls[0].system).toContain('about 18 words (never more than 25)')
     })
 
-    it('keeps whole sentences only — the extra sentence and a trailing fragment are dropped', async () => {
+    it('keeps whole sentences only: the extra sentence and a trailing fragment are dropped', async () => {
       const { ai } = scripted(['It logs builds. It also pairs each session and'])
       setAIProvider(ai)
       const r = await provider.summarize({ text: 'x', maxWords: 25, sentences: 1 })

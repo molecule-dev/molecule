@@ -1621,4 +1621,109 @@ describe('reading-position geometry helpers', () => {
     expect(400 - touchingY).toBeLessThan(24)
     expect(400 + 32 - touchingY).toBeGreaterThan(24)
   })
+
+  it('handles zero, invalid, negative, and unitless --mn-sticky-top values cleanly and treats hasNotes: false as a no-op', () => {
+    const root = $<HTMLElement>('[data-mn-root]')
+    root.style.setProperty('--mn-sticky-top', '0')
+    expect(getMarginNotesReadingLineTop(root)).toBe(0)
+
+    root.style.setProperty('--mn-sticky-top', '-10px')
+    expect(getMarginNotesReadingLineTop(root)).toBe(0)
+
+    root.style.fontSize = '20px'
+    root.style.setProperty('--mn-sticky-top', '2em')
+    expect(getMarginNotesReadingLineTop(root)).toBe(40)
+
+    const disconnected = document.createElement('div')
+    disconnected.style.setProperty('--mn-sticky-top', '10vh')
+    // When disconnected, falls back to direct vh parsing against window.innerHeight (844) without throwing.
+    expect(getMarginNotesReadingLineTop(disconnected)).toBeCloseTo(84.4, 3)
+
+    // Empty notes layout (hasNotes: false) is cleanly ignored by attachMarginNotes.
+    const plain = renderMarginNotes({
+      blocks: [
+        { id: 'h0', html: '<h2>Plain</h2>' },
+        { id: 'p0', html: '<p>No notes here.</p>' },
+      ],
+      notes: [],
+      kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true }],
+    })
+    expect(plain.hasNotes).toBe(false)
+    document.body.innerHTML = plain.html
+    const dispose = attachMarginNotes(document)
+    expect($('[data-mn-root]').hasAttribute('data-mn-attached')).toBe(false)
+    expect(() => dispose()).not.toThrow()
+  })
+
+  it('synchronizes switch states across desktop and phone bars for repeated paragraphs, lists, and headings', () => {
+    setViewportWidth(1280)
+    const rich = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'rp-1', section: 's0', html: '<p>Repeated paragraph.</p>', noteIds: ['s0'] },
+        {
+          id: 'rp-2',
+          section: 's0',
+          html: '<p>Repeated paragraph.</p>',
+          noteIds: ['s0', 'n-rp2'],
+          marked: true,
+        },
+        { id: 'h-list', section: 's1', html: '<h2>Checklist</h2>', noteIds: ['s1'] },
+        {
+          id: 'ul-1',
+          section: 's1',
+          targetsInHtml: true,
+          noteIds: ['s1', 'n-li2'],
+          html: '<ul><li>First item</li><li data-mn-target data-mn-notes="n-li2" tabindex="0" data-mn-marked>First item</li></ul>',
+        },
+      ],
+      notes: [
+        { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Lead summary.</p>' },
+        { id: 'n-rp2', kind: 'note', label: 'Note', html: '<p>Repeated p2 note.</p>' },
+        { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>List summary.</p>' },
+        { id: 'n-li2', kind: 'note', label: 'Note', html: '<p>List item 2 note.</p>' },
+      ],
+      kinds: [
+        {
+          id: 'summary',
+          label: 'Summaries',
+          barLabel: 'Summary',
+          defaultOn: true,
+          panel: 'follow',
+        },
+        { id: 'note', label: 'Notes', barLabel: 'Note', defaultOn: false, panel: 'tap' },
+      ],
+    })
+    document.body.innerHTML = `<header>${rich.switchesHtml}</header>${rich.html}`
+    const dispose = attachMarginNotes(document)
+    try {
+      const sideSummary = $<HTMLButtonElement>('[data-mol-id="margin-notes-switch-side-summary"]')
+      const barSummary = $<HTMLButtonElement>('[data-mol-id="margin-notes-switch-bar-summary"]')
+      const sideNote = $<HTMLButtonElement>('[data-mol-id="margin-notes-switch-side-note"]')
+      const barNote = $<HTMLButtonElement>('[data-mol-id="margin-notes-switch-bar-note"]')
+
+      expect(sideSummary.getAttribute('aria-checked')).toBe('true')
+      expect(barSummary.getAttribute('aria-checked')).toBe('true')
+      expect(sideNote.getAttribute('aria-checked')).toBe('false')
+      expect(barNote.getAttribute('aria-checked')).toBe('false')
+      expect($('[data-mn-note="n-li2"]').hidden).toBe(true)
+
+      // Turn Notes ON via side switch: both switches sync and list/repeated-paragraph notes reveal.
+      sideNote.click()
+      expect(sideNote.getAttribute('aria-checked')).toBe('true')
+      expect(barNote.getAttribute('aria-checked')).toBe('true')
+      expect($('[data-mn-note="n-rp2"]').hidden).toBe(false)
+      expect($('[data-mn-note="n-li2"]').hidden).toBe(false)
+
+      // Turn Summaries OFF via bar switch: both switches sync and summaries hide while notes stay visible.
+      barSummary.click()
+      expect(sideSummary.getAttribute('aria-checked')).toBe('false')
+      expect(barSummary.getAttribute('aria-checked')).toBe('false')
+      expect($('[data-mn-note="s0"]').hidden).toBe(true)
+      expect($('[data-mn-note="s1"]').hidden).toBe(true)
+      expect($('[data-mn-note="n-li2"]').hidden).toBe(false)
+    } finally {
+      dispose()
+    }
+  })
 })

@@ -1,14 +1,21 @@
 /**
  * Default (`llm`) AI summarization provider for molecule.dev.
  *
- * Use `createPublishedSummaries` (batch publication boundary) or
- * `summarizeCachedStrict` + `toPublishedSummaryRecord` (single item) as the
- * primary path: hard word, character, and sentence caps are enforced without
- * mid-sentence chopping, so publish accepted summaries directly without writing
- * a second local validator or extractive prose-copying fallback. Always pass
- * `summarizers` straight through (even `[]` in keyless builds) so verified
- * cache hits are reused offline and only uncached items resolve to
- * `{ available: false, reason: 'provider-missing' }`.
+ * Use `createPublishedSummaries()` as the primary entry point for cached,
+ * strictly validated batch summarization (or `summarizeCachedStrict()` +
+ * `toPublishedSummaryRecord()` for a single item). Every accepted `row.summary`
+ * has already passed sentence, word, and character cap checks without
+ * mid-sentence chopping: publish accepted `row.summary` text unchanged, do NOT
+ * post-process summaries with regex sentence splitters (which corrupt domain
+ * names like `example.dev`, version numbers like `v2.1`, or abbreviations), and
+ * NEVER fabricate AI attribution from extracted source prose when summarization
+ * fails. Keep `{ available: false }` in JSON and omit unavailable items from
+ * reader-facing annotations. Always pass `summarizers` straight through (even
+ * `[]` in keyless builds) so verified cache hits are reused offline and cold
+ * uncached items resolve to `{ available: false, reason: 'provider-missing' }`.
+ * Set `onProviderError: 'throw'` (or `onFailure: 'throw'`) when a configured
+ * provider breaking or returning invalid output after retries must fail loudly
+ * instead of silently producing a green build.
  *
  * @example
  * ```typescript
@@ -22,11 +29,13 @@
  * const apiKey = process.env.OPENAI_API_KEY?.trim()
  * const summarizers = apiKey ? [createSummarizer({ aiProvider: createOpenai({ apiKey }) })] : []
  * const cache = createFileSummaryCache('.cache/summaries.json')
- *
- * // Pass summarizers (even []) without short-circuiting; publish accepted rows directly.
  * const { items } = await createPublishedSummaries(
  *   [{ id: 'intro', input: { text: 'Long section prose to summarize.' } }],
- *   { cache, summarizers, defaults: { format: 'tldr', maxWords: 25 }, prompt: 'tldr-v1', saveCache: true },
+ *   {
+ *     cache, summarizers, prompt: 'tldr-v1', requireMetadata: true,
+ *     onProviderError: 'throw', saveCache: true,
+ *     defaults: { format: 'tldr', maxWords: 25, maxCharacters: 180, sentences: 1, attempts: 3 },
+ *   },
  * )
  * for (const row of items) if (row.available) console.log(row.id, row.summary, row.model)
  * ```
@@ -57,18 +66,37 @@
  * @remarks
  * ### Primary Contract
  *
- * - **Typed publication boundary (`createPublishedSummaries`, `toPublishedSummaryRecord`):**
+ * - **Publish `row.summary` unchanged; never regex-split or fabricate fallbacks:**
+ *   every `available: true` record from `createPublishedSummaries()` or
+ *   `toPublishedSummaryRecord()` has already passed `satisfiesSummaryCaps()`
+ *   using Unicode-aware sentence segmentation (`Intl.Segmenter` plus
+ *   abbreviation handling). Publish accepted `row.summary` text unchanged. Do
+ *   NOT post-process summaries with regex sentence splitters (which corrupt
+ *   domain names like `example.dev`, version numbers like `v2.1`, or
+ *   abbreviations such as `e.g.` and `Dr.`), and NEVER fabricate AI
+ *   attribution from extracted source prose when summarization fails. Keep
+ *   `{ available: false }` records in JSON output and omit unavailable items
+ *   from reader-facing annotations.
+ * - **Typed publication boundary & terminal failure policy (`createPublishedSummaries`, `toPublishedSummaryRecord`):**
  *   wraps `summarizeBatchStrict()` / `summarizeCachedStrict()` and returns
  *   deeply frozen discriminated `PublishedSummary` records
  *   (`{ id, available: true, summary, contentKey, cached, model?, prompt?, cacheKey? }`
  *   or `{ id, available: false, contentKey, cached: false, reason, error?, cacheKey? }`).
  *   Unavailable records forbid `summary`, `model`, and `prompt` at compile time
  *   so failed providers never leak mismatched models or half-populated rows.
- *   Accepted summaries have already passed `satisfiesSummaryCaps()`; publish
- *   them directly without adding an ad-hoc second validator or prose-copying
- *   fallback. Pass `requireMetadata: true` when every published summary must
- *   carry non-empty, non-placeholder `model` and `prompt` provenance (converting
- *   incomplete hits to `reason: 'missing-metadata'`).
+ *   Pass `requireMetadata: true` when every published summary must carry
+ *   non-empty, non-placeholder `model` and `prompt` provenance (converting
+ *   incomplete hits to `reason: 'missing-metadata'`). Distinguish missing
+ *   credentials / offline cache misses (`'provider-missing'`,
+ *   `'offline-cache-miss'`) from configured provider failures (`'provider-error'`,
+ *   `'cap-exceeded'`, `'invalid-output'`, `'missing-metadata'`): default
+ *   `'unavailable'` records `{ available: false }` and continues, while
+ *   `onProviderError: 'throw'` or `onFailure: 'throw'` throws
+ *   `PublishedSummaryProviderError` when a configured provider breaks or
+ *   exhausts retries with invalid output (without throwing on keyless
+ *   `summarizers: []` misses or `offline: true` misses). Callbacks on
+ *   `onFailure` observe all unavailable items; callbacks on `onProviderError`
+ *   observe only configured-provider failures.
  * - **Primary strict cached APIs (`summarizeCachedStrict`, `summarizeBatchStrict`):**
  *   use `summarizeCachedStrict()` for one item and `summarizeBatchStrict()` for
  *   multi-item builds (bounded `concurrency`, default `4`, with in-flight
@@ -110,9 +138,9 @@
  *   (preserving stored `model` and `prompt`), and marks only uncached or
  *   conflicting items unavailable (`'offline-cache-miss'` or
  *   `'provider-missing'`). `createFileSummaryCache(file)` writes
- *   `{ version: 1, entries }` atomically (`0o600`, no-op when unchanged) and
- *   recovers cleanly from corrupted JSON or malformed entry rows as a cold
- *   cache.
+ *   `{ version: 1, entries }` atomically (`0o600`, no-op when unchanged,
+ *   cleaning up temp files and rethrowing on failed writes) and recovers cleanly
+ *   from corrupted JSON or malformed entry rows as a cold cache.
  * - **`input.focus` vs `options.prompt` provenance:** `input.focus` steers the
  *   model prompt AND is hashed into both `summaryKey()` and
  *   `summaryContentKey()`. `options.prompt` is non-key provenance metadata

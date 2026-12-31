@@ -23,14 +23,14 @@ import { provider as opencode } from '@molecule/api-agent-transcript-opencode'
 // Pi is an OPTIONAL peer, not a dependency: the bond is not yet published to
 // the public registry, and a hard dependency on an unresolvable name made
 // every registry install of this package fail outright (E404 resolving the
-// install graph — autodetect 1.2.0 was uninstallable from npm for exactly
+// install graph; autodetect 1.2.0 was uninstallable from npm for exactly
 // this reason). Resolve it dynamically and join it to the reader list only
 // when the consuming project actually ships it.
 const pi: AgentTranscriptReader | undefined =
   await import('@molecule/api-agent-transcript-pi').then(
     (m) => m.provider,
     // A rejection here just means the consuming project does not ship the
-    // optional pi peer (see note above) — the reader list simply omits it.
+    // optional pi peer (see note above), so the reader list simply omits it.
     (_error) => undefined,
   )
 
@@ -82,9 +82,9 @@ export const harnessReaders: readonly AgentTranscriptReader[] = [
 ]
 
 /**
- * Reads a transcript from any supported harness — Claude Code, Codex CLI,
+ * Reads a transcript from any supported harness (Claude Code, Codex CLI,
  * the Molecule IDE, Gemini CLI, Cline / Roo Code, OpenCode, Pi, GitHub Copilot
- * Chat, Cursor and Aider — and, last, any plain Markdown / text chat with
+ * Chat, Cursor, and Aider) and, last, any plain Markdown / text chat with
  * User / Assistant speaker markers.
  */
 export const provider: AgentTranscriptReader = createReader([...harnessReaders, markdownChat])

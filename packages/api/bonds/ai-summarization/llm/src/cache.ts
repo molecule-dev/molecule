@@ -10,7 +10,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import {
@@ -574,6 +574,7 @@ export function summaryKey(input: SummarizeInput): string {
 export function createFileSummaryCache(file: string): SummaryCache {
   let data: Record<string, CachedSummary> = {}
   let lastSavedJson: string | null = null
+  let tmpSeq = 0
   const serialize = (): string => JSON.stringify({ version: 1, entries: data }, null, 2) + '\n'
   if (existsSync(file)) {
     try {
@@ -626,12 +627,22 @@ export function createFileSummaryCache(file: string): SummaryCache {
       const serialized = serialize()
       if (serialized === lastSavedJson && existsSync(file)) return
       mkdirSync(dirname(file), { recursive: true })
-      const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
-      writeFileSync(tmp, serialized, {
-        mode: 0o600,
-      })
-      renameSync(tmp, file)
-      lastSavedJson = serialized
+      tmpSeq += 1
+      const tmp = `${file}.${process.pid}.${Date.now()}.${tmpSeq}.tmp`
+      try {
+        writeFileSync(tmp, serialized, {
+          mode: 0o600,
+        })
+        renameSync(tmp, file)
+        lastSavedJson = serialized
+      } catch (error) {
+        try {
+          rmSync(tmp, { force: true })
+        } catch (_cleanupError) {
+          // Best-effort cleanup of temp file before rethrowing the write/rename error.
+        }
+        throw error
+      }
     },
   }
 }

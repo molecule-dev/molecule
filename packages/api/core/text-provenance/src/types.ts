@@ -323,6 +323,52 @@ export type PublishedAuxiliaryItem =
   PublishedAuxiliaryItemAvailable | PublishedAuxiliaryItemUnavailable
 
 /**
+ * Available generated auxiliary item projected as a typed span alongside
+ * original document spans, strictly isolated from original `words`, `aiWords`,
+ * `aiShare`, `models`, `prompts`, and `spans`.
+ */
+export interface PublishedAuxiliarySpan {
+  /** Stable unique identifier for this auxiliary item. */
+  readonly id: string
+  /** Caller-defined auxiliary kind (for example `'summary'`, `'note'`, `'callout'`). */
+  readonly kind: string
+  /** Auxiliary items are generated content, always separated from original authored spans. */
+  readonly origin: 'ai'
+  /** Discriminator marking this span as auxiliary generated content. */
+  readonly auxiliary: true
+  /** Auxiliary generated text. */
+  readonly text: string
+  /** Word count of the auxiliary text only (never added to original document `words` or `aiWords`). */
+  readonly words: number
+  /** Logical anchor or section identifier in the document, distinct from `contentHash`. */
+  readonly sectionId?: string
+  /** Content or cache identity hash, distinct from `id` and `sectionId`. */
+  readonly contentHash?: string
+  /** Model id that generated this auxiliary item, when known (excluded from primary `models`). */
+  readonly model?: string
+  /** Reusable prompt or prompt identifier behind this auxiliary item, when known. */
+  readonly prompt?: string
+  /** Optional anchor index into primary `spans`. */
+  readonly unitIndex?: number
+}
+
+/**
+ * Typed view exposing both original authored `spans` and available generated
+ * `auxiliarySpans` while keeping original `words`, `aiWords`, `aiShare`,
+ * `models`, `prompts`, and `spans` strictly isolated from auxiliary content.
+ */
+export interface PublishedProvenanceView<
+  TSpan extends PublishedProvenanceSpan = PublishedProvenanceSpan,
+> {
+  /** Frozen public provenance DTO (`{ version: 1, words, aiWords, aiShare, models, prompts, spans, auxiliary }`). */
+  readonly provenance: PublishedProvenance<TSpan>
+  /** Original authored document spans in page order (identical to `provenance.spans`). */
+  readonly spans: readonly TSpan[]
+  /** Available generated auxiliary items projected as typed spans (omits `available: false` items). */
+  readonly auxiliarySpans: readonly PublishedAuxiliarySpan[]
+}
+
+/**
  * Stable, JSON-serializable public provenance DTO separating original document
  * authorship (`words`, `aiWords`, `aiShare`, `models`, `prompts`, `spans`) from
  * auxiliary generated content (`auxiliary`).

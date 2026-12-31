@@ -1,42 +1,21 @@
 /**
- * Articles and blog posts for molecule.dev.
+ * Articles and blog posts for molecule.dev: unique slugs, draft/publish status
+ * (`status: 'draft' | 'published'`, `publishedAt`), search (`?q=`), tags, optional
+ * favorites (`@molecule/api-resource-reaction`), and followed-author feeds
+ * (`@molecule/api-resource-follow`).
  *
- * Articles with unique slugs, draft/publish status (`status: 'draft' | 'published'`,
- * `publishedAt`), case-insensitive search (`?q=`), tags, favorites, a feed of the
- * authors a user follows, and lists filtered by status, search query, tag, author and
- * who favorited them: the domain of a blog, a multi-author publishing platform,
- * a news or docs site. Favorites are `@molecule/api-resource-reaction`
- * reactions and the feed reads `@molecule/api-resource-follow`'s follows, so they are
- * the same favorites and follows the rest of the app sees.
+ * **Tables owned: `articles` and `article_tags`** (`article_tags.articleId` =
+ * `articles.id`, `ON DELETE CASCADE`, unique `("articleId", "tag")`, ordered by
+ * `article_tags.position`). Runs standalone with zero extra tables when follow and
+ * reaction packages are not installed.
  *
- * **Tables this package owns: `articles` and `article_tags`.** The join between them is
- * `article_tags.articleId` = `articles.id` (a declared FK, `ON DELETE CASCADE`; `("articleId", "tag")` is
- * unique, and `article_tags.position` is the order the tags were given in). Optional favorites and
- * followed-author feeds integrate with `@molecule/api-resource-reaction` and
- * `@molecule/api-resource-follow` when those packages are installed; without them, articles run
- * standalone with zero unused tables or routes.
- *
- * **Configure the Express router in `api/src/handlers/articles.ts` with `createArticleRouter(options?)`
- * from `@molecule/api-resource-article/express`.**
- * Pass `metadataSchema` to allowlist custom client metadata fields (for example
- * `{ coverImage, subtitle }`), override `createSchema`/`updateSchema` or `preserveSlug`,
- * opt into `enableFeed`/`enableFavorites` when `@molecule/api-resource-follow` or
- * `@molecule/api-resource-reaction` is installed, or use `beforeSlugRoutes` to register
- * custom static `/articles/*` routes before `/articles/:slug`. Use `createArticle`,
- * `updateArticle`, `deleteArticle`, `setFavorite` and the read services directly from
- * `@molecule/api-resource-article` for portable or custom endpoints.
- *
- * Apps using the package's own handler map can call `createArticleHandlers({ mapRequest, mapResponse })`.
- * `mapRequest` can unwrap bodies and resolve query filters. For a list, put resolved user
- * ids in `query.authorId` and `query.favoritedBy`, the same names used by `listArticles`.
- * Async `mapResponse` can batch-load author profiles, omit fields from list items,
- * rename pagination keys, wrap results, or translate error statuses and bodies. It receives errors
- * and empty deletes too. Set the authenticated user on `res.locals.session.userId`.
- * For profile projection, pass the page's `authorId`s once to
- * `getPublicProfiles(ids)` from `@molecule/api-resource-user` and
- * `getFollowedIds(viewerId, 'user', ids)` from `@molecule/api-resource-follow`.
- * Join those maps while projecting the page. This keeps the page at two relationship
- * queries even when many entries share an author; per-entry lookups repeat the same work.
+ * **Router & handlers:** mount `createArticleRouter(options?)` from
+ * `@molecule/api-resource-article/express` (options: `metadataSchema`,
+ * `createSchema`/`updateSchema`, `preserveSlug`, `enableFeed`, `enableFavorites`,
+ * `enableFavoritesFilter`, `beforeSlugRoutes`, `rateLimit`, `registerAccessPolicy`),
+ * or adapt wire envelopes with `createArticleHandlers({ mapRequest, mapResponse })`
+ * (set `res.locals.session.userId`; batch-load profiles with `getPublicProfiles(ids)`
+ * and `getFollowedIds(viewerId, 'user', ids)`):
  *
  * ```typescript
  * import { createArticleHandlers, listArticles, type ListArticlesOptions } from '@molecule/api-resource-article'
@@ -58,6 +37,36 @@
  *   }
  * }
  * ```
+ *
+ * **Exact Router vs Service Contract:**
+ * - **Express router (`createArticleRouter`) vs `listArticles()`:** on HTTP
+ *   `GET /articles` (e.g. `GET /api/articles`), `status=draft` or `status=all`
+ *   requires authentication (`401` if signed out) and enforces author ownership
+ *   (`403` when requesting another user's `authorId`/`author`, otherwise scoped to
+ *   the signed-in user; invalid `status` returns `400`). Direct `listArticles()`
+ *   calls (and portable `createArticleHandlers().list`) never throw or return
+ *   `401`/`403`: unauthorized `status: 'draft'` returns `{ data: [], total: 0, limit, offset }`,
+ *   and unauthorized `status: 'all'` falls back to `'published'` only.
+ * - **Query params & pagination:** `GET /articles` accepts `status` (`'draft' | 'published' | 'all'`,
+ *   default `'published'`), `authorId` (legacy alias `author`), `tag` (exact case-preserved
+ *   match), `q` (case-insensitive search across title, description, body, tags),
+ *   `favoritedBy` (when `enableFavorites` or `enableFavoritesFilter` is enabled), `limit`
+ *   (default `20`, max `100`), and `offset` (default `0`; pagination uses `limit`/`offset`,
+ *   not `page`). Lists return `{ data: Article[], total, limit, offset }` newest first;
+ *   `GET /articles/tags` returns a bare `Array<{ tag: string, count: number }>` (not `{ data }`).
+ * - **Slug stability & comment authorization:** `createArticleRouter()` defaults
+ *   `PUT /articles/:slug` to `preserveSlug: 'published'` (published slugs stay stable on
+ *   title edits, unpublished drafts re-slug), while direct `updateArticle()` re-slugs unless
+ *   `preserveSlug` is `true` or `'published'`. `registerArticleResourceAccess()` (auto-called
+ *   by `createArticleRouter()` and `createArticleHandlers()`) registers `checkArticleResourceAccess`,
+ *   slug-to-UUID `resolveArticleResourceId`, and `'articles' -> 'article'` so comments on drafts
+ *   are blocked until published, draft comments stay hidden from non-authors, and article authors
+ *   can moderate comments on their own posts.
+ * - **Exact HTTP error codes:** `400` validation failure (`ARTICLE_LIMITS` or invalid `status`),
+ *   `401` unauthenticated write/feed/`status=draft|all`, `403` non-author `PUT`/`DELETE` on
+ *   published or cross-author `status=draft|all`, `404` missing article or non-author
+ *   `GET`/`PUT`/`DELETE` on a draft (no draft-slug oracle), `503` optional follow/reaction
+ *   storage table absent.
  *
  * Use the resulting map's handlers on the app's routes. For distinct route projections,
  * create separate maps with separate options. The static `requestHandlerMap` keeps the
