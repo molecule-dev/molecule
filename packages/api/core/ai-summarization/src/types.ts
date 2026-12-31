@@ -30,6 +30,47 @@ export interface SummarizeConstraints {
 }
 
 /**
+ * Structured outcome returned by a {@link SummaryValidator}.
+ *
+ * Returning `true` or `{ valid: true }` accepts the summary; returning `false`,
+ * a rejection reason string, or `{ valid: false, reason? }` rejects it so
+ * bounded retries can ask again and strict/cached publication never accepts or
+ * caches the rejected text.
+ */
+export type SummaryValidationResult =
+  boolean | string | { readonly valid: true } | { readonly valid: false; readonly reason?: string }
+
+/**
+ * Context passed to a {@link SummaryValidator}.
+ */
+export interface SummaryValidationContext {
+  /** Normalized effective hard and soft constraints for the request. */
+  readonly constraints: SummarizeConstraints
+  /** Source text being summarized. */
+  readonly text: string
+  /** Requested summary format, when set. */
+  readonly format?: SummarizeInput['format']
+  /** Active steering instruction, when set. */
+  readonly focus?: string
+  /** Responding or cached model id, when known. */
+  readonly model?: string
+  /** Stable policy identifier, when configured. */
+  readonly policyId?: string
+  /** Whether the candidate came from a fresh provider call or an existing cache row. */
+  readonly source?: 'fresh' | 'cached'
+}
+
+/**
+ * Optional caller-supplied summary validation predicate evaluated alongside
+ * built-in word, character, and sentence cap checks on both fresh candidates
+ * and cached entries.
+ */
+export type SummaryValidator = (
+  summary: string,
+  context: SummaryValidationContext,
+) => SummaryValidationResult
+
+/**
  * Input for a summarize request.
  */
 export interface SummarizeInput {
@@ -80,6 +121,18 @@ export interface SummarizeInput {
   provider?: string
   /** Abort signal to cancel the in-flight AI request. */
   signal?: AbortSignal
+  /**
+   * Optional caller-supplied summary validation predicate evaluated alongside
+   * built-in word, character, and sentence cap checks. Rejecting a candidate
+   * triggers bounded retries (up to {@link attempts}) and prevents rejected
+   * content from being accepted or cached.
+   */
+  validateSummary?: SummaryValidator
+  /**
+   * Optional stable policy identifier hashed into cache keys so summaries
+   * produced under distinct validation policies remain isolated in cache.
+   */
+  policyId?: string
 }
 
 /**
@@ -115,6 +168,17 @@ export interface SummarizeResult {
    * text, credentials, retry transcripts, or error payloads).
    */
   prompt?: string
+  /**
+   * Optional machine-readable rejection hint reported when a provider exhausted
+   * retries without a valid candidate (`'invalid-output'` when rejected by a
+   * validation predicate rather than length caps).
+   */
+  rejectionReason?: 'cap-exceeded' | 'invalid-output'
+  /**
+   * Optional validation failure message reported when a configured
+   * {@link SummaryValidator} rejected all candidate outputs.
+   */
+  validationError?: string
 }
 
 /**
@@ -220,4 +284,13 @@ export interface SummarizeStrictOptions {
    * transcripts, or error payloads).
    */
   prompt?: string
+  /**
+   * Optional caller-supplied summary validation predicate applied alongside
+   * built-in caps. Composed with `input.validateSummary` when both are set.
+   */
+  validateSummary?: SummaryValidator
+  /**
+   * Optional stable policy identifier associated with {@link validateSummary}.
+   */
+  policyId?: string
 }

@@ -4,8 +4,11 @@ import { unbond } from '@molecule/api-bond'
 
 import { setProvider } from '../provider.js'
 import {
+  combineSummaryPolicyIds,
+  composeSummaryValidators,
   countCharacters,
   countWords,
+  evaluateSummaryValidator,
   firstSentences,
   meetsCap,
   resolveEffectiveConstraints,
@@ -467,5 +470,127 @@ describe('summarizeStrict and cap validators', () => {
       ),
     ).rejects.toThrow()
     expect(secondSpy).not.toHaveBeenCalled()
+  })
+
+  it('evaluates caller validateSummary policies strictly, falls through on rejection, and keeps valid grammatical endings', async () => {
+    // Valid grammatical endings (such as "...when you can." and "...star it.") survive built-in cap checks.
+    expect(
+      satisfiesSummaryCaps(
+        'Support the project with a subscription or premium license when you can.',
+        { format: 'tldr', maxWords: 25, maxCharacters: 160 },
+      ),
+    ).toBe(true)
+    expect(
+      satisfiesSummaryCaps('Follow the repository and star it.', {
+        format: 'tldr',
+        maxWords: 25,
+        maxCharacters: 160,
+      }),
+    ).toBe(true)
+    expect(
+      satisfiesSummaryCaps('Verify the build before you ship.', {
+        format: 'tldr',
+        maxWords: 25,
+        maxCharacters: 160,
+      }),
+    ).toBe(true)
+
+    // Validation helper variants: boolean, string reason, structured object, thrown error, composition.
+    const ctx = {
+      constraints: resolveEffectiveConstraints({ format: 'tldr', maxWords: 20 }),
+      text: 'Source body.',
+      format: 'tldr' as const,
+      policyId: 'brand-v1',
+      source: 'fresh' as const,
+    }
+    expect(evaluateSummaryValidator(() => true, 'Clear summary.', ctx)).toEqual({ valid: true })
+    expect(evaluateSummaryValidator(() => false, 'Bad summary.', ctx)).toEqual({ valid: false })
+    expect(evaluateSummaryValidator(() => 'Avoid placeholder text.', 'TBD summary.', ctx)).toEqual({
+      valid: false,
+      reason: 'Avoid placeholder text.',
+    })
+    expect(
+      evaluateSummaryValidator(
+        () => ({ valid: false, reason: 'Must mention caching.' }),
+        'Generic text.',
+        ctx,
+      ),
+    ).toEqual({ valid: false, reason: 'Must mention caching.' })
+    expect(
+      evaluateSummaryValidator(
+        () => {
+          throw new Error('Validator threw')
+        },
+        'Any text.',
+        ctx,
+      ),
+    ).toEqual({ valid: false, reason: 'Validator threw' })
+
+    const composed = composeSummaryValidators(
+      (s) => (!s.includes('TBD') ? true : 'No placeholders.'),
+      (s) => (!s.includes('DRAFT') ? true : { valid: false, reason: 'No draft markers.' }),
+    )
+    expect(evaluateSummaryValidator(composed, 'Clean final summary.', ctx)).toEqual({ valid: true })
+    expect(evaluateSummaryValidator(composed, 'DRAFT summary.', ctx)).toEqual({
+      valid: false,
+      reason: 'No draft markers.',
+    })
+    expect(combineSummaryPolicyIds('base', 'strict', 'base')).toBe('base+strict')
+
+    // resolveEffectiveConstraints activates bounded retries when validateSummary is configured without length caps.
+    expect(
+      resolveEffectiveConstraints({
+        format: 'paragraph',
+        attempts: 4,
+        validateSummary: () => true,
+      }),
+    ).toEqual({ maxAttempts: 4 })
+
+    // summarizeStrict never returns rejected content as available: true even when provider claims withinCap: true.
+    const rejectedFirst: AISummarizationProvider = {
+      name: 'first',
+      summarize: vi.fn(async () => ({
+        summary: 'TBD placeholder summary.',
+        withinCap: true,
+        model: 'first-v1',
+      })),
+    }
+    const rejectedOnly = await summarizeStrict(
+      { text: 'Long documentation section.', format: 'tldr', maxWords: 20 },
+      {
+        summarizer: rejectedFirst,
+        policyId: 'no-tbd',
+        validateSummary: (s) => (!s.includes('TBD') ? true : 'Avoid TBD placeholders.'),
+      },
+    )
+    expect(rejectedOnly).toMatchObject({
+      available: false,
+      reason: 'invalid-output',
+      model: 'first-v1',
+      error: 'Avoid TBD placeholders.',
+    })
+
+    // Ordered fallback succeeds when the second provider satisfies the validation policy.
+    const validSecond: AISummarizationProvider = {
+      name: 'second',
+      summarize: vi.fn(async () => ({
+        summary: 'Support the project with a subscription when you can.',
+        withinCap: true,
+        model: 'second-v2',
+      })),
+    }
+    const fallbackRes = await summarizeStrict(
+      { text: 'Long documentation section.', format: 'tldr', maxWords: 20 },
+      {
+        summarizers: [rejectedFirst, validSecond],
+        policyId: 'no-tbd',
+        validateSummary: (s) => (!s.includes('TBD') ? true : 'Avoid TBD placeholders.'),
+      },
+    )
+    expect(fallbackRes).toMatchObject({
+      available: true,
+      summary: 'Support the project with a subscription when you can.',
+      model: 'second-v2',
+    })
   })
 })

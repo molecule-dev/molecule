@@ -22,7 +22,8 @@ import {
   type SummaryFailureInfo,
   summaryKey,
 } from '../cache.js'
-import { createProvider } from '../provider.js'
+import { createProvider, decorateSummarizer, withSummaryPolicy } from '../provider.js'
+import { inheritSummarizerIdentity } from '../provider-config.js'
 
 const tempCacheFile = (): string =>
   join(mkdtempSync(join(tmpdir(), 'mol-strict-sum-')), 'summaries.json')
@@ -1607,5 +1608,203 @@ describe('summarizeCachedStrict', () => {
         expect('brokenSummaryType' in disk.entries).toBe(false)
       }
     }
+  })
+
+  it('reuses one cache key across transparent decoration and isolates distinct models and validation policies', async () => {
+    const file = tempCacheFile()
+    const cache = createFileSummaryCache(file)
+    const text = 'Shared section about replication epochs and deterministic failover.'
+    const input = { text, format: 'tldr' as const, maxWords: 20, maxCharacters: 140 }
+
+    const openaiAi = makeAiProvider(
+      ['Explains replication epochs and deterministic failover cleanly.'],
+      'gpt-5-mini',
+      'openai',
+    )
+    const base = createProvider({ aiProvider: openaiAi.ai, model: 'gpt-5-mini' })
+
+    // 1. Warm cache via base provider.
+    const first = await summarizeCachedStrict(input, { cache, summarizer: base })
+    expect(first).toMatchObject({
+      available: true,
+      cached: false,
+      model: 'gpt-5-mini',
+    })
+    expect(openaiAi.calls).toBe(1)
+
+    // 2. Transparent decoration (custom name, telemetry hook, adjusted maxAttempts) MUST hit
+    //    the exact same cache key with zero duplicate entries and zero extra AI calls.
+    const observed: string[] = []
+    const decorated = decorateSummarizer(base, {
+      name: 'patient-summarizer',
+      maxAttempts: 6,
+      summarize: (req, next) => {
+        observed.push(req.text)
+        return next(req)
+      },
+    })
+    const second = await summarizeCachedStrict(input, { cache, summarizer: decorated })
+    expect(second).toMatchObject({
+      available: true,
+      cached: true,
+      key: first.key,
+      model: 'gpt-5-mini',
+    })
+    expect(openaiAi.calls).toBe(1)
+    expect(observed).toEqual([])
+    expect(Object.keys(cache.entries())).toHaveLength(1)
+
+    // 3. Manual wrapper linked via inheritSummarizerIdentity also reuses the exact same key.
+    const linked = inheritSummarizerIdentity(
+      { name: 'custom-linked', summarize: (req) => base.summarize({ ...req, attempts: 5 }) },
+      base,
+    )
+    const third = await summarizeCachedStrict(input, { cache, summarizer: linked })
+    expect(third).toMatchObject({ available: true, cached: true, key: first.key })
+    expect(Object.keys(cache.entries())).toHaveLength(1)
+
+    // 4. Distinct model override creates a separate isolated cache entry.
+    const modelB = makeAiProvider(['Model B concise summary.'], 'gpt-5-nano', 'openai')
+    const baseModelB = createProvider({ aiProvider: modelB.ai, model: 'gpt-5-nano' })
+    const resModelB = await summarizeCachedStrict(input, { cache, summarizer: baseModelB })
+    expect(resModelB).toMatchObject({ available: true, cached: false, model: 'gpt-5-nano' })
+    expect(resModelB.key).not.toBe(first.key)
+    expect(Object.keys(cache.entries())).toHaveLength(2)
+
+    // 5. Distinct named policies stay isolated from the default key and from each other.
+    const policyA = withSummaryPolicy(
+      createProvider({
+        aiProvider: makeAiProvider(['Policy A summary text.'], 'gpt-5-mini', 'openai').ai,
+        model: 'gpt-5-mini',
+      }),
+      { id: 'policy-a', validate: (s) => s.includes('Policy A') },
+    )
+    const policyB = withSummaryPolicy(
+      createProvider({
+        aiProvider: makeAiProvider(['Policy B summary text.'], 'gpt-5-mini', 'openai').ai,
+        model: 'gpt-5-mini',
+      }),
+      { id: 'policy-b', validate: (s) => s.includes('Policy B') },
+    )
+    const resPolicyA = await summarizeCachedStrict(input, { cache, summarizer: policyA })
+    const resPolicyB = await summarizeCachedStrict(input, { cache, summarizer: policyB })
+    expect(resPolicyA).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Policy A summary text.',
+    })
+    expect(resPolicyB).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Policy B summary text.',
+    })
+    expect(new Set([first.key, resModelB.key, resPolicyA.key, resPolicyB.key]).size).toBe(4)
+
+    // Offline keyless lookup with policyId: 'policy-a' hits ONLY policy A's entry cleanly.
+    const offlinePolicyA = await summarizeCachedStrict(input, {
+      cache,
+      summarizers: [],
+      policyId: 'policy-a',
+    })
+    expect(offlinePolicyA).toMatchObject({
+      available: true,
+      cached: true,
+      summary: 'Policy A summary text.',
+    })
+  })
+
+  it('rejects and regenerates invalid cached rows under validateSummary and never returns rejected content as accepted', async () => {
+    const file = tempCacheFile()
+    const cache = createFileSummaryCache(file)
+    const text = 'Section explaining subscription options and support guidance.'
+    const input = { text, format: 'tldr' as const, maxWords: 25, maxCharacters: 160 }
+
+    // Seed an entry that passes caps but violates the caller's custom validation policy.
+    const initialAi = makeAiProvider(['TBD placeholder summary.'], 'gpt-5-mini', 'openai')
+    const baseInitial = createProvider({ aiProvider: initialAi.ai, model: 'gpt-5-mini' })
+    const seeded = await summarizeCachedStrict(input, { cache, summarizer: baseInitial })
+    expect(seeded).toMatchObject({
+      available: true,
+      summary: 'TBD placeholder summary.',
+      cached: false,
+    })
+
+    const noPlaceholder = (s: string) =>
+      !s.includes('TBD') ? true : 'Placeholders are not publishable.'
+
+    // 1. Offline lookup with validateSummary rejects the invalid cached row (never returns it).
+    const offlineRejected = await summarizeCachedStrict(input, {
+      cache,
+      summarizers: [],
+      validateSummary: noPlaceholder,
+    })
+    expect(offlineRejected).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+
+    // 2. Online lookup with validateSummary rejects the invalid cached row and regenerates
+    //    into the SAME cache key, preserving valid grammatical endings like "...when you can.".
+    const regenAi = makeAiProvider(
+      [
+        'Still contains TBD placeholder.',
+        'Support the project with a subscription or premium license when you can.',
+      ],
+      'gpt-5-mini',
+      'openai',
+    )
+    const regenProvider = withSummaryPolicy(
+      createProvider({ aiProvider: regenAi.ai, model: 'gpt-5-mini' }),
+      { maxAttempts: 3, validate: noPlaceholder },
+    )
+    const regenerated = await summarizeCachedStrict(input, {
+      cache,
+      summarizer: regenProvider,
+    })
+    expect(regenAi.calls).toBe(2)
+    expect(regenerated).toMatchObject({
+      available: true,
+      cached: false,
+      key: seeded.key,
+      summary: 'Support the project with a subscription or premium license when you can.',
+    })
+    // Invalid cached row was overwritten in place (no duplicate key created).
+    expect(Object.keys(cache.entries())).toHaveLength(1)
+    expect(cache.get(seeded.key!)?.summary).toBe(
+      'Support the project with a subscription or premium license when you can.',
+    )
+
+    // 3. Subsequent read with the same policy serves the regenerated valid cache entry.
+    const warmHit = await summarizeCachedStrict(input, {
+      cache,
+      summarizer: regenProvider,
+    })
+    expect(regenAi.calls).toBe(2)
+    expect(warmHit).toMatchObject({
+      available: true,
+      cached: true,
+      key: seeded.key,
+      summary: 'Support the project with a subscription or premium license when you can.',
+    })
+
+    // 4. Exhausted rejections under summarizeCached (non-strict) ALSO never return rejected
+    //    content as accepted (withinCap: true) and never overwrite the cache with invalid text.
+    const badCache = createFileSummaryCache(tempCacheFile())
+    const alwaysBadAi = makeAiProvider(['TBD always invalid.'], 'gpt-5-mini', 'openai')
+    const alwaysBad = withSummaryPolicy(
+      createProvider({ aiProvider: alwaysBadAi.ai, model: 'gpt-5-mini' }),
+      { maxAttempts: 2, validate: noPlaceholder },
+    )
+    const rejectedCached = await summarizeCached(
+      { ...input, onCapFailure: 'empty' },
+      { cache: badCache, summarizer: alwaysBad },
+    )
+    expect(rejectedCached).toMatchObject({
+      summary: '',
+      withinCap: false,
+      cached: false,
+    })
+    expect(badCache.entries()).toEqual({})
   })
 })

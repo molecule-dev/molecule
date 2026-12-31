@@ -33,8 +33,10 @@ import {
 import { marginNotesCss, marginNotesStyleTag } from '../styles.js'
 import {
   assertMarginNotesDesktopGeometry,
+  assertMarginNotesHoverFocus,
   assertMarginNotesPhonePanel,
   assertMarginNotesPlainDocument,
+  assertMarginNotesSwitches,
   assertMarginNotesSwitchToggle,
   assertMarginNotesTapTargets,
 } from '../testing.js'
@@ -3186,17 +3188,71 @@ describe('margin-notes-html real browser computed geometry', () => {
       const desktop = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
       try {
         await desktop.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
-        const geom = await assertMarginNotesDesktopGeometry(desktop)
+        const geom = await assertMarginNotesDesktopGeometry(desktop, { verifyHoverFocus: true })
         expect(geom.proseWidthPx).toBeGreaterThanOrEqual(240)
         expect(geom.gutterWidthPx).toBeGreaterThanOrEqual(120)
         expect(geom.rowCount).toBe(2)
         expect(geom.alignMode).toBe('first-target')
         expect(geom.collisionMode).toBe('space-targets')
         expect(geom.checkedNoteCount).toBe(2)
+        expect(geom.readingLineTopPx).toBeCloseTo(16, 1)
         expect(geom.noteOverlapCount).toBe(0)
         expect(geom.proseOverlapCount).toBe(0)
         expect(geom.clippedNoteCount).toBe(0)
         expect(geom.alignmentDrifts).toHaveLength(2)
+        expect(geom.typography.proseFontSizePx).toBeCloseTo(20, 1)
+        expect(geom.typography.noteFontSizePx).toBeCloseTo(15, 1)
+        expect(geom.typography.noteScaleRatio).toBeCloseTo(0.75, 2)
+        expect(geom.typography.notesSmallerThanProse).toBe(true)
+        expect(geom.typography.notesShareProseFontFamily).toBe(true)
+        expect(geom.typography.distinctKindAccents).toBe(true)
+        expect(geom.typography.kindStyles).toHaveLength(1)
+        expect(geom.placement.gutterSide).toBe('right')
+        expect(geom.placement.gutterGapPx).toBeGreaterThanOrEqual(24)
+        expect(geom.placement.sideSwitchesVisible).toBe(true)
+        expect(geom.placement.barHidden).toBe(true)
+        expect(geom.hoverFocus).toMatchObject({
+          noteId: 's1',
+          kindId: 'summary',
+          blockHoverEmphasizesNote: true,
+          blockFocusEmphasizesNote: true,
+          noteHoverTintsBlock: true,
+          noteFocusTintsBlock: true,
+          cleanedUp: true,
+        })
+        expect(geom.hoverFocus?.tintColor).toBeTruthy()
+
+        // Toggle prompts ON so both kinds are simultaneously visible, verifying distinct kind accents and non-overlapping notes.
+        await desktop.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        const bothKindsGeom = await assertMarginNotesDesktopGeometry(desktop)
+        expect(bothKindsGeom.checkedNoteCount).toBe(4)
+        expect(bothKindsGeom.typography.kindStyles).toHaveLength(2)
+        expect(bothKindsGeom.typography.distinctKindAccents).toBe(true)
+        expect(bothKindsGeom.placement.minNoteGapPx).toBeGreaterThanOrEqual(11)
+
+        // Negative control: forcing overlapping sticky notes fails loudly.
+        await desktop.addStyleTag({
+          content: '[data-mn-note="p1"] { margin-top: -120px !important; }',
+        })
+        await expect(assertMarginNotesDesktopGeometry(desktop)).rejects.toThrow(
+          /overlap vertically/,
+        )
+        await desktop.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
+
+        // Negative control: oversized note font fails typography scale assertion loudly.
+        await desktop.addStyleTag({ content: '[data-mn-note] { font-size: 26px; }' })
+        await expect(assertMarginNotesDesktopGeometry(desktop)).rejects.toThrow(
+          /render smaller than prose/,
+        )
+        await desktop.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
+
+        // Negative control: collapsing two visible kinds to identical accent colors fails loudly.
+        await desktop.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        await desktop.addStyleTag({ content: ':root { --mn-accent-2: #2563eb; }' })
+        await expect(assertMarginNotesDesktopGeometry(desktop)).rejects.toThrow(
+          /distinct accent colors/,
+        )
+        await desktop.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
 
         // Negative control: clipping sticky ancestor causes assertMarginNotesDesktopGeometry to fail loudly.
         await desktop.addStyleTag({ content: '[data-mn-root] { overflow-y: hidden; }' })
@@ -3204,6 +3260,15 @@ describe('margin-notes-html real browser computed geometry', () => {
           /overflow-y ancestor/,
         )
         await desktop.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
+
+        // Standalone hover/focus check and aggregate switches check.
+        const standaloneHover = await assertMarginNotesHoverFocus(desktop, { noteId: 's1' })
+        expect(standaloneHover.cleanedUp).toBe(true)
+
+        const allSwitches = await assertMarginNotesSwitches(desktop)
+        expect(allSwitches.placement).toBe('side')
+        expect(allSwitches.kindIds).toEqual(['summary', 'prompt'])
+        expect(allSwitches.results).toHaveLength(2)
 
         const toggle = await assertMarginNotesSwitchToggle(desktop, 'prompt')
         expect(toggle).toEqual({
@@ -3220,6 +3285,8 @@ describe('margin-notes-html real browser computed geometry', () => {
         })
 
         const targets = await assertMarginNotesTapTargets(desktop)
+        expect(targets.viewportWidth).toBe(1280)
+        expect(targets.placement).toBe('desktop')
         expect(targets.checkedCount).toBe(2)
         expect(targets.minHeightPx).toBeGreaterThanOrEqual(44)
         expect(targets.controls).toHaveLength(2)
@@ -3230,7 +3297,19 @@ describe('margin-notes-html real browser computed geometry', () => {
         })
         await expect(assertMarginNotesTapTargets(desktop)).rejects.toThrow(/minimum 44x44px/)
 
-        // Plain note-free document passes assertMarginNotesPlainDocument and fails if a gutter is injected.
+        // Negative control: optional extraSelectors catches undersized site links in the same pass.
+        await desktop.setContent(
+          buildPageHtml(annotatedOptions).replace(
+            '<header ',
+            '<nav><a id="tiny-tag" href="#top" style="display:inline-block;width:24px;height:16px;">tag</a></nav><header ',
+          ),
+          { waitUntil: 'load' },
+        )
+        await expect(
+          assertMarginNotesTapTargets(desktop, { extraSelectors: ['#tiny-tag'] }),
+        ).rejects.toThrow(/minimum 44x44px/)
+
+        // Plain note-free document passes assertMarginNotesPlainDocument, shares prose scale, and fails if a gutter is injected.
         const plainOptions: RenderMarginNotesOptions = {
           blocks: [{ id: 'plain-1', html: '<p>Plain unannotated reading prose.</p>' }],
           notes: [],
@@ -3238,7 +3317,10 @@ describe('margin-notes-html real browser computed geometry', () => {
         }
         await desktop.setContent(buildPageHtml(plainOptions, false), { waitUntil: 'load' })
         const plain = await assertMarginNotesPlainDocument(desktop)
+        expect(plain.viewportWidth).toBe(1280)
         expect(plain.measure).toBeTruthy()
+        expect(plain.proseFontSizePx).toBeCloseTo(geom.typography.proseFontSizePx, 1)
+        expect(plain.centeredOffsetPx).toBeLessThanOrEqual(2)
         expect(plain.gutterCount).toBe(0)
         expect(plain.switchCount).toBe(0)
         expect(plain.barCount).toBe(0)
@@ -3255,7 +3337,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         await desktop.close()
       }
 
-      // 2. Phone assertions pass directly on a 390x844 touch Playwright Page.
+      // 2. Phone assertions pass directly on a 390x844 touch Playwright Page (with sticky header and resize desktop <-> phone).
       const phoneCtx = await browser!.newContext({
         viewport: { width: 390, height: 844 },
         hasTouch: true,
@@ -3263,10 +3345,21 @@ describe('margin-notes-html real browser computed geometry', () => {
       })
       const phone = await phoneCtx.newPage()
       try {
-        await phone.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
+        const stickyPhoneHtml = buildPageHtml(annotatedOptions).replace(
+          '</head>',
+          '<style>:root{--header-height:56px;--mn-sticky-top:calc(var(--header-height) + 1rem);}</style></head>',
+        )
+        await phone.setContent(stickyPhoneHtml, { waitUntil: 'load' })
         const phoneRes = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
         expect(phoneRes.viewportWidth).toBe(390)
+        expect(phoneRes.viewportHeight).toBe(844)
         expect(phoneRes.canonicalNoteCount).toBe(4)
+        expect(phoneRes.readingLineTopPx).toBeCloseTo(72, 1)
+        expect(phoneRes.barHeightPx).toBeGreaterThanOrEqual(44)
+        expect(phoneRes.barBottomGapPx).toBeLessThanOrEqual(2)
+        expect(phoneRes.barSpaceReservedPx).toBeGreaterThan(0)
+        expect(phoneRes.panelOpenHeightPx).toBeGreaterThan(0)
+        expect(phoneRes.pinnedTargetAboveBar).toBe(true)
         expect(phoneRes.verifiedTapKindId).toBe('prompt')
         expect(phoneRes.verifiedNoteId).toBe('p1')
         expect(phoneRes.onStateVisiblePx).toBeGreaterThan(0)
@@ -3276,16 +3369,51 @@ describe('margin-notes-html real browser computed geometry', () => {
           escape: true,
           dismissButton: true,
         })
+        expect(phoneRes.typography.proseFontSizePx).toBeCloseTo(18, 1)
+        expect(phoneRes.typography.panelNoteFontSizePx).toBeCloseTo(14.4, 1)
+        expect(phoneRes.typography.panelNoteScaleRatio).toBeCloseTo(0.8, 2)
+        expect(phoneRes.typography.notesSmallerThanProse).toBe(true)
 
         const phoneTargets = await assertMarginNotesTapTargets(phone)
+        expect(phoneTargets.viewportWidth).toBe(390)
+        expect(phoneTargets.placement).toBe('phone')
         expect(phoneTargets.minHeightPx).toBeGreaterThanOrEqual(44)
         expect(phoneTargets.controls.length).toBeGreaterThanOrEqual(2)
+
+        const phoneSwitches = await assertMarginNotesSwitches(phone)
+        expect(phoneSwitches.placement).toBe('bar')
+        expect(phoneSwitches.kindIds).toEqual(['summary', 'prompt'])
 
         const phoneToggle = await assertMarginNotesSwitchToggle(phone, 'prompt')
         expect(phoneToggle.placement).toBe('bar')
         expect(phoneToggle.initialChecked).toBe(false)
         expect(phoneToggle.toggledChecked).toBe(true)
         expect(phoneToggle.finalChecked).toBe(false)
+
+        // Resize phone -> desktop -> phone: desktop geometry and phone panel both pass cleanly after transition.
+        await phone.setViewportSize({ width: 1280, height: 900 })
+        await phone.waitForTimeout(80)
+        const resizedDesktop = await assertMarginNotesDesktopGeometry(phone)
+        expect(resizedDesktop.readingLineTopPx).toBeCloseTo(72, 1)
+        expect(resizedDesktop.placement.barHidden).toBe(true)
+        await phone.setViewportSize({ width: 390, height: 844 })
+        await phone.waitForTimeout(80)
+        const resizedBackPhone = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
+        expect(resizedBackPhone.dismissVerified.dismissButton).toBe(true)
+
+        // Negative control: breaking fixed bar positioning fails assertMarginNotesPhonePanel loudly.
+        await phone.addStyleTag({ content: '[data-mn-bar] { position: static !important; }' })
+        await expect(assertMarginNotesPhonePanel(phone)).rejects.toThrow(/position: fixed/)
+
+        // Negative control: breaking 30vh panel cap fails assertMarginNotesPhonePanel loudly.
+        await phone.setContent(stickyPhoneHtml, { waitUntil: 'load' })
+        await phone.addStyleTag({
+          content:
+            '[data-mn-panel][data-mn-open] { max-height: 90vh !important; height: 500px !important; }',
+        })
+        await expect(assertMarginNotesPhonePanel(phone, { requireTapKind: true })).rejects.toThrow(
+          /exceeds 30vh cap/,
+        )
       } finally {
         await phone.close()
         await phoneCtx.close()

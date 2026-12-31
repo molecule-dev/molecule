@@ -8,8 +8,10 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
+import ts from 'typescript'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { AIProvider } from '@molecule/api-ai'
@@ -681,14 +683,31 @@ describe('@molecule/api-static-site/annotated', () => {
       }),
     ).rejects.toThrow(/npm install @molecule\/api-text-provenance/)
 
-    // Verify package.json still has zero hard dependencies on AI, transcript, provenance, or margin-notes packages.
+    // Verify package.json still has zero hard dependencies on AI, transcript, provenance, or margin-notes packages,
+    // while declaring all five lazy collaborators as optional peers in peerDependencies + peerDependenciesMeta.
     const pkgJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>
+      peerDependencies?: Record<string, string>
+      peerDependenciesMeta?: Record<string, { optional?: boolean }>
     }
     expect(Object.keys(pkgJson.dependencies ?? {}).sort()).toEqual([
       '@molecule/api-sitemap-xml',
       '@molecule/api-static-verify',
     ])
+    const expectedOptionalPeers = [
+      '@molecule/api-agent-transcript-autodetect',
+      '@molecule/api-ai-summarization-llm',
+      '@molecule/api-text-provenance',
+      '@molecule/app-margin-notes-html',
+      '@molecule/app-markdown-marked',
+    ]
+    for (const peer of expectedOptionalPeers) {
+      expect(pkgJson.peerDependencies?.[peer]).toMatch(/^\^\d+\.\d+\.0$/)
+      expect(pkgJson.peerDependenciesMeta?.[peer]).toEqual({ optional: true })
+    }
+    expect(pkgJson.peerDependencies?.['@molecule/api-sitemap']).toBe('^1.1.0')
+    expect(pkgJson.peerDependenciesMeta).toBeDefined()
+    expect(pkgJson.peerDependenciesMeta!['@molecule/api-sitemap']).toBeUndefined()
   })
 
   it('accepts real AISummarizationProvider, createPublishedSummaries, and SummaryCache with zero casts and distinguishes focus vs summaryPrompt', async () => {
@@ -1060,5 +1079,347 @@ describe('@molecule/api-static-site/annotated', () => {
     expect(prepared.layout.html).toMatch(
       /<div data-mn-block[^>]*data-mn-marked[^>]*>.*?<p>Leaf AI paragraph/,
     )
+  })
+
+  it('enforces exact word and character caps, rejects one over cap, honors maxAttempts and validateSummary without hand-wrapping, and never accepts rejected summaries', async () => {
+    const exactWords6 = 'Alpha beta gamma delta epsilon zeta.' // 6 words, 36 chars
+    const overWords7 = 'Alpha beta gamma delta epsilon zeta eta.' // 7 words, 40 chars
+    const exactChars36 = exactWords6 // 36 chars
+    const overChars37 = 'Alpha beta gamma delta epsilon zetas.' // 6 words, 37 chars
+
+    // 1. Exact word cap (6 === 6) and exact char cap (36 === 36) succeed immediately.
+    const exactRes = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: createMemorySummaryCache(),
+      summarizers: [createFixtureSummarizer([exactWords6], { model: 'cap-model-v1' })],
+      sectionPolicy: { minWords: 20, maxWords: 6, maxCharacters: 36 },
+      failurePolicy: 'throw',
+    })
+    expect(exactRes.summaries[0]).toMatchObject({
+      available: true,
+      summary: exactChars36,
+      model: 'cap-model-v1',
+    })
+
+    // 2. One over word cap (7 > 6) is rejected.
+    const overWordRes = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: createMemorySummaryCache(),
+      summarizers: [createFixtureSummarizer([overWords7], { model: 'cap-model-v1' })],
+      sectionPolicy: { minWords: 20, maxWords: 6, maxCharacters: 80 },
+      failurePolicy: 'omit',
+    })
+    expect(overWordRes.summaries[0]).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+    })
+    expect(overWordRes.layout.hasNotes).toBe(false)
+
+    // 3. One over char cap (37 > 36) even within word cap (6 <= 10) is rejected.
+    const overCharRes = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: createMemorySummaryCache(),
+      summarizers: [createFixtureSummarizer([overChars37], { model: 'cap-model-v1' })],
+      sectionPolicy: { minWords: 20, maxWords: 10, maxCharacters: 36 },
+      failurePolicy: 'omit',
+    })
+    expect(overCharRes.summaries[0]).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+    })
+    expect(overCharRes.layout.hasNotes).toBe(false)
+
+    // 4. Bounded maxAttempts > 3 succeeds on attempt 4 without hand-wrapping createProvider.
+    const aiReplies = [
+      'First attempt runs well past the six word ceiling intentionally.',
+      'Second attempt also runs well past the six word ceiling intentionally.',
+      'Third attempt still runs well past the six word ceiling intentionally.',
+      exactWords6,
+    ]
+    let aiCallCount = 0
+    const mockAi: AIProvider = {
+      name: 'bounded-retry-ai',
+      async *chat() {
+        const text = aiReplies[Math.min(aiCallCount++, aiReplies.length - 1)]!
+        yield { type: 'text', content: text }
+        yield {
+          type: 'done',
+          usage: { inputTokens: 20, outputTokens: 8 },
+          provider: { model: 'retry-llm-v1' },
+        }
+      },
+    }
+    const llmSummarizer = createSummarizer({ aiProvider: mockAi, model: 'retry-llm-v1' })
+    const retryOk = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: createMemorySummaryCache(),
+      summarizers: [llmSummarizer],
+      sectionPolicy: { minWords: 20, maxWords: 6, maxCharacters: 40, maxAttempts: 5 },
+      failurePolicy: 'throw-on-provider-error',
+    })
+    expect(aiCallCount).toBe(4)
+    expect(retryOk.summaries[0]).toMatchObject({
+      available: true,
+      summary: exactWords6,
+      model: 'retry-llm-v1',
+    })
+
+    // 5. Exhaustion under maxAttempts: 2 throws under throw-on-provider-error and omits under omit.
+    const exhaustedFixture = createFixtureSummarizer([overWords7, overWords7, exactWords6])
+    await expect(
+      prepareAnnotatedDocument({
+        markdown: GUIDE_MD,
+        cache: createMemorySummaryCache(),
+        summarizers: [exhaustedFixture],
+        sectionPolicy: { minWords: 20, maxWords: 6, maxCharacters: 80, maxAttempts: 2 },
+        failurePolicy: 'throw-on-provider-error',
+      }),
+    ).rejects.toThrow(/cap-exceeded/)
+    expect(exhaustedFixture.calls).toHaveLength(2)
+
+    // 6. validateSummary retries on rejection, regenerates invalid cached rows, isolates policyId,
+    //    accepts valid grammatical endings ("...when you can."), and NEVER silently accepts rejected text.
+    const policyCache = createMemorySummaryCache()
+    const seedBad = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: policyCache,
+      summarizers: [createFixtureSummarizer(['TBD draft summary.'], { model: 'policy-m1' })],
+      sectionPolicy: { minWords: 20, maxWords: 25, maxCharacters: 160 },
+    })
+    expect(seedBad.summaries[0]).toMatchObject({ available: true, summary: 'TBD draft summary.' })
+
+    const noTbd = (text: string) => (!text.includes('TBD') ? true : 'Remove TBD placeholders.')
+    const regenFixture = createFixtureSummarizer(
+      [
+        'TBD retry one.',
+        'Support the project with a subscription or premium license when you can.',
+      ],
+      { model: 'policy-m1' },
+    )
+    const regenerated = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: policyCache,
+      summarizers: [regenFixture],
+      sectionPolicy: { minWords: 20, maxWords: 25, maxCharacters: 160, maxAttempts: 3 },
+      validateSummary: noTbd,
+      failurePolicy: 'throw-on-provider-error',
+    })
+    expect(regenFixture.calls).toHaveLength(2)
+    expect(regenerated.summaries[0]).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Support the project with a subscription or premium license when you can.',
+    })
+
+    // Warm cache reuse with the same validator hits cache with zero new calls.
+    const warmPolicyHit = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: policyCache,
+      summarizers: [regenFixture],
+      sectionPolicy: { minWords: 20, maxWords: 25, maxCharacters: 160 },
+      validateSummary: noTbd,
+    })
+    expect(regenFixture.calls).toHaveLength(2)
+    expect(warmPolicyHit.summaries[0]).toMatchObject({
+      available: true,
+      cached: true,
+      summary: 'Support the project with a subscription or premium license when you can.',
+    })
+
+    // Policy object { id, validate } isolates cache keys from the unnamed cache entry.
+    const isolatedMiss = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: policyCache,
+      summarizers: [],
+      sectionPolicy: { minWords: 20, maxWords: 25, maxCharacters: 160 },
+      validateSummary: { id: 'isolated-policy-v2', validate: noTbd },
+    })
+    expect(isolatedMiss.summaries[0]).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+    })
+
+    // Even if a custom createPublishedSummaries adapter returns available: true for rejected text,
+    // prepareAnnotatedDocument rejects it and fails under throw-on-provider-error.
+    const observedFailures: Array<{ id: string; reason: string }> = []
+    await expect(
+      prepareAnnotatedDocument({
+        markdown: GUIDE_MD,
+        cache: createMemorySummaryCache(),
+        summarizers: [],
+        sectionPolicy: { minWords: 20 },
+        validateSummary: noTbd,
+        failurePolicy: 'throw-on-provider-error',
+        onSummaryFailure: (f) => observedFailures.push({ id: f.id, reason: f.reason }),
+        adapters: {
+          createPublishedSummaries: async (items) => ({
+            items: items.map((item) => ({
+              id: item.id,
+              available: true as const,
+              summary: 'TBD leaked summary.',
+              contentKey: 'k1',
+              cached: false,
+              model: 'm1',
+              prompt: 'p1',
+            })),
+          }),
+        },
+      }),
+    ).rejects.toThrow(/invalid-output/)
+    expect(observedFailures).toEqual([{ id: 'storage-architecture', reason: 'invalid-output' }])
+  })
+
+  it('preserves repeated identical sections without collapsing them, deduplicates upstream calls, and handles transcript-free documents cleanly', async () => {
+    const repeatedProse =
+      'Storage nodes replicate write-ahead logs across three availability zones using deterministic quorum epochs so readers can verify consistency even during partial network partitions.'
+    const repeatedMd = [
+      '## Overview',
+      '',
+      repeatedProse,
+      '',
+      '## Overview',
+      '',
+      repeatedProse,
+      '',
+      '## Backup Path',
+      '',
+      repeatedProse,
+    ].join('\n')
+
+    const cache = createMemorySummaryCache()
+    const fixture = createFixtureSummarizer(
+      ['Nodes replicate write-ahead logs across three zones for consistent reads.'],
+      { model: 'dedup-model-v1' },
+    )
+
+    // Transcript-free document (no sessions, no transcripts):
+    // all 3 identical sections remain distinct while sharing one upstream provider call.
+    const prepared = await prepareAnnotatedDocument({
+      markdown: repeatedMd,
+      cache,
+      summarizers: [fixture],
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+      failurePolicy: 'throw-on-provider-error',
+    })
+
+    expect(fixture.calls).toHaveLength(1)
+    expect(prepared.sections.map((s) => s.id)).toEqual(['overview', 'overview-2', 'backup-path'])
+    expect(prepared.summaries).toHaveLength(3)
+    expect(prepared.summaries.map((s) => s.id)).toEqual(['overview', 'overview-2', 'backup-path'])
+    expect(prepared.summaries.every((s) => s.available)).toBe(true)
+    const contentKeys = new Set(prepared.summaries.map((s) => s.contentKey))
+    expect(contentKeys.size).toBe(1)
+
+    // Transcript-free provenance keeps original document 100% human and isolates all 3 summaries in auxiliary.
+    expect(prepared.transcriptArtifacts).toEqual([])
+    expect(prepared.provenance.models).toEqual([])
+    expect(prepared.provenance.prompts).toEqual([])
+    expect(prepared.provenance.aiWords).toBe(0)
+    expect(prepared.provenance.spans.every((span) => span.origin === 'human')).toBe(true)
+    expect(prepared.provenance.auxiliary).toHaveLength(3)
+    expect(prepared.provenance.auxiliary.map((a) => a.sectionId)).toEqual([
+      'overview',
+      'overview-2',
+      'backup-path',
+    ])
+
+    // All three sections receive distinct summary margin notes.
+    const sumNotes = prepared.layout.html.match(/data-mn-note="sum-[^"]+"/g) ?? []
+    expect(sumNotes).toEqual([
+      'data-mn-note="sum-overview"',
+      'data-mn-note="sum-overview-2"',
+      'data-mn-note="sum-backup-path"',
+    ])
+
+    // Warm keyless replay reuses the single cached entry across all 3 repeated sections.
+    const keylessWarm = await prepareAnnotatedDocument({
+      markdown: repeatedMd,
+      cache,
+      summarizers: [],
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+    })
+    expect(keylessWarm.summaries.every((s) => s.available && s.cached)).toBe(true)
+  })
+
+  it('compiles and executes the published ./annotated Quick Start example cleanly with zero em-dashes', async () => {
+    const srcDir = join(dirname(__filename), '..')
+    const annotatedSrc = readFileSync(join(srcDir, 'annotated.ts'), 'utf8')
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    expect(annotatedSrc).not.toContain('\u2014')
+    expect(indexSrc).not.toContain('\u2014')
+
+    // Extract the first @example TypeScript block from the module JSDoc of src/annotated.ts.
+    const docEnd = annotatedSrc.indexOf('*/')
+    expect(docEnd).toBeGreaterThan(0)
+    const moduleDoc = annotatedSrc.slice(0, docEnd)
+    const exampleMatch = /@example[\s\S]*?```typescript\n([\s\S]*?)```/.exec(moduleDoc)
+    expect(exampleMatch).not.toBeNull()
+    const rawExample = exampleMatch![1]!
+      .split('\n')
+      .map((line) => line.replace(/^\s*\*\s?/, ''))
+      .join('\n')
+      .trim()
+
+    expect(rawExample).toContain("from '@molecule/api-static-site/annotated'")
+    expect(rawExample).toContain('prepareAnnotatedDocument')
+    expect(rawExample).toContain('createFixtureSummarizer')
+    expect(rawExample).toContain('createMemorySummaryCache')
+    expect(rawExample).toContain('failurePolicy')
+    expect(rawExample).toContain('provenance.auxiliary')
+    expect(rawExample).toContain('createAnnotatedAssetTags')
+
+    // 1. Type-check the Quick Start example directly against the local ./annotated TypeScript source.
+    const tempDir = makeTempDir()
+    const annotatedTsPath = join(srcDir, 'annotated.ts')
+    const typeCheckSource = rawExample.replace(
+      "'@molecule/api-static-site/annotated'",
+      JSON.stringify(annotatedTsPath.replace(/\.ts$/, '.js')),
+    )
+    const exampleTsFile = join(tempDir, 'quickstart.mts')
+    writeFileSync(exampleTsFile, `${typeCheckSource}\nexport {}\n`, 'utf8')
+
+    const program = ts.createProgram([exampleTsFile], {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+    })
+    const diagnostics = ts
+      .getPreEmitDiagnostics(program)
+      .filter((d) => d.file?.fileName === exampleTsFile)
+    expect(diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([])
+
+    // 2. Transpile and execute the Quick Start example against the real annotated module.
+    const distAnnotatedUrl = pathToFileURL(join(srcDir, '..', 'dist', 'annotated.js')).href
+    const runnableTs = rawExample.replace(
+      "'@molecule/api-static-site/annotated'",
+      JSON.stringify(distAnnotatedUrl),
+    )
+    const { outputText } = ts.transpileModule(runnableTs, {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.ESNext,
+      },
+    })
+    const exampleMjsFile = join(tempDir, 'quickstart.mjs')
+    writeFileSync(exampleMjsFile, outputText, 'utf8')
+
+    const logged: unknown[][] = []
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+      logged.push(args)
+    })
+    try {
+      await import(pathToFileURL(exampleMjsFile).href)
+    } finally {
+      logSpy.mockRestore()
+    }
+
+    expect(logged).toHaveLength(1)
+    expect(logged[0]?.[0]).toBe(1)
+    expect(logged[0]?.[1]).toBe(1)
+    expect(logged[0]?.[2]).toEqual(['margin-notes.css', 'margin-notes.js'])
+    expect(logged[0]?.[3]).toBe('<link rel="stylesheet" href="/margin-notes.css" />')
   })
 })

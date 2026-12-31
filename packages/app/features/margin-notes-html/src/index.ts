@@ -1,39 +1,42 @@
 /**
- * Framework-free reading layout with sticky desktop margin notes and a phone
- * bottom panel (plain HTML + CSS + JS), plus reusable Playwright geometry
- * assertions at `@molecule/app-margin-notes-html/testing`.
+ * Framework-free reading layout with sticky desktop margin notes, a phone bottom
+ * panel (HTML + CSS + JS), and Playwright assertions at
+ * `@molecule/app-margin-notes-html/testing`.
  *
- * - **Assets & strict CSP:** load external `marginNotesCss` BEFORE site CSS on
- *   ALL reading pages (annotated and plain) so prose shares one scale and site
- *   CSS overrides `--mn-*`; load external `marginNotesScript` (`defer` or after
- *   `layout.html`) only when `layout.hasNotes` is `true`. Slots 1..3 emit zero
- *   inline `style`.
- * - **Responsive (`768px`), switches, and single-node DOM:** each note renders
- *   once. At `>= 768px`, desktop `switchesHtml` (`[data-mn-switches="side"]`)
- *   shows, `[data-mn-bar]` hides, annotated roots center `--mn-measure + --mn-gap + --mn-gutter`,
- *   plain roots center `--mn-measure`. At `< 768px` (`[data-mn-attached]`),
- *   `[data-mn-bar]` replaces side switches with synchronized `aria-checked`
- *   switches. Both `'follow'` and `'tap'` kinds follow the active section while
- *   ON; `'tap'` also reveals a linked note while OFF and dismisses on second
- *   tap, `[data-mn-dismiss]`, or `Escape`. Notes move into the `30vh`
- *   scrollable `[data-mn-panel]` and return on dismiss or resize `>= 768px`;
- *   `--mn-bar-space` clears `body::after`. Hover/focus sets `[data-mn-emphasis]`
- *   on notes and `[data-mn-tint]` on `[data-mn-block]`/`[data-mn-target]` prose.
+ * - **Assets and CSP:** load `marginNotesCss` BEFORE site CSS on ALL pages so
+ *   prose shares one scale and site CSS overrides `:where(:root)` `--mn-*`; load
+ *   `marginNotesScript` only when `layout.hasNotes` is `true` (plain pages emit
+ *   zero gutter/bar/switches and NEVER set `data-mn-attached`). Slots `1..3`
+ *   emit zero inline `style`.
+ * - **State (`isPhone` `< 768px`):** each note renders once (`[data-mn-home]`).
+ *   Desktop (`>= 768px`): side switches show, bar hides, annotated roots center
+ *   `--mn-measure + --mn-gap + --mn-gutter`, plain roots center `--mn-measure`,
+ *   notes sit in `[data-mn-sticky]` (`data-mn-where="gutter"`, `tabindex="0"`).
+ *   Phone (`< 768px`, `[data-mn-attached]`): fixed `[data-mn-bar]` holds synced
+ *   `aria-checked` switches, reserves `body::after` via `--mn-bar-space`, and
+ *   moves active notes into `30vh` `[data-mn-panel][data-mn-open]`
+ *   (`data-mn-where="panel"`, `tabindex="-1"`). `'follow'`/`'tap'` follow while
+ *   ON; `'tap'` while OFF reveals on tap/`Enter`/`Space` (`data-mn-pinned`,
+ *   unhides `[data-mn-dismiss]`) and dismisses on second tap, `[data-mn-dismiss]`,
+ *   `Escape`, section change, or toggle; notes return on dismiss or resize
+ *   `>= 768px`. Without JS (`:not([data-mn-attached])`), bar hides and gutter
+ *   renders inline. Desktop hover/focus track independently: prose sets
+ *   `[data-mn-emphasis]` on notes; note sets `[data-mn-tint]` + `--mn-tint-color`.
  *
- * | Contract / CSS var | Default | Behavior |
+ * | CSS var / contract | Default | Behavior |
  * |---|---|---|
- * | `--mn-measure` / `--mn-gutter` / `--mn-gap` | `36rem` / `18rem` / `2.5rem` | Centered prose and desktop gutter geometry |
- * | `--mn-prose-size` / `--mn-prose-size-phone` / `--mn-line-height` | `1.25rem` / `1.125rem` / `1.6` | Shared prose typography across annotated and plain pages |
- * | `--mn-note-scale` / `--mn-panel-scale` / `--mn-sticky-top` / `--mn-surface` | `0.75` / `0.8` / `1rem` / `Canvas` | Gutter/panel sizing, sticky top offset, and panel surface |
- * | `--mn-accent-1`..`3` | `#2563eb`, `#b45309`, `#047857` | Dark OS (except `[data-theme="light"]`/`.light`) or `[data-theme="dark"]`/`.dark` |
- * | `align` / `collision` | `'row'` / `'space-targets'` | `align: 'first-target'` aligns beside first target; `'space-targets'` spaces distinct colliding targets (zero overlap, tight alignment); `'stack'` pushes notes down without spacing prose |
- * | Reading line | `--mn-sticky-top` (`<= 45%`) | `getMarginNotesReadingLineTop(root)` resolves `px`/`rem`/`calc()`/`clamp()`/`vh`; headed rows stay active until prose clears above it; `scrollMarginNotesSectionIntoView(row)` scrolls past previous sections |
- * | `includeLeafBlocks` | `false` | `createMarginNotesPieceAttributes` skips single-piece blocks by default (outer `[data-mn-block]` wrapper); set `true` to also emit `data-mn-target` on single-piece/inner leaf blocks with `targetsInHtml: true` |
+ * | `--mn-measure` / `--mn-gutter` / `--mn-gap` | `36rem` / `18rem` / `2.5rem` | Centered prose and desktop grid |
+ * | `--mn-prose-size` / `--mn-prose-size-phone` / `--mn-line-height` | `1.25rem` / `1.125rem` / `1.6` | Shared prose typography |
+ * | `--mn-note-scale` / `--mn-panel-scale` / `--mn-sticky-top` / `--mn-surface` | `0.75` / `0.8` / `1rem` / `Canvas` | Note scale, sticky top, bar surface |
+ * | `--mn-accent-1`..`3` | `#2563eb`, `#b45309`, `#047857` | Dark OS (unless `[data-theme="light"]`/`.light`) or `[data-theme="dark"]`/`.dark` |
+ * | Runtime vars | `attachMarginNotes()` | `--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, `--mn-bar-space`, `--mn-note-accent`, `--mn-tint-color` |
+ * | `align` / `collision` / `includeLeafBlocks` | `'row'` / `'space-targets'` / `false` | `'first-target'` aligns to target (`'space-targets'` vs `'stack'`); `createMarginNotesPieceAttributes` skips leaf blocks unless `true` |
+ * | Reading line | `--mn-sticky-top` (`<= 45%`) | `getMarginNotesReadingLineTop(root)` (`px`/`rem`/`calc`/`clamp`/`vh`); `scrollMarginNotesSectionIntoView(row)` clears prior rows |
  *
- * | Element | `data-mol-id` / selectors |
+ * | Region | `data-mn-*` attrs and `data-mol-id` selectors |
  * |---|---|
- * | root / switches | `margin-notes`, `[data-mn-root][data-mn-has-notes][data-mn-align="first-target"]`, `margin-notes-switch-<side\|bar>-<kind>` |
- * | row / target / note | `margin-notes-row-<id>`, `[data-mn-target][data-mn-notes][data-mn-marked]`, `margin-note-<gutter\|panel>-<id>`, `margin-notes-{bar,panel,dismiss}` |
+ * | Root / switches | `data-mn-root`, `data-mn-has-notes`, `data-mn-attached`, `data-mn-align`, `data-mn-collision`, `data-mn-kinds`, `data-mn-tap-kinds`, `margin-notes-switch-<side\|bar>-<kind>` |
+ * | Row / note / bar | `data-mn-row`, `data-mn-target`, `data-mn-notes`, `data-mn-marked`, `data-mn-target-spaced`, `data-mn-tint`, `data-mn-pinned`, `data-mn-where`, `data-mn-emphasis`, `margin-note-<gutter\|panel>-<id>`, `margin-notes-{bar,panel,dismiss}` (`data-mn-open`) |
  *
  * @example
  * ```typescript
@@ -53,29 +56,28 @@
  *
  * @example
  * ```typescript
- * // Playwright: desktop + phone touch (hasTouch: true) assertions returning structured measurements
+ * // Playwright (desktop + phone hasTouch: true) structured measurements
  * import {
- *   assertMarginNotesDesktopGeometry,
- *   assertMarginNotesPhonePanel,
- *   assertMarginNotesPlainDocument,
- *   assertMarginNotesSwitchToggle,
- *   assertMarginNotesTapTargets,
+ *   assertMarginNotesDesktopGeometry, assertMarginNotesHoverFocus, assertMarginNotesPhonePanel,
+ *   assertMarginNotesPlainDocument, assertMarginNotesSwitches, assertMarginNotesTapTargets,
  * } from '@molecule/app-margin-notes-html/testing'
  *
- * const geom = await assertMarginNotesDesktopGeometry(desktop)
- * const toggle = await assertMarginNotesSwitchToggle(desktop, 'note')
- * const targets = await assertMarginNotesTapTargets(desktop)
- * const plain = await assertMarginNotesPlainDocument(plainPage)
+ * const g = await assertMarginNotesDesktopGeometry(desktop)
+ * const h = await assertMarginNotesHoverFocus(desktop)
+ * const sw = await assertMarginNotesSwitches(desktop)
+ * const t = await assertMarginNotesTapTargets(desktop)
+ * const p = await assertMarginNotesPlainDocument(plainPage)
  * const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
- * const phone = await ctx.newPage()
- * const panel = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
- * console.log(geom.maxAlignmentDriftPx, toggle.finalChecked, targets.minHeightPx, plain.gutterCount, panel.canonicalNoteCount)
+ * const panel = await assertMarginNotesPhonePanel(await ctx.newPage(), { requireTapKind: true })
+ * console.log(g.typography.noteScaleRatio, h.cleanedUp, sw.kindIds, t.minHeightPx, p.gutterCount, panel.panelOpenHeightPx)
  * ```
  *
  * @remarks
- * ### Primary Contract Details
+ * ### State, CSS Variable, and DOM Attribute Details
  *
+ * - **Desktop vs phone transitions:** `attachMarginNotes()` treats `window.innerWidth < 768` or `matchMedia('(max-width: 767.98px)')` as `isPhone`. On desktop (`>= 768px`), `[data-mn-row]` uses `display: grid` (`minmax(0, var(--mn-measure)) var(--mn-gutter)`, gap `--mn-gap`), `[data-mn-sticky]` sticks at `--mn-sticky-top`, and every canonical note lives in its `[data-mn-sticky]` home with `data-mn-where="gutter"`, `tabindex="0"`, and `data-mol-id="margin-note-gutter-<id>"`. On phones (`< 768px`), active section notes move into `[data-mn-panel]` with `data-mn-where="panel"`, `tabindex="-1"`, and `data-mol-id="margin-note-panel-<id>"`; `[data-mn-panel]` toggles `data-mn-open` (`max-height: 30vh; overflow-y: auto`) when non-empty, and `documentElement` updates `--mn-bar-space` (`bar.offsetHeight + 16px`, fallback `9rem`) for `body::after` footer clearance.
  * - **Inputs and output:** `renderMarginNotes({ blocks, notes?, kinds?, align?, collision?, markLabel?, id? })` returns `{ html, switchesHtml, hasNotes }`. Blocks take `{ id, html, noteIds?, marked?, section?, targetsInHtml? }`; notes take `{ id, kind, label?, html, groupKey?, merge? }`; kinds take `{ id, label, barLabel?, defaultOn?, panel?, accent? }`. Unreferenced notes and zero-note kinds are omitted automatically (`switchesHtml` is `''` when none apply), while default-off placed kinds remain switchable and default accents (`data-mn-accent="1".."3"`) keep their declared index. Labels are escaped; pass plain text in `block.html`/`note.html` through `escapeHtml()`.
+ * - **Public testing subpath (`@molecule/app-margin-notes-html/testing`):** exports `assertMarginNotesDesktopGeometry`, `assertMarginNotesHoverFocus`, `assertMarginNotesSwitches`, `assertMarginNotesSwitchToggle`, `assertMarginNotesPhonePanel`, `assertMarginNotesTapTargets`, and `assertMarginNotesPlainDocument`. All return structured measurements (typography scale, kind accents, placement, reading line, hover/focus cleanup, switch sync, tap targets, and phone panel/dismiss verification).
  * - **Inline fallback and i18n:** inline `<style>` / `<script>` helpers `marginNotesStyleTag()` and `marginNotesScriptTag()` remain available when CSP permits inline tags. Runtime CSS custom properties (`--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, `--mn-bar-space`) are maintained automatically by `attachMarginNotes()`. Translates via `@molecule/app-i18n` (`@molecule/app-locales-margin-notes`); React apps use `@molecule/app-margin-notes-react`.
  * - **Manual inner-target attribute merging:** when building custom HTML outside `parseMarkdownBlocks`, merge multiple note groups and unrelated attributes idempotently with `buildMarginNotesTargetAttrs()`, `mergeMarginNotesTargetAttrs()`, `serializeMarginNotesTargetAttrs()`, or `marginNotesTargetAttrs()` instead of post-hoc string replacement:
  *

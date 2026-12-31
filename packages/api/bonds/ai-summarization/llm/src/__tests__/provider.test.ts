@@ -13,11 +13,19 @@ import {
   countCharacters,
   countWords,
   createProvider,
+  decorateSummarizer,
   firstSentences,
   meetsCap,
   provider,
   resolveEffectiveConstraints,
+  withSummaryPolicy,
 } from '../provider.js'
+import {
+  getLlmProviderConfig,
+  inheritSummarizerIdentity,
+  resolveSummarizerIdentity,
+  SUMMARIZER_IDENTITY,
+} from '../provider-config.js'
 
 // ---------------------------------------------------------------------------
 // Fake AI provider: records the params it received so we can assert the prompt.
@@ -612,5 +620,176 @@ describe('ai-summarization-llm provider', () => {
     expect(res.prompt).toContain('Summarize the user')
     expect(res.prompt).not.toContain(rawSource)
     expect(res.prompt).not.toContain('First attempt is intentionally')
+  })
+
+  it('enforces validateSummary across retries, never returns rejected content as accepted, and preserves valid grammatical endings', async () => {
+    // Valid grammatical endings such as "...when you can." survive default cap checks.
+    const grammaticalEnding =
+      'Support the project with a subscription or premium license when you can.'
+    const { ai: validEndAi } = makeFakeAI([grammaticalEnding], undefined, {
+      model: 'grammatical-v1',
+    })
+    const validEndProvider = createProvider({ aiProvider: validEndAi })
+    const validEndRes = await validEndProvider.summarize({
+      text: 'Long support note explaining licensing options.',
+      format: 'tldr',
+      maxWords: 25,
+      maxCharacters: 160,
+    })
+    expect(validEndRes).toMatchObject({
+      summary: grammaticalEnding,
+      withinCap: true,
+      attempts: 1,
+      model: 'grammatical-v1',
+    })
+
+    // Custom validateSummary triggers retry with feedback and succeeds on a valid candidate.
+    const calls: ChatParams[] = []
+    const replies = ['TBD summary placeholder.', 'Explains quorum log replication across zones.']
+    let idx = 0
+    const retryAi: AIProvider = {
+      name: 'retry-validate',
+      async *chat(params) {
+        calls.push(structuredClone({ ...params, signal: undefined }))
+        const content = replies[Math.min(idx++, replies.length - 1)]!
+        yield { type: 'text' as const, content }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 10, outputTokens: 5 },
+          provider: { model: 'validator-v1' },
+        }
+      },
+    }
+    const validatedProvider = createProvider({
+      aiProvider: retryAi,
+      maxAttempts: 4,
+      validateSummary: (s) => (!s.includes('TBD') ? true : 'Do not include TBD placeholders.'),
+    })
+    const recovered = await validatedProvider.summarize({
+      text: 'Distributed log replication notes.',
+      format: 'tldr',
+      maxWords: 20,
+    })
+    expect(recovered).toMatchObject({
+      summary: 'Explains quorum log replication across zones.',
+      withinCap: true,
+      attempts: 2,
+      model: 'validator-v1',
+    })
+    expect(calls[1]?.messages.at(-1)?.content).toContain('Do not include TBD placeholders.')
+
+    // Exhausted validator rejections NEVER return rejected content as accepted (withinCap: true)
+    // and never leak rejected text under onCapFailure: 'empty'.
+    let rejectCalls = 0
+    const alwaysBadAi: AIProvider = {
+      name: 'always-bad',
+      async *chat() {
+        rejectCalls += 1
+        yield { type: 'text' as const, content: 'TBD placeholder every time.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 5, outputTokens: 4 },
+          provider: { model: 'bad-v1' },
+        }
+      },
+    }
+    const strictRejectProvider = createProvider({
+      aiProvider: alwaysBadAi,
+      maxAttempts: 2,
+      validateSummary: (s) => (!s.includes('TBD') ? true : 'No placeholders allowed.'),
+    })
+    const emptyRejected = await strictRejectProvider.summarize({
+      text: 'Long section.',
+      format: 'tldr',
+      maxWords: 20,
+      onCapFailure: 'empty',
+    })
+    expect(rejectCalls).toBe(2)
+    expect(emptyRejected).toMatchObject({
+      summary: '',
+      withinCap: false,
+      attempts: 2,
+      rejectionReason: 'invalid-output',
+      validationError: 'No placeholders allowed.',
+    })
+    await expect(
+      strictRejectProvider.summarize({
+        text: 'Long section.',
+        format: 'tldr',
+        maxWords: 20,
+        onCapFailure: 'throw',
+      }),
+    ).rejects.toThrow(/No placeholders allowed/)
+  })
+
+  it('preserves LLM provider config and identity through decorateSummarizer, withSummaryPolicy, inheritSummarizerIdentity, symbol, and prototype', async () => {
+    const { ai } = makeFakeAI(['Concise summary.'], undefined, { model: 'gpt-test-1' })
+    const base = createProvider({ aiProvider: ai, model: 'gpt-test-1' })
+
+    const transparent = decorateSummarizer(base, { name: 'patient-llm', maxAttempts: 5 })
+    expect(getLlmProviderConfig(transparent)).toMatchObject({
+      aiProvider: ai,
+      model: 'gpt-test-1',
+      maxAttempts: 5,
+    })
+
+    const withPolicy = withSummaryPolicy(transparent, {
+      id: 'strict-v2',
+      validate: (s) => !s.includes('FORBIDDEN'),
+    })
+    expect(resolveSummarizerIdentity(withPolicy)).toMatchObject({
+      model: 'gpt-test-1',
+      policyId: 'strict-v2',
+      maxAttempts: 5,
+    })
+    expect(getLlmProviderConfig(withPolicy)?.aiProvider).toBe(ai)
+
+    const manualLinked = inheritSummarizerIdentity(
+      {
+        name: 'manual-wrapper',
+        summarize: (input) => base.summarize(input),
+      },
+      base,
+    )
+    expect(getLlmProviderConfig(manualLinked)?.aiProvider).toBe(ai)
+    expect(getLlmProviderConfig(manualLinked)?.model).toBe('gpt-test-1')
+
+    const symbolLinked = {
+      name: 'symbol-wrapper',
+      [SUMMARIZER_IDENTITY]: { wrapped: base },
+      summarize: (input: Parameters<typeof base.summarize>[0]) => base.summarize(input),
+    }
+    expect(getLlmProviderConfig(symbolLinked)?.aiProvider).toBe(ai)
+
+    const protoLinked = Object.assign(Object.create(base), {
+      summarize: (input: Parameters<typeof base.summarize>[0]) => base.summarize(input),
+    })
+    expect(getLlmProviderConfig(protoLinked)?.aiProvider).toBe(ai)
+
+    // Wrapping a custom non-LLM provider with withSummaryPolicy retries and rejects invalid outputs.
+    let customCalls = 0
+    const customProvider = {
+      name: 'custom-summarizer',
+      async summarize() {
+        customCalls += 1
+        return {
+          summary: customCalls === 1 ? 'FORBIDDEN draft.' : 'Clean accepted summary.',
+          withinCap: true,
+          model: 'custom-m1',
+        }
+      },
+    }
+    const guardedCustom = withSummaryPolicy(customProvider, {
+      id: 'custom-policy',
+      maxAttempts: 3,
+      validate: (s) => (!s.includes('FORBIDDEN') ? true : 'Remove FORBIDDEN marker.'),
+    })
+    const okCustom = await guardedCustom.summarize({ text: 'Source text.', format: 'tldr' })
+    expect(customCalls).toBe(2)
+    expect(okCustom).toMatchObject({
+      summary: 'Clean accepted summary.',
+      withinCap: true,
+      attempts: 2,
+    })
   })
 })

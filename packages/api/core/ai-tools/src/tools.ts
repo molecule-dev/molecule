@@ -1188,27 +1188,195 @@ function joinFindArgs(args: string[]): string {
  */
 const CEILING_NOTE_MIN_USED = 0.5
 
+/** Options for {@link moleculeDistReadNote}. */
+export interface MoleculeDistReadNoteOptions {
+  /** Parsed `exports` map from the installed package's `package.json`, when available. */
+  readonly packageExports?: Record<string, unknown> | null
+}
+
+/** Resolved public import metadata for a file inside `node_modules/@molecule/<pkg>/dist/`. */
+interface ResolvedMoleculeDistImport {
+  readonly rootPkg: string
+  readonly importPath: string
+  readonly relFile: string
+  readonly isDts: boolean
+  readonly isSubpath: boolean
+  readonly verifiedByExports: boolean
+}
+
+/** Strips compiled JavaScript/declaration extensions so `.js` and `.d.ts` targets match cleanly. */
+function stripCompiledExt(relPath: string): string {
+  return relPath
+    .replace(/\.map$/, '')
+    .replace(/\.d\.[cm]?ts$/, '')
+    .replace(/\.[cm]?jsx?$/, '')
+}
+
+/** Recursively collects string export target paths from a `package.json` `exports` entry. */
+function collectExportTargets(value: unknown, out: string[]): void {
+  if (typeof value === 'string') {
+    out.push(value)
+    return
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectExportTargets(item, out)
+    return
+  }
+  if (value && typeof value === 'object') {
+    for (const entry of Object.values(value as Record<string, unknown>)) {
+      collectExportTargets(entry, out)
+    }
+  }
+}
+
+/** Matches a relative `./dist/...` path against a `package.json` `exports` map. */
+function matchPackageExportKey(
+  relFromPkg: string,
+  packageExports: Record<string, unknown>,
+): string | null {
+  const relNorm = relFromPkg.startsWith('./') ? relFromPkg : `./${relFromPkg}`
+  const relStem = stripCompiledExt(relNorm)
+  let rootMatch: string | null = null
+  let wildcardMatch: string | null = null
+
+  for (const [key, value] of Object.entries(packageExports)) {
+    if (key === './package.json' || (!key.startsWith('.') && key !== '.')) continue
+    const targets: string[] = []
+    collectExportTargets(value, targets)
+    for (const rawTarget of targets) {
+      const targetNorm = rawTarget.startsWith('./') ? rawTarget : `./${rawTarget}`
+      if (targetNorm === relNorm || stripCompiledExt(targetNorm) === relStem) {
+        if (key === '.') {
+          rootMatch = '.'
+        } else {
+          return key
+        }
+      }
+      if (!wildcardMatch && key.includes('*') && targetNorm.includes('*')) {
+        const starIdx = targetNorm.indexOf('*')
+        const prefix = targetNorm.slice(0, starIdx)
+        const suffix = targetNorm.slice(starIdx + 1)
+        const suffixStem = stripCompiledExt(suffix)
+        if (relNorm.startsWith(prefix) && relNorm.endsWith(suffix)) {
+          const captured = relNorm.slice(prefix.length, relNorm.length - suffix.length)
+          if (captured.length > 0) wildcardMatch = key.replace('*', captured)
+        } else if (relStem.startsWith(prefix) && relStem.endsWith(suffixStem)) {
+          const captured = relStem.slice(prefix.length, relStem.length - suffixStem.length)
+          if (captured.length > 0) wildcardMatch = key.replace('*', captured)
+        }
+      }
+    }
+  }
+
+  return wildcardMatch ?? rootMatch
+}
+
+/** Resolves the public `@molecule/<pkg>[/<subpath>]` import specifier for a `dist/` read path. */
+function resolveMoleculeDistImport(
+  path: string,
+  packageExports?: Record<string, unknown> | null,
+): ResolvedMoleculeDistImport | null {
+  const match = /node_modules\/@molecule\/([a-z0-9-]+)\/dist\/(.+)$/.exec(path)
+  if (!match) return null
+  const rootPkg = `@molecule/${match[1]!}`
+  const relFile = match[2]!
+  const isDts = /\.d\.[cm]?ts$/.test(relFile)
+
+  if (packageExports && typeof packageExports === 'object') {
+    const matchedKey = matchPackageExportKey(`./dist/${relFile}`, packageExports)
+    if (matchedKey && matchedKey !== '.') {
+      const sub = matchedKey.replace(/^\.\//, '')
+      return {
+        rootPkg,
+        importPath: `${rootPkg}/${sub}`,
+        relFile,
+        isDts,
+        isSubpath: true,
+        verifiedByExports: true,
+      }
+    }
+    return {
+      rootPkg,
+      importPath: rootPkg,
+      relFile,
+      isDts,
+      isSubpath: false,
+      verifiedByExports: true,
+    }
+  }
+
+  const stem = stripCompiledExt(relFile).replace(/\/index$/, '')
+  if (!stem || stem === 'index') {
+    return {
+      rootPkg,
+      importPath: rootPkg,
+      relFile,
+      isDts,
+      isSubpath: false,
+      verifiedByExports: false,
+    }
+  }
+  return {
+    rootPkg,
+    importPath: `${rootPkg}/${stem}`,
+    relFile,
+    isDts,
+    isSubpath: true,
+    verifiedByExports: false,
+  }
+}
+
+/** True when a path points to a compiled JS or declaration file inside `node_modules/.../dist/`. */
+function isNodeModulesCompiledDistPath(path: string): boolean {
+  return /node_modules\/(?:@[^/]+\/)?[^/]+\/dist\/.*\.(?:[cm]?jsx?|d\.[cm]?ts)$/.test(path)
+}
+
 /**
- * The steer attached to a SUCCESSFUL read of a package's built output. The ENOENT
- * redirect below fires only when the read FAILS, so a model that knows the hoisted
- * layout reads `node_modules/@molecule/<pkg>/dist/*.js` happily and never learns the
- * documented API is one call away (24 such reads in 57 s, with no note on any of
- * them). Carried as `distNote` rather than merged into `note` so a host that
- * has read_molecule_doc (molecule-dev's cadence note, which also names the functions)
- * can supersede it without string-matching.
+ * The steer attached to a SUCCESSFUL read of a package's built output. Carried
+ * as `distNote` rather than merged into `note` so a host that has
+ * `read_molecule_doc` can supersede it without string-matching.
+ *
+ * Preserves public subpath identity (such as `@molecule/api-static-site/annotated`
+ * or `@molecule/app-margin-notes-html/testing`) instead of redirecting subpath
+ * reads to root package docs, avoids claiming `.d.ts` declarations are generated
+ * from README prose, and preserves explicit implementation reads via targeted
+ * line ranges.
  *
  * @param path - The resolved path that was read.
+ * @param options - Optional parsed `package.json` `exports` map for authoritative subpath resolution.
  * @returns The note, or null when the path is not inside a package's `dist`.
  */
-export function moleculeDistReadNote(path: string): string | null {
-  const pkg = /node_modules\/@molecule\/([a-z0-9-]+)\/dist\//.exec(path)?.[1]
-  if (!pkg) return null
+export function moleculeDistReadNote(
+  path: string,
+  options?: MoleculeDistReadNoteOptions,
+): string | null {
+  const info = resolveMoleculeDistImport(path, options?.packageExports)
+  if (!info) return null
+
+  const implSuffix = info.isDts
+    ? ''
+    : '; keep targeted line-range reads here only if you specifically need runtime implementation details'
+
+  if (info.isSubpath && info.verifiedByExports) {
+    const kindLabel = info.isDts ? 'compiled declarations' : 'compiled dist'
+    return (
+      `This is ${info.importPath}'s ${kindLabel}. ` +
+      `Use read_molecule_doc("${info.importPath}") with \`symbols\` or \`section\` for targeted subpath API docs and examples${implSuffix}.`
+    )
+  }
+
+  if (info.isSubpath && !info.verifiedByExports) {
+    const kindLabel = info.isDts ? 'compiled declarations' : 'compiled dist'
+    return (
+      `This is ${kindLabel} at ${info.importPath} (${info.relFile}). ` +
+      `Use read_molecule_doc("${info.importPath}") for subpath API docs if exported, or read_molecule_doc("${info.rootPkg}") with \`symbols\` or \`section\` for root package docs${implSuffix}.`
+    )
+  }
+
+  const kindLabel = info.isDts ? 'compiled declarations' : 'compiled dist'
   return (
-    `This is @molecule/${pkg}'s compiled dist, not its API: read_molecule_doc("@molecule/${pkg}") ` +
-    'returns its README.md — the functions, options and bond wiring — in one call.' +
-    (/\.d\.ts$/.test(path)
-      ? ' The declarations above are generated from it.'
-      : ' For one signature, read the matching .d.ts file.')
+    `This is ${info.rootPkg}'s ${kindLabel}. ` +
+    `Use read_molecule_doc("${info.rootPkg}") with \`symbols\` or \`section\` for public API docs and examples${implSuffix}.`
   )
 }
 
@@ -2201,6 +2369,49 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
 
   // ── Tool implementations ───────────────────────────────────────
 
+  /** Cached `package.json` `exports` maps per installed `@molecule/*` package root. */
+  const moleculePackageExportsCache = new Map<string, Record<string, unknown> | null>()
+
+  /**
+   * Loads and caches the `exports` map from an installed `@molecule/*` package's
+   * `package.json` when reading a non-index file under `dist/`, so `distNote`
+   * resolves exact public subpaths (such as `@molecule/api-static-site/annotated`)
+   * without guessing.
+   *
+   * @param distPath - Resolved file path under `node_modules/@molecule/<pkg>/dist/`.
+   * @returns The parsed `exports` map, or `null` when unavailable.
+   */
+  async function readMoleculePackageExports(
+    distPath: string,
+  ): Promise<Record<string, unknown> | null> {
+    const match = /^(.*node_modules\/@molecule\/[a-z0-9-]+)\/dist\/(.+)$/.exec(distPath)
+    if (!match) return null
+    const pkgRoot = match[1]!
+    const relFile = match[2]!
+    if (stripCompiledExt(relFile) === 'index') return null
+    if (moleculePackageExportsCache.has(pkgRoot)) {
+      return moleculePackageExportsCache.get(pkgRoot) ?? null
+    }
+    let parsedExports: Record<string, unknown> | null = null
+    try {
+      const rawPkg = await backend.readFile(`${pkgRoot}/package.json`)
+      if (typeof rawPkg === 'string' && rawPkg.trim().startsWith('{')) {
+        const parsed = JSON.parse(rawPkg) as { exports?: unknown }
+        if (
+          parsed.exports &&
+          typeof parsed.exports === 'object' &&
+          !Array.isArray(parsed.exports)
+        ) {
+          parsedExports = parsed.exports as Record<string, unknown>
+        }
+      }
+    } catch (_error) {
+      parsedExports = null
+    }
+    moleculePackageExportsCache.set(pkgRoot, parsedExports)
+    return parsedExports
+  }
+
   /**
    * Read ONE file with every DWIM behavior read_file offers (directory
    * listing, ENOENT parent listing, empty-read classification). Shared by the
@@ -2208,7 +2419,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
    *
    * Symlink-checked, size-bounded, optionally windowed by line, and never more
    * than `ceiling` SERIALIZED chars at once (a window of raw text grows by its
-   * own newlines once the result is JSON — see {@link serializedChars}).
+   * own newlines once the result is JSON; see {@link serializedChars}).
    *
    * @param rawPath - The path as the model sent it.
    * @param window - Optional `offset`/`limit` in lines.
@@ -2231,13 +2442,17 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
     const path = resolve(rawPath as string)
     const symlinkErr = await checkSymlink(path)
     if (symlinkErr) return { error: symlinkErr }
-    // Carried on every successful read of a package's built output, so no dist read
-    // goes out unsteered (see moleculeDistReadNote).
-    const distNote = moleculeDistReadNote(path)
+    const isCompiledDistFile = isNodeModulesCompiledDistPath(path)
+    let distNote: string | null = null
     const noted = (r: Record<string, unknown>): Record<string, unknown> =>
       distNote ? { ...r, distNote } : r
     try {
       const content = await backend.readFile(path)
+      // Carried on every successful read of a package's built output, so no dist read
+      // goes out unsteered (see moleculeDistReadNote).
+      distNote = moleculeDistReadNote(path, {
+        packageExports: await readMoleculePackageExports(path),
+      })
       // A read that produced no usable text is verified against the file's real
       // size before it can be reported as content (see classifyEmptyRead). The
       // non-string arm covers a backend whose transport handed back an empty
@@ -2253,7 +2468,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           ...(verdict.note ? { note: verdict.note } : {}),
         })
       }
-      // A binary file decoded as UTF-8 is unreadable by definition — say what it
+      // A binary file decoded as UTF-8 is unreadable by definition: say what it
       // is instead of returning the bytes (see binaryFileKind).
       const binaryKind = binaryFileKind(path, content)
       if (binaryKind) {
@@ -2263,7 +2478,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         return {
           error:
             `${path} is a binary file (${binaryKind}, ${Math.max(1, Math.round(bytes / 1024))} KB). ` +
-            `read_file returns text only — to look at a page use screenshot_preview; to inspect an ` +
+            `read_file returns text only: to look at a page use screenshot_preview; to inspect an ` +
             `image you produced, measure it in a script and print the numbers (its size, pixel counts).`,
         }
       }
@@ -2272,13 +2487,9 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           error: `File too large (${Math.round(content.length / 1024)}KB). Maximum is ${MAX_READ_SIZE / 1024 / 1024}MB.`,
         }
       // A LARGE HTML document comes back as its OUTLINE, not its text, when the
-      // host asks for that (a plan-mode turn: see `outlineLargeHtml`). X0
-      // flash-m77 paid 63,735 chars for one `read_file` of `app/index.html` —
-      // ~60 KB of it the IDE's own preview bridges — and that read alone took the
-      // transcript past its context cap, so the e2e specs it had just read were
-      // trimmed to summaries and it read the whole suite again, twice (+01:23,
-      // +02:56). An outline is not a truncation: the note names the exact
-      // offset/limit that returns the whole document, and any line range works.
+      // host asks for that (a plan-mode turn: see `outlineLargeHtml`). An
+      // outline is not a truncation: the note names the exact offset/limit that
+      // returns the whole document, and any line range works.
       if (
         !sliceLines(content, window) &&
         content.length > MAX_HTML_INLINE_CHARS &&
@@ -2298,11 +2509,11 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             note:
               `Outlined, not returned whole: a ${Math.round(content.length / 1024)} KB HTML document is ` +
               `its tags plus a lot of plumbing, and the tags are what matter. ` +
-              `The whole file is ONE call — read_file {path, offset: 1, limit: ${totalLines}} — ` +
+              `The whole file is ONE call (read_file {path, offset: 1, limit: ${totalLines}}), ` +
               `and any line range works the same way.` +
               // The IDE's own preview scripts are in this document but are not the
               // app's behaviour, and an executor that reads them pays 60 KB for
-              // something it must never edit (flash-m77). Named only when present.
+              // something it must never edit. Named only when present.
               (/<!--\s*mol:[a-z0-9-]+-(?:bridge|shim)/.test(content)
                 ? ' The `mol:*-bridge` scripts the IDE injects belong to the platform, not to the app: leave them as they are.'
                 : ''),
@@ -2317,12 +2528,13 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           ? { offset: 1, limit: linesWithinSerialized(content, maxChars) }
           : window
       // Respect explicit narrow targeted windows instead of expanding them into a full-file dump.
-      // Auto-expand a small file only when repeated sequential paging is detected on the same
-      // unchanged content (and at most once per version of the file).
+      // Auto-expand a small project file only when repeated sequential paging is detected on the same
+      // unchanged content (and at most once per version of the file). Never auto-expand compiled
+      // node_modules dist files into full dumps.
       const small = sliceLines(content, window)
       const sentWhole = wholeReturned.get(path) === content
       let sequentialPaging = false
-      if (small?.truncated) {
+      if (small?.truncated && !isCompiledDistFile) {
         const currentSpan: WindowSpan = {
           offset: small.offset,
           end: small.offset + small.lines - 1,
@@ -2337,6 +2549,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         })
       }
       if (
+        !isCompiledDistFile &&
         small?.truncated &&
         sequentialPaging &&
         !sentWhole &&
@@ -2369,17 +2582,15 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           // in the note: a batched read keeps whole files and lists the rest, and
           // this is how it tells the two apart (see the `paths` branch).
           ...(windowed.truncated ? { truncated: true } : {}),
-          // The note decides the executor's next call. Observed (X0 run x7): a
-          // 44 KB README read as seven 300-line windows, one round trip each,
-          // because the note only ever said "read another window": when the
-          // whole file fits in one call, say that; when it does not, name the
-          // exact next window so the executor does not have to compute it.
+          // For ordinary project files, say when the whole file fits in one call;
+          // for compiled node_modules dist files, never recommend rereading the whole
+          // compiled artifact (which contradicts distNote) and keep follow-up reads targeted.
           ...(windowed.truncated
             ? {
                 note: sentWhole
                   ? `Lines ${windowed.offset}-${windowed.offset + windowed.lines - 1} of ${windowed.totalLines}; ` +
                     'the whole file, unchanged, was returned earlier in this conversation.'
-                  : serializedChars(content) <= MAX_READ_RETURN_CHARS
+                  : !isCompiledDistFile && serializedChars(content) <= MAX_READ_RETURN_CHARS
                     ? `Lines ${windowed.offset}-${windowed.offset + windowed.lines - 1} of ` +
                       `${windowed.totalLines}. The whole file is ${Math.round(content.length / 1024)} KB ` +
                       `and fits in ONE call; read it again with no offset/limit instead of paging.`
@@ -2400,32 +2611,37 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
       const prefix = `Failed to read ${path}: `
       const message = rawMessage.startsWith(prefix) ? rawMessage.slice(prefix.length) : rawMessage
       // A weak model often read_file's a directory (handlers/, migrations/). Rather than
-      // erroring and costing it a retry loop (observed: 3 such misses + follow-up
-      // list_files in one custom build), DWIM: return the directory's listing — what it
-      // almost certainly wanted — with a note so it read_file's a specific entry next.
+      // erroring and costing it a retry loop, return the directory's listing with a note
+      // so it read_file's a specific entry next.
       if (directoryReadHint(message, path)) {
         try {
           const entries = await backend.readDir(path)
           return {
             path,
             isDirectory: true,
-            note: `${path} is a directory, not a file — returning its contents. read_file a specific entry inside it to see that file's content.`,
+            note: `${path} is a directory, not a file: returning its contents. read_file a specific entry inside it to see that file's content.`,
             entries: entries.map((entry) => ({ name: entry.name, type: entry.type })),
           }
         } catch (_dirErr) {
-          // readDir also failed — fall through to the steer-to-list_files hint below.
+          // readDir also failed: fall through to the steer-to-list_files hint below.
         }
       }
-      // ENOENT DWIM: a weak model GUESSES paths from framework priors (observed: 65 of 89
-      // reads in one imported-app build were misses on files that never existed). Return
-      // ground truth in the SAME result — what the parent directory actually contains — so
-      // the next read uses a real name instead of another guess.
+      // ENOENT DWIM: return ground truth in the SAME result (what the parent directory
+      // actually contains) so the next read uses a real name instead of another guess.
       // A package's docs are one tool call away wherever node_modules happens to live.
       const moleculePkg = /node_modules\/(@molecule\/[^/]+)\//.exec(path)?.[1]
       // Docker's `cat` says "No such file or directory"; E2B's SDK says "path '…' does not
-      // exist" (X1 flash-m44: the hints below never fired on E2B).
+      // exist".
       const notFound = /No such file or directory|does not exist|ENOENT/i.test(message)
       if (moleculePkg && notFound) {
+        const distImport = resolveMoleculeDistImport(path, await readMoleculePackageExports(path))
+        if (distImport && distImport.isSubpath) {
+          return {
+            error: distImport.verifiedByExports
+              ? `No such file: ${path}. Read ${distImport.importPath}'s documentation with read_molecule_doc("${distImport.importPath}") instead of looking for it in node_modules.`
+              : `No such file: ${path}. Read ${distImport.importPath}'s documentation with read_molecule_doc("${distImport.importPath}") (or read_molecule_doc("${moleculePkg}") for the root package) instead of looking for it in node_modules.`,
+          }
+        }
         return {
           error: `No such file: ${path}. Read ${moleculePkg}'s documentation with read_molecule_doc("${moleculePkg}") instead of looking for it in node_modules.`,
         }
@@ -2442,11 +2658,11 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             ? `The directory ${parent} exists and contains: ${names.join(', ')}${entries.length > 40 ? ', …' : ''}.`
             : `The directory ${parent} exists but is EMPTY.`
         } catch (_parentErr) {
-          // Parent listing failed too — most usefully because it doesn't exist either.
+          // Parent listing failed too: most usefully because it doesn't exist either.
           listing = `The directory ${parent} does not exist either.`
         }
         return {
-          error: `No such file: ${path}. ${listing} Read one of the real entries (or use find_files) — do not guess paths.`,
+          error: `No such file: ${path}. ${listing} Read one of the real entries (or use find_files); do not guess paths.`,
         }
       }
       return { error: directoryReadHint(message, path) ?? `Failed to read ${path}: ${message}` }

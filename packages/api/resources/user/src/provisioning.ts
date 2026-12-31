@@ -6,21 +6,21 @@
  * service-account bootstrap never hand-writes the two-table credential plumbing:
  *
  * - **One id keys BOTH rows.** `usersSecrets.id` IS the user's id. A credential row written
- *   under another id inserts fine and is then never found again — login answers "invalid
+ *   under another id inserts fine and is then never found again: login answers "invalid
  *   credentials" while `GET /users/me` still answers 200.
  * - **Props are validated ONCE, before the identity lookup.** The resource schema does the
  *   parsing, including any `transform`/`default` a caller's schema adds
  *   (`createSchema().extend({ username: z.string().toLowerCase() })`). The account is looked up
- *   by the value the schema actually produces, and that same value is what gets stored — so two
+ *   by the value the schema actually produces, and that same value is what gets stored, so two
  *   `EDITOR` provisioning calls find one `editor` account instead of inserting a second row.
  * - **No session.** No device row, no JWT, no `authorization.set`: provisioning an account
  *   never signs anyone in, and the caller keeps whatever auth flow it already has.
  * - **No password unless you supply one.** Omit `password` for a content author or service
- *   account that must not be able to log in — the credential row is written WITHOUT a
+ *   account that must not be able to log in: the credential row is written WITHOUT a
  *   `passwordHash` (the OAuth-only shape `logIn` refuses a password for). Nothing is generated,
  *   nothing is returned, and there is no default password.
  * - **Idempotent by username or email.** An account that already exists is answered
- *   `{ status: 'existing' }` and nothing is written — credentials included: a supplied password
+ *   `{ status: 'existing' }` and nothing is written, credentials included: a supplied password
  *   is applied only to the row THIS call creates, never to an existing account. (A seed whose
  *   email matches a real user's must never hand over that account.)
  * - **Atomic where the database supports it.** The two writes run inside
@@ -34,7 +34,7 @@
  *
  * TRUSTED SERVER CALLERS ONLY. This is not a request handler: it takes props directly and
  * validates them against the resource schema, so mounting it on a route would be a
- * mass-assignment hole. Create accounts from a seed or migration on the server — never from a
+ * mass-assignment hole. Create accounts from a seed or migration on the server, never from a
  * public endpoint.
  *
  * @example
@@ -106,7 +106,7 @@ type Row = Record<string, unknown> & { id: string }
 type SafeProps = types.Props & Record<string, unknown>
 
 /**
- * Safe user props accepted by {@link provisionUser} — the `users` table's columns without the
+ * Safe user props accepted by {@link provisionUser}: the `users` table's columns without the
  * server-controlled `id` / `createdAt` / `updatedAt` (this call sets those).
  *
  * The index signature lets an app pass the extra columns of its OWN resource schema
@@ -121,8 +121,8 @@ export type ProvisionUserProps = Omit<types.Props, 'createdAt' | 'id' | 'updated
 export interface ProvisionUserInput {
   /**
    * The account's SAFE props (`username`, `name`, `email`, `bio`, …). Validated by the
-   * resource schema; never a secret column. At least one of `username` / `email` is required —
-   * that pair is what makes repeated provisioning find the account it created.
+   * resource schema; never a secret column. At least one of `username` / `email` is required,
+   * because that pair is what makes repeated provisioning find the account it created.
    */
   props: ProvisionUserProps
   /**
@@ -182,7 +182,7 @@ export type ProvisionUserResult =
   | {
       /** The account was created by this call. */
       status: 'created'
-      /** The user id — the same value stored as `usersSecrets.id`. */
+      /** The user id (the same value stored as `usersSecrets.id`). */
       id: string
       /** The sanitized user row (`users` columns; secret columns stripped). */
       props: SafeProps
@@ -216,13 +216,13 @@ export type ProvisionUserResult =
       reason: 'credentialsFailed'
       /** A stable, translated key for the failure (switch on `reason`, not on `error`). */
       errorKey: string
-      /** Diagnostic text for the server log — not a client-facing string. */
+      /** Diagnostic text for the server log (not a client-facing string). */
       error: string
       /** The id of the account this call created. Pass it back as `completeId` to finish it. */
       id: string
       /**
        * What completing the row needs: whether the original call supplied a password (so the
-       * caller knows to supply it again — the plaintext was never stored).
+       * caller knows to supply it again, since the plaintext was never stored).
        */
       recovery: { id: string; passwordRequired: boolean }
     }
@@ -233,7 +233,7 @@ export type ProvisionUserResult =
       reason: ProvisionUserFailureReason
       /** A stable, translated key for the failure (switch on `reason`, not on `error`). */
       errorKey: string
-      /** Diagnostic text for the server log — not a client-facing string. */
+      /** Diagnostic text for the server log (not a client-facing string). */
       error: string
       /**
        * Present when a user row this call wrote may still exist, or when this call was completing
@@ -292,7 +292,7 @@ const supportsTransactions = (): boolean => {
 /**
  * Reads an existing account's credential row and answers `existing`.
  *
- * Reads only whether a `passwordHash` is present — never the hash, and never a write.
+ * Reads only whether a `passwordHash` is present (never the hash, and never a write).
  * @param tableName - The users table name (its secrets table is `${tableName}Secrets`).
  * @param row - The existing `users` row.
  * @returns An `existing` result, or a `lookupFailed` result when the credential row cannot be read.
@@ -331,7 +331,7 @@ const existingAccount = async (tableName: string, row: SafeProps): Promise<Provi
  * A real bond returns `null` for a NULL column (SQLite, D1, PostgreSQL and MySQL alike), while an
  * abstract provider may omit the key entirely; both mean SQL `IS NULL`. Any other falsy value is
  * matched by equality, so an empty string is a distinct observed state rather than silently
- * treated as NULL — the conditional write then replaces exactly what was read, or nothing.
+ * treated as NULL, so the conditional write replaces exactly what was read, or nothing.
  * @param observed - The `passwordHash` value read from the credential row.
  * @returns The `passwordHash` filter for a compare-and-swap update.
  */
@@ -344,14 +344,14 @@ const observedHashlessCondition = (observed: unknown): WhereCondition =>
  * Finishes a provisioning this caller started: writes the credential row a `partial` result
  * could not, or adds the password the caller tried to store.
  *
- * The `id` is the ownership proof — only the call that created the row has it. The account must
+ * The `id` is the ownership proof: only the call that created the row has it. The account must
  * still be identified by the supplied props and must not be OAuth-linked, and a stored password
  * is NEVER replaced (an account that already has one is answered `existing`).
  *
  * The credential write is CONDITIONAL on the state this call read (a compare-and-swap through the
  * shared `updateMany`): a concurrent completion, or a password reset, that wrote a hash while this
  * call was hashing makes the condition match no row, so that credential survives. The result then
- * reports the state that is actually stored — `completed` is only ever returned for a write THIS
+ * reports the state that is actually stored: `completed` is only ever returned for a write THIS
  * call made.
  * @param tableName - The users table name (its secrets table is `${tableName}Secrets`).
  * @param completeId - The id from the earlier `partial` result.
@@ -436,7 +436,7 @@ const completeProvisioning = async ({
   const props = stripSensitiveUserColumns(row)
 
   // The credential state this call OBSERVED, captured before hashing. The conditional write below
-  // must match what was read here, never a value re-read off the row later — a provider is free to
+  // must match what was read here, never a value re-read off the row later, because a provider is free to
   // hand back a live row object, and another writer may have changed it in between.
   const observedPasswordHash: unknown = secrets?.passwordHash
 
@@ -484,8 +484,8 @@ const completeProvisioning = async ({
    * Reads the credential row back and answers with the state that is ACTUALLY committed.
    *
    * Reached only when a write lost: a concurrent completion or a password reset wrote first, so
-   * this call installed nothing. `completed` is never returned here — it would claim a write that
-   * did not happen — and the winning credential is never touched.
+   * this call installed nothing. `completed` is never returned here (it would claim a write that
+   * did not happen), and the winning credential is never touched.
    * @returns The honest outcome for the stored state.
    */
   const reportCommittedCredential = async (): Promise<ProvisionUserResult> => {
@@ -534,7 +534,7 @@ const completeProvisioning = async ({
   if (secrets) {
     // Compare-and-swap: replace ONLY the hashless state this call read. A completion or a reset
     // that wrote a hash while this call was hashing makes the condition match no row, so the
-    // credential that won survives — an unconditional update would overwrite it.
+    // credential that won survives; an unconditional update would overwrite it.
     let swapped: { affected?: number } | null
     try {
       swapped = await updateMany(
@@ -586,17 +586,17 @@ const completeProvisioning = async ({
  * Creates a user record and its same-id credential record for a trusted server caller, without
  * creating a session.
  *
- * The props are validated ONCE by the resource schema — this package's `propsSchema` unless
- * `schema` is supplied — before the existing-account lookup, so any `transform`/`default` in a
+ * The props are validated ONCE by the resource schema (this package's `propsSchema` unless
+ * `schema` is supplied) before the existing-account lookup, so any `transform`/`default` in a
  * caller's schema decides the stored and the looked-up username/email. The user row and its
  * `usersSecrets` row are then written under ONE freshly minted id, inside a transaction when the
  * bonded database supports one. With no `password`, the credential row carries no `passwordHash`
- * at all — the account cannot log in, and there is no default, generated, or returned password.
+ * at all: the account cannot log in, and there is no default, generated, or returned password.
  *
  * Existing accounts are found by `username` or `email` and returned unchanged (`status:
  * 'existing'`), which makes re-running a seed safe; a supplied password is never applied to an
  * existing account. Where the bond has no interactive transactions and the credential write
- * fails, the result is `{ status: 'partial', id, recovery }` — pass that id back as `completeId`
+ * fails, the result is `{ status: 'partial', id, recovery }`: pass that id back as `completeId`
  * (with the same identity props and the same password) to finish it.
  *
  * Use {@link createResource} when the app constrains or extends user props; omit it otherwise.
@@ -708,7 +708,7 @@ export const provisionUser = async (
     return failed('invalidProps', 'resource.error.unknownError', messageOf(error))
   }
 
-  // The identity is read from the VALIDATED props — the exact values the schema produced and the
+  // The identity is read from the VALIDATED props: the exact values the schema produced and the
   // values this call will store.
   const username =
     typeof validated.username === 'string' && validated.username.length > 0
@@ -733,7 +733,7 @@ export const provisionUser = async (
     return await completeProvisioning({ tableName, completeId, username, email, password })
   }
 
-  // Look for an existing account BEFORE writing — a re-run returns it instead of creating a
+  // Look for an existing account BEFORE writing: a re-run returns it instead of creating a
   // second one, and an existing account's credentials are never touched.
   let byUsername: SafeProps | null = null
   let byEmail: SafeProps | null = null
@@ -851,7 +851,7 @@ export const provisionUser = async (
     }
   } else {
     // No interactive transactions on this bond (D1). The user row commits on its own, so a
-    // credential failure is reported as `partial` with the id that repairs it — never as
+    // credential failure is reported as `partial` with the id that repairs it, never as
     // success, and never as a plain failure that hides the row.
     let userResult: { affected?: number } | null
     try {

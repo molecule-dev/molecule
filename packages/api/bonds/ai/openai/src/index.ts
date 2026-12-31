@@ -7,7 +7,7 @@
  * import { setProvider, requireProvider } from '@molecule/api-ai'
  * import { provider } from '@molecule/api-ai-openai'
  *
- * // Named registration — several AI providers can be bonded side by side
+ * // Named registration: several AI providers can be bonded side by side
  * // (getProviderByName('openai') targets this one); the FIRST one
  * // registered also answers requireProvider() (see @molecule/api-ai).
  * setProvider('openai', provider) // reads OPENAI_API_KEY from the environment
@@ -70,7 +70,7 @@ export const provider: AIProvider = new Proxy({} as AIProvider, {
     if (!_provider) _provider = createProvider()
     return Reflect.get(_provider, prop, receiver)
   },
-  // set trap: methods run with `this` bound to the proxy — without it, instance-state writes land on the dummy target and are lost (see api-push-notifications-web-push)
+  // set trap: methods run with `this` bound to the proxy; without it, instance-state writes land on the dummy target and are lost (see api-push-notifications-web-push)
   set(_, prop, value) {
     if (!_provider) _provider = createProvider()
     return Reflect.set(_provider, prop, value)

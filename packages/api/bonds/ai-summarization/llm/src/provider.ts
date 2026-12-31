@@ -19,19 +19,27 @@ import {
 } from '@molecule/api-ai'
 import {
   type AISummarizationProvider,
+  combineSummaryPolicyIds,
+  composeSummaryValidators,
   countCharacters,
   countWords,
+  evaluateSummaryValidator,
   firstSentences,
   meetsCap,
   resolveEffectiveConstraints,
   type SummarizeConstraints,
   type SummarizeInput,
   type SummarizeResult,
+  type SummaryValidator,
   throwIfAborted,
 } from '@molecule/api-ai-summarization'
 import { t } from '@molecule/api-i18n'
 
-import { registerLlmProviderConfig } from './provider-config.js'
+import {
+  inheritSummarizerIdentity,
+  registerLlmProviderConfig,
+  resolveSummarizerIdentity,
+} from './provider-config.js'
 
 export { countCharacters, countWords, firstSentences, meetsCap, resolveEffectiveConstraints }
 
@@ -116,6 +124,21 @@ export interface LlmSummarizationConfig {
   aiProvider?: AIProvider | string
   /** Default model for every summarize call. A call's own `model` wins. */
   model?: string
+  /**
+   * Default bounded retry budget when hard caps or `validateSummary` are
+   * active and callers omit `input.attempts` (defaults to `3`, minimum `1`).
+   */
+  maxAttempts?: number
+  /**
+   * Optional caller-supplied summary validation predicate evaluated alongside
+   * built-in caps during bounded retries and cache reads.
+   */
+  validateSummary?: SummaryValidator
+  /**
+   * Optional stable policy identifier hashed into cache keys so providers with
+   * distinct validation policies remain isolated in cache.
+   */
+  policyId?: string
 }
 
 /**
@@ -170,9 +193,26 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
       }
 
       const requestedModel = input.model?.trim() || resolvedConfig.model?.trim() || undefined
-      const resolved = { ...input, model: requestedModel }
+      const effectiveAttempts = input.attempts ?? resolvedConfig.maxAttempts
+      const effectiveValidator = composeSummaryValidators(
+        resolvedConfig.validateSummary,
+        input.validateSummary,
+      )
+      const effectivePolicyId = combineSummaryPolicyIds(resolvedConfig.policyId, input.policyId)
+      const resolved: SummarizeInput = {
+        ...input,
+        model: requestedModel,
+        ...(effectiveAttempts !== undefined ? { attempts: effectiveAttempts } : {}),
+        ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
+        ...(effectivePolicyId !== undefined ? { policyId: effectivePolicyId } : {}),
+      }
       const constraints = resolveEffectiveConstraints(resolved)
-      if (!constraints.maxWords && !constraints.maxCharacters && !constraints.sentences) {
+      if (
+        !constraints.maxWords &&
+        !constraints.maxCharacters &&
+        !constraints.sentences &&
+        !effectiveValidator
+      ) {
         const system = buildSystemPrompt(resolved)
         const params: ChatParams = {
           messages: [{ role: 'user', content: resolved.text }],
@@ -192,7 +232,7 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
           usage,
         }
       }
-      return summarizeCapped(ai, resolved, constraints)
+      return summarizeCapped(ai, resolved, constraints, effectiveValidator, effectivePolicyId)
     },
   }
   registerLlmProviderConfig(instance, resolvedConfig)
@@ -292,38 +332,50 @@ function capOverflowScore(text: string, maxWords?: number, maxCharacters?: numbe
 }
 
 /**
- * Summarize under hard caps: ask, keep whole sentences, re-ask up to
- * `constraints.maxAttempts` (default `3`) when it runs long, and never slice a
- * sentence to fit. Because bounded cap retries are implemented directly here,
- * callers do not need an outer retry wrapper around the provider.
+ * Summarize under hard caps and/or a caller validation predicate: ask, keep
+ * whole sentences when capped, re-ask up to `constraints.maxAttempts` (default
+ * `3`) when caps or validation fail, and never slice a sentence to fit or
+ * accept validator-rejected text.
  *
  * @param ai - The resolved AI provider.
  * @param input - The request (`input.focus` steers the model prompt directly).
  * @param constraints - Effective normalized constraints (`maxWords`, `maxCharacters`, `sentences`, `maxAttempts`).
- * @returns The summary, whether it met the caps, effective constraints, calls made, and summed usage.
+ * @param validator - Optional caller-supplied summary validator predicate.
+ * @param policyId - Optional policy identifier associated with `validator`.
+ * @returns The summary, whether it met all constraints, effective constraints, calls made, and summed usage.
  */
 async function summarizeCapped(
   ai: AIProvider,
   input: SummarizeInput,
   constraints: SummarizeConstraints,
+  validator?: SummaryValidator,
+  policyId?: string,
 ): Promise<SummarizeResult> {
   const wordCap = constraints.maxWords
   const charCap = constraints.maxCharacters
+  const hasCaps = Boolean(wordCap || charCap || constraints.sentences)
   const sentences = constraints.sentences ?? 1
   const attempts = constraints.maxAttempts ?? 3
   const shape = sentences === 1 ? 'one sentence' : `at most ${sentences} sentences`
-  const system = [
-    `Summarize the user's text in ${shape}${formatCapGuidance(wordCap, charCap)}, stating what the text does or says.`,
-    input.focus ? `Focus on: ${input.focus}` : '',
-    'Reply with the summary only: no preamble, no label, no quotes, no markdown.',
-  ]
-    .filter(Boolean)
-    .join('\n')
+  const system = hasCaps
+    ? [
+        `Summarize the user's text in ${shape}${formatCapGuidance(wordCap, charCap)}, stating what the text does or says.`,
+        input.focus ? `Focus on: ${input.focus}` : '',
+        'Reply with the summary only: no preamble, no label, no quotes, no markdown.',
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : buildSystemPrompt(input)
   const retryCapClause = formatRetryCapClause(wordCap, charCap)
   const messages: ChatParams['messages'] = [{ role: 'user', content: input.text }]
   const candidates: Array<{ text: string; model?: string }> = []
+  const prefixCandidates: Array<{ text: string; model?: string }> = []
   let usage: TokenUsage | undefined
   let lastModel: string | undefined = input.model?.trim() || undefined
+  let lastValidationError: string | undefined
+  let sawValidationRejection = false
+  let sawCapFailure = false
+
   for (let i = 0; i < attempts; i++) {
     throwIfAborted(input.signal)
     // No temperature (several current models reject it) and a generous output
@@ -340,18 +392,53 @@ async function summarizeCapped(
     usage = addUsage(usage, r.usage)
     const attemptModel = r.model ?? (input.model?.trim() || undefined)
     if (attemptModel) lastModel = attemptModel
-    const cleaned = cleanSummary(r.text)
-    const kept = firstSentences(cleaned, sentences)
-    if (kept) candidates.push({ text: kept, model: attemptModel })
-    if (meetsCap(kept, wordCap, charCap)) {
-      return {
-        summary: kept,
-        withinCap: true,
-        attempts: i + 1,
+
+    const cleaned = hasCaps ? cleanSummary(r.text) : r.text.trim()
+    const kept = hasCaps ? firstSentences(cleaned, sentences) : cleaned
+    const capsOk = hasCaps ? meetsCap(kept, wordCap, charCap) : kept.length > 0
+
+    if (capsOk) {
+      const checked = evaluateSummaryValidator(validator, kept, {
         constraints,
-        prompt: system,
-        ...(attemptModel ? { model: attemptModel } : {}),
-        usage,
+        text: input.text,
+        format: input.format,
+        focus: input.focus,
+        model: attemptModel,
+        policyId,
+        source: 'fresh',
+      })
+      if (checked.valid) {
+        return {
+          summary: kept,
+          withinCap: true,
+          attempts: i + 1,
+          constraints,
+          prompt: system,
+          ...(attemptModel ? { model: attemptModel } : {}),
+          usage,
+        }
+      }
+      sawValidationRejection = true
+      lastValidationError = checked.reason ?? 'Summary did not satisfy validation policy.'
+      messages.push({ role: 'assistant', content: cleaned || '(no answer)' })
+      messages.push({
+        role: 'user',
+        content: checked.reason
+          ? hasCaps
+            ? `That summary was rejected: ${checked.reason} Rewrite it as ${shape}${retryCapClause}, ending with a full stop. Reply with the summary only.`
+            : `That summary was rejected: ${checked.reason} Rewrite the summary. Reply with the summary only.`
+          : hasCaps
+            ? `That summary did not satisfy the required policy. Rewrite it as ${shape}${retryCapClause}, ending with a full stop. Reply with the summary only.`
+            : 'That summary did not satisfy the required policy. Rewrite the summary. Reply with the summary only.',
+      })
+      continue
+    }
+
+    sawCapFailure = true
+    if (kept) {
+      prefixCandidates.push({ text: kept, model: attemptModel })
+      if (!validator) {
+        candidates.push({ text: kept, model: attemptModel })
       }
     }
     messages.push({ role: 'assistant', content: cleaned || '(no answer)' })
@@ -363,30 +450,46 @@ async function summarizeCapped(
           : `${countWords(kept)} words`
     messages.push({
       role: 'user',
-      content: kept
-        ? `That is ${measured}. Rewrite it as ${shape}${retryCapClause}, ending with a full stop. Reply with the summary only.`
-        : `Reply with the summary only, as ${shape}${retryCapClause}.`,
+      content: hasCaps
+        ? kept
+          ? `That is ${measured}. Rewrite it as ${shape}${retryCapClause}, ending with a full stop. Reply with the summary only.`
+          : `Reply with the summary only, as ${shape}${retryCapClause}.`
+        : 'Reply with a non-empty summary only.',
     })
   }
+
   // Every attempt ran long: check whether a shorter leading prefix of complete
-  // sentences fits all active caps, else return the closest complete answer.
-  for (const c of candidates) {
-    for (let k = sentences - 1; k >= 1; k--) {
-      const prefix = firstSentences(c.text, k)
-      if (meetsCap(prefix, wordCap, charCap)) {
+  // sentences fits all active caps AND any configured validator.
+  if (hasCaps && sentences > 1) {
+    for (const c of prefixCandidates) {
+      for (let k = sentences - 1; k >= 1; k--) {
+        const prefix = firstSentences(c.text, k)
+        if (!meetsCap(prefix, wordCap, charCap)) continue
         const model = c.model ?? lastModel
-        return {
-          summary: prefix,
-          withinCap: true,
-          attempts,
+        const checked = evaluateSummaryValidator(validator, prefix, {
           constraints,
-          prompt: system,
-          ...(model ? { model } : {}),
-          usage,
+          text: input.text,
+          format: input.format,
+          focus: input.focus,
+          model,
+          policyId,
+          source: 'fresh',
+        })
+        if (checked.valid) {
+          return {
+            summary: prefix,
+            withinCap: true,
+            attempts,
+            constraints,
+            prompt: system,
+            ...(model ? { model } : {}),
+            usage,
+          }
         }
       }
     }
   }
+
   const shortest = [...candidates].sort((a, b) => {
     const scoreDiff =
       capOverflowScore(a.text, wordCap, charCap) - capOverflowScore(b.text, wordCap, charCap)
@@ -394,7 +497,9 @@ async function summarizeCapped(
     const charDiff = countCharacters(a.text) - countCharacters(b.text)
     return charDiff !== 0 ? charDiff : countWords(a.text) - countWords(b.text)
   })[0]
+
   if (!shortest) {
+    const rejectedOnlyByValidator = sawValidationRejection && !sawCapFailure
     if (input.onCapFailure === 'empty') {
       return {
         summary: '',
@@ -402,8 +507,21 @@ async function summarizeCapped(
         attempts,
         constraints,
         ...(lastModel ? { model: lastModel } : {}),
+        ...(rejectedOnlyByValidator || sawValidationRejection
+          ? {
+              rejectionReason: (sawValidationRejection && (!hasCaps || !sawCapFailure)
+                ? 'invalid-output'
+                : 'cap-exceeded') as 'cap-exceeded' | 'invalid-output',
+              ...(lastValidationError ? { validationError: lastValidationError } : {}),
+            }
+          : {}),
         usage,
       }
+    }
+    if (sawValidationRejection && lastValidationError) {
+      throw new Error(
+        `The AI provider returned no summary satisfying the validation policy after ${attempts} attempts: ${lastValidationError}`,
+      )
     }
     throw new Error(
       t(
@@ -422,6 +540,256 @@ async function summarizeCapped(
     ...(shortestModel ? { model: shortestModel } : {}),
     usage,
   }
+}
+
+/** Options for {@link decorateSummarizer}. */
+export interface DecorateSummarizerOptions {
+  /** Optional provider name override (defaults to `base.name`). */
+  readonly name?: string
+  /** Optional default model override (forwarded to calls and reflected in cache keys). */
+  readonly model?: string
+  /** Optional cache provider identity override (omit for transparent decoration). */
+  readonly provider?: string
+  /** Optional default bounded retry count when callers omit `input.attempts`. */
+  readonly maxAttempts?: number
+  /** Optional stable policy identifier hashed into cache keys so distinct policies stay isolated. */
+  readonly policyId?: string
+  /** Optional caller validation predicate evaluated on both fresh and cached summaries. */
+  readonly validateSummary?: SummaryValidator
+  /**
+   * Optional call middleware invoked around `next(effectiveInput)`.
+   * Useful for telemetry, logging, or controlled input overrides without losing
+   * the wrapped provider's cache identity.
+   */
+  readonly summarize?: (
+    input: SummarizeInput,
+    next: (input: SummarizeInput) => Promise<SummarizeResult>,
+  ) => Promise<SummarizeResult>
+}
+
+/** Options for {@link withSummaryPolicy}. */
+export interface SummaryPolicyOptions {
+  /** Stable policy identifier hashed into cache keys (alias of `policyId`). */
+  readonly id?: string
+  /** Stable policy identifier hashed into cache keys (alias of `id`). */
+  readonly policyId?: string
+  /** Optional default model override for this policy. */
+  readonly model?: string
+  /** Optional default bounded retry budget (`attempts`, minimum `1`). */
+  readonly maxAttempts?: number
+  /** Validation predicate applied to both fresh candidates and cached rows (alias of `validateSummary`). */
+  readonly validate?: SummaryValidator
+  /** Validation predicate applied to both fresh candidates and cached rows (alias of `validate`). */
+  readonly validateSummary?: SummaryValidator
+}
+
+/**
+ * Wraps an `AISummarizationProvider` while preserving its underlying LLM config
+ * and cache-key identity (`aiProvider`, `model`, `policyId`, `validateSummary`,
+ * `maxAttempts`).
+ *
+ * Transparent decorators (such as logging, telemetry, or adjusting
+ * `maxAttempts` without changing `model` or `policyId`) reuse the exact same
+ * cache key as `base`. Supplying `model` or `policyId` isolates cached entries
+ * under that distinct model or policy. Supplying `validateSummary` enforces the
+ * predicate consistently across both fresh retries and cached reads so rejected
+ * content is never accepted as `withinCap: true` or cached.
+ *
+ * @param base - Underlying summarization provider to wrap.
+ * @param options - Optional overrides, validation policy, retry budget, or call middleware.
+ * @returns Decorated `AISummarizationProvider` preserving cache identity.
+ */
+export function decorateSummarizer(
+  base: AISummarizationProvider,
+  options: DecorateSummarizerOptions = {},
+): AISummarizationProvider {
+  const baseIdentity = resolveSummarizerIdentity(base)
+  const isLlmBacked = baseIdentity.llmConfig !== undefined
+  const defaultModel = options.model?.trim() || undefined
+  const defaultProvider = options.provider?.trim() || undefined
+  const defaultPolicyId = options.policyId?.trim() || undefined
+  const defaultMaxAttempts =
+    typeof options.maxAttempts === 'number' &&
+    Number.isFinite(options.maxAttempts) &&
+    options.maxAttempts >= 1
+      ? Math.floor(options.maxAttempts)
+      : undefined
+  const ownValidator = options.validateSummary
+
+  const decorated: AISummarizationProvider = {
+    name: options.name?.trim() || base.name,
+    async summarize(input: SummarizeInput): Promise<SummarizeResult> {
+      throwIfAborted(input.signal)
+      const effectiveModel = input.model?.trim() || defaultModel
+      const effectiveAttempts = input.attempts ?? defaultMaxAttempts
+      const effectiveValidator = composeSummaryValidators(ownValidator, input.validateSummary)
+      const effectivePolicyId = combineSummaryPolicyIds(defaultPolicyId, input.policyId)
+      const effectiveInput: SummarizeInput = {
+        ...input,
+        ...(effectiveModel !== undefined ? { model: effectiveModel } : {}),
+        ...(effectiveAttempts !== undefined ? { attempts: effectiveAttempts } : {}),
+        ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
+        ...(effectivePolicyId !== undefined ? { policyId: effectivePolicyId } : {}),
+      }
+
+      const invoke = (req: SummarizeInput): Promise<SummarizeResult> =>
+        options.summarize
+          ? options.summarize(req, (forwarded) => base.summarize(forwarded))
+          : base.summarize(req)
+
+      if (!effectiveValidator || isLlmBacked) {
+        const result = await invoke(effectiveInput)
+        if (!effectiveValidator) return result
+
+        const constraints = resolveEffectiveConstraints(effectiveInput)
+        const normalized =
+          typeof result?.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
+        if (!normalized || result?.withinCap === false) {
+          if (effectiveInput.onCapFailure === 'empty') {
+            return {
+              ...result,
+              summary: '',
+              withinCap: false,
+            }
+          }
+          return { ...result, withinCap: false }
+        }
+        const checked = evaluateSummaryValidator(effectiveValidator, normalized, {
+          constraints,
+          text: effectiveInput.text,
+          format: effectiveInput.format,
+          focus: effectiveInput.focus,
+          model: result.model ?? effectiveModel,
+          policyId: effectivePolicyId,
+          source: 'fresh',
+        })
+        if (checked.valid) return result
+        if (effectiveInput.onCapFailure === 'empty') {
+          return {
+            ...result,
+            summary: '',
+            withinCap: false,
+            rejectionReason: 'invalid-output',
+            ...(checked.reason ? { validationError: checked.reason } : {}),
+          }
+        }
+        throw new Error(checked.reason ?? 'Summary rejected by validation policy.')
+      }
+
+      // Custom non-LLM provider wrapped with a validator: bound retries cleanly here
+      // and never return rejected content as accepted.
+      const constraints = resolveEffectiveConstraints(effectiveInput)
+      const maxAttempts = constraints.maxAttempts ?? 3
+      let totalAttempts = 0
+      let totalUsage: TokenUsage | undefined
+      let lastModel = effectiveModel
+      let lastReason: string | undefined
+      let rejectedByValidator = false
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        throwIfAborted(effectiveInput.signal)
+        const result = await invoke({ ...effectiveInput, attempts: 1 })
+        throwIfAborted(effectiveInput.signal)
+        totalAttempts +=
+          typeof result?.attempts === 'number' && Number.isFinite(result.attempts)
+            ? result.attempts
+            : 1
+        totalUsage = addUsage(totalUsage, result?.usage)
+        if (typeof result?.model === 'string' && result.model.trim()) {
+          lastModel = result.model.trim()
+        }
+        const normalized =
+          typeof result?.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
+        if (!normalized || result?.withinCap === false) {
+          if (result?.rejectionReason === 'invalid-output') {
+            rejectedByValidator = true
+            if (result.validationError) lastReason = result.validationError
+          }
+          continue
+        }
+        const checked = evaluateSummaryValidator(effectiveValidator, normalized, {
+          constraints,
+          text: effectiveInput.text,
+          format: effectiveInput.format,
+          focus: effectiveInput.focus,
+          model: lastModel,
+          policyId: effectivePolicyId,
+          source: 'fresh',
+        })
+        if (checked.valid) {
+          return {
+            ...result,
+            summary: normalized,
+            withinCap: true,
+            attempts: totalAttempts,
+            constraints,
+            ...(lastModel ? { model: lastModel } : {}),
+            ...(totalUsage ? { usage: totalUsage } : {}),
+          }
+        }
+        rejectedByValidator = true
+        lastReason = checked.reason ?? 'Summary did not satisfy validation policy.'
+      }
+
+      if (effectiveInput.onCapFailure === 'empty') {
+        return {
+          summary: '',
+          withinCap: false,
+          attempts: totalAttempts,
+          constraints,
+          ...(lastModel ? { model: lastModel } : {}),
+          ...(rejectedByValidator
+            ? {
+                rejectionReason: 'invalid-output',
+                ...(lastReason ? { validationError: lastReason } : {}),
+              }
+            : { rejectionReason: 'cap-exceeded' }),
+          ...(totalUsage ? { usage: totalUsage } : {}),
+        }
+      }
+      throw new Error(
+        lastReason
+          ? `Summary rejected by validation policy after ${totalAttempts} attempts: ${lastReason}`
+          : `The AI provider returned no usable summary after ${totalAttempts} attempts.`,
+      )
+    },
+  }
+
+  return inheritSummarizerIdentity(decorated, base, {
+    ...(defaultModel !== undefined ? { model: defaultModel } : {}),
+    ...(defaultProvider !== undefined ? { provider: defaultProvider } : {}),
+    ...(defaultPolicyId !== undefined ? { policyId: defaultPolicyId } : {}),
+    ...(ownValidator !== undefined ? { validateSummary: ownValidator } : {}),
+    ...(defaultMaxAttempts !== undefined ? { maxAttempts: defaultMaxAttempts } : {}),
+  })
+}
+
+/**
+ * Attaches a bounded retry budget, optional model override, and/or validation
+ * policy to an `AISummarizationProvider` while preserving its underlying cache
+ * identity.
+ *
+ * When `id`/`policyId` and `model` are omitted, the wrapped provider reuses the
+ * exact same cache key as `base` while revalidating both fresh outputs and
+ * cached rows against `validate` / `validateSummary`. When `id`/`policyId` or
+ * `model` is set, cached summaries remain isolated under that policy or model.
+ *
+ * @param base - Underlying summarization provider.
+ * @param policy - Policy options (`id`/`policyId`, `model`, `maxAttempts`, `validate`/`validateSummary`).
+ * @returns Policy-enforcing `AISummarizationProvider` preserving cache identity.
+ */
+export function withSummaryPolicy(
+  base: AISummarizationProvider,
+  policy: SummaryPolicyOptions,
+): AISummarizationProvider {
+  const policyId = combineSummaryPolicyIds(policy.id, policy.policyId)
+  const validateSummary = composeSummaryValidators(policy.validate, policy.validateSummary)
+  return decorateSummarizer(base, {
+    ...(policy.model !== undefined ? { model: policy.model } : {}),
+    ...(policy.maxAttempts !== undefined ? { maxAttempts: policy.maxAttempts } : {}),
+    ...(policyId !== undefined ? { policyId } : {}),
+    ...(validateSummary !== undefined ? { validateSummary } : {}),
+  })
 }
 
 /**

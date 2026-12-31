@@ -18,7 +18,7 @@ import {
   summaryContentKey,
   summaryKey,
 } from '../cache.js'
-import { createProvider } from '../provider.js'
+import { createProvider, decorateSummarizer, withSummaryPolicy } from '../provider.js'
 import {
   createPublishedSummaries,
   isProviderFailureReason,
@@ -1108,5 +1108,90 @@ describe('published summaries helper (M1)', () => {
     expect(indexSrc).toContain('example.dev')
     expect(indexSrc).toContain('v2.1')
     expect(indexSrc).toContain('{ available: false }')
+  })
+
+  it('enforces validateSummary and policyId across createPublishedSummaries and toPublishedSummaryRecord, regenerating invalid cache rows and preserving valid endings', async () => {
+    const file = tempCacheFile()
+    const cache = createFileSummaryCache(file)
+    const text = 'Subscription options let teams fund ongoing development and support.'
+    const defaults = { format: 'tldr' as const, maxWords: 25, maxCharacters: 160 }
+
+    // Seed a valid-cap but policy-violating row under the base provider key.
+    const seedAi = makeAiProvider(['DRAFT placeholder text.'], 'pub-model-v1', 'openai')
+    const baseSeed = createProvider({ aiProvider: seedAi.ai, model: 'pub-model-v1' })
+    const seeded = await createPublishedSummaries([{ id: 'support', input: { text } }], {
+      cache,
+      summarizers: [baseSeed],
+      defaults,
+      prompt: 'section-tldr-v1',
+    })
+    expect(seeded.byId.support?.available).toBe(true)
+    const seededKey = seeded.byId.support?.cacheKey
+
+    const rejectDraft = (s: string) =>
+      !s.includes('DRAFT') ? true : 'Draft markers cannot be published.'
+
+    // Transparently decorated provider with validateSummary rejects the stale DRAFT row,
+    // regenerates in place under the SAME cache key, and accepts "...when you can.".
+    const regenAi = makeAiProvider(
+      [
+        'DRAFT still present.',
+        'Support the project with a subscription or premium license when you can.',
+      ],
+      'pub-model-v1',
+      'openai',
+    )
+    const decorated = decorateSummarizer(
+      createProvider({ aiProvider: regenAi.ai, model: 'pub-model-v1' }),
+      { name: 'publishing-wrapper', maxAttempts: 3 },
+    )
+    const published = await createPublishedSummaries([{ id: 'support', input: { text } }], {
+      cache,
+      summarizers: [decorated],
+      defaults,
+      prompt: 'section-tldr-v1',
+      validateSummary: rejectDraft,
+      requireMetadata: true,
+    })
+    expect(regenAi.calls).toBe(2)
+    expect(published.byId.support).toMatchObject({
+      available: true,
+      cached: false,
+      cacheKey: seededKey,
+      model: 'pub-model-v1',
+      prompt: 'section-tldr-v1',
+      summary: 'Support the project with a subscription or premium license when you can.',
+    })
+    expect(Object.keys(cache.entries())).toHaveLength(1)
+
+    // Exhausted policy rejection fails loudly under onProviderError: 'throw' and never leaks rejected copy.
+    const failingAi = makeAiProvider(['DRAFT unpublishable.'], 'pub-model-v1', 'openai')
+    const failingPolicyProvider = withSummaryPolicy(
+      createProvider({ aiProvider: failingAi.ai, model: 'pub-model-v1' }),
+      { id: 'strict-no-draft', maxAttempts: 2, validate: rejectDraft },
+    )
+    await expect(
+      createPublishedSummaries([{ id: 'support', input: { text } }], {
+        cache: createFileSummaryCache(tempCacheFile()),
+        summarizers: [failingPolicyProvider],
+        defaults,
+        prompt: 'section-tldr-v1',
+        onProviderError: 'throw',
+      }),
+    ).rejects.toThrow(PublishedSummaryProviderError)
+
+    // toPublishedSummaryRecord independently rejects invalid summary text even if StrictSummary claims available: true.
+    const forgedRecord = toPublishedSummaryRecord(
+      { id: 'forged', input: { ...defaults, text } },
+      { available: true, summary: 'DRAFT leaked text.', model: 'm1', prompt: 'p1' },
+      { requireMetadata: true, validateSummary: rejectDraft },
+    )
+    expect(forgedRecord).toMatchObject({
+      id: 'forged',
+      available: false,
+      reason: 'invalid-output',
+      error: 'Draft markers cannot be published.',
+    })
+    expect('summary' in forgedRecord).toBe(false)
   })
 })

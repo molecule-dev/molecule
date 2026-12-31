@@ -33,12 +33,14 @@
  * - **Strict vs best-effort:** `summarizeStrict(input, options?)` returns a
  *   discriminated `StrictSummary` (`{ available: true; summary; model?; prompt? }`
  *   or `{ available: false; reason }`) and enforces `maxWords`, `maxCharacters`
- *   (trimmed Unicode code points), and `sentences` uniformly on every returned
- *   value, rejecting invalid provider `withinCap: true` claims, trailing
- *   fragments, cut-off function words, and missing providers/keys without
+ *   (trimmed Unicode code points), `sentences`, and any caller-supplied
+ *   `validateSummary` predicate uniformly on every returned value, rejecting
+ *   invalid provider `withinCap: true` claims, trailing fragments, cut-off
+ *   function words, policy rejections, and missing providers/keys without
  *   throwing. Pass `options.summarizers` to try an explicit ordered fallback
  *   list (never silently falling back to unconfigured vendors), `options.prompt`
- *   for safe reusable instruction/prompt ID provenance, and `input.signal` for
+ *   for safe reusable instruction/prompt ID provenance, `validateSummary` /
+ *   `policyId` for caller-specific validation policies, and `input.signal` for
  *   preserved cancellation (`AbortSignal`). Direct `requireProvider().summarize(input)`
  *   remains available when a caller explicitly wants best-effort fallback output
  *   (`withinCap: false`).

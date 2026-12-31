@@ -156,6 +156,16 @@
  *   application needs a changed instruction to invalidate cached summaries,
  *   put that steering instruction in `input.focus` consistently online and
  *   offline.
+ * - **Provider decoration, custom validation policies, and cache identity:**
+ *   pass `maxAttempts`, `validateSummary`, and `policyId` directly on
+ *   `createProvider()`, `summarizeCachedStrict()`, `summarizeBatchStrict()`, or
+ *   `createPublishedSummaries()`, or wrap an existing provider with
+ *   `decorateSummarizer()` / `withSummaryPolicy()` / `inheritSummarizerIdentity()`.
+ *   Transparent decoration preserves the wrapped provider's `aiProvider` and
+ *   `model` cache key without duplicating entries; distinct `model` or
+ *   `policyId` values stay isolated. Configured `validateSummary` predicates
+ *   run consistently on both fresh retries and cached rows so invalid cached
+ *   rows regenerate and rejected content is never returned as accepted.
  * - **Best-effort API and server-only runtime:** `summarizeCached()` and
  *   `provider.summarize()` remain available when callers explicitly want
  *   closest complete-sentence fallback (`withinCap: false`). Uses Node
@@ -187,4 +197,12 @@
 export * from './browser-guard.js'
 export * from './cache.js'
 export * from './provider.js'
+export {
+  getLlmProviderConfig,
+  inheritSummarizerIdentity,
+  type ResolvedSummarizerIdentity,
+  resolveSummarizerIdentity,
+  SUMMARIZER_IDENTITY,
+  type SummarizerIdentityOverrides,
+} from './provider-config.js'
 export * from './publication.js'

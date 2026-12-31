@@ -13,11 +13,15 @@
 
 import {
   classifySummaryFailure,
+  combineSummaryPolicyIds,
+  composeSummaryValidators,
+  evaluateSummaryValidator,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
   type StrictSummary,
   type SummarizeInput,
   type SummaryUnavailableReason,
+  type SummaryValidator,
 } from '@molecule/api-ai-summarization'
 
 import {
@@ -26,6 +30,7 @@ import {
   type SummarizeBatchStrictOptions,
   summaryContentKey,
 } from './cache.js'
+import { resolveSummarizerIdentity } from './provider-config.js'
 
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -206,7 +211,7 @@ export type StrictMetadataPublishedSummary =
  */
 export type PublishedSummary = PublishedSummaryAvailable | PublishedSummaryUnavailable
 
-/** Options controlling metadata enforcement when publishing strict summaries. */
+/** Options controlling metadata and validation enforcement when publishing strict summaries. */
 export interface PublishedSummaryOptions {
   /**
    * When `true`, reject an available summary lacking a non-empty, non-placeholder
@@ -215,6 +220,17 @@ export interface PublishedSummaryOptions {
    * Defaults to `false`.
    */
   requireMetadata?: boolean
+  /**
+   * Optional caller-supplied summary validation predicate enforced on both
+   * cached hits and fresh provider outputs so rejected text is never published
+   * as `available: true`.
+   */
+  validateSummary?: SummaryValidator
+  /**
+   * Optional stable policy identifier hashed into `contentKey` and cache keys
+   * so summaries produced under distinct policies remain isolated.
+   */
+  policyId?: string
 }
 
 /** Failure details reported for an unavailable item in {@link createPublishedSummaries}. */
@@ -341,7 +357,14 @@ export function toPublishedSummaryRecord(
   options: PublishedSummaryOptions = {},
 ): PublishedSummary {
   const id = normalizeItemId(item.id)
-  const contentKey = summaryContentKey(item.input)
+  const effectivePolicyId = combineSummaryPolicyIds(options.policyId, item.input.policyId)
+  const effectiveValidator = composeSummaryValidators(
+    options.validateSummary,
+    item.input.validateSummary,
+  )
+  const contentKey = summaryContentKey(
+    effectivePolicyId !== undefined ? { ...item.input, policyId: effectivePolicyId } : item.input,
+  )
   const cacheKey = normalizeOptionalString(result.key)
 
   if (typeof item.input.text !== 'string' || !item.input.text.trim()) {
@@ -370,8 +393,11 @@ export function toPublishedSummaryRecord(
 
   const summary =
     typeof result.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
+  const constraints = resolveEffectiveConstraints({
+    ...item.input,
+    ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
+  })
   if (!summary || !satisfiesSummaryCaps(summary, item.input)) {
-    const constraints = resolveEffectiveConstraints(item.input)
     const reason = classifySummaryFailure(summary, true, constraints)
     return Object.freeze({
       id,
@@ -379,6 +405,27 @@ export function toPublishedSummaryRecord(
       contentKey,
       cached: false as const,
       reason,
+      ...(cacheKey !== undefined ? { cacheKey } : {}),
+    })
+  }
+
+  const customValidation = evaluateSummaryValidator(effectiveValidator, summary, {
+    constraints,
+    text: item.input.text,
+    format: item.input.format,
+    focus: item.input.focus,
+    model: normalizeOptionalString(result.model),
+    policyId: effectivePolicyId,
+    source: result.cached ? 'cached' : 'fresh',
+  })
+  if (!customValidation.valid) {
+    return Object.freeze({
+      id,
+      available: false as const,
+      contentKey,
+      cached: false as const,
+      reason: 'invalid-output' as const,
+      ...(customValidation.reason ? { error: customValidation.reason } : {}),
       ...(cacheKey !== undefined ? { cacheKey } : {}),
     })
   }
@@ -539,6 +586,8 @@ export async function createPublishedSummaries(
     ...(options.defaults !== undefined ? { defaults: options.defaults } : {}),
     ...(options.signal !== undefined ? { signal: options.signal } : {}),
     ...(options.saveCache !== undefined ? { saveCache: options.saveCache } : {}),
+    ...(options.validateSummary !== undefined ? { validateSummary: options.validateSummary } : {}),
+    ...(options.policyId !== undefined ? { policyId: options.policyId } : {}),
   }
 
   const rawById = await summarizeBatchStrict(items, batchOptions)
@@ -550,10 +599,31 @@ export async function createPublishedSummaries(
   let unavailable = 0
   let cached = 0
 
+  const explicitProviders = [
+    ...(options.summarizer ? [options.summarizer] : []),
+    ...(options.summarizers ?? []),
+  ]
+  const providerPolicyIds = new Set(
+    explicitProviders
+      .map((p) => resolveSummarizerIdentity(p).policyId)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0),
+  )
+  const sharedProviderPolicyId =
+    explicitProviders.length > 0 &&
+    providerPolicyIds.size === 1 &&
+    explicitProviders.every((p) => resolveSummarizerIdentity(p).policyId !== undefined)
+      ? [...providerPolicyIds][0]
+      : undefined
+  const recordPolicyId = combineSummaryPolicyIds(sharedProviderPolicyId, options.policyId)
+
   for (const entry of effectiveItems) {
     const strictResult = rawById[entry.id]!
     const record = toPublishedSummaryRecord(entry, strictResult, {
       requireMetadata: options.requireMetadata,
+      ...(options.validateSummary !== undefined
+        ? { validateSummary: options.validateSummary }
+        : {}),
+      ...(recordPolicyId !== undefined ? { policyId: recordPolicyId } : {}),
     })
     publishedItems.push(record)
     byId[entry.id] = record

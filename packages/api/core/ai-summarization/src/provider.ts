@@ -6,7 +6,7 @@
  * `bond('ai-summarization', provider)` and these typed accessors stay in sync.
  * Supports both a singleton and named providers.
  *
- * This core defines the contract only — it ships no concrete provider. Bond the
+ * This core defines the contract only: it ships no concrete provider. Bond the
  * batteries-included default from `@molecule/api-ai-summarization-llm`, or any
  * custom `AISummarizationProvider`.
  *
@@ -30,7 +30,7 @@ expectBond(BOND_TYPE)
 /**
  * Registers an AI summarization provider in singleton mode.
  *
- * - **Singleton**: `setProvider(provider)` — bonds a single default provider.
+ * - **Singleton**: `setProvider(provider)` bonds a single default provider.
  *
  * @param provider - The default provider implementation for this process.
  */
@@ -38,7 +38,7 @@ export function setProvider(provider: AISummarizationProvider): void
 /**
  * Registers a named AI summarization provider under bond type `ai-summarization`.
  *
- * - **Named**: `setProvider('fast', provider)` — bonds a named provider
+ * - **Named**: `setProvider('fast', provider)` bonds a named provider
  *   alongside others.
  *
  * @param name - Provider identifier used when selecting a provider.
@@ -70,7 +70,7 @@ export function setProvider(
 /**
  * Retrieves the singleton AI summarization provider, or `null` if none is bonded.
  *
- * Falls back to a single named provider when no singleton is bonded — this lets
+ * Falls back to a single named provider when no singleton is bonded: this lets
  * apps that wire `bond('ai-summarization', 'fast', provider)` directly still
  * work with the simple `getProvider()` / `requireProvider()` accessors. When
  * multiple named providers are bonded, the fallback declines (returns `null`)

@@ -20,6 +20,9 @@ import type {
   SummarizeInput,
   SummarizeStrictOptions,
   SummaryUnavailableReason,
+  SummaryValidationContext,
+  SummaryValidationResult,
+  SummaryValidator,
 } from './types.js'
 
 /** Words that never end a finished sentence: a summary ending on one was cut off. */
@@ -85,6 +88,111 @@ function normalizePositiveInt(value: number | undefined): number | undefined {
     : undefined
 }
 
+/** Normalized result of running a {@link SummaryValidator}. */
+export interface EvaluatedSummaryValidation {
+  readonly valid: boolean
+  readonly reason?: string
+}
+
+/**
+ * Normalizes an optional policy identifier so blank strings behave like omitted.
+ *
+ * @param policyId - Optional policy identifier.
+ * @returns Trimmed non-empty identifier, or `undefined`.
+ */
+export function normalizeSummaryPolicyId(policyId: unknown): string | undefined {
+  if (typeof policyId !== 'string') return undefined
+  const trimmed = policyId.trim()
+  return trimmed ? trimmed : undefined
+}
+
+/**
+ * Combines one or more optional policy identifiers into a deterministic
+ * cache-key token while deduplicating identical identifiers in order.
+ *
+ * @param policyIds - Ordered optional policy identifiers.
+ * @returns Single identifier when one distinct id is present, a deterministic
+ *   composite token when multiple distinct ids apply, or `undefined`.
+ */
+export function combineSummaryPolicyIds(
+  ...policyIds: Array<string | undefined>
+): string | undefined {
+  const unique: string[] = []
+  for (const raw of policyIds) {
+    const normalized = normalizeSummaryPolicyId(raw)
+    if (normalized && !unique.includes(normalized)) {
+      unique.push(normalized)
+    }
+  }
+  if (unique.length === 0) return undefined
+  return unique.length === 1 ? unique[0] : unique.join('+')
+}
+
+/**
+ * Evaluates an optional {@link SummaryValidator} safely without throwing.
+ *
+ * @param validator - Optional caller-supplied validator predicate.
+ * @param summary - Normalized candidate summary text.
+ * @param context - Validation context (constraints, input metadata, source).
+ * @returns `{ valid: true }` or `{ valid: false, reason? }`.
+ */
+export function evaluateSummaryValidator(
+  validator: SummaryValidator | undefined,
+  summary: string,
+  context: SummaryValidationContext,
+): EvaluatedSummaryValidation {
+  if (!validator) return { valid: true }
+  let outcome: SummaryValidationResult
+  try {
+    outcome = validator(summary, context)
+  } catch (error) {
+    const message = error instanceof Error ? error.message.trim() : String(error).trim()
+    return message ? { valid: false, reason: message } : { valid: false }
+  }
+  if (outcome === true) return { valid: true }
+  if (outcome === false) return { valid: false }
+  if (typeof outcome === 'string') {
+    const trimmed = outcome.trim()
+    return trimmed ? { valid: false, reason: trimmed } : { valid: false }
+  }
+  if (outcome && typeof outcome === 'object') {
+    if (outcome.valid === true) return { valid: true }
+    const trimmed = typeof outcome.reason === 'string' ? outcome.reason.trim() : ''
+    return trimmed ? { valid: false, reason: trimmed } : { valid: false }
+  }
+  return { valid: false }
+}
+
+/**
+ * Composes multiple optional {@link SummaryValidator} predicates into one
+ * validator that runs each distinct predicate in order and stops on the first
+ * rejection.
+ *
+ * @param validators - Optional validators to combine.
+ * @returns A single composed validator, or `undefined` when none are defined.
+ */
+export function composeSummaryValidators(
+  ...validators: Array<SummaryValidator | undefined>
+): SummaryValidator | undefined {
+  const unique: SummaryValidator[] = []
+  for (const validator of validators) {
+    if (typeof validator === 'function' && !unique.includes(validator)) {
+      unique.push(validator)
+    }
+  }
+  if (unique.length === 0) return undefined
+  if (unique.length === 1) return unique[0]
+  return (summary, context) => {
+    for (const validator of unique) {
+      const checked = evaluateSummaryValidator(validator, summary, context)
+      if (!checked.valid) {
+        return checked.reason ? { valid: false, reason: checked.reason } : { valid: false }
+      }
+    }
+    return true
+  }
+}
+
 /**
  * Resolves the effective soft and hard constraints for a summarize request.
  *
@@ -93,7 +201,9 @@ function normalizePositiveInt(value: number | undefined): number | undefined {
  * capped mode with complete-sentence enforcement: `sentences` defaults to `1`
  * (at most 1 complete sentence; when explicitly supplied, `sentences: N` allows
  * `1..N` complete sentences with no trailing fragment) and `maxAttempts`
- * defaults to `3` (minimum `1`).
+ * defaults to `3` (minimum `1`). Supplying `validateSummary` also enables
+ * bounded retries (`maxAttempts`, default `3`) without forcing a sentence cap
+ * when no hard length cap is active.
  *
  * @param input - The summarize request (or its constraint fields).
  * @returns Effective normalized constraints.
@@ -101,7 +211,13 @@ function normalizePositiveInt(value: number | undefined): number | undefined {
 export function resolveEffectiveConstraints(
   input: Pick<
     SummarizeInput,
-    'maxLength' | 'maxWords' | 'maxCharacters' | 'sentences' | 'attempts' | 'format'
+    | 'maxLength'
+    | 'maxWords'
+    | 'maxCharacters'
+    | 'sentences'
+    | 'attempts'
+    | 'format'
+    | 'validateSummary'
   >,
 ): SummarizeConstraints {
   const maxLength = normalizePositiveInt(input.maxLength)
@@ -111,15 +227,17 @@ export function resolveEffectiveConstraints(
   const hasHardCap = Boolean(
     maxWords || maxCharacters || explicitSentences || input.format === 'tldr',
   )
+  const hasValidation = typeof input.validateSummary === 'function'
   const sentences = hasHardCap ? (explicitSentences ?? 1) : undefined
-  const maxAttempts = hasHardCap
-    ? Math.max(
-        1,
-        typeof input.attempts === 'number' && Number.isFinite(input.attempts)
-          ? Math.floor(input.attempts)
-          : 3,
-      )
-    : 1
+  const maxAttempts =
+    hasHardCap || hasValidation
+      ? Math.max(
+          1,
+          typeof input.attempts === 'number' && Number.isFinite(input.attempts)
+            ? Math.floor(input.attempts)
+            : 3,
+        )
+      : 1
   return {
     ...(maxLength !== undefined ? { maxLength } : {}),
     ...(maxWords !== undefined ? { maxWords } : {}),
@@ -447,8 +565,17 @@ export async function summarizeStrict(
 ): Promise<StrictSummary> {
   throwIfAborted(input.signal)
 
+  const effectiveValidator = composeSummaryValidators(
+    options.validateSummary,
+    input.validateSummary,
+  )
+  const effectivePolicyId = combineSummaryPolicyIds(options.policyId, input.policyId)
+
   const originalConstraints: Readonly<SummarizeConstraints> = Object.freeze({
-    ...resolveEffectiveConstraints(input),
+    ...resolveEffectiveConstraints({
+      ...input,
+      ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
+    }),
   })
   const validationCaps = Object.freeze({
     maxWords: originalConstraints.maxWords,
@@ -476,6 +603,8 @@ export async function summarizeStrict(
     ...(requestedProvider !== undefined
       ? { provider: requestedProvider }
       : { provider: undefined }),
+    ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
+    ...(effectivePolicyId !== undefined ? { policyId: effectivePolicyId } : {}),
     onCapFailure: 'empty',
   })
 
@@ -528,12 +657,42 @@ export async function summarizeStrict(
       result?.withinCap === false ||
       !satisfiesSummaryCaps(rawSummary, validationCaps)
     ) {
-      const reason = classifySummaryFailure(rawSummary, result?.withinCap, originalConstraints)
+      const reason =
+        result?.rejectionReason === 'invalid-output'
+          ? 'invalid-output'
+          : classifySummaryFailure(rawSummary, result?.withinCap, originalConstraints)
+      const validationError =
+        typeof result?.validationError === 'string' && result.validationError.trim()
+          ? result.validationError.trim()
+          : undefined
       const failure: StrictSummaryUnavailable = {
         available: false,
         reason,
         ...(effectiveModel ? { model: effectiveModel } : {}),
         constraints: constraintsSnapshot(),
+        ...(validationError ? { error: validationError } : {}),
+      }
+      lastFailure = failure
+      lastNonMissingFailure = failure
+      continue
+    }
+
+    const customValidation = evaluateSummaryValidator(effectiveValidator, rawSummary, {
+      constraints: constraintsSnapshot(),
+      text: input.text,
+      format: input.format,
+      focus: input.focus,
+      model: effectiveModel,
+      policyId: effectivePolicyId,
+      source: 'fresh',
+    })
+    if (!customValidation.valid) {
+      const failure: StrictSummaryUnavailable = {
+        available: false,
+        reason: 'invalid-output',
+        ...(effectiveModel ? { model: effectiveModel } : {}),
+        constraints: constraintsSnapshot(),
+        ...(customValidation.reason ? { error: customValidation.reason } : {}),
       }
       lastFailure = failure
       lastNonMissingFailure = failure

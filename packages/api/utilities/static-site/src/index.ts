@@ -68,41 +68,48 @@
  * - **Annotated publishing (`@molecule/api-static-site/annotated`):**
  *   `prepareAnnotatedDocument()` and `createAnnotatedSiteHooks()` accept real
  *   `AISummarizationProvider` and `SummaryCache` instances with zero casts
- *   while keeping `@molecule/api-static-site` free of hard AI dependencies.
- *   `groupBlocksIntoSections()` and `summarizeDocumentSections()` expose
- *   authoritative section counts, `headingId`, `wordCount`, and `eligible`
- *   summary status; provenance margin notes deduplicate across the whole
- *   document by exact `(model, prompt)` tuple without putting raw prompts in
- *   DOM IDs. Use `sectionPolicy.focus` for active summary steering that
- *   participates in cache keys; `summaryPrompt` records provenance metadata
- *   for newly generated summaries while cached rows retain the original
- *   `prompt` and `model` that produced them.
+ *   while keeping `@molecule/api-static-site` free of hard AI dependencies
+ *   (optional lazy collaborators are declared under `peerDependenciesMeta`).
+ *   Configure bounded retries (`sectionPolicy.maxAttempts` / `attempts`),
+ *   optional caller summary validation (`validateSummary`, `summaryPolicyId`),
+ *   and strict terminal failure policies (`failurePolicy: 'omit' |
+ *   'throw-on-provider-error' | 'throw'`) directly on the pipeline without
+ *   wrapping `createProvider`. `groupBlocksIntoSections()` and
+ *   `summarizeDocumentSections()` expose authoritative section counts,
+ *   `headingId`, `wordCount`, and `eligible` summary status; section summaries
+ *   stay separated in `provenance.auxiliary` while provenance margin notes
+ *   deduplicate across the document by exact `(model, prompt)` tuple. Use
+ *   `createFixtureSummarizer()` + `createMemorySummaryCache()` for deterministic
+ *   tests and `createAnnotatedAssetTags()` for strict-CSP asset tags. Use
+ *   `sectionPolicy.focus` for active summary steering that participates in
+ *   cache keys; `summaryPrompt` records provenance metadata for newly generated
+ *   summaries while cached rows retain their original `prompt` and `model`.
  *
  * @example
  * ```typescript
- * // Zero-cast annotated static site with cached strict summaries and margin notes:
- * import { createProvider as createOpenai } from '@molecule/api-ai-openai'
+ * // Executable ./annotated subpath Quick Start with fixtures, strict policy, auxiliary provenance, and CSP asset tags:
  * import {
- *   createFileSummaryCache,
- *   createProvider as createSummarizer,
- * } from '@molecule/api-ai-summarization-llm'
- * import {
- *   createAnnotatedSiteHooks,
+ *   createAnnotatedAssetTags,
+ *   createFixtureSummarizer,
+ *   createMemorySummaryCache,
  *   prepareAnnotatedDocument,
  * } from '@molecule/api-static-site/annotated'
  *
- * const apiKey = process.env.OPENAI_API_KEY?.trim()
- * const summarizers = apiKey ? [createSummarizer({ aiProvider: createOpenai({ apiKey }) })] : []
- * const cache = createFileSummaryCache('.cache/summaries.json')
- * const prepared = await prepareAnnotatedDocument({
- *   markdown: '## Overview\n\nDetailed prose covering architecture and consistency guarantees.',
+ * const cache = createMemorySummaryCache()
+ * const summarizer = createFixtureSummarizer(
+ *   ['Replicates write-ahead logs across zones for deterministic failover.'],
+ *   { model: 'fixture-model-v1' },
+ * )
+ * const doc = await prepareAnnotatedDocument({
+ *   markdown: '## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover.',
  *   cache,
- *   summarizers,
- *   sectionPolicy: { minWords: 10, focus: 'architecture guarantees' },
- *   summaryPrompt: 'section-tldr-v1',
+ *   summarizers: [summarizer],
+ *   sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, maxAttempts: 3 },
+ *   validateSummary: (text) => !text.includes('TBD'),
+ *   failurePolicy: 'throw-on-provider-error',
  * })
- * const hooks = createAnnotatedSiteHooks({ cache, summarizers, summaryPrompt: 'section-tldr-v1' })
- * console.log(prepared.sectionSummary, Boolean(hooks.enrichPosts))
+ * const tags = createAnnotatedAssetTags({ basePath: '/' }, doc.layout.hasNotes)
+ * console.log(doc.summaries.length, doc.provenance.auxiliary.length, Object.keys(doc.assets), tags.headStyles)
  * ```
  *
  * @module

@@ -20,8 +20,12 @@ import {
 } from '@molecule/api-ai'
 import {
   type AISummarizationProvider,
+  combineSummaryPolicyIds,
+  composeSummaryValidators,
+  evaluateSummaryValidator,
   getProvider as getSummarizerProvider,
   isAbortError,
+  normalizeSummaryPolicyId,
   requireProvider,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
@@ -32,11 +36,12 @@ import {
   summarizeStrict,
   type SummarizeStrictOptions,
   type SummaryUnavailableReason,
+  type SummaryValidator,
   throwIfAborted,
 } from '@molecule/api-ai-summarization'
 import { t } from '@molecule/api-i18n'
 
-import { getLlmProviderConfig } from './provider-config.js'
+import { resolveSummarizerIdentity } from './provider-config.js'
 
 export {
   satisfiesSummaryCaps,
@@ -119,7 +124,9 @@ interface InFlightStrictEntry {
 
 const inFlightStrictByCache = new WeakMap<SummaryCache, Map<string, InFlightStrictEntry>>()
 const providerInstanceIds = new WeakMap<AISummarizationProvider, number>()
+const validatorInstanceIds = new WeakMap<SummaryValidator, number>()
 let nextProviderInstanceId = 1
+let nextValidatorInstanceId = 1
 
 /** Returns a stable monotonic numeric identifier for a provider instance. */
 function getProviderInstanceId(provider: AISummarizationProvider): number {
@@ -127,6 +134,17 @@ function getProviderInstanceId(provider: AISummarizationProvider): number {
   if (id === undefined) {
     id = nextProviderInstanceId++
     providerInstanceIds.set(provider, id)
+  }
+  return id
+}
+
+/** Returns a stable monotonic numeric identifier for a validator function instance. */
+function getValidatorInstanceId(validator: SummaryValidator | undefined): number | null {
+  if (!validator) return null
+  let id = validatorInstanceIds.get(validator)
+  if (id === undefined) {
+    id = nextValidatorInstanceId++
+    validatorInstanceIds.set(validator, id)
   }
   return id
 }
@@ -294,6 +312,8 @@ export interface CachedSummary {
    * knowing which model originally generated it.
    */
   contentKey?: string
+  /** Optional stable validation policy identifier that produced this cached entry. */
+  policyId?: string
 }
 
 /** The cache: a key -> summary map persisted to a JSON file. */
@@ -348,6 +368,17 @@ export interface SummarizeCachedOptions {
    * defaulting `onCapFailure` to `'empty'` and clearing over-cap output to `''`.
    */
   strictCap?: boolean
+  /**
+   * Optional caller-supplied validation predicate evaluated alongside built-in
+   * caps on both cached entries (invalid cached rows are rejected/regenerated)
+   * and fresh provider outputs (rejected content is never accepted or cached).
+   */
+  validateSummary?: SummaryValidator
+  /**
+   * Optional stable policy identifier hashed into cache keys so summaries
+   * produced under distinct validation policies remain isolated in cache.
+   */
+  policyId?: string
 }
 
 /** Result returned by {@link summarizeCached}. */
@@ -473,38 +504,52 @@ function resolveBondedAIProviderIdentity(): string | undefined {
 }
 
 /**
- * Resolves the call-time and cache-key model/provider identities.
+ * Resolves the call-time and cache-key model, provider, policy, validator, and
+ * retry identities across direct and decorated providers.
  *
  * Preserves the caller's explicit `input.model` and `input.provider` for the
- * underlying provider call while incorporating configured `aiProvider` / `model`
- * identity (from `LlmSummarizationConfig`, the bonded AI provider, or a custom
- * `AISummarizationProvider.name`) into the cache key whenever `input.provider`
- * or `input.model` is omitted.
+ * underlying provider call while incorporating configured `aiProvider`,
+ * `model`, `policyId`, `validateSummary`, and `maxAttempts` identity (walking
+ * any supported provider decoration chain via `resolveSummarizerIdentity`, the
+ * bonded AI provider, or a custom `AISummarizationProvider.name`) into the
+ * cache key whenever `input.provider` or `input.model` is omitted.
  *
  * @param input - Caller summarize input.
- * @param options - Cache call options (`summarizer`, `offline`).
- * @returns Normalized call and cache-key identity fields.
+ * @param options - Cache call options (`summarizer`, `offline`, `policyId`, `validateSummary`).
+ * @returns Normalized call and cache-key identity fields plus composed validator/retry budget.
  */
 function resolveCacheKeyIdentity(
   input: SummarizeInput,
-  options: { summarizer?: AISummarizationProvider; offline?: boolean; allowBonded?: boolean },
+  options: {
+    summarizer?: AISummarizationProvider
+    offline?: boolean
+    allowBonded?: boolean
+    policyId?: string
+    validateSummary?: SummaryValidator
+  },
 ): {
   callModel: string | undefined
   callProvider: string | undefined
   cacheModel: string | undefined
   cacheProvider: string | undefined
+  cachePolicyId: string | undefined
+  validateSummary: SummaryValidator | undefined
+  maxAttempts: number | undefined
 } {
   const callModel = normalizeModel(input.model)
   const callProvider = normalizeProvider(input.provider)
   const allowBonded = options.allowBonded ?? !options.offline
   const activeSummarizer =
     options.summarizer ?? (allowBonded ? (getSummarizerProvider() ?? undefined) : undefined)
-  const llmConfig = getLlmProviderConfig(activeSummarizer)
+  const resolved = resolveSummarizerIdentity(activeSummarizer)
+  const llmConfig = resolved.llmConfig
 
-  const cacheModel = callModel ?? normalizeModel(llmConfig?.model)
+  const cacheModel = callModel ?? normalizeModel(resolved.model)
 
   let cacheProvider: string | undefined
-  if (llmConfig !== undefined) {
+  if (resolved.provider !== undefined) {
+    cacheProvider = normalizeProvider(resolved.provider)
+  } else if (llmConfig !== undefined) {
     if (llmConfig.aiProvider && typeof llmConfig.aiProvider === 'object') {
       cacheProvider = normalizeProvider(llmConfig.aiProvider.name) ?? callProvider
     } else if (callProvider !== undefined) {
@@ -515,26 +560,46 @@ function resolveCacheKeyIdentity(
       cacheProvider = resolveBondedAIProviderIdentity()
     }
   } else if (activeSummarizer !== undefined) {
-    cacheProvider = callProvider ?? normalizeProvider(activeSummarizer.name)
+    cacheProvider =
+      callProvider ??
+      normalizeProvider(resolved.rootProvider?.name) ??
+      normalizeProvider(activeSummarizer.name)
   } else {
     cacheProvider = callProvider
   }
 
-  return { callModel, callProvider, cacheModel, cacheProvider }
+  const cachePolicyId = combineSummaryPolicyIds(resolved.policyId, options.policyId, input.policyId)
+  const validateSummary = composeSummaryValidators(
+    resolved.validateSummary,
+    options.validateSummary,
+    input.validateSummary,
+  )
+  const maxAttempts = input.attempts ?? resolved.maxAttempts
+
+  return {
+    callModel,
+    callProvider,
+    cacheModel,
+    cacheProvider,
+    cachePolicyId,
+    validateSummary,
+    maxAttempts,
+  }
 }
 
 /**
  * The model-agnostic content key for a request: a SHA-256 of the normalized
  * text and every shape/cap option except `model` (including `maxCharacters`
- * when set). Used for offline/keyless cache lookup when no provider/model is
- * configured.
+ * and `policyId` when set). Used for offline/keyless cache lookup when no
+ * provider/model is configured.
  *
  * @param input - The summarize request.
  * @returns A 64-char hex key.
  */
 export function summaryContentKey(input: SummarizeInput): string {
   const maxCharacters = normalizeMaxCharacters(input.maxCharacters)
-  const tuple: Array<string | number | null> = [
+  const policyId = normalizeSummaryPolicyId(input.policyId)
+  const tuple: Array<string | number | null | Record<string, string>> = [
     input.text.replace(/\s+/g, ' ').trim(),
     input.maxWords ?? null,
     input.sentences ?? null,
@@ -543,13 +608,14 @@ export function summaryContentKey(input: SummarizeInput): string {
     input.focus ?? null,
   ]
   if (maxCharacters !== undefined) tuple.push(maxCharacters)
+  if (policyId !== undefined) tuple.push({ policyId })
   return createHash('sha256').update(JSON.stringify(tuple)).digest('hex')
 }
 
 /**
  * The cache key for a request: a SHA-256 of the text (whitespace-normalized)
  * and every option that changes the answer, including `maxCharacters`,
- * `model`, and `provider` when supplied.
+ * `model`, `provider`, and `policyId` when supplied.
  *
  * @param input - The summarize request.
  * @returns A 64-char hex key.
@@ -557,6 +623,7 @@ export function summaryContentKey(input: SummarizeInput): string {
 export function summaryKey(input: SummarizeInput): string {
   const maxCharacters = normalizeMaxCharacters(input.maxCharacters)
   const provider = normalizeProvider(input.provider)
+  const policyId = normalizeSummaryPolicyId(input.policyId)
   const tuple: Array<string | number | null | Record<string, string>> = [
     input.text.replace(/\s+/g, ' ').trim(),
     input.maxWords ?? null,
@@ -568,6 +635,7 @@ export function summaryKey(input: SummarizeInput): string {
   ]
   if (maxCharacters !== undefined) tuple.push(maxCharacters)
   if (provider !== undefined) tuple.push({ provider })
+  if (policyId !== undefined) tuple.push({ policyId })
   return createHash('sha256').update(JSON.stringify(tuple)).digest('hex')
 }
 
@@ -690,7 +758,6 @@ export async function summarizeCached(
     ...(callModel !== undefined ? { model: callModel } : { model: undefined }),
     ...(callProvider !== undefined ? { provider: callProvider } : { provider: undefined }),
   }
-  const contentKey = summaryContentKey(baseCallInput)
   const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(baseCallInput) })
   const validationCaps = Object.freeze({
     maxWords: originalConstraints.maxWords,
@@ -698,12 +765,35 @@ export async function summarizeCached(
     sentences: originalConstraints.sentences,
     format: baseCallInput.format,
   })
-  const isUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
-    if (!entry || !entry.summary) return false
-    if (!options.strictCap) return true
-    if (entry.withinCap === false) return false
-    return satisfiesSummaryCaps(entry.summary, validationCaps)
-  }
+  const makeIsUsable =
+    (
+      validator: SummaryValidator | undefined,
+      cacheModel: string | undefined,
+      cachePolicyId: string | undefined,
+    ) =>
+    (entry: CachedSummary | undefined): entry is CachedSummary => {
+      if (!entry || !entry.summary) return false
+      const normalized = entry.summary.trim().replace(/\s+/g, ' ')
+      if (!normalized) return false
+      if (options.strictCap) {
+        if (entry.withinCap === false) return false
+        if (!satisfiesSummaryCaps(normalized, validationCaps)) return false
+      }
+      if (validator) {
+        if (entry.withinCap === false) return false
+        const checked = evaluateSummaryValidator(validator, normalized, {
+          constraints: { ...originalConstraints },
+          text: baseCallInput.text,
+          format: baseCallInput.format,
+          focus: baseCallInput.focus,
+          model: normalizeModel(entry.model) ?? cacheModel,
+          policyId: cachePolicyId,
+          source: 'cached',
+        })
+        if (!checked.valid) return false
+      }
+      return true
+    }
 
   const buildIdentityFor = (
     summarizer: AISummarizationProvider | undefined,
@@ -714,10 +804,20 @@ export async function summarizeCached(
     callProvider: string | undefined
     cacheModel: string | undefined
     cacheProvider: string | undefined
+    cachePolicyId: string | undefined
+    validateSummary: SummaryValidator | undefined
+    maxAttempts: number | undefined
     cacheKeyInput: SummarizeInput
+    contentKey: string
     key: string
   } => {
-    const identity = resolveCacheKeyIdentity(input, { summarizer, offline, allowBonded })
+    const identity = resolveCacheKeyIdentity(input, {
+      summarizer,
+      offline,
+      allowBonded,
+      policyId: options.policyId,
+      validateSummary: options.validateSummary,
+    })
     const cacheKeyInput: SummarizeInput = {
       ...baseCallInput,
       ...(identity.cacheModel !== undefined
@@ -726,8 +826,16 @@ export async function summarizeCached(
       ...(identity.cacheProvider !== undefined
         ? { provider: identity.cacheProvider }
         : { provider: undefined }),
+      ...(identity.cachePolicyId !== undefined
+        ? { policyId: identity.cachePolicyId }
+        : { policyId: undefined }),
     }
-    return { ...identity, cacheKeyInput, key: summaryKey(cacheKeyInput) }
+    return {
+      ...identity,
+      cacheKeyInput,
+      contentKey: summaryContentKey(cacheKeyInput),
+      key: summaryKey(cacheKeyInput),
+    }
   }
 
   const hitResult = (
@@ -756,11 +864,16 @@ export async function summarizeCached(
       explicitSummarizers.length > 0 ? explicitSummarizers : [undefined]
     let fallbackKey = ''
     for (const target of offlineTargets) {
-      const { cacheModel, cacheProvider, cacheKeyInput, key } = buildIdentityFor(
-        target,
-        true,
-        false,
-      )
+      const {
+        cacheModel,
+        cacheProvider,
+        cachePolicyId,
+        validateSummary,
+        cacheKeyInput,
+        contentKey,
+        key,
+      } = buildIdentityFor(target, true, false)
+      const isUsable = makeIsUsable(validateSummary, cacheModel, cachePolicyId)
       if (!fallbackKey) fallbackKey = key
       if (!cacheModel || !cacheProvider) {
         const matched = findOfflineCachedEntry(
@@ -796,7 +909,8 @@ export async function summarizeCached(
 
   if (candidates.length === 0) {
     if (!hasExplicit) {
-      const { cacheModel, key } = buildIdentityFor(undefined, false)
+      const { cacheModel, cachePolicyId, validateSummary, key } = buildIdentityFor(undefined, false)
+      const isUsable = makeIsUsable(validateSummary, cacheModel, cachePolicyId)
       const hit = options.cache.get(key)
       if (isUsable(hit)) return hitResult(hit, key, cacheModel)
       // Preserve requireProvider() error semantics when unbonded and cache misses.
@@ -820,12 +934,24 @@ export async function summarizeCached(
 
   for (const candidate of candidates) {
     throwIfAborted(baseCallInput.signal)
-    const { cacheModel, cacheProvider, key } = buildIdentityFor(candidate, false)
+    const {
+      cacheModel,
+      cacheProvider,
+      cachePolicyId,
+      validateSummary,
+      maxAttempts,
+      contentKey,
+      key,
+    } = buildIdentityFor(candidate, false)
+    const isUsable = makeIsUsable(validateSummary, cacheModel, cachePolicyId)
     const hit = options.cache.get(key)
     if (isUsable(hit)) return hitResult(hit, key, cacheModel)
 
     const summarizeInput: SummarizeInput = {
       ...baseCallInput,
+      ...(maxAttempts !== undefined ? { attempts: maxAttempts } : {}),
+      ...(validateSummary ? { validateSummary } : {}),
+      ...(cachePolicyId !== undefined ? { policyId: cachePolicyId } : {}),
       ...(onCapFailure ? { onCapFailure } : {}),
     }
     let result: SummarizeResult
@@ -847,11 +973,24 @@ export async function summarizeCached(
     const effectiveConstraints = options.strictCap
       ? { ...originalConstraints }
       : (result.constraints ?? { ...originalConstraints })
-    const strictValid = !options.strictCap || satisfiesSummaryCaps(result.summary, validationCaps)
-    const effectiveWithinCap = options.strictCap
-      ? result.withinCap !== false && strictValid
-      : result.withinCap
-    if (effectiveWithinCap !== false && result.summary) {
+    const normalizedSummary =
+      typeof result.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
+    const strictValid =
+      !options.strictCap || satisfiesSummaryCaps(normalizedSummary, validationCaps)
+    const validatorCheck = evaluateSummaryValidator(validateSummary, normalizedSummary, {
+      constraints: effectiveConstraints,
+      text: baseCallInput.text,
+      format: baseCallInput.format,
+      focus: baseCallInput.focus,
+      model: effectiveModel,
+      policyId: cachePolicyId,
+      source: 'fresh',
+    })
+    const effectiveWithinCap =
+      options.strictCap || validateSummary
+        ? result.withinCap !== false && strictValid && validatorCheck.valid
+        : result.withinCap
+    if (effectiveWithinCap !== false && normalizedSummary) {
       const effectivePrompt = callerPrompt ?? normalizePrompt(result.prompt)
       options.cache.set(key, {
         summary: result.summary,
@@ -859,6 +998,7 @@ export async function summarizeCached(
         ...(effectiveModel ? { model: effectiveModel } : {}),
         ...(cacheProvider ? { provider: cacheProvider } : {}),
         ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+        ...(cachePolicyId ? { policyId: cachePolicyId } : {}),
         contentKey,
       })
       return {
@@ -872,13 +1012,19 @@ export async function summarizeCached(
       }
     }
 
-    if (options.strictCap) {
+    if (options.strictCap || !validatorCheck.valid) {
       lastFallbackResult = {
         ...result,
         summary: '',
         withinCap: false,
         constraints: { ...originalConstraints },
         ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(!validatorCheck.valid
+          ? {
+              rejectionReason: 'invalid-output' as const,
+              ...(validatorCheck.reason ? { validationError: validatorCheck.reason } : {}),
+            }
+          : {}),
         cached: false,
         key,
       }
@@ -954,6 +1100,18 @@ export interface SummarizeCachedStrictOptions {
    * `{ available: false }` (for logging provider errors or cap rejections).
    */
   onFailure?: (failure: SummaryFailureInfo) => void
+  /**
+   * Optional caller-supplied summary validation predicate evaluated alongside
+   * built-in caps on both cached entries (invalid cached rows are rejected and
+   * regenerated online) and fresh provider outputs (rejected content is never
+   * accepted or cached).
+   */
+  validateSummary?: SummaryValidator
+  /**
+   * Optional stable policy identifier hashed into cache keys so summaries
+   * produced under distinct validation policies remain isolated in cache.
+   */
+  policyId?: string
 }
 
 /**
@@ -980,11 +1138,14 @@ function findOfflineCachedEntry(
 ): [string, CachedSummary] | undefined {
   const requestedModel = normalizeModel(cacheKeyInput.model)
   const requestedProvider = normalizeProvider(cacheKeyInput.provider)
+  const requestedPolicyId = normalizeSummaryPolicyId(cacheKeyInput.policyId)
   const matches: Array<[string, CachedSummary]> = []
   for (const [entryKey, entry] of Object.entries(cache.entries())) {
     if (!isUsable(entry)) continue
     const entryProvider = normalizeProvider(entry.provider)
     const entryModel = normalizeModel(entry.model)
+    const entryPolicyId = normalizeSummaryPolicyId(entry.policyId)
+    if (requestedPolicyId !== entryPolicyId) continue
     if (requestedProvider !== undefined) {
       const providerMatches =
         entryKey === defaultKey ||
@@ -1080,8 +1241,13 @@ export async function summarizeCachedStrict(
     ...(callModel !== undefined ? { model: callModel } : { model: undefined }),
     ...(callProvider !== undefined ? { provider: callProvider } : { provider: undefined }),
   }
-  const contentKey = summaryContentKey(callInput)
-  const originalConstraints = Object.freeze({ ...resolveEffectiveConstraints(callInput) })
+  const baseValidator = composeSummaryValidators(options.validateSummary, callInput.validateSummary)
+  const originalConstraints = Object.freeze({
+    ...resolveEffectiveConstraints({
+      ...callInput,
+      ...(baseValidator ? { validateSummary: baseValidator } : {}),
+    }),
+  })
   const validationCaps = Object.freeze({
     maxWords: originalConstraints.maxWords,
     maxCharacters: originalConstraints.maxCharacters,
@@ -1098,10 +1264,20 @@ export async function summarizeCachedStrict(
     callProvider: string | undefined
     cacheModel: string | undefined
     cacheProvider: string | undefined
+    cachePolicyId: string | undefined
+    validateSummary: SummaryValidator | undefined
+    maxAttempts: number | undefined
     cacheKeyInput: SummarizeInput
+    contentKey: string
     key: string
   } => {
-    const identity = resolveCacheKeyIdentity(input, { summarizer, offline, allowBonded })
+    const identity = resolveCacheKeyIdentity(input, {
+      summarizer,
+      offline,
+      allowBonded,
+      policyId: options.policyId,
+      validateSummary: options.validateSummary,
+    })
     const cacheKeyInput: SummarizeInput = {
       ...callInput,
       ...(identity.cacheModel !== undefined
@@ -1110,8 +1286,16 @@ export async function summarizeCachedStrict(
       ...(identity.cacheProvider !== undefined
         ? { provider: identity.cacheProvider }
         : { provider: undefined }),
+      ...(identity.cachePolicyId !== undefined
+        ? { policyId: identity.cachePolicyId }
+        : { policyId: undefined }),
     }
-    return { ...identity, cacheKeyInput, key: summaryKey(cacheKeyInput) }
+    return {
+      ...identity,
+      cacheKeyInput,
+      contentKey: summaryContentKey(cacheKeyInput),
+      key: summaryKey(cacheKeyInput),
+    }
   }
 
   // Resolve offline/explicit identity BEFORE ever consulting a globally bonded provider.
@@ -1134,11 +1318,31 @@ export async function summarizeCachedStrict(
     return emptyResult
   }
 
-  const isStrictlyUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
-    if (!entry || typeof entry.summary !== 'string' || !entry.summary.trim()) return false
-    if (entry.withinCap === false) return false
-    return satisfiesSummaryCaps(entry.summary, validationCaps)
-  }
+  const makeIsStrictlyUsable =
+    (
+      validator: SummaryValidator | undefined,
+      cacheModel: string | undefined,
+      cachePolicyId: string | undefined,
+    ) =>
+    (entry: CachedSummary | undefined): entry is CachedSummary => {
+      if (!entry || typeof entry.summary !== 'string' || !entry.summary.trim()) return false
+      if (entry.withinCap === false) return false
+      const normalized = entry.summary.trim().replace(/\s+/g, ' ')
+      if (!satisfiesSummaryCaps(normalized, validationCaps)) return false
+      if (validator) {
+        const checked = evaluateSummaryValidator(validator, normalized, {
+          constraints: { ...originalConstraints },
+          text: callInput.text,
+          format: callInput.format,
+          focus: callInput.focus,
+          model: normalizeModel(entry.model) ?? cacheModel,
+          policyId: cachePolicyId,
+          source: 'cached',
+        })
+        if (!checked.valid) return false
+      }
+      return true
+    }
 
   const strictHitResult = (
     entry: CachedSummary,
@@ -1165,11 +1369,16 @@ export async function summarizeCachedStrict(
     let fallbackKey = primaryIdentity.key
     let fallbackModel = primaryIdentity.cacheModel
     for (const target of offlineTargets) {
-      const { cacheModel, cacheProvider, cacheKeyInput, key } = buildIdentityFor(
-        target,
-        true,
-        false,
-      )
+      const {
+        cacheModel,
+        cacheProvider,
+        cachePolicyId,
+        validateSummary,
+        cacheKeyInput,
+        contentKey,
+        key,
+      } = buildIdentityFor(target, true, false)
+      const isStrictlyUsable = makeIsStrictlyUsable(validateSummary, cacheModel, cachePolicyId)
       if (!fallbackKey) {
         fallbackKey = key
         fallbackModel = cacheModel
@@ -1210,6 +1419,11 @@ export async function summarizeCachedStrict(
 
   if (candidates.length === 0) {
     if (!hasExplicit) {
+      const isStrictlyUsable = makeIsStrictlyUsable(
+        primaryIdentity.validateSummary,
+        primaryIdentity.cacheModel,
+        primaryIdentity.cachePolicyId,
+      )
       const hit = options.cache.get(primaryIdentity.key)
       if (isStrictlyUsable(hit)) {
         return strictHitResult(hit, primaryIdentity.key, primaryIdentity.cacheModel)
@@ -1229,8 +1443,13 @@ export async function summarizeCachedStrict(
 
   // Immediate cache hit on the highest-priority candidate skips in-flight coordination.
   const firstCandidateIdentity = buildIdentityFor(candidates[0], false)
+  const firstIsStrictlyUsable = makeIsStrictlyUsable(
+    firstCandidateIdentity.validateSummary,
+    firstCandidateIdentity.cacheModel,
+    firstCandidateIdentity.cachePolicyId,
+  )
   const firstHit = options.cache.get(firstCandidateIdentity.key)
-  if (isStrictlyUsable(firstHit)) {
+  if (firstIsStrictlyUsable(firstHit)) {
     return strictHitResult(firstHit, firstCandidateIdentity.key, firstCandidateIdentity.cacheModel)
   }
 
@@ -1240,9 +1459,16 @@ export async function summarizeCachedStrict(
   const candidateIds = candidates.map((candidate) => getProviderInstanceId(candidate))
   const dedupKey = JSON.stringify([
     candidateIds,
-    summaryKey(callInput),
-    originalConstraints.maxAttempts ?? null,
+    summaryKey({
+      ...callInput,
+      ...(firstCandidateIdentity.cachePolicyId !== undefined
+        ? { policyId: firstCandidateIdentity.cachePolicyId }
+        : {}),
+    }),
+    firstCandidateIdentity.maxAttempts ?? originalConstraints.maxAttempts ?? null,
     normalizePrompt(options.prompt) ?? null,
+    getValidatorInstanceId(options.validateSummary),
+    getValidatorInstanceId(callInput.validateSummary),
   ])
 
   const existingInFlight = inFlightMap.get(dedupKey)
@@ -1267,15 +1493,30 @@ export async function summarizeCachedStrict(
 
     for (const candidate of candidates) {
       throwIfAborted(controller.signal)
-      const { cacheModel, cacheProvider, key } = buildIdentityFor(candidate, false)
+      const {
+        cacheModel,
+        cacheProvider,
+        cachePolicyId,
+        validateSummary,
+        maxAttempts,
+        contentKey,
+        key,
+      } = buildIdentityFor(candidate, false)
+      const isStrictlyUsable = makeIsStrictlyUsable(validateSummary, cacheModel, cachePolicyId)
       const hit = options.cache.get(key)
       if (isStrictlyUsable(hit)) return strictHitResult(hit, key, cacheModel)
 
       const strictResult = await summarizeStrict(
-        { ...callInput, signal: controller.signal },
+        {
+          ...callInput,
+          ...(maxAttempts !== undefined ? { attempts: maxAttempts } : {}),
+          signal: controller.signal,
+        },
         {
           summarizer: candidate,
           ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
+          ...(validateSummary ? { validateSummary } : {}),
+          ...(cachePolicyId !== undefined ? { policyId: cachePolicyId } : {}),
         },
       )
       throwIfAborted(controller.signal)
@@ -1294,6 +1535,7 @@ export async function summarizeCachedStrict(
           ...(effectiveModel ? { model: effectiveModel } : {}),
           ...(cacheProvider ? { provider: cacheProvider } : {}),
           ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+          ...(cachePolicyId ? { policyId: cachePolicyId } : {}),
           contentKey,
         })
         return {
@@ -1422,7 +1664,11 @@ export async function summarizeBatchStrict(
   for (const entry of normalizedItems) {
     if (!entry.hasOwnSignal) {
       const constraints = resolveEffectiveConstraints(entry.input)
-      const groupKey = JSON.stringify([summaryKey(entry.input), constraints.maxAttempts ?? null])
+      const groupKey = JSON.stringify([
+        summaryKey(entry.input),
+        constraints.maxAttempts ?? null,
+        getValidatorInstanceId(entry.input.validateSummary),
+      ])
       const existing = groupByKey.get(groupKey)
       if (existing) {
         existing.followers.push({ id: entry.id })
@@ -1443,6 +1689,8 @@ export async function summarizeBatchStrict(
     ...(options.summarizers !== undefined ? { summarizers: options.summarizers } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     ...(options.offline !== undefined ? { offline: options.offline } : {}),
+    ...(options.validateSummary !== undefined ? { validateSummary: options.validateSummary } : {}),
+    ...(options.policyId !== undefined ? { policyId: options.policyId } : {}),
   }
 
   let nextTaskIndex = 0

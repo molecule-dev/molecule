@@ -10,15 +10,51 @@
  * `SummaryCache` instances from `@molecule/api-ai-summarization` and
  * `@molecule/api-ai-summarization-llm` are directly assignable with zero casts.
  *
- * **Summary cache identity vs provenance:** `sectionPolicy.focus` controls the
- * active steering instruction and participates in summary cache and content
- * keys (changing `focus` causes a cache miss consistently online and offline).
- * `summaryPrompt` records safe provenance metadata for newly generated
- * summaries; warm and keyless cache hits retain the historical `prompt` and
- * `model` that originally produced the cached row.
+ * **Summary cache identity, retries, and validation:** `sectionPolicy.focus`
+ * controls the active steering instruction and participates in summary cache
+ * and content keys (changing `focus` causes a cache miss consistently online
+ * and offline). `summaryPrompt` records safe provenance metadata for newly
+ * generated summaries; warm and keyless cache hits retain the historical
+ * `prompt` and `model` that originally produced the cached row. Configure
+ * bounded retries (`sectionPolicy.maxAttempts` / `attempts`), optional caller
+ * validation (`validateSummary`, `summaryPolicyId`), and `failurePolicy`
+ * directly on the pipeline options without wrapping `createProvider`.
  *
  * @example
  * ```typescript
+ * import {
+ *   createAnnotatedAssetTags,
+ *   createFixtureSummarizer,
+ *   createMemorySummaryCache,
+ *   prepareAnnotatedDocument,
+ * } from '@molecule/api-static-site/annotated'
+ *
+ * const cache = createMemorySummaryCache()
+ * const summarizer = createFixtureSummarizer(
+ *   ['Replicates write-ahead logs across zones for deterministic failover.'],
+ *   { model: 'fixture-model-v1' },
+ * )
+ * const doc = await prepareAnnotatedDocument({
+ *   markdown:
+ *     '## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover during network partitions.',
+ *   cache,
+ *   summarizers: [summarizer],
+ *   sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, maxAttempts: 3 },
+ *   validateSummary: (text) => !text.includes('TBD'),
+ *   failurePolicy: 'throw-on-provider-error',
+ * })
+ * const tags = createAnnotatedAssetTags({ basePath: '/' }, doc.layout.hasNotes)
+ * console.log(
+ *   doc.summaries.length,
+ *   doc.provenance.auxiliary.length,
+ *   Object.keys(doc.assets),
+ *   tags.headStyles,
+ * )
+ * ```
+ *
+ * @example
+ * ```typescript
+ * // Production site hooks with persistent file cache, optional live provider, and strict-CSP asset tags:
  * import { createProvider as createOpenai } from '@molecule/api-ai-openai'
  * import {
  *   createFileSummaryCache,
@@ -28,33 +64,24 @@
  * import {
  *   createAnnotatedAssetTags,
  *   createAnnotatedSiteHooks,
- *   prepareAnnotatedDocument,
  * } from '@molecule/api-static-site/annotated'
  *
  * const apiKey = process.env.OPENAI_API_KEY?.trim()
  * const summarizers = apiKey ? [createSummarizer({ aiProvider: createOpenai({ apiKey }) })] : []
- * const cache = createFileSummaryCache('.cache/summaries.json')
- *
- * const doc = await prepareAnnotatedDocument({
- *   markdown: '## Architecture\n\nLong section prose describing replication across availability zones.',
- *   cache,
- *   summarizers,
- *   sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, focus: 'architecture tradeoffs' },
- *   summaryPrompt: 'section-tldr-v1',
- * })
- * console.log(doc.sectionSummary.eligibleSections, doc.summaries.length)
- *
  * const hooks = createAnnotatedSiteHooks({
- *   cache,
+ *   cache: createFileSummaryCache('.cache/summaries.json'),
  *   summarizers,
- *   sectionPolicy: { minWords: 40, focus: 'architecture tradeoffs' },
+ *   sectionPolicy: { minWords: 40, maxWords: 25, maxCharacters: 160, maxAttempts: 3 },
  *   summaryPrompt: 'section-tldr-v1',
+ *   failurePolicy: 'throw-on-provider-error',
  * })
  * const site = resolveSiteConfig({ rootDir: process.cwd(), title: 'Docs' })
  * await buildSite({
  *   site,
  *   hooks,
- *   loadPosts: () => [{ slug: 'intro', title: 'Intro', description: 'Overview.', tags: [], body: '## Intro\n\nBody.' }],
+ *   loadPosts: () => [
+ *     { slug: 'intro', title: 'Intro', description: 'Overview.', tags: [], body: '## Intro\n\nBody.' },
+ *   ],
  *   render: {
  *     homePage: () => '<!doctype html><html><body><h1>Docs</h1></body></html>',
  *     postPage: (s, post) => {
@@ -212,6 +239,38 @@ export interface AnnotatedSummarizeUsage {
   readonly speed?: 'standard' | 'fast'
 }
 
+/** Outcome returned by an {@link AnnotatedSummaryValidator}. */
+export type AnnotatedSummaryValidationResult =
+  boolean | string | { readonly valid: true } | { readonly valid: false; readonly reason?: string }
+
+/** Context passed to an {@link AnnotatedSummaryValidator}. */
+export interface AnnotatedSummaryValidationContext {
+  readonly constraints: AnnotatedSummarizeConstraints
+  readonly text: string
+  readonly format?: AnnotatedSummaryFormat
+  readonly focus?: string
+  readonly model?: string
+  readonly policyId?: string
+  readonly source?: 'fresh' | 'cached'
+}
+
+/**
+ * Optional caller summary validation predicate structurally matching
+ * `@molecule/api-ai-summarization`'s `SummaryValidator`.
+ */
+export type AnnotatedSummaryValidator = (
+  summary: string,
+  context: AnnotatedSummaryValidationContext,
+) => AnnotatedSummaryValidationResult
+
+/** Optional named summary validation policy pairing a validator with a cache-isolating id. */
+export interface AnnotatedSummaryValidationPolicy {
+  /** Stable policy id hashed into summary cache keys so distinct policies remain isolated. */
+  readonly id?: string
+  /** Validation predicate applied to both fresh candidates and cached rows. */
+  readonly validate: AnnotatedSummaryValidator
+}
+
 /** Summarization input structurally matching `@molecule/api-ai-summarization`'s `SummarizeInput`. */
 export interface AnnotatedSummarizeInput {
   readonly text: string
@@ -226,6 +285,8 @@ export interface AnnotatedSummarizeInput {
   readonly provider?: string
   readonly onCapFailure?: 'empty' | 'throw'
   readonly signal?: AbortSignal
+  readonly validateSummary?: AnnotatedSummaryValidator
+  readonly policyId?: string
 }
 
 /** Summarization result structurally matching `@molecule/api-ai-summarization`'s `SummarizeResult`. */
@@ -238,6 +299,8 @@ export interface AnnotatedSummarizeResult {
   readonly attempts?: number
   readonly constraints?: AnnotatedSummarizeConstraints
   readonly usage?: AnnotatedSummarizeUsage
+  readonly rejectionReason?: 'cap-exceeded' | 'invalid-output'
+  readonly validationError?: string
 }
 
 /** Summarizer provider structurally matching `@molecule/api-ai-summarization`'s `AISummarizationProvider`. */
@@ -506,6 +569,8 @@ export interface AnnotatedPipelineAdapters {
       readonly requireMetadata?: boolean
       readonly saveCache?: boolean
       readonly onFailure?: (failure: AnnotatedPublishedSummaryFailure) => void
+      readonly validateSummary?: AnnotatedSummaryValidator
+      readonly policyId?: string
     },
   ) => Promise<{ readonly items: readonly AnnotatedPublishedSummary[] }>
   /** Custom file summary cache factory (defaults to lazy `@molecule/api-ai-summarization-llm`). */
@@ -552,6 +617,27 @@ export interface DocumentSectionPolicy {
    * non-key provenance metadata for newly generated summaries).
    */
   readonly focus?: string
+  /**
+   * Maximum bounded summarization attempts per eligible section (default `3`,
+   * minimum `1`). Alias of {@link attempts}; when both are set, `maxAttempts`
+   * wins. Callers never need to hand-wrap `createProvider` to tune retries.
+   */
+  readonly maxAttempts?: number
+  /**
+   * Maximum bounded summarization attempts per eligible section (default `3`,
+   * minimum `1`), forwarded as `input.attempts`.
+   */
+  readonly attempts?: number
+  /**
+   * Optional caller summary validation predicate evaluated alongside built-in
+   * word, character, and sentence caps on both fresh and cached summaries.
+   */
+  readonly validateSummary?: AnnotatedSummaryValidator
+  /**
+   * Optional stable policy identifier hashed into summary cache keys so
+   * summaries produced under distinct validation policies remain isolated.
+   */
+  readonly policyId?: string
 }
 
 /** Explicit transcript file declaration with strict root-directory containment. */
@@ -699,6 +785,18 @@ export interface PrepareAnnotatedDocumentOptions {
   readonly maxSummaryWords?: number
   /** Convenience shorthand for `sectionPolicy.maxCharacters`. */
   readonly maxSummaryCharacters?: number
+  /** Convenience shorthand for `sectionPolicy.maxAttempts` (bounded attempts per section, default `3`). */
+  readonly maxAttempts?: number
+  /** Convenience shorthand for `sectionPolicy.attempts`. */
+  readonly attempts?: number
+  /**
+   * Optional caller summary validation predicate or named policy (`{ id?, validate }`)
+   * applied consistently to both fresh and cached summaries. Invalid cached rows
+   * are rejected/regenerated and rejected content is never accepted as available.
+   */
+  readonly validateSummary?: AnnotatedSummaryValidator | AnnotatedSummaryValidationPolicy
+  /** Optional stable policy identifier hashed into summary cache keys for `validateSummary`. */
+  readonly summaryPolicyId?: string
   /** Convenience shorthand for `presentation.markLabel`. */
   readonly markLabel?: string
   /** Optional collaborator adapters (defaults to lazy dynamic imports of installed `@molecule/*` packages). */
@@ -774,6 +872,17 @@ export interface AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = Annot
   readonly onSummaryFailure?: (post: TPost, failure: AnnotatedPublishedSummaryFailure) => void
   /** Configurable margin-notes kinds, alignment, and labels. */
   readonly presentation?: MarginNotesPresentationOptions
+  /** Convenience shorthand for `sectionPolicy.maxAttempts` (bounded attempts per section, default `3`). */
+  readonly maxAttempts?: number
+  /** Convenience shorthand for `sectionPolicy.attempts`. */
+  readonly attempts?: number
+  /**
+   * Optional caller summary validation predicate or named policy (`{ id?, validate }`)
+   * applied consistently to both fresh and cached summaries across all posts.
+   */
+  readonly validateSummary?: AnnotatedSummaryValidator | AnnotatedSummaryValidationPolicy
+  /** Optional stable policy identifier hashed into summary cache keys for `validateSummary`. */
+  readonly summaryPolicyId?: string
   /** Persist summary cache once after enriching all posts (defaults to `true` when summarizers are non-empty). */
   readonly saveCache?: boolean
   /** Optional transcript reader override. */
@@ -1506,6 +1615,68 @@ export function createMemorySummaryCache(
   }
 }
 
+/** Evaluates an optional caller validation predicate without throwing. */
+function evaluateAnnotatedValidator(
+  validator: AnnotatedSummaryValidator | undefined,
+  summary: string,
+  context: AnnotatedSummaryValidationContext,
+): { readonly valid: boolean; readonly reason?: string } {
+  if (!validator) return { valid: true }
+  let outcome: AnnotatedSummaryValidationResult
+  try {
+    outcome = validator(summary, context)
+  } catch (error) {
+    const msg = error instanceof Error ? error.message.trim() : String(error).trim()
+    return msg ? { valid: false, reason: msg } : { valid: false }
+  }
+  if (outcome === true) return { valid: true }
+  if (outcome === false) return { valid: false }
+  if (typeof outcome === 'string') {
+    const trimmed = outcome.trim()
+    return trimmed ? { valid: false, reason: trimmed } : { valid: false }
+  }
+  if (outcome && typeof outcome === 'object') {
+    if (outcome.valid === true) return { valid: true }
+    const trimmed = typeof outcome.reason === 'string' ? outcome.reason.trim() : ''
+    return trimmed ? { valid: false, reason: trimmed } : { valid: false }
+  }
+  return { valid: false }
+}
+
+/** Composes multiple optional summary validators in order, short-circuiting on first rejection. */
+function composeAnnotatedValidators(
+  ...validators: Array<AnnotatedSummaryValidator | undefined>
+): AnnotatedSummaryValidator | undefined {
+  const unique: AnnotatedSummaryValidator[] = []
+  for (const validator of validators) {
+    if (typeof validator === 'function' && !unique.includes(validator)) {
+      unique.push(validator)
+    }
+  }
+  if (unique.length === 0) return undefined
+  if (unique.length === 1) return unique[0]
+  return (summary, context) => {
+    for (const validator of unique) {
+      const checked = evaluateAnnotatedValidator(validator, summary, context)
+      if (!checked.valid) {
+        return checked.reason ? { valid: false, reason: checked.reason } : { valid: false }
+      }
+    }
+    return true
+  }
+}
+
+/** Combines distinct non-empty policy identifiers in deterministic order. */
+function combineAnnotatedPolicyIds(...ids: Array<string | undefined>): string | undefined {
+  const unique: string[] = []
+  for (const raw of ids) {
+    const trimmed = typeof raw === 'string' ? raw.trim() : ''
+    if (trimmed && !unique.includes(trimmed)) unique.push(trimmed)
+  }
+  if (unique.length === 0) return undefined
+  return unique.length === 1 ? unique[0] : unique.join('+')
+}
+
 /** Evaluates word, character, and sentence caps for deterministic fixture summary responses. */
 function fixtureSatisfiesCaps(summary: string, input: AnnotatedSummarizeInput): boolean {
   const trimmed = summary.trim()
@@ -1655,16 +1826,63 @@ export function createFixtureSummarizer(
     async summarize(input: AnnotatedSummarizeInput): Promise<AnnotatedSummarizeResult> {
       const maxAttempts = retryOnCap ? Math.max(1, input.attempts ?? 3) : 1
       let lastResult: AnnotatedSummarizeResult | undefined
+      let lastValidationError: string | undefined
+      let rejectedByValidator = false
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         calls.push(input)
         const { step, hasMore } = nextStepFor(input)
         const result = await resolveStep(step, input, attempt - 1)
-        const withinCap = result.withinCap !== false && fixtureSatisfiesCaps(result.summary, input)
-        if (withinCap) {
-          return { ...result, withinCap: true, attempts: attempt }
+        const capsOk = result.withinCap !== false && fixtureSatisfiesCaps(result.summary, input)
+        if (capsOk) {
+          const normalized = result.summary.trim().replace(/\s+/g, ' ')
+          const checked = evaluateAnnotatedValidator(input.validateSummary, normalized, {
+            constraints: {
+              ...(input.maxLength !== undefined ? { maxLength: input.maxLength } : {}),
+              ...(input.maxWords !== undefined ? { maxWords: input.maxWords } : {}),
+              ...(input.maxCharacters !== undefined ? { maxCharacters: input.maxCharacters } : {}),
+              ...(input.sentences !== undefined
+                ? { sentences: input.sentences }
+                : input.format === 'tldr' ||
+                    input.maxWords !== undefined ||
+                    input.maxCharacters !== undefined
+                  ? { sentences: 1 }
+                  : {}),
+              maxAttempts,
+            },
+            text: input.text,
+            format: input.format,
+            focus: input.focus,
+            model: result.model ?? input.model ?? defaultModel,
+            policyId: input.policyId,
+            source: 'fresh',
+          })
+          if (checked.valid) {
+            return { ...result, withinCap: true, attempts: attempt }
+          }
+          rejectedByValidator = true
+          lastValidationError = checked.reason ?? 'Summary did not satisfy validation policy.'
+          lastResult = {
+            ...result,
+            summary: '',
+            withinCap: false,
+            attempts: attempt,
+            rejectionReason: 'invalid-output',
+            validationError: lastValidationError,
+          }
+        } else {
+          lastResult = { ...result, withinCap: false, attempts: attempt }
         }
-        lastResult = { ...result, withinCap: false, attempts: attempt }
         if (!hasMore || attempt >= maxAttempts) {
+          if (rejectedByValidator) {
+            return {
+              ...lastResult,
+              summary: '',
+              withinCap: false,
+              attempts: attempt,
+              rejectionReason: 'invalid-output',
+              ...(lastValidationError ? { validationError: lastValidationError } : {}),
+            }
+          }
           return input.onCapFailure === 'empty'
             ? { ...lastResult, summary: '', withinCap: false, attempts: attempt }
             : lastResult
@@ -1766,6 +1984,29 @@ export async function prepareAnnotatedDocument(
     DEFAULT_SECTION_POLICY.maxCharacters
   const format = sectionPolicy?.format ?? DEFAULT_SECTION_POLICY.format
   const includeLead = sectionPolicy?.includeLead ?? DEFAULT_SECTION_POLICY.includeLead
+  const rawAttempts =
+    sectionPolicy?.maxAttempts ?? sectionPolicy?.attempts ?? options.maxAttempts ?? options.attempts
+  const maxAttempts =
+    typeof rawAttempts === 'number' && Number.isFinite(rawAttempts)
+      ? Math.max(1, Math.floor(rawAttempts))
+      : undefined
+  const optionValidator =
+    typeof options.validateSummary === 'function'
+      ? options.validateSummary
+      : options.validateSummary?.validate
+  const optionValidatorPolicyId =
+    typeof options.validateSummary === 'object' && options.validateSummary !== null
+      ? options.validateSummary.id
+      : undefined
+  const effectiveValidator = composeAnnotatedValidators(
+    sectionPolicy?.validateSummary,
+    optionValidator,
+  )
+  const effectivePolicyId = combineAnnotatedPolicyIds(
+    sectionPolicy?.policyId,
+    optionValidatorPolicyId,
+    options.summaryPolicyId,
+  )
 
   const sections = groupBlocksIntoSections(sourceBlocks, {
     ...(sectionPolicy?.headingLevel !== undefined
@@ -1812,6 +2053,9 @@ export async function prepareAnnotatedDocument(
         maxCharacters,
         ...(sectionPolicy?.sentences !== undefined ? { sentences: sectionPolicy.sentences } : {}),
         ...(sectionPolicy?.focus !== undefined ? { focus: sectionPolicy.focus } : {}),
+        ...(maxAttempts !== undefined ? { attempts: maxAttempts } : {}),
+        ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
+        ...(effectivePolicyId !== undefined ? { policyId: effectivePolicyId } : {}),
       } satisfies AnnotatedSummarizeInput,
     }))
 
@@ -1850,8 +2094,56 @@ export async function prepareAnnotatedDocument(
       requireMetadata: options.requireSummaryMetadata ?? true,
       saveCache: options.saveCache ?? Boolean(options.cacheFilePath && !options.cache),
       ...(options.onSummaryFailure ? { onFailure: options.onSummaryFailure } : {}),
+      ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
+      ...(effectivePolicyId !== undefined ? { policyId: effectivePolicyId } : {}),
     })
-    summaryItems = bundle.items
+    if (effectiveValidator) {
+      const candidateById = new Map(summaryCandidates.map((entry) => [entry.id, entry.input]))
+      summaryItems = bundle.items.map((row) => {
+        if (!row.available) return row
+        const candidateInput = candidateById.get(row.id)
+        const checked = evaluateAnnotatedValidator(
+          effectiveValidator,
+          row.summary.trim().replace(/\s+/g, ' '),
+          {
+            constraints: {
+              maxWords,
+              maxCharacters,
+              sentences: sectionPolicy?.sentences ?? 1,
+              maxAttempts: maxAttempts ?? 3,
+            },
+            text: candidateInput?.text ?? '',
+            format,
+            focus: sectionPolicy?.focus,
+            model: row.model,
+            policyId: effectivePolicyId,
+            source: row.cached ? 'cached' : 'fresh',
+          },
+        )
+        if (checked.valid) return row
+        const rejected: AnnotatedPublishedSummaryUnavailable = Object.freeze({
+          id: row.id,
+          available: false as const,
+          contentKey: row.contentKey,
+          cached: false as const,
+          reason: 'invalid-output',
+          ...(checked.reason ? { error: checked.reason } : {}),
+          ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
+        })
+        if (options.onSummaryFailure) {
+          options.onSummaryFailure({
+            id: rejected.id,
+            contentKey: rejected.contentKey,
+            reason: rejected.reason,
+            ...(rejected.error !== undefined ? { error: rejected.error } : {}),
+            ...(rejected.cacheKey !== undefined ? { cacheKey: rejected.cacheKey } : {}),
+          })
+        }
+        return rejected
+      })
+    } else {
+      summaryItems = bundle.items
+    }
   }
 
   enforceSummaryFailurePolicy(summaryItems, options.failurePolicy ?? 'omit')
@@ -2194,6 +2486,14 @@ export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = Annotat
             ? { onSummaryFailure: (failure) => options.onSummaryFailure!(post, failure) }
             : {}),
           ...(options.presentation !== undefined ? { presentation: options.presentation } : {}),
+          ...(options.maxAttempts !== undefined ? { maxAttempts: options.maxAttempts } : {}),
+          ...(options.attempts !== undefined ? { attempts: options.attempts } : {}),
+          ...(options.validateSummary !== undefined
+            ? { validateSummary: options.validateSummary }
+            : {}),
+          ...(options.summaryPolicyId !== undefined
+            ? { summaryPolicyId: options.summaryPolicyId }
+            : {}),
           ...(options.adapters !== undefined ? { adapters: options.adapters } : {}),
         })
         enriched.push({

@@ -1722,9 +1722,7 @@ describe('buildTools', () => {
     expect(result.error).toMatch(/read_molecule_doc\("@molecule\/api-feed-rss"\)/)
   })
 
-  it('steers a SUCCESSFUL read of a package’s built output, not just a failed one', async () => {
-    // X0 flash-m70: 24 reads of node_modules/@molecule/*/dist/*.js in 57 s, not one of
-    // them steered — the redirect above fires only when the read FAILS.
+  it('steers a SUCCESSFUL read of a package’s built output with consistent symbol-lookup guidance and zero em-dashes', async () => {
     const backend = mockBackend()
     ;(backend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue('exports.a = 1\n')
     const readFile = buildTools(backend).find((t) => t.name === 'read_file')!
@@ -1733,10 +1731,13 @@ describe('buildTools', () => {
     })) as { content?: string; distNote?: string }
     expect(result.content).toBe('exports.a = 1\n')
     expect(result.distNote).toMatch(/read_molecule_doc\("@molecule\/api-feed-rss"\)/)
-    expect(result.distNote).toMatch(/matching \.d\.ts file/)
+    expect(result.distNote).toContain('symbols')
+    expect(result.distNote).toContain('runtime implementation details')
+    expect(result.distNote).not.toMatch(/matching \.d\.ts file/)
+    expect(result.distNote).not.toContain('\u2014')
   })
 
-  it('steers a .d.ts read at the README without sending it back to the file it just read', async () => {
+  it('steers a .d.ts read without claiming declarations come from README or looping back to .d.ts', async () => {
     const backend = mockBackend()
     ;(backend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue(
       'export declare const a: number\n',
@@ -1747,6 +1748,8 @@ describe('buildTools', () => {
     })) as { distNote?: string }
     expect(result.distNote).toMatch(/read_molecule_doc\("@molecule\/app-ui"\)/)
     expect(result.distNote).not.toMatch(/matching \.d\.ts file/)
+    expect(result.distNote).not.toMatch(/generated from it/i)
+    expect(result.distNote).not.toContain('\u2014')
   })
 
   it('leaves a read of a project file (or a package’s src) unsteered', async () => {
