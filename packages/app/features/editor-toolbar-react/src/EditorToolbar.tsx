@@ -12,7 +12,7 @@ export interface ToolbarAction {
   onClick?: () => void
   href?: string
   disabled?: boolean
-  /** Visual variant — defaults to 'ghost'. */
+  /** Visual variant (defaults to `'ghost'`). */
   variant?: 'solid' | 'outline' | 'ghost' | 'link'
   /** Optional color variant for emphasis. */
   color?: 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'info'
@@ -20,7 +20,14 @@ export interface ToolbarAction {
 
 /** Props for {@link EditorToolbar}. */
 export interface EditorToolbarProps {
-  /** Document title. */
+  /**
+   * Document title. Already rendered inside an `<h1>` (`<Text as="h1">`) by
+   * {@link EditorToolbar}, so pass plain text or inline content only: NEVER
+   * wrap `title` in another `<h1>`, and avoid duplicating page `<h1>` elements
+   * elsewhere in the editor view. There is no `titleClassName` prop; to style
+   * the `<h1>` element directly, compose via `children` with
+   * `<EditorToolbarTitle className={...}>` (omitting legacy props).
+   */
   title?: ReactNode
   /** Optional version / status badge next to the title. */
   badge?: ReactNode
@@ -30,11 +37,11 @@ export interface EditorToolbarProps {
   secondaryActions?: ToolbarAction[]
   /** Optional leading slot (back button, breadcrumb). */
   leading?: ReactNode
-  /** Sticky top — defaults to true. */
+  /** Sticky top (defaults to `true`). */
   sticky?: boolean
   /** Composable children (e.g. `<EditorToolbarGroup>`, `<EditorToolbarTitle>`, `<EditorToolbarActions>`). */
   children?: ReactNode
-  /** Extra classes. */
+  /** Extra classes applied to the outer toolbar container (not the `<h1>` title; use `<EditorToolbarTitle className={...}>` for title styling). */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
@@ -52,9 +59,9 @@ export interface EditorToolbarGroupProps {
 
 /** Props for {@link EditorToolbarTitle}. */
 export interface EditorToolbarTitleProps {
-  /** Heading content. */
+  /** Heading content already rendered inside an `<h1>` (`<Text as="h1">`). Pass plain text or inline content, never a nested `<h1>`. */
   children?: ReactNode
-  /** Extra classes. */
+  /** Extra classes merged onto the `<h1>` heading element. */
   className?: string
   /** `data-mol-id` for AI-agent selectors. */
   dataMolId?: string
@@ -179,8 +186,9 @@ function renderAction(a: ToolbarAction, key: string): JSX.Element {
 }
 
 /**
- * Editor-page top toolbar — title + optional version/status badge +
- * primary actions (Save, Publish, Test) + secondary icon actions.
+ * Editor-page top toolbar: title (rendered inside an `<h1>`) + optional
+ * version/status badge + primary actions (Save, Publish, Test) + secondary
+ * icon actions.
  *
  * Pair with `<EditorLayout>` from `@molecule/app-editor-layout-react` as
  * the `topBar` slot.

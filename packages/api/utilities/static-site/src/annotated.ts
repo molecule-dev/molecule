@@ -1,0 +1,1995 @@
+/**
+ * Reusable annotated-document publishing pipeline, strict-CSP asset helpers,
+ * static-site hooks, and deterministic summary test fixtures for
+ * `@molecule/api-static-site/annotated`.
+ *
+ * Keeps `@molecule/api-static-site` free of hard AI, transcript, provenance, or
+ * margin-notes dependencies by defining self-contained structural interfaces
+ * and lazily loading installed optional `@molecule/*` packages on demand (or
+ * using caller-supplied adapters).
+ *
+ * @module
+ */
+
+import { existsSync, realpathSync } from 'node:fs'
+import { join, resolve, sep } from 'node:path'
+
+import './browser-guard.js'
+
+import { defineSiteHooks } from './build.js'
+import { canonicalizePath, withBase } from './config.js'
+import type { BuildSiteHooks, SiteConfig, StaticSitePost } from './types.js'
+
+/** Default reusable prompt identifier recorded as summary provenance metadata. */
+export const DEFAULT_SUMMARY_PROMPT = 'section-tldr-v1'
+/** Default accessible label applied to AI-assisted margin marks. */
+export const DEFAULT_MARK_LABEL = 'Drafted with AI assistance'
+
+/** Default heading and word/character thresholds for section grouping and summarization. */
+export const DEFAULT_SECTION_POLICY = {
+  headingLevel: 2 as number | readonly number[],
+  leadSectionId: 'lead',
+  includeLead: true,
+  minWords: 40,
+  maxWords: 25,
+  maxCharacters: 160,
+  format: 'tldr' as AnnotatedSummaryFormat,
+} as const
+
+/** Default desktop and mobile margin-notes kinds (Summaries + Provenance). */
+export const DEFAULT_MARGIN_NOTE_KINDS: readonly AnnotatedMarginNoteKind[] = [
+  { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true, panel: 'follow' },
+  { id: 'provenance', label: 'Provenance', barLabel: 'Origin', defaultOn: false, panel: 'tap' },
+]
+
+/** Summary format supported by `@molecule/api-ai-summarization`. */
+export type AnnotatedSummaryFormat = 'paragraph' | 'bullets' | 'tldr' | 'headline'
+
+/** Nested annotatable unit structurally matching `@molecule/app-markdown-marked`'s `MarkdownBlockPiece`. */
+export interface AnnotatedMarkdownBlockPiece {
+  readonly id: string
+  readonly kind: string
+  readonly html: string
+  readonly text: string
+  readonly proseText: string
+}
+
+/** Parsed Markdown block structurally matching `@molecule/app-markdown-marked`'s `MarkdownBlock`. */
+export interface AnnotatedMarkdownBlock {
+  readonly id: string
+  readonly kind: string
+  readonly depth?: number
+  readonly markdown?: string
+  readonly html: string
+  readonly text: string
+  readonly proseText: string
+  readonly pieces: readonly AnnotatedMarkdownBlockPiece[]
+}
+
+/** Parsed Markdown result structurally matching `parseMarkdownBlocks()`. */
+export interface AnnotatedParsedMarkdown {
+  readonly blocks: readonly AnnotatedMarkdownBlock[]
+  readonly html: string
+}
+
+/** Optional Markdown block parser adapter structurally matching `parseMarkdownBlocks()`. */
+export type AnnotatedMarkdownParser = (
+  markdown: string,
+  options?: {
+    readonly gfm?: boolean
+    readonly pieceAttributes?: (
+      piece: AnnotatedMarkdownBlockPiece,
+      block: AnnotatedMarkdownBlock,
+    ) => Record<string, string | boolean | number | null | undefined> | undefined
+  },
+  config?: { readonly basePath?: string },
+) => AnnotatedParsedMarkdown
+
+/** File edit recorded on an assistant turn in a normalized agent transcript session. */
+export interface AnnotatedTranscriptFileEdit {
+  readonly path: string
+  readonly kind: string
+  readonly text: string
+  readonly complete?: boolean
+}
+
+/** One normalized turn in an agent transcript session. */
+export interface AnnotatedTranscriptTurn {
+  readonly role: 'user' | 'assistant'
+  readonly text: string
+  readonly timestamp?: string
+  readonly model?: string
+  readonly files: readonly AnnotatedTranscriptFileEdit[]
+}
+
+/** Normalized coding-agent session structurally matching `@molecule/api-agent-transcript`'s `AgentSession`. */
+export interface AnnotatedTranscriptSession {
+  readonly format: string
+  readonly harness?: string
+  readonly model?: string
+  readonly turns: readonly AnnotatedTranscriptTurn[]
+}
+
+/** Transcript reader adapter structurally matching `AgentTranscriptReader`. */
+export interface AnnotatedTranscriptReader {
+  readonly format: string
+  readonly label?: string
+  detect?(input: { readonly text: string; readonly fileName?: string }): boolean
+  read(input: { readonly text: string; readonly fileName?: string }): AnnotatedTranscriptSession
+}
+
+/** Loaded transcript record structurally matching `readTranscriptFiles()` entries. */
+export interface AnnotatedLoadedTranscriptFile {
+  readonly fileName: string
+  readonly path: string
+  readonly text: string
+  readonly session: AnnotatedTranscriptSession
+}
+
+/** Immutable transcript copy prepared for static publication. */
+export interface AnnotatedPublishedTranscriptArtifact {
+  readonly fileName: string
+  readonly outputName: string
+  readonly text: string
+  readonly session: AnnotatedTranscriptSession
+}
+
+/** Summarization input structurally matching `@molecule/api-ai-summarization`'s `SummarizeInput`. */
+export interface AnnotatedSummarizeInput {
+  readonly text: string
+  readonly format?: AnnotatedSummaryFormat
+  readonly maxWords?: number
+  readonly maxCharacters?: number
+  readonly maxLength?: number
+  readonly sentences?: number
+  readonly attempts?: number
+  readonly focus?: string
+  readonly model?: string
+  readonly provider?: string
+  readonly onCapFailure?: 'empty' | 'closest' | 'throw'
+  readonly signal?: AbortSignal
+}
+
+/** Summarization result structurally matching `@molecule/api-ai-summarization`'s `SummarizeResult`. */
+export interface AnnotatedSummarizeResult {
+  readonly summary: string
+  readonly model?: string
+  readonly provider?: string
+  readonly prompt?: string
+  readonly withinCap?: boolean
+  readonly attempts?: number
+  readonly constraints?: Record<string, unknown>
+  readonly usage?: Record<string, unknown>
+}
+
+/** Summarizer provider structurally matching `@molecule/api-ai-summarization`'s `AISummarizationProvider`. */
+export interface AnnotatedSummaryProvider {
+  readonly name?: string
+  readonly model?: string
+  summarize(input: AnnotatedSummarizeInput): Promise<AnnotatedSummarizeResult>
+}
+
+/** Cached summary entry structurally matching `@molecule/api-ai-summarization-llm`'s `CachedSummary`. */
+export interface AnnotatedCachedSummary {
+  summary: string
+  withinCap?: boolean
+  model?: string
+  provider?: string
+  prompt?: string
+  contentKey?: string
+}
+
+/** Summary cache structurally matching `@molecule/api-ai-summarization-llm`'s `SummaryCache`. */
+export interface AnnotatedSummaryCache {
+  readonly file: string
+  get(key: string): AnnotatedCachedSummary | undefined
+  set(key: string, value: AnnotatedCachedSummary): void
+  entries(): Record<string, AnnotatedCachedSummary>
+  save(): void
+}
+
+/** Available published summary row structurally matching `PublishedSummaryAvailable`. */
+export interface AnnotatedPublishedSummaryAvailable {
+  readonly id: string
+  readonly available: true
+  readonly summary: string
+  readonly contentKey: string
+  readonly cached: boolean
+  readonly model?: string
+  readonly prompt?: string
+  readonly cacheKey?: string
+  readonly reason?: never
+  readonly error?: never
+}
+
+/** Unavailable published summary row structurally matching `PublishedSummaryUnavailable`. */
+export interface AnnotatedPublishedSummaryUnavailable {
+  readonly id: string
+  readonly available: false
+  readonly contentKey: string
+  readonly cached: false
+  readonly reason: string
+  readonly error?: string
+  readonly cacheKey?: string
+  readonly summary?: never
+  readonly model?: never
+  readonly prompt?: never
+}
+
+/** Discriminated published summary record. */
+export type AnnotatedPublishedSummary =
+  AnnotatedPublishedSummaryAvailable | AnnotatedPublishedSummaryUnavailable
+
+/** Failure metadata passed to `onSummaryFailure`. */
+export interface AnnotatedPublishedSummaryFailure {
+  readonly id: string
+  readonly contentKey: string
+  readonly reason: string
+  readonly error?: string
+  readonly cacheKey?: string
+}
+
+/** Paragraph attribution record structurally matching `@molecule/api-text-provenance`. */
+export interface AnnotatedParagraphAttribution {
+  readonly index: number
+  readonly origin: 'human' | 'ai'
+  readonly words: number
+  readonly aiWords: number
+  readonly prompt?: string
+  readonly model?: string
+  readonly source?: { readonly session: number; readonly turn: number }
+}
+
+/** Document attribution result structurally matching `@molecule/api-text-provenance`'s `Attribution`. */
+export interface AnnotatedAttribution {
+  readonly paragraphs: AnnotatedParagraphAttribution[]
+  readonly words: number
+  readonly aiWords: number
+  readonly aiShare: number
+  readonly prompts: string[]
+}
+
+/** Provenance attribution provider structurally matching `TextProvenanceProvider`. */
+export interface AnnotatedProvenanceProvider {
+  attribute(input: {
+    readonly paragraphs: readonly string[]
+    readonly sessions: readonly AnnotatedTranscriptSession[]
+    readonly options?: { readonly minAiShare?: number }
+  }): AnnotatedAttribution
+}
+
+/** Auxiliary provenance record structurally matching `AuxiliaryProvenanceInput`. */
+export interface AnnotatedAuxiliaryProvenanceInput {
+  readonly id: string
+  readonly kind: string
+  readonly sectionId?: string
+  readonly contentHash?: string
+  readonly text?: string
+  readonly model?: string
+  readonly prompt?: string
+  readonly unitIndex?: number
+  readonly reason?: string
+  readonly available?: boolean
+}
+
+/** Strict-mode authored span in published provenance JSON. */
+export type AnnotatedStrictPublishedProvenanceSpan =
+  | {
+      readonly index: number
+      readonly text: string
+      readonly origin: 'human'
+      readonly words: number
+      readonly aiWords: number
+      readonly prompt?: never
+      readonly model?: never
+    }
+  | {
+      readonly index: number
+      readonly text: string
+      readonly origin: 'ai'
+      readonly words: number
+      readonly aiWords: number
+      readonly prompt: string
+      readonly model: string
+    }
+
+/** Auxiliary item serialized inside published provenance JSON. */
+export type AnnotatedPublishedAuxiliaryItem =
+  | {
+      readonly id: string
+      readonly kind: string
+      readonly available: true
+      readonly text: string
+      readonly sectionId?: string
+      readonly contentHash?: string
+      readonly model?: string
+      readonly prompt?: string
+      readonly unitIndex?: number
+      readonly reason?: never
+    }
+  | {
+      readonly id: string
+      readonly kind: string
+      readonly available: false
+      readonly sectionId?: string
+      readonly contentHash?: string
+      readonly unitIndex?: number
+      readonly reason?: string
+      readonly text?: never
+      readonly model?: never
+      readonly prompt?: never
+    }
+
+/** Strict public provenance DTO structurally matching `StrictPublishedProvenance`. */
+export interface AnnotatedStrictPublishedProvenance {
+  readonly version: 1
+  readonly words: number
+  readonly aiWords: number
+  readonly aiShare: number
+  readonly models: readonly string[]
+  readonly prompts: readonly string[]
+  readonly spans: readonly AnnotatedStrictPublishedProvenanceSpan[]
+  readonly auxiliary: readonly AnnotatedPublishedAuxiliaryItem[]
+}
+
+/** Margin note kind structurally matching `@molecule/app-margin-notes-html`'s `MarginNoteKind`. */
+export interface AnnotatedMarginNoteKind {
+  readonly id: string
+  readonly label: string
+  readonly barLabel?: string
+  readonly defaultOn?: boolean
+  readonly panel?: 'follow' | 'tap'
+  readonly accent?: string
+}
+
+/** Margin note structurally matching `@molecule/app-margin-notes-html`'s `MarginNote`. */
+export interface AnnotatedMarginNote {
+  readonly id: string
+  readonly kind: string
+  readonly label?: string
+  readonly html: string
+  readonly groupKey?: string
+  readonly merge?: boolean
+}
+
+/** Margin-notes block structurally matching `@molecule/app-margin-notes-html`'s `MarginNotesBlock`. */
+export interface AnnotatedMarginNotesBlock {
+  readonly id: string
+  readonly html: string
+  readonly noteIds?: string[]
+  readonly marked?: boolean
+  readonly targetsInHtml?: boolean
+  readonly section?: string
+}
+
+/** Margin-notes rendered output structurally matching `RenderedMarginNotes`. */
+export interface AnnotatedRenderedMarginNotes {
+  readonly html: string
+  readonly switchesHtml: string
+  readonly hasNotes: boolean
+}
+
+/** Margin-notes renderer adapter structurally matching `@molecule/app-margin-notes-html`. */
+export interface AnnotatedMarginNotesRenderer {
+  readonly marginNotesCss: string
+  readonly marginNotesScript: string
+  renderMarginNotes(options: {
+    readonly blocks: AnnotatedMarginNotesBlock[]
+    readonly notes?: AnnotatedMarginNote[]
+    readonly kinds?: AnnotatedMarginNoteKind[]
+    readonly markLabel?: string
+    readonly id?: string
+    readonly align?: 'row' | 'first-target'
+    readonly collision?: 'space-targets' | 'stack'
+  }): AnnotatedRenderedMarginNotes
+  createMarginNotesPieceAttributes?(
+    resolve: (
+      piece: AnnotatedMarkdownBlockPiece,
+      block: AnnotatedMarkdownBlock,
+    ) => { readonly noteIds: readonly string[]; readonly marked?: boolean } | null | undefined,
+    options?: { readonly markLabel?: string },
+  ): (
+    piece: AnnotatedMarkdownBlockPiece,
+    block: AnnotatedMarkdownBlock,
+  ) => Record<string, string | boolean | number | null | undefined> | undefined
+}
+
+/** Optional collaborator overrides (when omitted, installed `@molecule/*` packages load lazily). */
+export interface AnnotatedPipelineAdapters {
+  /** Custom Markdown block parser (defaults to lazy `@molecule/app-markdown-marked`). */
+  readonly parseMarkdownBlocks?: AnnotatedMarkdownParser
+  /** Custom margin-notes renderer (defaults to lazy `@molecule/app-margin-notes-html`). */
+  readonly marginNotes?: AnnotatedMarginNotesRenderer
+  /** Custom provenance attribution provider (defaults to chronology-preserving overlap provider). */
+  readonly provenanceProvider?: AnnotatedProvenanceProvider
+  /** Custom strict provenance publisher (defaults to lazy `@molecule/api-text-provenance`). */
+  readonly createPublishedProvenance?: (input: {
+    readonly paragraphs: readonly string[]
+    readonly sessions: readonly AnnotatedTranscriptSession[]
+    readonly auxiliary?: readonly AnnotatedAuxiliaryProvenanceInput[]
+    readonly provider?: AnnotatedProvenanceProvider
+    readonly mode: 'strict'
+  }) => AnnotatedStrictPublishedProvenance
+  /** Custom batch summary publisher (defaults to lazy `@molecule/api-ai-summarization-llm`). */
+  readonly createPublishedSummaries?: (
+    items: readonly { readonly id: string; readonly input: AnnotatedSummarizeInput }[],
+    options: {
+      readonly cache: AnnotatedSummaryCache
+      readonly summarizer?: AnnotatedSummaryProvider
+      readonly summarizers?: readonly AnnotatedSummaryProvider[]
+      readonly offline?: boolean
+      readonly concurrency?: number
+      readonly prompt?: string
+      readonly requireMetadata?: boolean
+      readonly saveCache?: boolean
+      readonly onFailure?: (failure: AnnotatedPublishedSummaryFailure) => void
+    },
+  ) => Promise<{ readonly items: readonly AnnotatedPublishedSummary[] }>
+  /** Custom file summary cache factory (defaults to lazy `@molecule/api-ai-summarization-llm`). */
+  readonly createFileSummaryCache?: (filePath: string) => AnnotatedSummaryCache
+  /** Custom transcript file loader (defaults to lazy `@molecule/api-agent-transcript-autodetect`). */
+  readonly readTranscriptFiles?: (
+    roots: string | readonly string[],
+    files: readonly string[],
+    options?: { readonly reader?: AnnotatedTranscriptReader; readonly strict?: boolean },
+  ) => readonly AnnotatedLoadedTranscriptFile[]
+  /** Custom transcript artifact preparer (defaults to lazy `@molecule/api-agent-transcript-autodetect`). */
+  readonly prepareTranscriptArtifacts?: (
+    loaded: readonly AnnotatedLoadedTranscriptFile[],
+    options?: {
+      readonly outputName?: (file: { readonly fileName: string; readonly path: string }) => string
+    },
+  ) => readonly AnnotatedPublishedTranscriptArtifact[]
+  /** Custom dynamic module loader hook (useful in tests verifying missing-package errors). */
+  readonly loadModule?: (specifier: string) => Promise<unknown>
+}
+
+/** Configurable heading and threshold policy for section grouping and summarization. */
+export interface DocumentSectionPolicy {
+  /** Heading level (or list of heading levels, e.g. `2` or `[2, 3]`) that starts a new section. Defaults to `2`. */
+  readonly headingLevel?: number | readonly number[]
+  /** Section id assigned to blocks appearing before the first section heading. Defaults to `'lead'`. */
+  readonly leadSectionId?: string
+  /** Whether leading prose before the first section heading is eligible for summarization. Defaults to `true`. */
+  readonly includeLead?: boolean
+  /** Minimum prose word count required for a section to be summarized. Defaults to `40`. */
+  readonly minWords?: number
+  /** Hard word cap forwarded to summary publication. Defaults to `25`. */
+  readonly maxWords?: number
+  /** Hard character cap forwarded to summary publication. Defaults to `160`. */
+  readonly maxCharacters?: number
+  /** Optional sentence cap forwarded to summary publication. */
+  readonly sentences?: number
+  /** Summary format forwarded to summary publication. Defaults to `'tldr'`. */
+  readonly format?: AnnotatedSummaryFormat
+  /** Optional steering focus hashed into both summary cache and content keys. */
+  readonly focus?: string
+}
+
+/** Explicit transcript file declaration with strict root-directory containment. */
+export interface DeclaredTranscriptsInput {
+  /** Optional trusted root directory that `dir` must remain contained within after canonical resolution. */
+  readonly rootDir?: string
+  /** Directory containing the declared transcript files (used as the sole containment root for `files`). */
+  readonly dir: string
+  /** Explicit relative transcript filenames declared by the document (never swept from disk). */
+  readonly files: readonly string[]
+  /** Optional transcript reader override (defaults to lazy `@molecule/api-agent-transcript-autodetect`). */
+  readonly reader?: AnnotatedTranscriptReader
+  /** Fail loudly on unrecognized transcript files (defaults to `true`). */
+  readonly strict?: boolean
+  /** Optional output filename mapper forwarded to `prepareTranscriptArtifacts`. */
+  readonly outputName?: (file: { readonly fileName: string; readonly path: string }) => string
+  /** Optional adapter overrides for transcript loading and module resolution. */
+  readonly adapters?: Pick<
+    AnnotatedPipelineAdapters,
+    'readTranscriptFiles' | 'prepareTranscriptArtifacts' | 'loadModule'
+  >
+}
+
+/**
+ * Policy applied when one or more eligible sections resolve to `{ available: false }`:
+ * - `'omit'` (default): keep `{ available: false }` in published JSON and omit unavailable items from reader-facing margin notes.
+ * - `'throw-on-provider-error'`: allow keyless `'provider-missing'` and `'offline-cache-miss'` while throwing on provider/cap/metadata failures.
+ * - `'throw'`: fail the build loudly if any eligible section is unavailable.
+ */
+export type SummaryFailurePolicy = 'omit' | 'throw' | 'throw-on-provider-error'
+
+/** Configurable margin-notes kinds, alignment, and label presentation options. */
+export interface MarginNotesPresentationOptions {
+  /** Layout root id (defaults to `'margin-notes'`). */
+  readonly id?: string
+  /** Desktop vertical alignment mode (`'first-target'` default, or `'row'`). */
+  readonly align?: 'row' | 'first-target'
+  /** Dense collision resolution mode when `align === 'first-target'` (`'space-targets'` default, or `'stack'`). */
+  readonly collision?: 'space-targets' | 'stack'
+  /** Accessible description for marked passages (defaults to `DEFAULT_MARK_LABEL`). */
+  readonly markLabel?: string
+  /** Margin note kinds in switch order (defaults to `DEFAULT_MARGIN_NOTE_KINDS`). */
+  readonly kinds?: readonly AnnotatedMarginNoteKind[]
+  /** Kind id used for summary margin notes (defaults to `'summary'`). */
+  readonly summaryKindId?: string
+  /** Visible label shown above summary notes (defaults to `'TL;DR'`). */
+  readonly summaryNoteLabel?: string
+  /** Kind id used for provenance margin notes (defaults to `'provenance'`). */
+  readonly provenanceKindId?: string
+  /** Formats the visible label shown above AI provenance notes. */
+  readonly formatProvenanceLabel?: (model: string) => string
+}
+
+/** One logical reading section grouped from parsed Markdown blocks. */
+export interface DocumentSection {
+  readonly id: string
+  readonly heading?: string
+  readonly depth?: number
+  readonly isLead: boolean
+  readonly blocks: readonly AnnotatedMarkdownBlock[]
+  readonly proseText: string
+  readonly proseWords: number
+}
+
+/** Options for {@link prepareAnnotatedDocument}. */
+export interface PrepareAnnotatedDocumentOptions {
+  /** Raw Markdown body (required when `blocks` is omitted or when composite blocks need inner piece annotation). */
+  readonly markdown?: string
+  /** Pre-parsed Markdown blocks (for example `post.blocks` from `loadPosts`) reused without redundant parsing. */
+  readonly blocks?: readonly AnnotatedMarkdownBlock[]
+  /** Optional site `basePath` applied per call to Markdown links and images. */
+  readonly basePath?: string
+  /** Configurable heading level and summary threshold policy. */
+  readonly sectionPolicy?: DocumentSectionPolicy
+  /** In-memory normalized agent sessions for provenance attribution. */
+  readonly sessions?: readonly AnnotatedTranscriptSession[]
+  /** Explicitly declared transcript files loaded with strict `transcriptsDir` containment. */
+  readonly transcripts?: DeclaredTranscriptsInput
+  /** Shared summary cache instance (preferred across multi-post builds). */
+  readonly cache?: AnnotatedSummaryCache
+  /** File path used to open a file summary cache when `cache` is omitted. */
+  readonly cacheFilePath?: string
+  /** Optional single summarizer provider override. */
+  readonly summarizer?: AnnotatedSummaryProvider
+  /** Ordered summarizer providers (pass `[]` in keyless builds so offline cache hits still resolve). */
+  readonly summarizers?: readonly AnnotatedSummaryProvider[]
+  /** Force cache-only offline summary lookup. */
+  readonly offline?: boolean
+  /** Maximum concurrent uncached summary calls. */
+  readonly concurrency?: number
+  /** Safe reusable prompt id/instruction recorded as summary provenance metadata. */
+  readonly summaryPrompt?: string
+  /** Require non-empty non-placeholder `model` and `prompt` on published summaries (defaults to `true`). */
+  readonly requireSummaryMetadata?: boolean
+  /** Persist cache after summarizing (defaults to `Boolean(cacheFilePath)` when `cache` is omitted). */
+  readonly saveCache?: boolean
+  /** Terminal failure policy when eligible sections return `{ available: false }` (defaults to `'omit'`). */
+  readonly failurePolicy?: SummaryFailurePolicy
+  /** Optional callback invoked for each unavailable summary item. */
+  readonly onSummaryFailure?: (failure: AnnotatedPublishedSummaryFailure) => void
+  /** Configurable margin-notes kinds, alignment, and label presentation options. */
+  readonly presentation?: MarginNotesPresentationOptions
+  /** Convenience shorthand for `sectionPolicy.minWords`. */
+  readonly minSummaryWords?: number
+  /** Convenience shorthand for `sectionPolicy.maxWords`. */
+  readonly maxSummaryWords?: number
+  /** Convenience shorthand for `sectionPolicy.maxCharacters`. */
+  readonly maxSummaryCharacters?: number
+  /** Convenience shorthand for `presentation.markLabel`. */
+  readonly markLabel?: string
+  /** Optional collaborator adapters (defaults to lazy dynamic imports of installed `@molecule/*` packages). */
+  readonly adapters?: AnnotatedPipelineAdapters
+}
+
+/** Prepared output returned by {@link prepareAnnotatedDocument}. */
+export interface PreparedAnnotatedDocument {
+  readonly provenance: AnnotatedStrictPublishedProvenance
+  readonly summaries: readonly AnnotatedPublishedSummary[]
+  readonly transcriptArtifacts: readonly AnnotatedPublishedTranscriptArtifact[]
+  readonly layout: AnnotatedRenderedMarginNotes
+  readonly sections: readonly DocumentSection[]
+  readonly assets: Readonly<Record<string, string>>
+}
+
+/** Post shape extended with build-time `annotated` payload attached by {@link createAnnotatedSiteHooks}. */
+export interface AnnotatablePost extends StaticSitePost {
+  body?: string
+  blocks?: readonly AnnotatedMarkdownBlock[]
+  sourcePath?: string
+  frontMatter?: Record<string, unknown>
+  annotated?: PreparedAnnotatedDocument
+}
+
+/** Options for {@link createAnnotatedSiteHooks}. */
+export interface AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = AnnotatablePost> {
+  /**
+   * Isolated environment map consulted by hook configuration resolvers (defaults
+   * to `{}`; never reads `process.env` implicitly).
+   */
+  readonly env?: Readonly<Record<string, string | undefined>>
+  /** Shared summary cache instance or factory (defaults to file cache at `cacheFilePath`). */
+  readonly cache?:
+    | AnnotatedSummaryCache
+    | ((
+        site: SiteConfig,
+        env: Readonly<Record<string, string | undefined>>,
+      ) => AnnotatedSummaryCache)
+  /** Summary cache JSON path (defaults to `<site.rootDir>/.cache/summaries.json`). */
+  readonly cacheFilePath?:
+    string | ((site: SiteConfig, env: Readonly<Record<string, string | undefined>>) => string)
+  /** Directory containing declared transcript files (must remain inside `site.rootDir`; defaults to `<site.rootDir>/transcripts`). */
+  readonly transcriptsDir?:
+    string | ((site: SiteConfig, env: Readonly<Record<string, string | undefined>>) => string)
+  /** Extract explicitly declared transcript filenames from a post (defaults to `post.frontMatter?.transcripts`). */
+  readonly getDeclaredTranscripts?: (post: TPost) => readonly string[]
+  /** Ordered summarizers (pass `[]` in keyless builds so offline cache hits still resolve). */
+  readonly summarizers?:
+    | readonly AnnotatedSummaryProvider[]
+    | ((
+        site: SiteConfig,
+        env: Readonly<Record<string, string | undefined>>,
+      ) => readonly AnnotatedSummaryProvider[] | Promise<readonly AnnotatedSummaryProvider[]>)
+  /** Force cache-only offline summary lookup. */
+  readonly offline?:
+    boolean | ((site: SiteConfig, env: Readonly<Record<string, string | undefined>>) => boolean)
+  /** Configurable heading level and word/character thresholds. */
+  readonly sectionPolicy?: DocumentSectionPolicy
+  /** Safe reusable prompt id or instruction recorded as summary provenance metadata. */
+  readonly summaryPrompt?: string
+  /** Require non-empty non-placeholder `model` and `prompt` on published summaries (defaults to `true`). */
+  readonly requireSummaryMetadata?: boolean
+  /** Terminal failure policy for unavailable section summaries (defaults to `'omit'`). */
+  readonly failurePolicy?: SummaryFailurePolicy
+  /** Optional callback invoked for each unavailable summary item. */
+  readonly onSummaryFailure?: (post: TPost, failure: AnnotatedPublishedSummaryFailure) => void
+  /** Configurable margin-notes kinds, alignment, and labels. */
+  readonly presentation?: MarginNotesPresentationOptions
+  /** Persist summary cache once after enriching all posts (defaults to `true` when summarizers are non-empty). */
+  readonly saveCache?: boolean
+  /** Optional transcript reader override. */
+  readonly transcriptReader?: AnnotatedTranscriptReader
+  /** Optional output filename mapper for published transcripts. */
+  readonly transcriptOutputName?: (file: {
+    readonly fileName: string
+    readonly path: string
+  }) => string
+  /** Optional collaborator adapters (defaults to lazy dynamic imports). */
+  readonly adapters?: AnnotatedPipelineAdapters
+}
+
+/** In-memory summary cache returned by {@link createMemorySummaryCache}. */
+export interface AnnotatedMemorySummaryCache extends AnnotatedSummaryCache {
+  /** Number of times `save()` was called. */
+  readonly saveCount: number
+  /** Current number of cached entries. */
+  readonly size: number
+  /** Clears all cached entries. */
+  clear(): void
+}
+
+/** Non-function scripted response value accepted by {@link createFixtureSummarizer}. */
+export type FixtureSummaryValue =
+  | string
+  | Error
+  | {
+      readonly summary: string
+      readonly model?: string
+      readonly withinCap?: boolean
+      readonly prompt?: string
+    }
+  | { readonly error: Error | string }
+
+/** One scripted response step accepted by {@link createFixtureSummarizer}. */
+export type FixtureSummaryStep =
+  | FixtureSummaryValue
+  | ((
+      input: AnnotatedSummarizeInput,
+      attemptIndex: number,
+    ) => FixtureSummaryValue | Promise<FixtureSummaryValue>)
+
+/** Response schedule accepted by {@link createFixtureSummarizer}. */
+export type FixtureSummaryResponses =
+  | readonly FixtureSummaryStep[]
+  | Readonly<Record<string, FixtureSummaryStep | readonly FixtureSummaryStep[]>>
+  | ((
+      input: AnnotatedSummarizeInput,
+      callIndex: number,
+    ) => FixtureSummaryValue | Promise<FixtureSummaryValue>)
+
+/** Options for {@link createFixtureSummarizer}. */
+export interface CreateFixtureSummarizerOptions {
+  /** Provider name reported on the summarizer (defaults to `'fixture-summarizer'`). */
+  readonly name?: string
+  /** Default model id attached to fixture responses (defaults to `'fixture-summary-model'`). */
+  readonly model?: string
+  /** Retry bounded attempts when a scripted response exceeds `maxWords`/`maxCharacters`/`sentences` (defaults to `true`). */
+  readonly retryOnCap?: boolean
+}
+
+/** Deterministic summarizer provider returned by {@link createFixtureSummarizer}. */
+export interface FixtureSummarizer extends AnnotatedSummaryProvider {
+  readonly name: string
+  readonly model: string
+  /** Every call input received across attempts, in order. */
+  readonly calls: readonly AnnotatedSummarizeInput[]
+  /** Clears recorded `calls` and resets step cursors. */
+  reset(): void
+}
+
+const SHINGLE_SIZE = 3
+
+/** Escapes plain text for safe insertion into HTML text and attribute values. */
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/** Counts whitespace-delimited words in a string. */
+function countWhitespaceWords(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length
+}
+
+/** Tokenizes normalized letter/digit words matching `@molecule/api-text-provenance-overlap`. */
+function tokenizeProvenanceWords(text: string): string[] {
+  const plain = text
+    .normalize('NFKC')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+  return plain.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+}
+
+/** Builds contiguous 3-word shingles from normalized tokens. */
+function buildShingles(ws: readonly string[]): string[] {
+  const out: string[] = []
+  for (let i = 0; i <= ws.length - SHINGLE_SIZE; i += 1) {
+    out.push(`${ws[i]} ${ws[i + 1]} ${ws[i + 2]}`)
+  }
+  return out
+}
+
+/** Parses an optional ISO/RFC timestamp string into epoch milliseconds. */
+function parseOptionalTimestamp(ts?: string): number | null {
+  if (!ts) return null
+  const ms = Date.parse(ts)
+  return Number.isFinite(ms) ? ms : null
+}
+
+/** Orders sessions chronologically by earliest valid turn timestamp, falling back to input order. */
+function sessionChronologyOrder(sessions: readonly AnnotatedTranscriptSession[]): number[] {
+  const indices = sessions.map((_, i) => i)
+  const stamped = indices.map((si) => {
+    const turns = sessions[si]?.turns ?? []
+    let earliest: number | null = null
+    for (const turn of turns) {
+      const parsed = parseOptionalTimestamp(turn.timestamp)
+      if (parsed !== null && (earliest === null || parsed < earliest)) {
+        earliest = parsed
+      }
+    }
+    return { si, earliest }
+  })
+  const hasTimestamps = stamped.every((entry) => entry.earliest !== null)
+  if (!hasTimestamps) return indices
+  return stamped.sort((a, b) => a.earliest! - b.earliest! || a.si - b.si).map((entry) => entry.si)
+}
+
+/**
+ * Finds the nearest preceding `role === 'user'` turn text before `turnIndex`.
+ * Validates prompts strictly from structural turn role and non-empty trimmed
+ * content, never rejecting legitimate prompts that start with words like `"AI"`
+ * or `"User"`.
+ */
+function findPromptBefore(
+  session: AnnotatedTranscriptSession,
+  turnIndex: number,
+): string | undefined {
+  for (let i = turnIndex - 1; i >= 0; i -= 1) {
+    const candidate = session.turns[i]
+    if (candidate?.role === 'user') {
+      const trimmed = candidate.text.trim()
+      if (trimmed.length > 0) return candidate.text
+    }
+  }
+  return undefined
+}
+
+/**
+ * Creates a chronology-preserving word-overlap provenance provider.
+ *
+ * Indexes turns in chronological order so that:
+ * - Words introduced by a human `user` turn BEFORE an assistant turn remain `'human'`.
+ * - Later human `user` turns that quote or paste earlier assistant output NEVER
+ *   erase the earlier assistant turn's attribution.
+ * - Prompt resolution validates structurally by `turn.role === 'user'` and
+ *   non-empty text, never rejecting legitimate prompts starting with words such
+ *   as `"AI"` or `"User"`.
+ *
+ * @returns Chronology-preserving {@link AnnotatedProvenanceProvider}.
+ */
+export function createChronologicalProvenanceProvider(): AnnotatedProvenanceProvider {
+  return {
+    attribute(input) {
+      const minAiShare = input.options?.minAiShare ?? 0.5
+      const sessions = input.sessions
+      const aiShingles = new Map<string, Array<{ session: number; turn: number }>>()
+      const aiOriginated = new Set<string>()
+      const userOriginated = new Set<string>()
+      const aiTexts: Array<{
+        text: string
+        source: { session: number; turn: number }
+        seq: number
+      }> = []
+      const userTexts: Array<{ text: string; seq: number }> = []
+
+      let seq = 0
+      const order = sessionChronologyOrder(sessions)
+      for (const si of order) {
+        const session = sessions[si]
+        if (!session) continue
+        for (let ti = 0; ti < session.turns.length; ti += 1) {
+          const turn = session.turns[ti]
+          if (!turn) continue
+          seq += 1
+          const texts =
+            turn.role === 'assistant'
+              ? [turn.text, ...turn.files.map((file) => file.text)]
+              : [turn.text]
+          for (const text of texts) {
+            const ws = tokenizeProvenanceWords(text)
+            if (ws.length === 0) continue
+            if (turn.role === 'user') {
+              for (const sh of buildShingles(ws)) {
+                if (!aiOriginated.has(sh)) {
+                  userOriginated.add(sh)
+                }
+              }
+              userTexts.push({ text: ` ${ws.join(' ')} `, seq })
+            } else {
+              const source = { session: si, turn: ti }
+              for (const sh of buildShingles(ws)) {
+                aiOriginated.add(sh)
+                const list = aiShingles.get(sh)
+                if (!list) {
+                  aiShingles.set(sh, [source])
+                } else if (!list.some((x) => x.session === si && x.turn === ti)) {
+                  list.push(source)
+                }
+              }
+              aiTexts.push({ text: ` ${ws.join(' ')} `, source, seq })
+            }
+          }
+        }
+      }
+
+      const paragraphs: AnnotatedParagraphAttribution[] = input.paragraphs.map((text, index) => {
+        const ws = tokenizeProvenanceWords(text)
+        const n = ws.length
+        const human: AnnotatedParagraphAttribution = {
+          index,
+          origin: 'human',
+          words: n,
+          aiWords: 0,
+        }
+        if (n === 0) return human
+
+        const votes = new Map<
+          string,
+          { source: { session: number; turn: number }; count: number }
+        >()
+        const vote = (
+          sources: readonly { session: number; turn: number }[],
+          weight: number,
+        ): void => {
+          for (const s of sources) {
+            const key = `${s.session}:${s.turn}`
+            const existing = votes.get(key)
+            if (existing) existing.count += weight
+            else votes.set(key, { source: s, count: weight })
+          }
+        }
+
+        let aiWords = 0
+        if (n < SHINGLE_SIZE) {
+          const phrase = ` ${ws.join(' ')} `
+          const hits = aiTexts.filter((entry) => entry.text.includes(phrase))
+          if (hits.length > 0) {
+            const earliestAiSeq = hits.reduce(
+              (min, entry) => (entry.seq < min ? entry.seq : min),
+              Number.POSITIVE_INFINITY,
+            )
+            const typedEarlierByUser = userTexts.some(
+              (u) => u.seq < earliestAiSeq && u.text.includes(phrase),
+            )
+            if (!typedEarlierByUser) {
+              aiWords = n
+              vote(
+                hits.map((h) => h.source),
+                1,
+              )
+            }
+          }
+        } else {
+          const byAi = new Array<boolean>(n).fill(false)
+          const byUser = new Array<boolean>(n).fill(false)
+          const shList = buildShingles(ws)
+          for (let i = 0; i < shList.length; i += 1) {
+            const sh = shList[i]!
+            const sources = aiShingles.get(sh)
+            if (sources) {
+              for (let k = i; k < i + SHINGLE_SIZE; k += 1) byAi[k] = true
+              vote(sources, 1)
+            }
+            if (userOriginated.has(sh)) {
+              for (let k = i; k < i + SHINGLE_SIZE; k += 1) byUser[k] = true
+            }
+          }
+          for (let k = 0; k < n; k += 1) {
+            if (byAi[k] && !byUser[k]) aiWords += 1
+          }
+        }
+
+        if (aiWords / n < minAiShare || votes.size === 0) {
+          return { ...human, aiWords }
+        }
+
+        const best = [...votes.values()].sort(
+          (a, b) =>
+            b.count - a.count ||
+            b.source.session - a.source.session ||
+            b.source.turn - a.source.turn,
+        )[0]!.source
+        const session = sessions[best.session]!
+        const turn = session.turns[best.turn]!
+        return {
+          index,
+          origin: 'ai',
+          words: n,
+          aiWords,
+          prompt: findPromptBefore(session, best.turn),
+          model: turn.model ?? session.model,
+          source: best,
+        }
+      })
+
+      const total = paragraphs.reduce((sum, p) => sum + p.words, 0)
+      const aiTotal = paragraphs
+        .filter((p) => p.origin === 'ai')
+        .reduce((sum, p) => sum + p.words, 0)
+      const prompts: string[] = []
+      for (const p of paragraphs) {
+        if (p.origin === 'ai' && p.prompt && !prompts.includes(p.prompt)) {
+          prompts.push(p.prompt)
+        }
+      }
+      return {
+        paragraphs,
+        words: total,
+        aiWords: aiTotal,
+        aiShare: total > 0 ? aiTotal / total : 0,
+        prompts,
+      }
+    },
+  }
+}
+
+/** Lazily loads an optional peer package and throws an actionable install error when absent. */
+async function loadOptionalPackage<T>(
+  specifier: string,
+  purpose: string,
+  customLoader?: (specifier: string) => Promise<unknown>,
+): Promise<T> {
+  try {
+    const loaded = customLoader ? await customLoader(specifier) : await import(specifier)
+    return loaded as T
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code
+    if (
+      code === 'ERR_MODULE_NOT_FOUND' ||
+      code === 'MODULE_NOT_FOUND' ||
+      (error instanceof Error && /cannot find (package|module)/i.test(error.message))
+    ) {
+      throw new Error(
+        `Cannot ${purpose}: optional package "${specifier}" is not installed. ` +
+          `Install it with "npm install ${specifier}" or pass an explicit adapter option.`,
+        { cause: error },
+      )
+    }
+    throw error
+  }
+}
+
+/** Normalizes configured section heading levels into a bounded set of `1..6` depths. */
+function normalizeHeadingLevels(headingLevel?: number | readonly number[]): Set<number> {
+  const raw = headingLevel ?? DEFAULT_SECTION_POLICY.headingLevel
+  const list = Array.isArray(raw) ? raw : [raw]
+  const levels = new Set<number>()
+  for (const level of list) {
+    if (Number.isInteger(level) && level >= 1 && level <= 6) {
+      levels.add(level)
+    }
+  }
+  return levels.size > 0 ? levels : new Set([2])
+}
+
+/** Verifies `dir` remains inside `rootDir` after canonical symlink resolution. */
+function assertDirContainedInRoot(
+  rootDir: string,
+  dir: string,
+): {
+  readonly resolvedRoot: string
+  readonly resolvedDir: string
+} {
+  const resolvedRoot = resolve(rootDir)
+  const resolvedDir = resolve(dir)
+  const canonRoot = canonicalizePath(resolvedRoot)
+  const canonDir = canonicalizePath(resolvedDir)
+  const rootPrefix = canonRoot.endsWith(sep) ? canonRoot : `${canonRoot}${sep}`
+  if (canonDir !== canonRoot && !canonDir.startsWith(rootPrefix)) {
+    throw new Error(`Transcript directory "${dir}" escapes trusted root "${rootDir}"`)
+  }
+  return { resolvedRoot, resolvedDir }
+}
+
+/**
+ * Resolve explicitly declared transcript files with two-layer containment:
+ * 1. When `rootDir` is provided, verifies `dir` itself stays inside `rootDir`
+ *    (lexically and after symlink canonicalization).
+ * 2. Anchors all declared `files` strictly to `dir` (`transcriptsDir`), never
+ *    widening the containment root to `rootDir`, so relative traversals such as
+ *    `../.env` or `../posts/secret.md` are always rejected.
+ *
+ * @param input - Declared transcript directory, file list, and optional root/adapter overrides.
+ * @returns Loaded normalized sessions and deeply frozen published transcript artifacts.
+ */
+export async function resolveDeclaredTranscripts(input: DeclaredTranscriptsInput): Promise<{
+  readonly sessions: readonly AnnotatedTranscriptSession[]
+  readonly artifacts: readonly AnnotatedPublishedTranscriptArtifact[]
+}> {
+  const resolvedDir = resolve(input.dir)
+  if (input.rootDir !== undefined) {
+    assertDirContainedInRoot(input.rootDir, resolvedDir)
+  }
+  if (input.files.length === 0) {
+    return { sessions: [], artifacts: [] }
+  }
+  if (input.rootDir !== undefined) {
+    const resolvedRoot = resolve(input.rootDir)
+    if (!existsSync(resolvedRoot)) {
+      throw new Error(`Transcript root directory does not exist: ${resolvedRoot}`)
+    }
+    if (!existsSync(resolvedDir)) {
+      throw new Error(
+        `Transcript directory does not exist: ${resolvedDir} (referenced by ${input.files.join(', ')})`,
+      )
+    }
+    const rootReal = realpathSync(resolvedRoot)
+    const dirReal = realpathSync(resolvedDir)
+    const rootPrefix = rootReal.endsWith(sep) ? rootReal : `${rootReal}${sep}`
+    if (dirReal !== rootReal && !dirReal.startsWith(rootPrefix)) {
+      throw new Error(`Transcript directory "${input.dir}" escapes trusted root "${input.rootDir}"`)
+    }
+  }
+
+  let readFiles = input.adapters?.readTranscriptFiles
+  let prepareArtifacts = input.adapters?.prepareTranscriptArtifacts
+  let reader = input.reader
+
+  if (!readFiles || !prepareArtifacts || !reader) {
+    const mod = await loadOptionalPackage<{
+      readTranscriptFiles: NonNullable<AnnotatedPipelineAdapters['readTranscriptFiles']>
+      prepareTranscriptArtifacts: NonNullable<
+        AnnotatedPipelineAdapters['prepareTranscriptArtifacts']
+      >
+      provider: AnnotatedTranscriptReader
+    }>(
+      '@molecule/api-agent-transcript-autodetect',
+      'load declared transcript files',
+      input.adapters?.loadModule,
+    )
+    readFiles ??= mod.readTranscriptFiles
+    prepareArtifacts ??= mod.prepareTranscriptArtifacts
+    reader ??= mod.provider
+  }
+
+  const loaded = readFiles(resolvedDir, input.files, {
+    reader,
+    strict: input.strict ?? true,
+  })
+  const artifacts = prepareArtifacts(
+    loaded,
+    input.outputName ? { outputName: input.outputName } : undefined,
+  )
+  return {
+    sessions: loaded.map((entry) => entry.session),
+    artifacts,
+  }
+}
+
+/**
+ * Group parsed Markdown blocks into logical reading sections anchored by the
+ * configured heading level(s), with an optional leading section before the
+ * first matching heading.
+ *
+ * @param blocks - Parsed Markdown blocks in document order.
+ * @param policy - Optional heading level(s) and lead section id.
+ * @returns Grouped document sections with prose text and word counts.
+ */
+export function groupBlocksIntoSections(
+  blocks: readonly AnnotatedMarkdownBlock[],
+  policy?: Pick<DocumentSectionPolicy, 'headingLevel' | 'leadSectionId'>,
+): DocumentSection[] {
+  const headingLevels = normalizeHeadingLevels(policy?.headingLevel)
+  const leadSectionId = policy?.leadSectionId ?? DEFAULT_SECTION_POLICY.leadSectionId
+  const sections: Array<{
+    id: string
+    heading?: string
+    depth?: number
+    isLead: boolean
+    blocks: AnnotatedMarkdownBlock[]
+  }> = []
+  let current: {
+    id: string
+    heading?: string
+    depth?: number
+    isLead: boolean
+    blocks: AnnotatedMarkdownBlock[]
+  } | null = null
+
+  for (const block of blocks) {
+    if (block.kind === 'heading' && block.depth !== undefined && headingLevels.has(block.depth)) {
+      current = {
+        id: block.id,
+        heading: block.text,
+        depth: block.depth,
+        isLead: false,
+        blocks: [block],
+      }
+      sections.push(current)
+      continue
+    }
+    if (!current) {
+      current = { id: leadSectionId, isLead: true, blocks: [] }
+      sections.push(current)
+    }
+    current.blocks.push(block)
+  }
+
+  return sections.map((section) => {
+    const proseText = section.blocks
+      .filter((b) => b.kind !== 'heading' && b.proseText.trim().length > 0)
+      .map((b) => b.proseText.trim())
+      .join('\n\n')
+    return {
+      id: section.id,
+      ...(section.heading !== undefined ? { heading: section.heading } : {}),
+      ...(section.depth !== undefined ? { depth: section.depth } : {}),
+      isLead: section.isLead,
+      blocks: section.blocks,
+      proseText,
+      proseWords: countWhitespaceWords(proseText),
+    }
+  })
+}
+
+/**
+ * Map a published summary row directly into an auxiliary provenance record so
+ * `sectionId` stays distinct from `contentHash` and summary models stay
+ * isolated from original document authorship.
+ *
+ * @param row - Published summary row (`available: true` or `available: false`).
+ * @returns Auxiliary provenance input item.
+ */
+export function summaryToAuxiliaryProvenance(
+  row: AnnotatedPublishedSummary,
+): AnnotatedAuxiliaryProvenanceInput {
+  return {
+    id: `summary:${row.id}`,
+    kind: 'summary',
+    sectionId: row.id,
+    contentHash: row.contentKey,
+    available: row.available,
+    ...(row.available
+      ? { text: row.summary, model: row.model, prompt: row.prompt }
+      : { reason: row.reason }),
+  }
+}
+
+/** Applies the configured summary failure policy across unavailable summary rows. */
+function enforceSummaryFailurePolicy(
+  items: readonly AnnotatedPublishedSummary[],
+  policy: SummaryFailurePolicy,
+): void {
+  if (policy === 'omit') return
+  const blocking = items.filter((row) => {
+    if (row.available) return false
+    if (
+      policy === 'throw-on-provider-error' &&
+      (row.reason === 'provider-missing' || row.reason === 'offline-cache-miss')
+    ) {
+      return false
+    }
+    return true
+  })
+  if (blocking.length === 0) return
+  const detail = blocking
+    .map((row) =>
+      row.available ? '' : `${row.id} (${row.reason}${row.error ? `: ${row.error}` : ''})`,
+    )
+    .filter(Boolean)
+    .join(', ')
+  throw new Error(`Summary publication failed under policy "${policy}": ${detail}`)
+}
+
+/**
+ * Builds strict-CSP asset tags for a reading page layout: `headStyles` loads
+ * `margin-notes.css` BEFORE `site.css` on every reading page, and
+ * `bodyEndExtra` loads `margin-notes.js` with `defer` only when `hasNotes` is
+ * `true`.
+ *
+ * @param site - Site config subset containing `basePath`.
+ * @param hasNotes - Whether the page contains any placed margin notes.
+ * @returns HTML `<link>` and optional `<script defer>` tags.
+ */
+export function createAnnotatedAssetTags(
+  site: Pick<SiteConfig, 'basePath'>,
+  hasNotes: boolean,
+): { readonly headStyles: string; readonly bodyEndExtra: string } {
+  const cssHref = escapeHtml(withBase('margin-notes.css', site.basePath))
+  const jsHref = escapeHtml(withBase('margin-notes.js', site.basePath))
+  return {
+    headStyles: `<link rel="stylesheet" href="${cssHref}" />`,
+    bodyEndExtra: hasNotes ? `<script src="${jsHref}" defer></script>` : '',
+  }
+}
+
+/**
+ * Builds a safe HTML-attribute `href` pointing to a published transcript file.
+ * URL-encodes `outputName` via `encodeURIComponent`, prefixes with `basePath`
+ * and `postDir`, and then HTML-escapes the full URL for safe embedding in
+ * `href="..."`.
+ *
+ * @param basePath - Site base path (for example `'/'` or `'/docs/'`).
+ * @param postDir - Post route directory (for example `'posts/my-guide/'`).
+ * @param outputName - Published transcript filename.
+ * @returns URL-encoded and HTML-escaped href string.
+ */
+export function createTranscriptHref(
+  basePath: string,
+  postDir: string,
+  outputName: string,
+): string {
+  const trimmedName = outputName.trim()
+  if (!trimmedName) {
+    throw new Error('createTranscriptHref requires a non-empty outputName')
+  }
+  const cleanDir = postDir.replace(/^\/+|\/+$/g, '')
+  const encodedName = encodeURIComponent(trimmedName)
+  const relPath = cleanDir ? `${cleanDir}/transcripts/${encodedName}` : `transcripts/${encodedName}`
+  return escapeHtml(withBase(relPath, basePath))
+}
+
+/**
+ * Creates a deterministic in-memory summary cache compatible with
+ * `@molecule/api-ai-summarization-llm`'s `SummaryCache` for unit and
+ * integration tests.
+ *
+ * @param initial - Optional initial cache entries to seed warm cache hits.
+ * @returns In-memory {@link AnnotatedMemorySummaryCache}.
+ */
+export function createMemorySummaryCache(
+  initial?:
+    Readonly<Record<string, AnnotatedCachedSummary>> | ReadonlyMap<string, AnnotatedCachedSummary>,
+): AnnotatedMemorySummaryCache {
+  const store = new Map<string, AnnotatedCachedSummary>()
+  if (initial instanceof Map) {
+    for (const [k, v] of initial.entries()) {
+      store.set(k, { ...v })
+    }
+  } else if (initial) {
+    for (const [k, v] of Object.entries(initial)) {
+      store.set(k, { ...v })
+    }
+  }
+  let saves = 0
+  return {
+    file: ':memory:',
+    get: (key) => {
+      const hit = store.get(key)
+      return hit ? { ...hit } : undefined
+    },
+    set: (key, value) => {
+      store.set(key, { ...value })
+    },
+    entries: () => {
+      const out: Record<string, AnnotatedCachedSummary> = {}
+      for (const [k, v] of store.entries()) out[k] = { ...v }
+      return out
+    },
+    save: () => {
+      saves += 1
+    },
+    get saveCount() {
+      return saves
+    },
+    get size() {
+      return store.size
+    },
+    clear: () => {
+      store.clear()
+    },
+  }
+}
+
+/** Evaluates word, character, and sentence caps for deterministic fixture summary responses. */
+function fixtureSatisfiesCaps(summary: string, input: AnnotatedSummarizeInput): boolean {
+  const trimmed = summary.trim()
+  if (!trimmed) return false
+  if (input.maxWords !== undefined && countWhitespaceWords(trimmed) > input.maxWords) {
+    return false
+  }
+  if (input.maxCharacters !== undefined && [...trimmed].length > input.maxCharacters) {
+    return false
+  }
+  const effectiveSentences =
+    input.sentences ??
+    (input.format === 'tldr' || input.maxWords !== undefined || input.maxCharacters !== undefined
+      ? 1
+      : undefined)
+  if (effectiveSentences !== undefined) {
+    if (!/[.!?…]["')\]»”’]*$/.test(trimmed)) return false
+    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+      const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
+      const count = [...segmenter.segment(trimmed)].filter(
+        (s) => s.segment.trim().length > 0,
+      ).length
+      if (count > effectiveSentences) return false
+    }
+  }
+  return true
+}
+
+/**
+ * Creates a deterministic fixture summarizer for testing warm cache hits, cold
+ * misses, bounded cap retries, and provider failures without network calls.
+ *
+ * Accepts:
+ * - an array of scripted steps (consumed sequentially across attempts, ideal
+ *   for testing cap retries),
+ * - a record mapping input substrings (or `'*'`) to steps or step arrays, or
+ * - a function `(input, callIndex) => step`.
+ *
+ * @param responses - Scripted fixture response sequence, substring map, or callback.
+ * @param options - Optional provider name, default model id, and retry behavior.
+ * @returns Deterministic {@link FixtureSummarizer}.
+ */
+export function createFixtureSummarizer(
+  responses: FixtureSummaryResponses,
+  options: CreateFixtureSummarizerOptions = {},
+): FixtureSummarizer {
+  const name = options.name ?? 'fixture-summarizer'
+  const defaultModel = options.model ?? 'fixture-summary-model'
+  const retryOnCap = options.retryOnCap ?? true
+  const calls: AnnotatedSummarizeInput[] = []
+  let arrayCursor = 0
+  const mapCursors = new Map<string, number>()
+
+  const nextStepFor = (
+    input: AnnotatedSummarizeInput,
+  ): { step: FixtureSummaryStep; hasMore: boolean } => {
+    if (typeof responses === 'function') {
+      return { step: responses, hasMore: true }
+    }
+    if (Array.isArray(responses)) {
+      if (responses.length === 0) {
+        return {
+          step: { error: new Error(`Fixture summarizer "${name}" has no scripted responses`) },
+          hasMore: false,
+        }
+      }
+      const idx = Math.min(arrayCursor, responses.length - 1)
+      arrayCursor += 1
+      return { step: responses[idx]!, hasMore: arrayCursor < responses.length }
+    }
+    const entries = Object.entries(responses)
+    const matched =
+      entries.find(([pattern]) => pattern !== '*' && input.text.includes(pattern)) ??
+      entries.find(([pattern]) => pattern === '*')
+    if (!matched) {
+      return {
+        step: {
+          error: new Error(
+            `Fixture summarizer "${name}" found no matching response for input "${input.text.slice(0, 40)}"`,
+          ),
+        },
+        hasMore: false,
+      }
+    }
+    const [key, value] = matched
+    if (Array.isArray(value)) {
+      if (value.length === 0) {
+        return {
+          step: {
+            error: new Error(`Fixture summarizer "${name}" has empty response list for "${key}"`),
+          },
+          hasMore: false,
+        }
+      }
+      const cur = mapCursors.get(key) ?? 0
+      const idx = Math.min(cur, value.length - 1)
+      mapCursors.set(key, cur + 1)
+      return { step: value[idx]!, hasMore: cur + 1 < value.length }
+    }
+    return { step: value as FixtureSummaryStep, hasMore: false }
+  }
+
+  const resolveStep = async (
+    rawStep: FixtureSummaryStep,
+    input: AnnotatedSummarizeInput,
+    attemptIndex: number,
+  ): Promise<AnnotatedSummarizeResult> => {
+    const step = typeof rawStep === 'function' ? await rawStep(input, attemptIndex) : rawStep
+    if (step instanceof Error) throw step
+    if (typeof step === 'string') {
+      const withinCap = fixtureSatisfiesCaps(step, input)
+      return {
+        summary: step,
+        model: input.model ?? defaultModel,
+        provider: name,
+        withinCap,
+      }
+    }
+    if ('error' in step) {
+      throw step.error instanceof Error ? step.error : new Error(step.error)
+    }
+    const withinCap = step.withinCap ?? fixtureSatisfiesCaps(step.summary, input)
+    return {
+      summary: step.summary,
+      ...('model' in step
+        ? step.model !== undefined
+          ? { model: step.model }
+          : {}
+        : { model: input.model ?? defaultModel }),
+      ...(step.prompt !== undefined ? { prompt: step.prompt } : {}),
+      provider: name,
+      withinCap,
+    }
+  }
+
+  return {
+    name,
+    model: defaultModel,
+    get calls() {
+      return calls
+    },
+    reset() {
+      calls.length = 0
+      arrayCursor = 0
+      mapCursors.clear()
+    },
+    async summarize(input: AnnotatedSummarizeInput): Promise<AnnotatedSummarizeResult> {
+      const maxAttempts = retryOnCap ? Math.max(1, input.attempts ?? 3) : 1
+      let lastResult: AnnotatedSummarizeResult | undefined
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        calls.push(input)
+        const { step, hasMore } = nextStepFor(input)
+        const result = await resolveStep(step, input, attempt - 1)
+        const withinCap = result.withinCap !== false && fixtureSatisfiesCaps(result.summary, input)
+        if (withinCap) {
+          return { ...result, withinCap: true, attempts: attempt }
+        }
+        lastResult = { ...result, withinCap: false, attempts: attempt }
+        if (!hasMore || attempt >= maxAttempts) {
+          return input.onCapFailure === 'empty'
+            ? { ...lastResult, summary: '', withinCap: false, attempts: attempt }
+            : lastResult
+        }
+      }
+      return lastResult ?? { summary: '', model: defaultModel, provider: name, withinCap: false }
+    },
+  }
+}
+
+/** Resolves the caller-supplied margin-notes adapter or lazily loads `@molecule/app-margin-notes-html`. */
+async function resolveMarginNotesAdapter(
+  adapters?: AnnotatedPipelineAdapters,
+): Promise<AnnotatedMarginNotesRenderer> {
+  if (adapters?.marginNotes) return adapters.marginNotes
+  return loadOptionalPackage<AnnotatedMarginNotesRenderer>(
+    '@molecule/app-margin-notes-html',
+    'render annotated margin-notes layouts and assets',
+    adapters?.loadModule,
+  )
+}
+
+/**
+ * Composes cached strict summaries, chronology-preserving strict text
+ * provenance over explicitly declared transcripts, and render-time AST margin
+ * notes with strict-CSP external assets for one static Markdown document.
+ *
+ * Reuses pre-parsed `blocks` directly with zero redundant parsing when no
+ * multi-piece composite block requires inner piece attributes, validates
+ * prompts structurally from turn role (never rejecting legitimate prompts
+ * starting with words like `"AI"` or `"User"`), preserves chronology when later
+ * human prompts quote earlier assistant paragraphs, and passes `summarizers`
+ * straight through (including `[]`) for keyless offline cache reuse.
+ *
+ * @param options - Markdown/blocks, section policy, transcripts/sessions, cache/summarizers, and presentation options.
+ * @returns Prepared provenance, summaries, transcript artifacts, margin-notes layout, sections, and assets.
+ */
+export async function prepareAnnotatedDocument(
+  options: PrepareAnnotatedDocumentOptions,
+): Promise<PreparedAnnotatedDocument> {
+  if (options.markdown === undefined && options.blocks === undefined) {
+    throw new Error('prepareAnnotatedDocument requires markdown source or pre-parsed blocks')
+  }
+
+  const adapters = options.adapters
+  const trimmedBase = options.basePath?.trim()
+  const mdCfg = trimmedBase && trimmedBase !== '/' ? { basePath: trimmedBase } : {}
+
+  let cachedMdParser = adapters?.parseMarkdownBlocks
+  const getMdParser = async (): Promise<AnnotatedMarkdownParser> => {
+    if (!cachedMdParser) {
+      const mod = await loadOptionalPackage<{ parseMarkdownBlocks: AnnotatedMarkdownParser }>(
+        '@molecule/app-markdown-marked',
+        'parse Markdown blocks for annotated publishing',
+        adapters?.loadModule,
+      )
+      cachedMdParser = mod.parseMarkdownBlocks
+    }
+    return cachedMdParser
+  }
+
+  const sourceBlocks =
+    options.blocks ?? (await getMdParser())(options.markdown!, { gfm: true }, mdCfg).blocks
+  const sectionPolicy = options.sectionPolicy
+  const sections = groupBlocksIntoSections(sourceBlocks, sectionPolicy)
+
+  const pieceEntries: Array<{ id: string; text: string }> = []
+  for (const block of sourceBlocks) {
+    for (const piece of block.pieces) {
+      pieceEntries.push({ id: piece.id, text: piece.text })
+    }
+  }
+
+  const resolvedTranscripts = options.transcripts
+    ? await resolveDeclaredTranscripts({
+        ...options.transcripts,
+        adapters: options.transcripts.adapters ?? adapters,
+      })
+    : {
+        sessions: [] as readonly AnnotatedTranscriptSession[],
+        artifacts: [] as readonly AnnotatedPublishedTranscriptArtifact[],
+      }
+  const allSessions: AnnotatedTranscriptSession[] = [
+    ...resolvedTranscripts.sessions,
+    ...(options.sessions ?? []),
+  ]
+
+  // Cache-first strict summaries (passes summarizers straight through including []).
+  const minWords =
+    sectionPolicy?.minWords ?? options.minSummaryWords ?? DEFAULT_SECTION_POLICY.minWords
+  const maxWords =
+    sectionPolicy?.maxWords ?? options.maxSummaryWords ?? DEFAULT_SECTION_POLICY.maxWords
+  const maxCharacters =
+    sectionPolicy?.maxCharacters ??
+    options.maxSummaryCharacters ??
+    DEFAULT_SECTION_POLICY.maxCharacters
+  const format = sectionPolicy?.format ?? DEFAULT_SECTION_POLICY.format
+  const includeLead = sectionPolicy?.includeLead ?? DEFAULT_SECTION_POLICY.includeLead
+
+  const summaryCandidates = sections
+    .filter((section) => (includeLead || !section.isLead) && section.proseWords >= minWords)
+    .map((section) => ({
+      id: section.id,
+      input: {
+        text: section.proseText,
+        format,
+        maxWords,
+        maxCharacters,
+        ...(sectionPolicy?.sentences !== undefined ? { sentences: sectionPolicy.sentences } : {}),
+        ...(sectionPolicy?.focus !== undefined ? { focus: sectionPolicy.focus } : {}),
+      } satisfies AnnotatedSummarizeInput,
+    }))
+
+  let summaryItems: readonly AnnotatedPublishedSummary[] = []
+  if (summaryCandidates.length > 0) {
+    let publishSummaries = adapters?.createPublishedSummaries
+    let openFileCache = adapters?.createFileSummaryCache
+    if (!publishSummaries || (!options.cache && options.cacheFilePath && !openFileCache)) {
+      const mod = await loadOptionalPackage<{
+        createPublishedSummaries: NonNullable<AnnotatedPipelineAdapters['createPublishedSummaries']>
+        createFileSummaryCache: NonNullable<AnnotatedPipelineAdapters['createFileSummaryCache']>
+      }>(
+        '@molecule/api-ai-summarization-llm',
+        'compute cached strict section summaries',
+        adapters?.loadModule,
+      )
+      publishSummaries ??= mod.createPublishedSummaries
+      openFileCache ??= mod.createFileSummaryCache
+    }
+
+    const cache: AnnotatedSummaryCache =
+      options.cache ??
+      (options.cacheFilePath ? openFileCache!(options.cacheFilePath) : createMemorySummaryCache())
+    const summaryPrompt = options.summaryPrompt ?? DEFAULT_SUMMARY_PROMPT
+    const summarizers = options.summarizers ?? []
+
+    const bundle = await publishSummaries(summaryCandidates, {
+      cache,
+      ...(options.summarizer !== undefined ? { summarizer: options.summarizer } : {}),
+      summarizers,
+      ...(options.offline !== undefined ? { offline: options.offline } : {}),
+      ...(options.concurrency !== undefined ? { concurrency: options.concurrency } : {}),
+      prompt: summaryPrompt,
+      requireMetadata: options.requireSummaryMetadata ?? true,
+      saveCache: options.saveCache ?? Boolean(options.cacheFilePath && !options.cache),
+      ...(options.onSummaryFailure ? { onFailure: options.onSummaryFailure } : {}),
+    })
+    summaryItems = bundle.items
+  }
+
+  enforceSummaryFailurePolicy(summaryItems, options.failurePolicy ?? 'omit')
+
+  // Strict provenance isolating original prose from auxiliary summaries while preserving chronology.
+  const auxiliary: AnnotatedAuxiliaryProvenanceInput[] = summaryItems.map(
+    summaryToAuxiliaryProvenance,
+  )
+  let publishProvenance = adapters?.createPublishedProvenance
+  if (!publishProvenance) {
+    const provMod = await loadOptionalPackage<{
+      createPublishedProvenance: NonNullable<AnnotatedPipelineAdapters['createPublishedProvenance']>
+    }>(
+      '@molecule/api-text-provenance',
+      'produce strict public text provenance',
+      adapters?.loadModule,
+    )
+    publishProvenance = provMod.createPublishedProvenance
+  }
+
+  const provenanceProvider = adapters?.provenanceProvider ?? createChronologicalProvenanceProvider()
+  const provenance = publishProvenance({
+    paragraphs: pieceEntries.map((entry) => entry.text),
+    sessions: allSessions,
+    auxiliary,
+    provider: provenanceProvider,
+    mode: 'strict',
+  })
+
+  // Presentation options and margin-notes assembly.
+  const presentation = options.presentation
+  const markLabel = presentation?.markLabel ?? options.markLabel ?? DEFAULT_MARK_LABEL
+  const summaryKindId = presentation?.summaryKindId ?? 'summary'
+  const summaryNoteLabel = presentation?.summaryNoteLabel ?? 'TL;DR'
+  const provenanceKindId = presentation?.provenanceKindId ?? 'provenance'
+  const formatProvenanceLabel =
+    presentation?.formatProvenanceLabel ?? ((model: string) => `Prompt (${model})`)
+  const kinds = presentation?.kinds ?? DEFAULT_MARGIN_NOTE_KINDS
+
+  const notes: AnnotatedMarginNote[] = []
+  const summaryNoteBySection = new Map<string, string>()
+  for (const row of summaryItems) {
+    if (!row.available) continue
+    const noteId = `sum-${row.id}`
+    summaryNoteBySection.set(row.id, noteId)
+    notes.push({
+      id: noteId,
+      kind: summaryKindId,
+      label: summaryNoteLabel,
+      html: `<p>${escapeHtml(row.summary)}</p>`,
+      groupKey: `summary:${row.id}`,
+    })
+  }
+
+  const promptNoteByPiece = new Map<string, { noteId: string; marked: boolean }>()
+  for (let i = 0; i < provenance.spans.length; i += 1) {
+    const span = provenance.spans[i]
+    const piece = pieceEntries[i]
+    if (!span || !piece || span.origin !== 'ai') continue
+    const noteId = `prov-${piece.id}`
+    promptNoteByPiece.set(piece.id, { noteId, marked: true })
+    notes.push({
+      id: noteId,
+      kind: provenanceKindId,
+      label: formatProvenanceLabel(span.model),
+      html: `<p>${escapeHtml(span.prompt)}</p>`,
+      groupKey: `prompt:${span.model}:${span.prompt}`,
+    })
+  }
+
+  const marginNotes = await resolveMarginNotesAdapter(adapters)
+
+  // Re-parse Markdown ONLY when a multi-piece composite block actually needs inner piece attributes.
+  const needsCompositeAnnotation = sourceBlocks.some(
+    (block) => block.pieces.length > 1 && block.pieces.some((p) => promptNoteByPiece.has(p.id)),
+  )
+  let renderBlocks: readonly AnnotatedMarkdownBlock[] = sourceBlocks
+  if (needsCompositeAnnotation) {
+    if (options.markdown === undefined) {
+      throw new Error(
+        'prepareAnnotatedDocument requires markdown source to attach inner piece attributes to multi-piece composite blocks without HTML surgery',
+      )
+    }
+    const pieceAttributesFactory =
+      marginNotes.createMarginNotesPieceAttributes ??
+      ((
+        resolvePiece: (
+          piece: AnnotatedMarkdownBlockPiece,
+          block: AnnotatedMarkdownBlock,
+        ) => { readonly noteIds: readonly string[]; readonly marked?: boolean } | null | undefined,
+        opts?: { readonly markLabel?: string },
+      ) => {
+        return (piece: AnnotatedMarkdownBlockPiece, block: AnnotatedMarkdownBlock) => {
+          if (block.pieces.length <= 1) return undefined
+          const hit = resolvePiece(piece, block)
+          if (!hit || hit.noteIds.length === 0) return undefined
+          return {
+            'data-mn-target': true,
+            'data-mn-notes': hit.noteIds.join(' '),
+            tabindex: '0',
+            ...(hit.marked ? { 'data-mn-marked': true } : {}),
+            ...(hit.marked && opts?.markLabel ? { 'aria-description': opts.markLabel } : {}),
+          }
+        }
+      })
+    renderBlocks = (await getMdParser())(
+      options.markdown,
+      {
+        gfm: true,
+        pieceAttributes: pieceAttributesFactory(
+          (piece) => {
+            const hit = promptNoteByPiece.get(piece.id)
+            return hit ? { noteIds: [hit.noteId], marked: hit.marked } : undefined
+          },
+          { markLabel },
+        ),
+      },
+      mdCfg,
+    ).blocks
+  }
+
+  const leadSectionId = sectionPolicy?.leadSectionId ?? DEFAULT_SECTION_POLICY.leadSectionId
+  const sectionByBlockId = new Map<string, string>()
+  for (const section of sections) {
+    for (const block of section.blocks) {
+      sectionByBlockId.set(block.id, section.id)
+    }
+  }
+
+  const marginBlocks: AnnotatedMarginNotesBlock[] = renderBlocks.map((block) => {
+    const sectionId = sectionByBlockId.get(block.id) ?? leadSectionId
+    const sectionSummaryId = summaryNoteBySection.get(sectionId)
+    const pieceNotes = block.pieces
+      .map((piece) => promptNoteByPiece.get(piece.id)?.noteId)
+      .filter((id): id is string => Boolean(id))
+    const noteIds = [...(sectionSummaryId ? [sectionSummaryId] : []), ...pieceNotes]
+    const hasInnerTargets = block.pieces.length > 1 && pieceNotes.length > 0
+    return {
+      id: block.id,
+      section: sectionId,
+      html: block.html,
+      ...(noteIds.length > 0 ? { noteIds } : {}),
+      ...(hasInnerTargets
+        ? { targetsInHtml: true }
+        : pieceNotes.length > 0
+          ? { marked: true }
+          : {}),
+    }
+  })
+
+  const layout = marginNotes.renderMarginNotes({
+    ...(presentation?.id !== undefined ? { id: presentation.id } : {}),
+    align: presentation?.align ?? 'first-target',
+    ...(presentation?.collision !== undefined ? { collision: presentation.collision } : {}),
+    blocks: marginBlocks,
+    notes,
+    kinds: [...kinds],
+    markLabel,
+  })
+
+  const assets: Record<string, string> = {
+    'margin-notes.css': marginNotes.marginNotesCss,
+    ...(layout.hasNotes ? { 'margin-notes.js': marginNotes.marginNotesScript } : {}),
+  }
+
+  return {
+    provenance,
+    summaries: summaryItems,
+    transcriptArtifacts: resolvedTranscripts.artifacts,
+    layout,
+    sections,
+    assets,
+  }
+}
+
+/** Backwards-compatible alias for {@link prepareAnnotatedDocument}. */
+export const processAnnotatedDocument = prepareAnnotatedDocument
+
+/** Extracts explicitly declared transcript filenames from `post.frontMatter?.transcripts`. */
+function defaultDeclaredTranscripts(post: AnnotatablePost): readonly string[] {
+  const raw = post.frontMatter?.transcripts
+  if (raw === undefined || raw === null) return []
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    return trimmed ? [trimmed] : []
+  }
+  if (!Array.isArray(raw)) {
+    throw new Error(
+      `Invalid "transcripts" front matter on post "${post.slug}": expected string or string[]`,
+    )
+  }
+  return raw.map((entry, idx) => {
+    if (typeof entry !== 'string' || !entry.trim()) {
+      throw new Error(
+        `Invalid "transcripts[${idx}]" front matter on post "${post.slug}": expected non-empty string`,
+      )
+    }
+    return entry.trim()
+  })
+}
+
+/**
+ * Composes {@link prepareAnnotatedDocument} inside `BuildSiteHooks`
+ * (`enrichPosts`, `extraFiles`, and `watchDirs`).
+ *
+ * Resolves all configuration from the injected `env` and `site` objects (zero
+ * hidden `process.env` reads), validates that `transcriptsDir` stays strictly
+ * contained inside `site.rootDir`, and anchors all declared transcripts
+ * strictly to `transcriptsDir`.
+ *
+ * @param options - Cache, transcript, summarizer, section policy, and presentation options.
+ * @returns Typed {@link BuildSiteHooks} ready to pass to `buildSite()`.
+ */
+export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = AnnotatablePost>(
+  options: AnnotatedSiteHooksOptions<TPost> = {},
+): BuildSiteHooks<TPost> {
+  const isolatedEnv: Readonly<Record<string, string | undefined>> = Object.freeze({
+    ...(options.env ?? {}),
+  })
+
+  const resolveCachePath = (site: SiteConfig): string => {
+    const raw =
+      typeof options.cacheFilePath === 'function'
+        ? options.cacheFilePath(site, isolatedEnv)
+        : (options.cacheFilePath ?? join(site.rootDir, '.cache', 'summaries.json'))
+    return resolve(site.rootDir, raw)
+  }
+
+  const resolveContainedTranscriptsDir = (site: SiteConfig): string => {
+    const raw =
+      typeof options.transcriptsDir === 'function'
+        ? options.transcriptsDir(site, isolatedEnv)
+        : (options.transcriptsDir ?? join(site.rootDir, 'transcripts'))
+    const candidate = resolve(site.rootDir, raw)
+    assertDirContainedInRoot(site.rootDir, candidate)
+    return candidate
+  }
+
+  const getDeclaredTranscripts = options.getDeclaredTranscripts ?? defaultDeclaredTranscripts
+
+  return defineSiteHooks<TPost>({
+    enrichPosts: async (posts, site) => {
+      const transcriptsDir = resolveContainedTranscriptsDir(site)
+      const summarizers =
+        typeof options.summarizers === 'function'
+          ? await options.summarizers(site, isolatedEnv)
+          : (options.summarizers ?? [])
+      const offline =
+        typeof options.offline === 'function' ? options.offline(site, isolatedEnv) : options.offline
+      const shouldSave = options.saveCache ?? summarizers.length > 0
+
+      let cache: AnnotatedSummaryCache | undefined
+      if (typeof options.cache === 'function') {
+        cache = options.cache(site, isolatedEnv)
+      } else if (options.cache) {
+        cache = options.cache
+      }
+
+      const openFileCacheIfNeeded = async (): Promise<AnnotatedSummaryCache> => {
+        if (cache) return cache
+        let createFileCache = options.adapters?.createFileSummaryCache
+        if (!createFileCache) {
+          const mod = await loadOptionalPackage<{
+            createFileSummaryCache: NonNullable<AnnotatedPipelineAdapters['createFileSummaryCache']>
+          }>(
+            '@molecule/api-ai-summarization-llm',
+            'open the summary cache file',
+            options.adapters?.loadModule,
+          )
+          createFileCache = mod.createFileSummaryCache
+        }
+        cache = createFileCache(resolveCachePath(site))
+        return cache
+      }
+
+      const enriched: TPost[] = []
+      for (const post of posts) {
+        const declaredFiles = getDeclaredTranscripts(post)
+        const activeCache =
+          cache ?? (posts.length > 0 ? await openFileCacheIfNeeded() : createMemorySummaryCache())
+        const markdownSource = post.body ?? post.rawMarkdown
+        const prepared = await prepareAnnotatedDocument({
+          ...(markdownSource !== undefined ? { markdown: markdownSource } : {}),
+          ...(post.blocks !== undefined ? { blocks: post.blocks } : {}),
+          basePath: site.basePath,
+          sectionPolicy: options.sectionPolicy,
+          transcripts: {
+            rootDir: site.rootDir,
+            dir: transcriptsDir,
+            files: declaredFiles,
+            ...(options.transcriptReader ? { reader: options.transcriptReader } : {}),
+            ...(options.transcriptOutputName ? { outputName: options.transcriptOutputName } : {}),
+            adapters: options.adapters,
+          },
+          cache: activeCache,
+          summarizers,
+          ...(offline !== undefined ? { offline } : {}),
+          saveCache: false,
+          ...(options.summaryPrompt !== undefined ? { summaryPrompt: options.summaryPrompt } : {}),
+          ...(options.requireSummaryMetadata !== undefined
+            ? { requireSummaryMetadata: options.requireSummaryMetadata }
+            : {}),
+          ...(options.failurePolicy !== undefined ? { failurePolicy: options.failurePolicy } : {}),
+          ...(options.onSummaryFailure
+            ? { onSummaryFailure: (failure) => options.onSummaryFailure!(post, failure) }
+            : {}),
+          ...(options.presentation !== undefined ? { presentation: options.presentation } : {}),
+          ...(options.adapters !== undefined ? { adapters: options.adapters } : {}),
+        })
+        enriched.push({
+          ...post,
+          html: prepared.layout.html,
+          annotated: prepared,
+        })
+      }
+
+      if (shouldSave && cache) {
+        cache.save()
+      }
+      return enriched
+    },
+
+    extraFiles: async ({ posts, routes }) => {
+      let css = ''
+      let js = ''
+      let anyNotes = false
+      const files: Record<string, string> = {}
+
+      for (const post of posts) {
+        const annotated = post.annotated
+        if (!annotated) continue
+        if (!css && annotated.assets['margin-notes.css']) {
+          css = annotated.assets['margin-notes.css']
+        }
+        if (annotated.layout.hasNotes) {
+          anyNotes = true
+          if (!js && annotated.assets['margin-notes.js']) {
+            js = annotated.assets['margin-notes.js']
+          }
+        }
+        const postDir = routes.postPath(post.slug).replace(/^\/+|\/+$/g, '')
+        const prefix = postDir ? `${postDir}/` : ''
+        files[`${prefix}provenance.json`] = `${JSON.stringify(annotated.provenance, null, 2)}\n`
+        files[`${prefix}summaries.json`] = `${JSON.stringify(annotated.summaries, null, 2)}\n`
+        for (const artifact of annotated.transcriptArtifacts) {
+          files[`${prefix}transcripts/${artifact.outputName}`] = artifact.text
+        }
+      }
+
+      if (!css || (anyNotes && !js)) {
+        const marginNotes = await resolveMarginNotesAdapter(options.adapters)
+        if (!css) css = marginNotes.marginNotesCss
+        if (anyNotes && !js) js = marginNotes.marginNotesScript
+      }
+
+      files['margin-notes.css'] = css
+      if (anyNotes) {
+        files['margin-notes.js'] = js
+      }
+      return files
+    },
+
+    watchDirs: (site) => [resolveContainedTranscriptsDir(site)],
+  })
+}

@@ -53,6 +53,7 @@
  * **Compact `useListRoute` contract:**
  * - `ListRouteOptions<Filter, Selection>`: `{ pageSize?: number (default 20), pageParam?: string (default 'page'), path?: string, filters?: Record<Filter, { query?, param?, defaultValue? }>, selections?: Record<Selection, { path, query?, requiresAuth? }>, defaultSelection?, auth?: { status, redirectTo } }`.
  * - `ListRouteResult<Filter, Selection>`: `{ page (1-indexed), pageSize, offset ((page - 1) * pageSize), filters: Record<Filter, string | undefined>, selection, params, canLoad (false until auth resolves for requiresAuth selections), status, redirectTo, href(change?), navigate(change, opts?), setFilters(patch, opts?) (resets page to 1), setPage(page, opts?), select(selection, opts?) }`.
+ * - **Submitted search vs discrete filters:** bind a search `<Input>` to local draft state synced with `list.filters.q`, and commit `list.setFilters({ q: draft.trim() || undefined })` inside `<Form role="search" onFormSubmit={...}>`. Never call `setFilters({ q })` (or `search`/`query`) on every keystroke inside `onChange`; keep discrete filters like category or tag clicks immediate via `list.setFilters(...)`.
  *
  * **URL-selected tabs or filters? Render `ListRouteNav`.** Declare each view's label,
  * path and query together. It renders every declared choice on every route, builds
@@ -167,6 +168,52 @@
  *       {t('activity.next', undefined, { defaultValue: 'Next page' })}
  *     </Link>
  *   </>
+ * }
+ * ```
+ *
+ * @example
+ * Submitted search with `useListRoute`: bind the search `<Input>` to local draft state
+ * synced with `list.filters.q`, commit `list.setFilters({ q: draft.trim() || undefined })`
+ * inside `<Form role="search" onFormSubmit={...}>` (never call `setFilters({ q })`,
+ * `search`, or `query` on every keystroke inside `onChange`), and keep discrete filters
+ * such as category or tag clicks immediate.
+ *
+ * ```tsx
+ * import { useEffect, useState } from 'react'
+ * import { Button, Form, Input } from '@molecule/app-ui-react'
+ * import { useListRoute } from '@molecule/app-routing-react-router'
+ *
+ * function ArticleSearchBar({ tags }: { tags: string[] }) {
+ *   const list = useListRoute({
+ *     filters: { q: { query: 'q' }, tag: { query: 'tag' } },
+ *   })
+ *   const [draft, setDraft] = useState(list.filters.q ?? '')
+ *   useEffect(() => {
+ *     setDraft(list.filters.q ?? '')
+ *   }, [list.filters.q])
+ *
+ *   return (
+ *     <>
+ *       <Form
+ *         role="search"
+ *         onFormSubmit={() => list.setFilters({ q: draft.trim() || undefined })}
+ *       >
+ *         <Input
+ *           name="q"
+ *           type="search"
+ *           label="Search"
+ *           value={draft}
+ *           onChange={(event) => setDraft(event.target.value)}
+ *         />
+ *         <Button type="submit">Search</Button>
+ *       </Form>
+ *       {tags.map((tag) => (
+ *         <Button key={tag} onClick={() => list.setFilters({ tag })}>
+ *           {tag}
+ *         </Button>
+ *       ))}
+ *     </>
+ *   )
  * }
  * ```
  *

@@ -92,6 +92,9 @@ export function attachMarginNotes(doc: Document = document): () => void {
     let pinned: HTMLElement | null = null
     let dismissed = new Set<string>()
     let reading: HTMLElement | null = rows[0] ?? null
+    let lastScrolledPanelNoteId = ''
+    let pendingSwitchKind = ''
+    let atBottomScrollY: number | null = null
     let revealTimer: ReturnType<typeof setTimeout> | number = 0
     let observer: IntersectionObserver | null = null
     let barResizeObserver: ResizeObserver | null = null
@@ -231,6 +234,9 @@ export function attachMarginNotes(doc: Document = document): () => void {
       focusedNotes.clear()
       pinned = null
       dismissed.clear()
+      lastScrolledPanelNoteId = ''
+      pendingSwitchKind = ''
+      atBottomScrollY = null
       for (const note of noteById.values()) {
         restoreToGutter(note)
         clearCssProp(note, '--mn-note-offset')
@@ -352,7 +358,12 @@ export function attachMarginNotes(doc: Document = document): () => void {
       barResizeObserver = new win.ResizeObserver(reserve)
       barResizeObserver.observe(bar)
     }
-    if (bar) on(bar, 'transitionend', reserve)
+    if (bar) {
+      on(bar, 'transitionend', () => {
+        reserve()
+        syncPanelScroll(true)
+      })
+    }
 
     const hasDirectText = (node: HTMLElement): boolean =>
       Array.from(node.childNodes).some(
@@ -725,6 +736,9 @@ export function attachMarginNotes(doc: Document = document): () => void {
       if (!phone) {
         pinned = null
         dismissed.clear()
+        lastScrolledPanelNoteId = ''
+        pendingSwitchKind = ''
+        atBottomScrollY = null
         for (const note of noteById.values()) restoreToGutter(note)
         if (panel) panel.removeAttribute('data-mn-open')
         if (dismiss) dismiss.hidden = true
@@ -800,6 +814,8 @@ export function attachMarginNotes(doc: Document = document): () => void {
 
       if (dismiss) dismiss.hidden = pinned === null || desired.length === 0
       for (const b of blocks) b.toggleAttribute('data-mn-pinned', b === pinned)
+      syncPanelScroll(lastScrolledPanelNoteId === '')
+      pendingSwitchKind = ''
       syncEmphasis()
       syncTint()
       if (isFirstTarget) align()
@@ -839,8 +855,14 @@ export function attachMarginNotes(doc: Document = document): () => void {
         const kind = sw.getAttribute('data-mn-kind') ?? ''
         pinned = null
         dismissed.clear()
-        if (shown.has(kind)) shown.delete(kind)
-        else shown.add(kind)
+        lastScrolledPanelNoteId = ''
+        if (shown.has(kind)) {
+          shown.delete(kind)
+          pendingSwitchKind = ''
+        } else {
+          shown.add(kind)
+          pendingSwitchKind = kind
+        }
         render()
       })
     }
@@ -853,14 +875,21 @@ export function attachMarginNotes(doc: Document = document): () => void {
       const activeTapIds = tapIdsOf(pinned).filter((id) => shown.has(kindOf(id)))
       pinned = null
       dismissed = new Set(activeTapIds)
+      lastScrolledPanelNoteId = ''
+      pendingSwitchKind = ''
       render()
     }
 
     const setReadingRow = (next: HTMLElement | null): void => {
-      if (next === reading) return
+      if (next === reading) {
+        syncPanelScroll(false)
+        return
+      }
       reading = next
       if (pinned && !next?.contains(pinned)) pinned = null
       dismissed.clear()
+      lastScrolledPanelNoteId = ''
+      pendingSwitchKind = ''
       render()
     }
 
@@ -888,6 +917,8 @@ export function attachMarginNotes(doc: Document = document): () => void {
       if (!hasQualifyingNotes(block)) return
       pinned = block
       dismissed.clear()
+      lastScrolledPanelNoteId = ''
+      pendingSwitchKind = ''
       render()
       if (pinned === block) reveal(block)
     }
@@ -973,12 +1004,14 @@ export function attachMarginNotes(doc: Document = document): () => void {
     // bottom-of-page handling for short final sections.
     const barStrip = bar?.querySelector<HTMLElement>('[data-mn-switches="bar"]') ?? null
     const anchors = rows.map((row) => {
+      const prose = row.querySelector<HTMLElement>('[data-mn-prose]') ?? row
       const heading = row.querySelector<HTMLElement>(
         '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
       )
       return {
         row,
-        anchor: heading ?? row.querySelector<HTMLElement>('[data-mn-prose]') ?? row,
+        prose,
+        anchor: heading ?? prose,
       }
     })
     let cachedStickyRaw = ''
@@ -1062,6 +1095,122 @@ export function attachMarginNotes(doc: Document = document): () => void {
       if (!Number.isFinite(h) || h <= 0) return 0
       return Math.min(Math.round(h), Math.round(win.innerHeight * 0.35))
     }
+
+    const scrollPanelToNote = (note: HTMLElement | null, force: boolean): void => {
+      if (!panel || !note || note.parentElement !== panel) return
+      const noteId = note.getAttribute('data-mn-note') ?? ''
+      if (!force && noteId === lastScrolledPanelNoteId) return
+      lastScrolledPanelNoteId = noteId
+      const firstNote = panel.querySelector<HTMLElement>('[data-mn-note]:not([hidden])')
+      if (note === firstNote) {
+        panel.scrollTop = 0
+        return
+      }
+      const panelRect = panel.getBoundingClientRect()
+      const noteRect = note.getBoundingClientRect()
+      const relTop =
+        panelRect.height > 0 || noteRect.height > 0
+          ? noteRect.top - panelRect.top + panel.scrollTop
+          : Math.max(0, note.offsetTop - panel.offsetTop)
+      const noteHeight = noteRect.height || note.offsetHeight || 0
+      const relBottom = relTop + noteHeight
+      const effectiveH =
+        panel.clientHeight > 0 ? panel.clientHeight : Math.round(win.innerHeight * 0.3)
+      if (
+        effectiveH > 0 &&
+        relTop >= panel.scrollTop &&
+        relBottom <= panel.scrollTop + effectiveH
+      ) {
+        return
+      }
+      panel.scrollTop = Math.max(0, Math.round(relTop - 8))
+    }
+
+    const findActivePanelFocusNote = (): HTMLElement | null => {
+      if (!panel || !panel.hasAttribute('data-mn-open')) return null
+      const panelNotes = Array.from(panel.children).filter(
+        (el): el is HTMLElement => el.hasAttribute('data-mn-note') && !el.hasAttribute('hidden'),
+      )
+      if (panelNotes.length === 0) return null
+      const panelNoteById = new Map<string, HTMLElement>()
+      for (const n of panelNotes) {
+        const id = n.getAttribute('data-mn-note') ?? ''
+        if (id) panelNoteById.set(id, n)
+      }
+
+      if (pinned) {
+        const pinnedIds = words(pinned.getAttribute('data-mn-notes'))
+        const pinnedTapId = pinnedIds.find(
+          (id) => tapKinds.has(kindOf(id)) && panelNoteById.has(id),
+        )
+        if (pinnedTapId) return panelNoteById.get(pinnedTapId) ?? null
+        const pinnedAnyId = pinnedIds.find((id) => panelNoteById.has(id))
+        if (pinnedAnyId) return panelNoteById.get(pinnedAnyId) ?? null
+      }
+
+      const activeRow = pinned?.closest<HTMLElement>('[data-mn-row]') ?? reading
+      const visibleTapIds = new Set(
+        panelNotes
+          .map((n) => n.getAttribute('data-mn-note') ?? '')
+          .filter((id) => id && tapKinds.has(kindOf(id)) && shown.has(kindOf(id))),
+      )
+
+      if (activeRow && visibleTapIds.size > 0) {
+        const bandTop = headerOffset()
+        const barTop = bar ? bar.getBoundingClientRect().top : 0
+        const bandBottom =
+          barTop > bandTop + 40 ? barTop : Math.max(bandTop + 120, win.innerHeight - stripOffset())
+        const rowTargets = Array.from(
+          activeRow.querySelectorAll<HTMLElement>(
+            '[data-mn-block][data-mn-notes], [data-mn-target][data-mn-notes]',
+          ),
+        )
+        let bestNote: HTMLElement | null = null
+        let bestOverlap = 0
+        for (const target of rowTargets) {
+          const targetTapId = words(target.getAttribute('data-mn-notes')).find((id) =>
+            visibleTapIds.has(id),
+          )
+          if (!targetTapId) continue
+          const rect = target.getBoundingClientRect()
+          const top = rect.top
+          const height = Number.isFinite(rect.height) && rect.height > 0 ? rect.height : 0
+          const bottom =
+            Number.isFinite(rect.bottom) && rect.bottom > top ? rect.bottom : top + height
+          if (!(Number.isFinite(top) && bottom > top && bottom > bandTop && top < bandBottom)) {
+            continue
+          }
+          const overlap = Math.min(bottom, bandBottom) - Math.max(top, bandTop)
+          const substantial = Math.min(24, (bottom - top) * 0.5)
+          if (overlap >= substantial) {
+            return panelNoteById.get(targetTapId) ?? null
+          }
+          if (overlap > bestOverlap) {
+            bestOverlap = overlap
+            bestNote = panelNoteById.get(targetTapId) ?? null
+          }
+        }
+        if (bestNote) return bestNote
+      }
+
+      if (pendingSwitchKind) {
+        const switchedNote = panelNotes.find(
+          (n) => n.getAttribute('data-mn-kind') === pendingSwitchKind,
+        )
+        if (switchedNote) return switchedNote
+      }
+
+      return panelNotes[0] ?? null
+    }
+
+    const syncPanelScroll = (force = false): void => {
+      if (!isPhone() || !panel || !panel.hasAttribute('data-mn-open')) {
+        lastScrolledPanelNoteId = ''
+        return
+      }
+      scrollPanelToNote(findActivePanelFocusNote(), force)
+    }
+
     const intersecting = new Set<Element>()
     const read = (): void => {
       frame = 0
@@ -1073,14 +1222,47 @@ export function attachMarginNotes(doc: Document = document): () => void {
         const expectedMargin = `${topPx > 0 ? `-${topPx}px` : '0px'} 0px ${stripH > 0 ? `-${stripH}px` : '0px'} 0px`
         if (expectedMargin !== observedMargin) ensureObserver()
       }
+      const getBox = (el: HTMLElement): { top: number; bottom: number; valid: boolean } => {
+        const rect = el.getBoundingClientRect()
+        const top = rect.top
+        const height = Number.isFinite(rect.height) && rect.height > 0 ? rect.height : 0
+        const bottom =
+          Number.isFinite(rect.bottom) && rect.bottom > top ? rect.bottom : top + height
+        return {
+          top,
+          bottom,
+          valid: Number.isFinite(top) && Number.isFinite(bottom) && bottom > top,
+        }
+      }
       const viewBottom = Math.max(topPad + 120, win.innerHeight - stripH)
-      let current: HTMLElement | null =
-        anchors.find(({ anchor }) => intersecting.has(anchor))?.row ?? null
+      let current: HTMLElement | null = null
+      for (const { row, anchor, prose } of anchors) {
+        if (anchor === prose) continue
+        const anchorBox = getBox(anchor)
+        const proseBox = getBox(prose)
+        if (
+          anchorBox.valid &&
+          proseBox.valid &&
+          anchorBox.bottom <= topPad + 1 &&
+          proseBox.top <= topPad + 1 &&
+          proseBox.bottom > topPad
+        ) {
+          current = row
+          break
+        }
+      }
+      if (!current) {
+        current = anchors.find(({ anchor }) => intersecting.has(anchor))?.row ?? null
+      }
       const docEl = doc.documentElement
-      const atBottom =
-        rows.length > 0 &&
-        docEl.scrollHeight > win.innerHeight &&
-        win.scrollY + win.innerHeight >= docEl.scrollHeight - 2
+      const scrollable = rows.length > 0 && docEl.scrollHeight > win.innerHeight
+      const reachedBottom = scrollable && win.scrollY + win.innerHeight >= docEl.scrollHeight - 2
+      if (reachedBottom) {
+        atBottomScrollY = win.scrollY
+      } else if (!scrollable || (atBottomScrollY !== null && win.scrollY < atBottomScrollY - 2)) {
+        atBottomScrollY = null
+      }
+      const atBottom = reachedBottom || atBottomScrollY !== null
       if (atBottom) {
         for (let i = rows.length - 1; i >= 0; i--) {
           const r = rows[i]!.getBoundingClientRect()
@@ -1157,6 +1339,7 @@ export function attachMarginNotes(doc: Document = document): () => void {
 
     const onViewportChange = (): void => {
       if (cleanupIfDetached()) return
+      atBottomScrollY = null
       ensureObserver()
       render()
       schedule()
@@ -1369,9 +1552,24 @@ export function scrollMarginNotesSectionIntoView(
   const rowIndex = rows.indexOf(row)
   const prevRow = rowIndex > 0 ? rows[rowIndex - 1] : null
   const prevAnchor = prevRow ? resolveRowAnchor(prevRow) : null
-  const prevAnchorDocBottom = prevAnchor
+  const prevProse = prevRow
+    ? (prevRow.querySelector<HTMLElement>('[data-mn-prose]') ?? prevRow)
+    : null
+  const prevProseRect = prevProse?.getBoundingClientRect()
+  const prevProseDocBottom =
+    prevProseRect &&
+    Number.isFinite(prevProseRect.top) &&
+    Number.isFinite(prevProseRect.bottom) &&
+    prevProseRect.bottom > prevProseRect.top
+      ? scrollY + prevProseRect.bottom
+      : null
+  const prevAnchorRectBottom = prevAnchor
     ? scrollY + prevAnchor.getBoundingClientRect().bottom
     : null
+  const prevAnchorDocBottom =
+    prevProseDocBottom !== null && prevAnchorRectBottom !== null
+      ? Math.max(prevProseDocBottom, prevAnchorRectBottom)
+      : (prevProseDocBottom ?? prevAnchorRectBottom)
 
   const margin = Math.max(0, options?.margin ?? 8)
   const idealY = anchorDocTop - topPad - margin

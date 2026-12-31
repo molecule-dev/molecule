@@ -8,6 +8,12 @@
  * The AI provider is a SERVER-side integration — a weak integration leaks the key, trusts
  * the model, or gets billed:
  *
+ * - **Related higher-level AI packages:** use `@molecule/api-ai-summarization` +
+ *   `@molecule/api-ai-summarization-llm` for cached, length-bounded summaries
+ *   (`createProvider({ aiProvider })`, `createFileSummaryCache(...)`,
+ *   `createPublishedSummaries(..., { cache, summarizers })`; pass `summarizers: []` for
+ *   offline cache reuse and omit unavailable items from UI), plus
+ *   `@molecule/api-ai-classification` and `@molecule/api-ai-rag`.
  * - **The provider API key is SERVER-ONLY.** Call `chat()` from YOUR API and stream results
  *   to the browser (SSE); NEVER put the AI key in the frontend or call the provider directly
  *   from the browser — the key would ship to every user.

@@ -19,6 +19,10 @@
     "./dev": {
       "types": "./dist/dev.d.ts",
       "import": "./dist/dev.js"
+    },
+    "./annotated": {
+      "types": "./dist/annotated.d.ts",
+      "import": "./dist/annotated.js"
     }
   },
   "files": [

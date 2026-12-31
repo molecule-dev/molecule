@@ -1,6 +1,15 @@
 /**
  * The `user` resource types, schema, and definition.
  *
+ * **Operation map** (use these exact exports; there are no `createUser` or `findUserByEmail` functions):
+ *
+ * | Task | Export |
+ * | --- | --- |
+ * | Public registration with a session | `createAccount` |
+ * | Trusted backend provisioning/seeding without a session | `provisionUser` (`ProvisionUserInput`, `ProvisionUserResult`) |
+ * | Existing account authentication | `signIn` |
+ * | Public-profile lookup for lists | `getPublicProfiles` |
+ *
  * **This package owns TWO tables, and the key that joins them is the user's own id.**
  * - `users` ({@link Props}): `id`, `username`, `name`, `email`, `emailVerified`, `avatar`,
  *   `bio`, `twoFactorEnabled`, the `oauth*` and `plan*` columns. **There is no password column

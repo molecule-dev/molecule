@@ -73,16 +73,11 @@ export interface MarginNoteKind {
   /** Whether this kind shows before the reader touches its switch. Default `true`. */
   defaultOn?: boolean
   /**
-   * Controls how this kind appears in the mobile (`< 768px`) bottom panel:
-   * - `'follow'` (default): tracks the reader's current section whenever this
-   *   kind's switch is ON; tapping a block does not reveal a `'follow'` kind
-   *   while its switch is OFF.
-   * - `'tap'`: for per-paragraph notes (such as AI prompts). While its switch
-   *   is OFF, tapping or activating a linked block reveals that block's note in
-   *   the panel alongside active `'follow'` notes, and a second tap (or "Hide
-   *   notes" / `Escape`) dismisses it. While its switch is ON, it also follows
-   *   the active section automatically and a second tap still dismisses it for
-   *   the current section.
+   * Controls how this kind appears in the mobile (`< 768px`) bottom panel.
+   * Both modes follow the active section while the switch is on. `'follow'`
+   * hides the kind completely while off. `'tap'` also lets readers reveal a
+   * linked note while off. A second tap, `Escape`, or Hide notes dismisses the
+   * revealed note.
    */
   panel?: 'follow' | 'tap'
   /**

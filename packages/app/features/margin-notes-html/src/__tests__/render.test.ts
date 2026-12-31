@@ -735,6 +735,16 @@ describe('repeated paragraphs, lists, headings, empty notes, switch states, and 
     expect(doc.querySelector('#p0')?.hasAttribute('tabindex')).toBe(false)
   })
 
+  it('guards dark-OS accent overrides against explicit light theme and supports explicit dark theme with zero specificity', async () => {
+    const { marginNotesCss } = await import('../styles.js')
+    expect(marginNotesCss).toContain(
+      ':where(:root:not([data-theme="light"]):not(.light)) { --mn-accent-1: #60a5fa; --mn-accent-2: #f59e0b; --mn-accent-3: #34d399; }',
+    )
+    expect(marginNotesCss).toContain(
+      ':where(:root[data-theme="dark"], :root.dark) { --mn-accent-1: #60a5fa; --mn-accent-2: #f59e0b; --mn-accent-3: #34d399; }',
+    )
+  })
+
   it('keeps the top module JSDoc and Quick Start compact (< 5,500 chars) with zero em-dashes', async () => {
     const { readFileSync } = await import('node:fs')
     const { dirname, resolve } = await import('node:path')

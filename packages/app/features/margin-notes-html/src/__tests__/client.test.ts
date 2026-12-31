@@ -1726,4 +1726,133 @@ describe('reading-position geometry helpers', () => {
       dispose()
     }
   })
+
+  it('retains a headed section past its heading while prose covers the reading line and scrolls the active tap note into view inside the 30vh phone panel', async () => {
+    const docLayout = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'sec1-h', section: 'sec-1', html: '<h2>Section One</h2>', noteIds: ['s1'] },
+        {
+          id: 'sec1-p1',
+          section: 'sec-1',
+          html: '<p>First attributed paragraph.</p>',
+          noteIds: ['s1', 'p1'],
+          marked: true,
+        },
+        {
+          id: 'sec1-p2',
+          section: 'sec-1',
+          html: '<p>Second attributed paragraph.</p>',
+          noteIds: ['s1', 'p2'],
+          marked: true,
+        },
+        { id: 'sec2-h', section: 'sec-2', html: '<h2>Section Two</h2>', noteIds: ['s2'] },
+        {
+          id: 'sec2-p1',
+          section: 'sec-2',
+          html: '<p>Second section paragraph.</p>',
+          noteIds: ['s2', 'p3'],
+          marked: true,
+        },
+      ],
+      notes: [
+        { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Tall summary.</p>' },
+        { id: 'p1', kind: 'prompt', label: 'Prompt 1', html: '<p>Prompt one.</p>' },
+        { id: 'p2', kind: 'prompt', label: 'Prompt 2', html: '<p>Prompt two.</p>' },
+        { id: 's2', kind: 'summary', label: 'TL;DR', html: '<p>Section two summary.</p>' },
+        { id: 'p3', kind: 'prompt', label: 'Prompt 3', html: '<p>Prompt three.</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
+        { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+      ],
+    })
+
+    const ioCallbacks: Array<
+      (
+        entries: Array<{ target: Element; isIntersecting: boolean; intersectionRatio: number }>,
+      ) => void
+    > = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(
+          cb: (
+            entries: Array<{ target: Element; isIntersecting: boolean; intersectionRatio: number }>,
+          ) => void,
+        ) {
+          ioCallbacks.push(cb)
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    )
+
+    document.body.innerHTML = `<header>${docLayout.switchesHtml}</header>${docLayout.html}`
+    vi.stubGlobal('innerHeight', 844)
+    setViewportWidth(390)
+
+    const root = $<HTMLElement>('[data-mn-root]')
+    root.style.setProperty('--mn-sticky-top', '16px')
+    const panel = $<HTMLElement>('[data-mn-panel]')
+    const bar = $<HTMLElement>('[data-mn-bar]')
+    Object.defineProperty(panel, 'clientHeight', { configurable: true, value: 250 })
+    panel.getBoundingClientRect = () => new DOMRect(0, 550, 390, 250)
+    bar.getBoundingClientRect = () => new DOMRect(0, 540, 390, 304)
+
+    const s1Note = $<HTMLElement>('[data-mn-note="s1"]')
+    const p1Note = $<HTMLElement>('[data-mn-note="p1"]')
+    const p2Note = $<HTMLElement>('[data-mn-note="p2"]')
+    // Simulate a tall stacked panel (s1: 0..140, p1: 148..288, p2: 296..436 inside 250px viewport).
+    s1Note.getBoundingClientRect = () => new DOMRect(0, 550 - panel.scrollTop, 360, 140)
+    p1Note.getBoundingClientRect = () => new DOMRect(0, 698 - panel.scrollTop, 360, 140)
+    p2Note.getBoundingClientRect = () => new DOMRect(0, 846 - panel.scrollTop, 360, 140)
+
+    const sec1Row = $<HTMLElement>('[data-mn-row="sec1-h"]')
+    const sec1Prose = sec1Row.querySelector<HTMLElement>('[data-mn-prose]')!
+    const sec1Heading = sec1Row.querySelector<HTMLElement>('h2')!
+    const sec1P1 = $<HTMLElement>('#sec1-p1')
+    const sec1P2 = $<HTMLElement>('#sec1-p2')
+    const sec2Row = $<HTMLElement>('[data-mn-row="sec2-h"]')
+    const sec2Prose = sec2Row.querySelector<HTMLElement>('[data-mn-prose]')!
+    const sec2Heading = sec2Row.querySelector<HTMLElement>('h2')!
+
+    // Scroll position: sec1 heading passed above topPad (16px), sec1 prose still covers topPad,
+    // sec1-p2 sits in upper viewport, AND sec2 heading already entered lower viewport!
+    sec1Heading.getBoundingClientRect = () => new DOMRect(0, -360, 360, 36)
+    sec1Prose.getBoundingClientRect = () => new DOMRect(0, -360, 360, 760)
+    sec1P1.getBoundingClientRect = () => new DOMRect(0, -180, 360, 120)
+    sec1P2.getBoundingClientRect = () => new DOMRect(0, 80, 360, 140)
+    sec2Heading.getBoundingClientRect = () => new DOMRect(0, 440, 360, 36)
+    sec2Prose.getBoundingClientRect = () => new DOMRect(0, 440, 360, 500)
+
+    const dispose = attachMarginNotes(document)
+    try {
+      // Simulate IO reporting sec1 heading off-screen and sec2 heading intersecting below.
+      ioCallbacks[0]!.call(undefined, [
+        { target: sec1Heading, isIntersecting: false, intersectionRatio: 0 },
+        { target: sec2Heading, isIntersecting: true, intersectionRatio: 1 },
+      ])
+      await flushFrames()
+
+      // Section 1 MUST stay active while its prose still covers topPad (not jumping to sec2).
+      expect(panelVisible()).toEqual(['s1'])
+
+      // Turning Prompts switch ON shows [s1, p1, p2] AND scrolls panel directly to p2 (the visible block)!
+      $('[data-mn-switches="bar"] [data-mn-kind="prompt"]').click()
+      expect(panelVisible()).toEqual(['s1', 'p1', 'p2'])
+      expect(panel.scrollTop).toBeGreaterThanOrEqual(280)
+
+      // Scrolling back up to sec1-p1 inside the SAME section updates panel scroll to p1.
+      sec1P1.getBoundingClientRect = () => new DOMRect(0, 60, 360, 140)
+      sec1P2.getBoundingClientRect = () => new DOMRect(0, 560, 360, 140)
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panel.scrollTop).toBeLessThan(200)
+      expect(panel.scrollTop).toBeGreaterThanOrEqual(130)
+    } finally {
+      dispose()
+      vi.unstubAllGlobals()
+    }
+  })
 })

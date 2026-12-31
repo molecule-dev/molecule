@@ -31,6 +31,13 @@ import {
   serializeMarginNotesTargetAttrs,
 } from '../render.js'
 import { marginNotesCss, marginNotesStyleTag } from '../styles.js'
+import {
+  assertMarginNotesDesktopGeometry,
+  assertMarginNotesPhonePanel,
+  assertMarginNotesPlainDocument,
+  assertMarginNotesSwitchToggle,
+  assertMarginNotesTapTargets,
+} from '../testing.js'
 import type { RenderMarginNotesOptions } from '../types.js'
 
 function buildPageHtml(options: RenderMarginNotesOptions, includeScript = true): string {
@@ -2744,6 +2751,499 @@ describe('margin-notes-html real browser computed geometry', () => {
           )
           expect(afterTap, `${headerPos} after tap`).toEqual(['s-lists', 'n-list-2'])
         }
+      } finally {
+        await phone.close()
+        await phoneCtx.close()
+      }
+    },
+  )
+
+  it(
+    'respects explicit light/dark root theme overrides under dark and light OS color schemes without breaking site CSS specificity',
+    { timeout: 20_000 },
+    async () => {
+      const options: RenderMarginNotesOptions = {
+        blocks: [
+          { id: 'theme-h', section: 's1', html: '<h2>Themed Section</h2>', noteIds: ['s1', 'p1'] },
+        ],
+        notes: [
+          { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Summary note.</p>' },
+          { id: 'p1', kind: 'prompt', label: 'Prompt', html: '<p>Prompt note.</p>' },
+        ],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true },
+          { id: 'prompt', label: 'Prompts', defaultOn: true },
+        ],
+      }
+
+      const page = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await page.setContent(buildPageHtml(options), { waitUntil: 'load' })
+
+        const readAccents = () =>
+          page.evaluate(() => {
+            const label1 = document.querySelector<HTMLElement>(
+              '[data-mn-note="s1"] [data-mn-note-label]',
+            )!
+            const label2 = document.querySelector<HTMLElement>(
+              '[data-mn-note="p1"] [data-mn-note-label]',
+            )!
+            const cs = getComputedStyle(document.documentElement)
+            return {
+              accent1: getComputedStyle(label1).color,
+              accent2: getComputedStyle(label2).color,
+              accent3: cs.getPropertyValue('--mn-accent-3').trim(),
+            }
+          })
+
+        // Dark OS without light override uses dark-mode accents.
+        expect(await readAccents()).toEqual({
+          accent1: 'rgb(96, 165, 250)',
+          accent2: 'rgb(245, 158, 11)',
+          accent3: '#34d399',
+        })
+
+        // Dark OS + explicit data-theme="light" restores high-contrast light-mode accents.
+        await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'))
+        expect(await readAccents()).toEqual({
+          accent1: 'rgb(37, 99, 235)',
+          accent2: 'rgb(180, 83, 9)',
+          accent3: '#047857',
+        })
+
+        // Dark OS + explicit .light class restores light-mode accents.
+        await page.evaluate(() => {
+          document.documentElement.removeAttribute('data-theme')
+          document.documentElement.classList.add('light')
+        })
+        expect(await readAccents()).toEqual({
+          accent1: 'rgb(37, 99, 235)',
+          accent2: 'rgb(180, 83, 9)',
+          accent3: '#047857',
+        })
+
+        // Light OS + explicit data-theme="dark" / .dark enables dark-mode accents.
+        await page.emulateMedia({ colorScheme: 'light' })
+        await page.evaluate(() => {
+          document.documentElement.classList.remove('light')
+          document.documentElement.setAttribute('data-theme', 'dark')
+        })
+        expect(await readAccents()).toEqual({
+          accent1: 'rgb(96, 165, 250)',
+          accent2: 'rgb(245, 158, 11)',
+          accent3: '#34d399',
+        })
+
+        await page.evaluate(() => {
+          document.documentElement.removeAttribute('data-theme')
+          document.documentElement.classList.add('dark')
+        })
+        expect(await readAccents()).toEqual({
+          accent1: 'rgb(96, 165, 250)',
+          accent2: 'rgb(245, 158, 11)',
+          accent3: '#34d399',
+        })
+
+        // Site CSS loaded after marginNotesCss still overrides :where(...) with zero specificity fight.
+        await page.addStyleTag({ content: ':root { --mn-accent-1: rgb(12, 34, 56); }' })
+        expect((await readAccents()).accent1).toBe('rgb(12, 34, 56)')
+      } finally {
+        await page.close()
+      }
+    },
+  )
+
+  it(
+    'keeps tap-kind notes rendered and visibly scrolled inside the 390px phone panel when switched ON across long multi-section prose, while preserving off-state tap reveal and desktop parity',
+    { timeout: 25_000 },
+    async () => {
+      const longDocOptions: RenderMarginNotesOptions = {
+        align: 'first-target',
+        markLabel: 'Annotated passage',
+        blocks: [
+          {
+            id: 'lead-0',
+            section: 'lead',
+            html: `<p>${'Opening lead prose explaining the architecture of the reading experience across devices. '.repeat(4)}</p>`,
+            noteIds: ['s-lead'],
+          },
+          {
+            id: 'sec1-h',
+            section: 'sec-1',
+            html: '<h2>Section One: Distributed Pipeline</h2>',
+            noteIds: ['s-1'],
+          },
+          {
+            id: 'sec1-intro',
+            section: 'sec-1',
+            html: `<p>${'Human introductory prose explaining deterministic builds before the attributed paragraphs appear. '.repeat(4)}</p>`,
+            noteIds: ['s-1'],
+          },
+          {
+            id: 'sec1-p1',
+            section: 'sec-1',
+            html: `<p>${'First attributed paragraph in section one describing write-ahead replication across regions. '.repeat(4)}</p>`,
+            noteIds: ['s-1', 'prompt-1'],
+            marked: true,
+          },
+          {
+            id: 'sec1-mid',
+            section: 'sec-1',
+            html: `<p>${'Human transition paragraph separating the first and second attributed paragraphs by a full screen band. '.repeat(6)}</p>`,
+            noteIds: ['s-1'],
+          },
+          {
+            id: 'sec1-p2',
+            section: 'sec-1',
+            html: `<p>${'Second attributed paragraph in section one detailing quorum recovery and deterministic replay. '.repeat(4)}</p>`,
+            noteIds: ['s-1', 'prompt-2'],
+            marked: true,
+          },
+          {
+            id: 'sec2-h',
+            section: 'sec-2',
+            html: '<h2>Section Two: Verification Gates</h2>',
+            noteIds: ['s-2'],
+          },
+          {
+            id: 'sec2-intro',
+            section: 'sec-2',
+            html: `<p>${'Human context introducing automated verification checks on every generated static bundle. '.repeat(4)}</p>`,
+            noteIds: ['s-2'],
+          },
+          {
+            id: 'sec2-p1',
+            section: 'sec-2',
+            html: `<p>${'Attributed paragraph in section two explaining link integrity and CSP verification. '.repeat(4)}</p>`,
+            noteIds: ['s-2', 'prompt-3'],
+            marked: true,
+          },
+          {
+            id: 'sec3-h',
+            section: 'sec-3',
+            html: `<h2>Section Three: Closing Notes</h2><p>${'Closing human summary paragraph with extra reading height. '.repeat(8)}</p>`,
+            noteIds: ['s-3'],
+          },
+        ],
+        notes: [
+          {
+            id: 's-lead',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Lead overview of the layout architecture.</p>',
+          },
+          {
+            id: 's-1',
+            kind: 'summary',
+            label: 'TL;DR',
+            html:
+              '<p>Section one covers deterministic builds, write-ahead replication across regions, ' +
+              'quorum recovery behavior, and deterministic replay guarantees so every stage remains ' +
+              'verifiable across local and CI environments without drifting.</p>',
+          },
+          {
+            id: 'prompt-1',
+            kind: 'prompt',
+            label: 'Prompt 1',
+            html:
+              '<p>Explain how write-ahead logs replicate across three availability zones while ' +
+              'preserving strict linearizable read guarantees during planned maintenance windows ' +
+              'and partial network partitions.</p>',
+          },
+          {
+            id: 'prompt-2',
+            kind: 'prompt',
+            label: 'Prompt 2',
+            html:
+              '<p>Detail quorum recovery and deterministic replay when a lagging follower rejoins ' +
+              'after a rolling restart.</p>',
+          },
+          {
+            id: 's-2',
+            kind: 'summary',
+            label: 'TL;DR',
+            html:
+              '<p>Section two summarizes the automated verification gates run on every static ' +
+              'output directory, covering broken internal links, secret scanning, strict CSP ' +
+              'compliance, and rollback safety before atomic promotion.</p>',
+          },
+          {
+            id: 'prompt-3',
+            kind: 'prompt',
+            label: 'Prompt 3',
+            html: '<p>Describe how link integrity and strict CSP verification run before atomic swap.</p>',
+          },
+          {
+            id: 's-3',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Closing notes for the final section.</p>',
+          },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          {
+            id: 'prompt',
+            label: 'Prompts',
+            barLabel: 'Prompt',
+            defaultOn: false,
+            panel: 'tap',
+          },
+        ],
+      }
+
+      // 1. Phone (390x844, hasTouch: true): test switch ON scroll-following + panel visibility,
+      //    and switch OFF tap-to-reveal & all three dismissal paths.
+      const phoneCtx = await browser!.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const phone = await phoneCtx.newPage()
+
+      const measurePanelNoteVisibility = (noteId: string) =>
+        phone.evaluate((id) => {
+          const panel = document.querySelector<HTMLElement>('[data-mn-panel]')!
+          const note = panel.querySelector<HTMLElement>(`[data-mn-note="${id}"]`)
+          const panelRect = panel.getBoundingClientRect()
+          const noteRect = note?.getBoundingClientRect() ?? null
+          const panelIds = [
+            ...panel.querySelectorAll<HTMLElement>('[data-mn-note]:not([hidden])'),
+          ].map((el) => el.getAttribute('data-mn-note'))
+          const visiblePx =
+            noteRect && panelRect.height > 0
+              ? Math.max(
+                  0,
+                  Math.min(noteRect.bottom, panelRect.bottom) -
+                    Math.max(noteRect.top, panelRect.top),
+                )
+              : 0
+          return {
+            open: panel.hasAttribute('data-mn-open'),
+            panelIds,
+            inPanel: Boolean(note && !note.hidden),
+            visiblePx,
+            noteHeight: noteRect?.height ?? 0,
+            panelHeight: panelRect.height,
+          }
+        }, noteId)
+
+      try {
+        await phone.setContent(buildPageHtml(longDocOptions), { waitUntil: 'load' })
+        await phone.waitForTimeout(80)
+
+        // Turn Prompts (tap kind) switch ON.
+        await phone.tap('[data-mn-switches="bar"] [data-mn-kind="prompt"]')
+        await phone.waitForTimeout(260)
+
+        // Scroll #sec1-p2 into view at top of reading area (sec1-h is scrolled off top,
+        // while sec2-h is visible lower in the viewport). prompt-2 MUST be in the panel AND
+        // visibly within the 30vh panel viewport without tapping!
+        await phone.evaluate(() => {
+          document.querySelector<HTMLElement>('#sec1-p2')!.scrollIntoView({ block: 'start' })
+        })
+        await phone.waitForTimeout(300)
+        const atSec1P2 = await measurePanelNoteVisibility('prompt-2')
+        expect(atSec1P2.open).toBe(true)
+        expect(atSec1P2.inPanel, `panel had ${JSON.stringify(atSec1P2.panelIds)}`).toBe(true)
+        expect(atSec1P2.visiblePx).toBeGreaterThanOrEqual(Math.min(40, atSec1P2.noteHeight - 2))
+
+        // Scroll back up to #sec1-p1 inside the SAME section sec-1 -> prompt-1 becomes visibly shown!
+        await phone.evaluate(() => {
+          document.querySelector<HTMLElement>('#sec1-p1')!.scrollIntoView({ block: 'start' })
+        })
+        await phone.waitForTimeout(300)
+        const atSec1P1 = await measurePanelNoteVisibility('prompt-1')
+        expect(atSec1P1.inPanel).toBe(true)
+        expect(atSec1P1.visiblePx).toBeGreaterThanOrEqual(Math.min(40, atSec1P1.noteHeight - 2))
+
+        // Scroll down to #sec2-p1 (in sec-2) -> prompt-3 is rendered AND visibly inside panel!
+        await phone.evaluate(() => {
+          document.querySelector<HTMLElement>('#sec2-p1')!.scrollIntoView({ block: 'start' })
+        })
+        await phone.waitForTimeout(300)
+        const atSec2P1 = await measurePanelNoteVisibility('prompt-3')
+        expect(atSec2P1.inPanel).toBe(true)
+        expect(atSec2P1.visiblePx).toBeGreaterThanOrEqual(Math.min(40, atSec2P1.noteHeight - 2))
+
+        // Turn Prompts switch OFF -> prompt-3 leaves the panel; tapping #sec2-p1 reveals it visibly!
+        await phone.tap('[data-mn-switches="bar"] [data-mn-kind="prompt"]')
+        await phone.waitForTimeout(260)
+        expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(false)
+
+        await phone.tap('#sec2-p1')
+        await phone.waitForTimeout(300)
+        const afterTap = await measurePanelNoteVisibility('prompt-3')
+        expect(afterTap.inPanel).toBe(true)
+        expect(afterTap.visiblePx).toBeGreaterThanOrEqual(Math.min(40, afterTap.noteHeight - 2))
+
+        // Second tap dismisses.
+        await phone.tap('#sec2-p1')
+        await phone.waitForTimeout(120)
+        expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(false)
+
+        // Escape dismisses.
+        await phone.tap('#sec2-p1')
+        await phone.waitForTimeout(120)
+        expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(true)
+        await phone.keyboard.press('Escape')
+        await phone.waitForTimeout(120)
+        expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(false)
+
+        // Hide notes button dismisses.
+        await phone.tap('#sec2-p1')
+        await phone.waitForTimeout(120)
+        expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(true)
+        await phone.tap('[data-mn-dismiss]')
+        await phone.waitForTimeout(120)
+        expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(false)
+      } finally {
+        await phone.close()
+        await phoneCtx.close()
+      }
+
+      // 2. Desktop (1280x900) behavior stays unchanged.
+      const desktop = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await desktop.setContent(buildPageHtml(longDocOptions), { waitUntil: 'load' })
+        await desktop.waitForTimeout(80)
+        const desktopBefore = await desktop.evaluate(() => ({
+          p1Hidden: document.querySelector<HTMLElement>('[data-mn-note="prompt-1"]')!.hidden,
+          s1Hidden: document.querySelector<HTMLElement>('[data-mn-note="s-1"]')!.hidden,
+        }))
+        expect(desktopBefore).toEqual({ p1Hidden: true, s1Hidden: false })
+
+        await desktop.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
+        await desktop.waitForTimeout(80)
+        await desktop.hover('#sec1-p2')
+        const desktopAfter = await desktop.evaluate(() => ({
+          p2Hidden: document.querySelector<HTMLElement>('[data-mn-note="prompt-2"]')!.hidden,
+          p2Emphasized: document
+            .querySelector<HTMLElement>('[data-mn-note="prompt-2"]')!
+            .hasAttribute('data-mn-emphasis'),
+          barHidden:
+            getComputedStyle(document.querySelector<HTMLElement>('[data-mn-bar]')!).display ===
+            'none',
+        }))
+        expect(desktopAfter).toEqual({ p2Hidden: false, p2Emphasized: true, barHidden: true })
+      } finally {
+        await desktop.close()
+      }
+    },
+  )
+
+  it(
+    'exercises all @molecule/app-margin-notes-html/testing Playwright assertions on valid and intentionally broken pages',
+    { timeout: 25_000 },
+    async () => {
+      const annotatedOptions: RenderMarginNotesOptions = {
+        align: 'first-target',
+        markLabel: 'Annotated passage',
+        blocks: [
+          { id: 't-h1', section: 's1', html: '<h2>Overview</h2>', noteIds: ['s1'] },
+          {
+            id: 't-p1',
+            section: 's1',
+            html: `<p>${'Attributed paragraph explaining the module architecture and guarantees. '.repeat(4)}</p>`,
+            noteIds: ['s1', 'p1'],
+            marked: true,
+          },
+          { id: 't-h2', section: 's2', html: '<h2>Details</h2>', noteIds: ['s2'] },
+          {
+            id: 't-p2',
+            section: 's2',
+            html: `<p>${'Second attributed paragraph with follow-up prose. '.repeat(4)}</p>`,
+            noteIds: ['s2', 'p2'],
+            marked: true,
+          },
+        ],
+        notes: [
+          { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Section one summary.</p>' },
+          { id: 'p1', kind: 'prompt', label: 'Prompt', html: '<p>Section one prompt text.</p>' },
+          { id: 's2', kind: 'summary', label: 'TL;DR', html: '<p>Section two summary.</p>' },
+          { id: 'p2', kind: 'prompt', label: 'Prompt', html: '<p>Section two prompt text.</p>' },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          { id: 'prompt', label: 'Prompts', barLabel: 'Prompt', defaultOn: false, panel: 'tap' },
+        ],
+      }
+
+      // 1. Desktop assertions pass directly with a real Playwright Page (zero casts).
+      const desktop = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await desktop.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
+        const geom = await assertMarginNotesDesktopGeometry(desktop)
+        expect(geom.proseWidthPx).toBeGreaterThanOrEqual(240)
+        expect(geom.gutterWidthPx).toBeGreaterThanOrEqual(120)
+        expect(geom.checkedNoteCount).toBe(2)
+
+        const toggle = await assertMarginNotesSwitchToggle(desktop, 'prompt')
+        expect(toggle).toEqual({ kindId: 'prompt', initialChecked: false, noteCount: 2 })
+
+        const targets = await assertMarginNotesTapTargets(desktop)
+        expect(targets.checkedCount).toBe(2)
+        expect(targets.minHeightPx).toBeGreaterThanOrEqual(44)
+
+        // Negative control: shrinking a switch below 44px makes assertMarginNotesTapTargets fail loudly.
+        await desktop.addStyleTag({
+          content: '[data-mn-switch] { min-height: 20px; height: 20px; }',
+        })
+        await expect(assertMarginNotesTapTargets(desktop)).rejects.toThrow(/minimum 44x44px/)
+
+        // Plain note-free document passes assertMarginNotesPlainDocument and fails if a gutter is injected.
+        const plainOptions: RenderMarginNotesOptions = {
+          blocks: [{ id: 'plain-1', html: '<p>Plain unannotated reading prose.</p>' }],
+          notes: [],
+          kinds: annotatedOptions.kinds,
+        }
+        await desktop.setContent(buildPageHtml(plainOptions, false), { waitUntil: 'load' })
+        const plain = await assertMarginNotesPlainDocument(desktop)
+        expect(plain.measure).toBeTruthy()
+        expect(plain.horizontalOverflowPx).toBeLessThanOrEqual(1)
+
+        await desktop.evaluate(() => {
+          const fakeGutter = document.createElement('div')
+          fakeGutter.setAttribute('data-mn-gutter', '')
+          document.querySelector('[data-mn-root]')!.appendChild(fakeGutter)
+        })
+        await expect(assertMarginNotesPlainDocument(desktop)).rejects.toThrow(/0 gutters/)
+      } finally {
+        await desktop.close()
+      }
+
+      // 2. Phone assertions pass directly on a 390x844 touch Playwright Page.
+      const phoneCtx = await browser!.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const phone = await phoneCtx.newPage()
+      try {
+        await phone.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
+        const phoneRes = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
+        expect(phoneRes.viewportWidth).toBe(390)
+        expect(phoneRes.verifiedTapKindId).toBe('prompt')
+        expect(phoneRes.verifiedNoteId).toBe('p1')
+
+        const phoneTargets = await assertMarginNotesTapTargets(phone)
+        expect(phoneTargets.minHeightPx).toBeGreaterThanOrEqual(44)
+
+        const phoneToggle = await assertMarginNotesSwitchToggle(phone, 'prompt')
+        expect(phoneToggle.initialChecked).toBe(false)
       } finally {
         await phone.close()
         await phoneCtx.close()

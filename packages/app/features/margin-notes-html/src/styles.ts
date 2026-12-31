@@ -21,8 +21,9 @@ export const marginNotesCss: string = `
   --mn-surface: Canvas;
 }
 @media (prefers-color-scheme: dark) {
-  :where(:root) { --mn-accent-1: #60a5fa; --mn-accent-2: #f59e0b; --mn-accent-3: #34d399; }
+  :where(:root:not([data-theme="light"]):not(.light)) { --mn-accent-1: #60a5fa; --mn-accent-2: #f59e0b; --mn-accent-3: #34d399; }
 }
+:where(:root[data-theme="dark"], :root.dark) { --mn-accent-1: #60a5fa; --mn-accent-2: #f59e0b; --mn-accent-3: #34d399; }
 [data-mn-accent="1"] { --mn-note-accent: var(--mn-accent-1); }
 [data-mn-accent="2"] { --mn-note-accent: var(--mn-accent-2); }
 [data-mn-accent="3"] { --mn-note-accent: var(--mn-accent-3); }

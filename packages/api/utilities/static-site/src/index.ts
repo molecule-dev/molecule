@@ -1,11 +1,16 @@
 /**
  * Reusable static-site build engine, config and URL normalization, feed and
- * sitemap emission, and live-reload preview server (`@molecule/api-static-site/dev`).
+ * sitemap emission, live-reload preview server (`@molecule/api-static-site/dev`),
+ * and optional annotated-document publishing (`@molecule/api-static-site/annotated`).
  *
  * Composes `@molecule/api-static-verify` (atomic staging, symlink-safe asset
  * copying, secret scanning, HTML/link verification, rollback swap) and
  * `@molecule/api-sitemap-xml` (per-build XML sitemap, RSS 2.0, and Atom feeds)
- * behind typed hooks with isolated per-build state.
+ * behind typed hooks with isolated per-build state. The `./annotated` subpath
+ * promotes cached strict summaries, chronology-preserving text provenance,
+ * root-contained declared transcripts, margin-notes layout/assets, and
+ * deterministic test fixtures without adding hard dependencies to ordinary
+ * static sites.
  *
  * @example
  * ```typescript

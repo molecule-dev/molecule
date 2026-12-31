@@ -21,6 +21,15 @@
  * `ON DELETE CASCADE`): one row per comment created through this package, never a mapping table
  * of your own.
  *
+ * **HTTP Status Matrix (`createCommentRouter`):**
+ *
+ * | Status | When returned |
+ * | --- | --- |
+ * | `400` | Validation failure (`body` not trimmed `1..10_000` chars, guest `authorName` not trimmed `1..120` chars when `allowGuestComments: true`, or invalid/missing/cross-resource `parentId` via `CommentParentError`), missing or invalid `:resourceType` / `:resourceId` (fails `resourceTypePattern` or unlisted in `allowedResourceTypes` on resource-scoped routes), or missing `:commentId`. |
+ * | `401` | Unauthenticated `POST /:resourceType/:resourceId/comments` (when `allowGuestComments: false`, the default), `PUT /comments/:commentId`, or `DELETE /comments/:commentId`. |
+ * | `403` | Signed-in non-author `PUT /comments/:commentId` (including parent-resource owners/moderators and guest comments), or signed-in non-author and non-moderator `DELETE /comments/:commentId` (parent-resource moderators authorized under `action: 'moderate'` receive `204`; portable `handlers.update` / `handlers.del` collapse unauthorized mutations into `404`). |
+ * | `404` | Missing comment (`:commentId` not found), denied/closed/unregistered parent-resource access policy (for example unauthorized access to a draft article or commenting on a draft, avoiding a draft-slug oracle), single-comment route targeting a comment outside `allowedResourceTypes`, or `POST` when `requireAccessPolicy: true` without a registered policy. |
+ *
  * ## HTTP Routes & Query Parameters
  *
  * Mounted by `createCommentRouter(options?)` (`@molecule/api-resource-comment/express`) and declared in `routes`:
@@ -100,9 +109,12 @@
  *   - `GET /:resourceType/:resourceId/comments/count` returns `{ count: number }` (includes replies).
  *   - `POST` returns `201` with `Comment`; `GET`/`PUT /comments/:commentId` return `200` with `Comment`; `DELETE /comments/:commentId` returns `204` empty.
  * - **HTTP error statuses and access policy:** `400` validation failure (`body` `1..10_000`
- *   chars, `authorName` `1..120` chars, or cross-resource `parentId`); `401` signed out
- *   on protected routes; `403` unauthorized update/delete; `404` missing comment or
- *   denied/unregistered parent access policy. Once ANY policy is registered in the
+ *   chars, guest `authorName` `1..120` chars, invalid/missing/cross-resource `parentId`),
+ *   missing/invalid `:resourceType` (pattern or `allowedResourceTypes`) or `:resourceId` /
+ *   `:commentId`; `401` signed out on protected routes; `403` signed-in non-author `PUT` or
+ *   non-author/non-moderator `DELETE` (parent moderators receive `204`); `404` missing comment
+ *   or denied/unregistered parent access policy (for example unauthorized draft access; no
+ *   draft-slug oracle). Once ANY policy is registered in the
  *   process, unregistered resource types fail closed with `404` unless a `'*'` wildcard
  *   policy permits them; set `requireAccessPolicy: true` to fail closed even when zero
  *   policies are registered.
