@@ -1,5 +1,11 @@
 # @molecule/app-http
 
+## 1.11.1
+
+### Patch Changes
+
+- Harden publication and transcript boundaries, add static dev-server root subpath redirects, and surface compact behavioral contracts in package docs.
+
 ## 1.11.0
 
 ### Minor Changes

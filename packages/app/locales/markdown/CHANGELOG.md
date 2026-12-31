@@ -1,5 +1,11 @@
 # @molecule/app-locales-markdown
 
+## 1.3.0
+
+### Minor Changes
+
+- Add typed summary and provenance publication helpers, render-time markdown piece attributes, and improved Sprites directory ownership handling.
+
 ## 1.2.0
 
 ### Minor Changes

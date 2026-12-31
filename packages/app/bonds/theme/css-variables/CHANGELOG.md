@@ -1,5 +1,11 @@
 # @molecule/app-theme-css-variables
 
+## 1.1.0
+
+### Minor Changes
+
+- Make `@molecule/app-theme-css-variables` lazy and CSP-safe, allow navigation-only paths in `prefer-generated-resource-clients`, capture structured Playwright check observations in `@molecule/api-ai-tools`, align `@molecule/api-static-site/annotated` provider types and document-level provenance deduplication, return structured measurements from `@molecule/app-margin-notes-html/testing`, and sync subpath and resource operation-map docs.
+
 ## 1.0.9
 
 ### Patch Changes

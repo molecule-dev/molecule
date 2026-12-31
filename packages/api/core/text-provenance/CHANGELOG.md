@@ -1,5 +1,12 @@
 # @molecule/api-text-provenance
 
+## 1.2.0
+
+### Minor Changes
+
+- Add typed summary and provenance publication helpers, render-time markdown piece attributes, and improved Sprites directory ownership handling.
+- Harden publication and transcript boundaries, add static dev-server root subpath redirects, and surface compact behavioral contracts in package docs.
+
 ## 1.1.1
 
 ### Patch Changes

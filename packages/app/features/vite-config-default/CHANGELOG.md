@@ -1,5 +1,11 @@
 # @molecule/app-vite-config-default
 
+## 1.14.5
+
+### Patch Changes
+
+- Raise default app Vitest testTimeout to 15s to prevent 5s flakes during concurrent checks on 2-vCPU environments.
+
 ## 1.14.4
 
 ### Patch Changes

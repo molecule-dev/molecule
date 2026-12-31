@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization
 
+## 1.6.0
+
+### Minor Changes
+
+- Preserve summary provider cache identity through decoration, add configurable summary validation policies and optional peer metadata on annotated static-site publishing, expand margin-notes Playwright assertions, and refine subpath dist-read guidance.
+
 ## 1.5.1
 
 ### Patch Changes

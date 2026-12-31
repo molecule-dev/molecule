@@ -1,5 +1,11 @@
 # @molecule/app-ui-react
 
+## 4.20.2
+
+### Patch Changes
+
+- Add typed summary and provenance publication helpers, render-time markdown piece attributes, and improved Sprites directory ownership handling.
+
 ## 4.20.1
 
 ### Patch Changes

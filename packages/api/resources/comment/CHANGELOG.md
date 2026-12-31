@@ -1,5 +1,13 @@
 # @molecule/api-resource-comment
 
+## 1.8.5
+
+### Patch Changes
+
+- Add dependency-isolated annotated static publishing (`./annotated`) and margin-notes Playwright assertions (`./testing`), fix mobile margin-notes scroll and light-theme dark-OS contrast, and clarify core AI, resource, routing, editor, and ClassMap contracts.
+- Make `@molecule/app-theme-css-variables` lazy and CSP-safe, allow navigation-only paths in `prefer-generated-resource-clients`, capture structured Playwright check observations in `@molecule/api-ai-tools`, align `@molecule/api-static-site/annotated` provider types and document-level provenance deduplication, return structured measurements from `@molecule/app-margin-notes-html/testing`, and sync subpath and resource operation-map docs.
+- Add typed summary and provenance publication helpers, render-time markdown piece attributes, and improved Sprites directory ownership handling.
+
 ## 1.8.4
 
 ### Patch Changes

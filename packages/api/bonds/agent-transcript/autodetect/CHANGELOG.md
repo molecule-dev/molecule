@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-autodetect
 
+## 1.4.0
+
+### Minor Changes
+
+- Harden publication and transcript boundaries, add static dev-server root subpath redirects, and surface compact behavioral contracts in package docs.
+
 ## 1.3.12
 
 ### Patch Changes

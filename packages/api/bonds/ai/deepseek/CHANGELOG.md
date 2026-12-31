@@ -1,5 +1,11 @@
 # @molecule/api-ai-deepseek
 
+## 1.2.8
+
+### Patch Changes
+
+- Preserve summary provider cache identity through decoration, add configurable summary validation policies and optional peer metadata on annotated static-site publishing, expand margin-notes Playwright assertions, and refine subpath dist-read guidance.
+
 ## 1.2.7
 
 ### Patch Changes

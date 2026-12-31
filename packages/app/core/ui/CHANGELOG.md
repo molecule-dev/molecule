@@ -1,5 +1,12 @@
 # @molecule/app-ui
 
+## 1.26.3
+
+### Patch Changes
+
+- Add dependency-isolated annotated static publishing (`./annotated`) and margin-notes Playwright assertions (`./testing`), fix mobile margin-notes scroll and light-theme dark-OS contrast, and clarify core AI, resource, routing, editor, and ClassMap contracts.
+- Harden publication and transcript boundaries, add static dev-server root subpath redirects, and surface compact behavioral contracts in package docs.
+
 ## 1.26.2
 
 ### Patch Changes

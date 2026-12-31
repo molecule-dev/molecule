@@ -1,5 +1,11 @@
 # @molecule/app-editor-toolbar-react
 
+## 4.2.1
+
+### Patch Changes
+
+- Add dependency-isolated annotated static publishing (`./annotated`) and margin-notes Playwright assertions (`./testing`), fix mobile margin-notes scroll and light-theme dark-OS contrast, and clarify core AI, resource, routing, editor, and ClassMap contracts.
+
 ## 4.2.0
 
 ### Minor Changes

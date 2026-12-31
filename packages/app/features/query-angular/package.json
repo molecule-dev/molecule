@@ -65,7 +65,7 @@
     "@molecule/app-query": "1.6.0",
     "@molecule/app-query-memory": "1.2.1",
     "@molecule/app-query-tanstack": "1.2.1",
-    "@molecule/app-ui": "1.26.2",
+    "@molecule/app-ui": "1.26.3",
     "@molecule/app-ui-angular": "1.18.0",
     "@types/node": "26.6.5",
     "jsdom": "31.0.1",
