@@ -76,6 +76,10 @@ export interface CollapsibleUserMessageProps {
   content: string
   /** Whether the host theme is light (drives the fade colour). */
   isLight: boolean
+  /** Render the body as markdown (used for platform-authored automatic messages). */
+  renderMarkdown?: boolean
+  /** Navigates the preview to a route path on a chat link click. */
+  onNavigatePreview?: (path: string) => void
 }
 
 /** Props for {@link AuthorNameButton} — the React prop names, React's own contract. */
@@ -216,6 +220,13 @@ export const CollapsibleUserMessage = defineComponent({
     content: { type: String, required: true },
     /** Whether the host theme is light (drives the fade colour). */
     isLight: { type: Boolean, required: true },
+    /** Render the body as markdown (used for platform-authored automatic messages). */
+    renderMarkdown: { type: Boolean, default: false },
+    /** Navigates the preview to a route path on a chat link click. */
+    onNavigatePreview: {
+      type: Function as PropType<(path: string) => void>,
+      default: undefined,
+    },
   },
   setup(props) {
     const { t } = useTranslation()
@@ -233,7 +244,7 @@ export const CollapsibleUserMessage = defineComponent({
 
     // React's `useEffect([content])`: the first render and every content change.
     onMounted(measure)
-    watch(() => props.content, measure, { flush: 'post' })
+    watch(() => [props.content, props.renderMarkdown], measure, { flush: 'post' })
 
     return (): VNodeChild =>
       h('div', { style: { position: 'relative' } }, [
@@ -244,10 +255,16 @@ export const CollapsibleUserMessage = defineComponent({
             style: {
               'max-height': expanded.value ? 'none' : `${USER_MSG_COLLAPSE_HEIGHT}px`,
               overflow: 'hidden',
-              'white-space': 'pre-wrap',
+              ...(props.renderMarkdown ? {} : { 'white-space': 'pre-wrap' }),
             },
           },
-          props.content,
+          props.renderMarkdown
+            ? h(MarkdownContent, {
+                text: props.content,
+                isStreaming: false,
+                onNavigatePreview: props.onNavigatePreview,
+              })
+            : props.content,
         ),
         overflows.value && !expanded.value
           ? h('div', {
@@ -763,7 +780,12 @@ export const MessageItem = defineComponent({
               }),
           h('div', { style: { flex: '1', 'min-width': '0', 'margin-top': '1px' } }, [
             isAutomatic() ? null : header(),
-            h(CollapsibleUserMessage, { content: props.msg.content, isLight: isLight() }),
+            h(CollapsibleUserMessage, {
+              content: props.msg.content,
+              isLight: isLight(),
+              renderMarkdown: isAutomatic(),
+              onNavigatePreview: props.onNavigatePreview,
+            }),
             attachments(),
           ]),
         ],

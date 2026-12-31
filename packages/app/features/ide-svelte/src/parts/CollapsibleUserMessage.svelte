@@ -18,7 +18,19 @@
   import { USER_MSG_COLLAPSE_HEIGHT } from '@molecule/app-ide-panel-logic'
   import { useTranslation } from '@molecule/app-svelte'
 
-  let { content, isLight }: { content: string; isLight: boolean } = $props()
+  import MarkdownContent from './MarkdownContent.svelte'
+
+  let {
+    content,
+    isLight,
+    renderMarkdown = false,
+    onNavigatePreview,
+  }: {
+    content: string
+    isLight: boolean
+    renderMarkdown?: boolean
+    onNavigatePreview?: (path: string) => void
+  } = $props()
 
   const { t } = useTranslation()
 
@@ -27,7 +39,7 @@
   let expanded = $state(false)
 
   const collapsibleStyle = $derived(
-    `max-height: ${expanded ? 'none' : `${USER_MSG_COLLAPSE_HEIGHT}px`}; overflow: hidden; white-space: pre-wrap`,
+    `max-height: ${expanded ? 'none' : `${USER_MSG_COLLAPSE_HEIGHT}px`}; overflow: hidden${renderMarkdown ? '' : '; white-space: pre-wrap'}`,
   )
   const stripLabel = $derived(
     expanded
@@ -45,7 +57,13 @@
 </script>
 
 <div style="position: relative">
-  <div bind:this={bodyEl} style={collapsibleStyle}>{content}</div>
+  <div bind:this={bodyEl} style={collapsibleStyle}>
+    {#if renderMarkdown}
+      <MarkdownContent text={content} isStreaming={false} {onNavigatePreview} />
+    {:else}
+      {content}
+    {/if}
+  </div>
   {#if overflows && !expanded}
     <div
       style="position: absolute; bottom: 0px; left: 0px; right: 0px; height: 40px; background: {isLight

@@ -41,12 +41,18 @@ import {
 import { USER_MSG_COLLAPSE_HEIGHT } from '@molecule/app-ide-panel-logic'
 import { styleText } from '@molecule/app-ui-angular'
 
+import { MarkdownContent } from './markdown-content.component.js'
+
 /** Props for {@link CollapsibleUserMessage} — the React prop names, React's own contract. */
 export interface CollapsibleUserMessageProps {
   /** The raw message text. */
   content: string
   /** Whether the host theme is light (drives the fade colour). */
   isLight: boolean
+  /** Render the body as markdown (used for platform-authored automatic messages). */
+  renderMarkdown?: boolean
+  /** Navigates the preview to a route path on a chat link click. */
+  onNavigatePreview?: (path: string) => void
 }
 
 /** The component's static inline styles, serialized once the way React's CSSOM writes them. */
@@ -77,10 +83,11 @@ const STYLES = {
 @Component({
   selector: 'div[mol-collapsible-user-message]',
   standalone: true,
-  inputs: ['content', 'isLight'],
+  imports: [MarkdownContent],
+  inputs: ['content', 'isLight', 'renderMarkdown', 'onNavigatePreview'],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<div #root [attr.style]="s.wrapper"><div #body [attr.style]="bodyStyle()">{{ content }}</div>@if (overflows() && !expanded()) {<div [attr.style]="fadeStyle()"></div>}@if (overflows()) {<button type="button" [attr.aria-label]="expandLabel()" [attr.aria-expanded]="expanded()" (click)="toggle()" (mouseenter)="onStripHover($event, true)" (mouseleave)="onStripHover($event, false)" [attr.style]="s.strip"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" [attr.style]="chevronStyle()"><polyline points="4,6 8,10 12,6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg></button>}</div>`,
+  template: `<div #root [attr.style]="s.wrapper"><div #body [attr.style]="bodyStyle()">@if (renderMarkdown) {<div mol-markdown-content [text]="content" [isStreaming]="false" [onNavigatePreview]="onNavigatePreview"></div>} @else {{{ content }}}</div>@if (overflows() && !expanded()) {<div [attr.style]="fadeStyle()"></div>}@if (overflows()) {<button type="button" [attr.aria-label]="expandLabel()" [attr.aria-expanded]="expanded()" (click)="toggle()" (mouseenter)="onStripHover($event, true)" (mouseleave)="onStripHover($event, false)" [attr.style]="s.strip"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" [attr.style]="chevronStyle()"><polyline points="4,6 8,10 12,6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg></button>}</div>`,
 })
 export class CollapsibleUserMessage implements AfterViewChecked {
   /** The root `<div>` React renders. */
@@ -103,6 +110,12 @@ export class CollapsibleUserMessage implements AfterViewChecked {
 
   /** Whether the host theme is light (drives the fade colour). */
   isLight = true
+
+  /** Render the body as markdown (used for platform-authored automatic messages). */
+  renderMarkdown = false
+
+  /** Navigates the preview to a route path on a chat link click. */
+  onNavigatePreview?: (path: string) => void
 
   /** Whether the rendered body is taller than the clip, so the strip renders. */
   protected readonly overflows = signal(false)
@@ -142,7 +155,7 @@ export class CollapsibleUserMessage implements AfterViewChecked {
     return styleText({
       maxHeight: this.expanded() ? 'none' : `${USER_MSG_COLLAPSE_HEIGHT}px`,
       overflow: 'hidden',
-      whiteSpace: 'pre-wrap',
+      ...(this.renderMarkdown ? {} : { whiteSpace: 'pre-wrap' }),
     })
   }
 

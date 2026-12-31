@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from 'react'
 import { USER_MSG_COLLAPSE_HEIGHT } from '@molecule/app-ide-panel-logic'
 import { useTranslation } from '@molecule/app-react'
 
+import { MarkdownContent } from '../MarkdownContent.js'
+
 // ---------------------------------------------------------------------------
 // CollapsibleUserMessage — height-limited user message with expand toggle
 // ---------------------------------------------------------------------------
@@ -23,9 +25,13 @@ import { useTranslation } from '@molecule/app-react'
 export function CollapsibleUserMessage({
   content,
   isLight,
+  renderMarkdown = false,
+  onNavigatePreview,
 }: {
   content: string
   isLight: boolean
+  renderMarkdown?: boolean
+  onNavigatePreview?: (path: string) => void
 }): JSX.Element {
   const { t } = useTranslation()
   const innerRef = useRef<HTMLDivElement>(null)
@@ -35,7 +41,7 @@ export function CollapsibleUserMessage({
   useEffect(() => {
     const el = innerRef.current
     if (el) setOverflows(el.scrollHeight > USER_MSG_COLLAPSE_HEIGHT)
-  }, [content])
+  }, [content, renderMarkdown])
 
   return (
     <div style={{ position: 'relative' }}>
@@ -44,10 +50,18 @@ export function CollapsibleUserMessage({
         style={{
           maxHeight: expanded ? 'none' : `${USER_MSG_COLLAPSE_HEIGHT}px`,
           overflow: 'hidden',
-          whiteSpace: 'pre-wrap',
+          ...(renderMarkdown ? {} : { whiteSpace: 'pre-wrap' }),
         }}
       >
-        {content}
+        {renderMarkdown ? (
+          <MarkdownContent
+            text={content}
+            isStreaming={false}
+            onNavigatePreview={onNavigatePreview}
+          />
+        ) : (
+          content
+        )}
       </div>
       {overflows && !expanded && (
         <div

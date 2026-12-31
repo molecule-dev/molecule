@@ -205,6 +205,43 @@ describe('ChatPanel auto-sent + hidden messages (C2 + C3)', () => {
     expect(autoCard!.textContent).not.toContain('Sent automatically')
   })
 
+  it('renders markdown emphasis in automatic platform messages while keeping typed user text literal', async () => {
+    const history: ChatMessage[] = [
+      { id: 'u-lit', role: 'user', content: 'Keep _literal_ underscores', timestamp: 1000 },
+      {
+        id: 'auto-md',
+        role: 'user',
+        content: '_Autorun post-deploy-e2e: passed (12s)._',
+        automatic: true,
+        timestamp: 2000,
+      },
+    ]
+    const { container } = render(
+      <I18nProvider provider={createSimpleI18nProvider('en')}>
+        <ThemeProvider provider={buildThemeProvider()}>
+          <HttpProvider client={buildHttpClient()}>
+            <ChatContextProvider provider={buildChatProvider(history)}>
+              <ChatPanel projectId="proj-auto-md" userAvatar={null} />
+            </ChatContextProvider>
+          </HttpProvider>
+        </ThemeProvider>
+      </I18nProvider>,
+    )
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-mol-id="chat-automatic-message"]')).not.toBeNull()
+    })
+
+    const autoCard = container.querySelector('[data-mol-id="chat-automatic-message"]')!
+    const em = autoCard.querySelector('em')
+    expect(em?.textContent).toBe('Autorun post-deploy-e2e: passed (12s).')
+    expect(autoCard.textContent).not.toContain('_Autorun')
+
+    const userCard = container.querySelector('[data-mol-id="chat-user-message"]')!
+    expect(userCard.querySelector('em')).toBeNull()
+    expect(userCard.textContent).toContain('Keep _literal_ underscores')
+  })
+
   it('renders a real user message with the user avatar + animated gradient accent (not auto-sent)', async () => {
     const { container } = render(renderChatPanel())
 

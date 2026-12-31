@@ -106,6 +106,10 @@ export interface CollapsibleUserMessageProps {
   content: string
   /** Whether the host theme is light (drives the fade colour). */
   isLight: boolean
+  /** Render the body as markdown (used for platform-authored automatic messages). */
+  renderMarkdown?: boolean
+  /** Navigates the preview to a route path on a chat link click. */
+  onNavigatePreview?: (path: string) => void
 }
 
 /** Props for {@link AuthorNameButton} — the React prop names, React's own contract. */
@@ -242,7 +246,7 @@ export function CollapsibleUserMessage(props: CollapsibleUserMessageProps): JSX.
   onMount(measure)
   createEffect(
     on(
-      () => props.content,
+      () => [props.content, props.renderMarkdown],
       () => measure(),
       { defer: true },
     ),
@@ -277,10 +281,16 @@ export function CollapsibleUserMessage(props: CollapsibleUserMessageProps): JSX.
         style={{
           'max-height': expanded() ? 'none' : `${USER_MSG_COLLAPSE_HEIGHT}px`,
           overflow: 'hidden',
-          'white-space': 'pre-wrap',
+          ...(props.renderMarkdown ? {} : { 'white-space': 'pre-wrap' }),
         }}
       >
-        {props.content}
+        <Show when={props.renderMarkdown} fallback={props.content}>
+          <MarkdownContent
+            text={props.content}
+            isStreaming={false}
+            onNavigatePreview={props.onNavigatePreview}
+          />
+        </Show>
       </div>
       <Show when={overflows() && !expanded()}>
         <div
@@ -613,7 +623,12 @@ export function MessageItem(props: MessageItemProps): JSX.Element {
       </Show>
       <div style={{ flex: '1 1 0%', 'min-width': '0px', 'margin-top': '1px' }}>
         <Show when={!isAutomatic()}>{header()}</Show>
-        <CollapsibleUserMessage content={props.msg.content} isLight={isLight()} />
+        <CollapsibleUserMessage
+          content={props.msg.content}
+          isLight={isLight()}
+          renderMarkdown={isAutomatic()}
+          onNavigatePreview={props.onNavigatePreview}
+        />
         {attachments()}
       </div>
     </div>

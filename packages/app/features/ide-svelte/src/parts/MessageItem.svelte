@@ -512,7 +512,12 @@
             {/if}
           </div>
         {/if}
-        <CollapsibleUserMessage content={msg.content} {isLight} />
+        <CollapsibleUserMessage
+          content={msg.content}
+          {isLight}
+          renderMarkdown={isAutomatic}
+          {onNavigatePreview}
+        />
         {#if msg.attachments && msg.attachments.length > 0}
           <div style="margin-top: 4px; display: flex; gap: 4px; flex-wrap: wrap">
             {#each msg.attachments as attachment, attachmentIndex (attachmentIndex)}

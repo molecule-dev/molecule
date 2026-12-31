@@ -463,7 +463,12 @@ export const MessageItem = memo(function MessageItem(props: MessageItemProps): J
                 )}
               </div>
             )}
-            <CollapsibleUserMessage content={msg.content} isLight={isLight} />
+            <CollapsibleUserMessage
+              content={msg.content}
+              isLight={isLight}
+              renderMarkdown={isAutomatic}
+              onNavigatePreview={onNavigatePreview}
+            />
             {msg.attachments && msg.attachments.length > 0 && (
               <div style={{ marginTop: 4, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                 {msg.attachments.map((att, ai) => (

@@ -129,6 +129,42 @@ describe('ChatPanel auto-sent + hidden messages (C2 + C3)', () => {
   )
 
   it(
+    'renders markdown emphasis in automatic platform messages while keeping typed user text literal',
+    { timeout: PANEL_TEST_TIMEOUT_MS },
+    async () => {
+      const history: ChatMessage[] = [
+        { id: 'u-lit', role: 'user', content: 'Keep _literal_ underscores', timestamp: 1000 },
+        {
+          id: 'auto-md',
+          role: 'user',
+          content: '_Autorun post-deploy-e2e: passed (12s)._',
+          automatic: true,
+          timestamp: 2000,
+        },
+      ]
+      mounted = await mountPanel({
+        http: buildRejectingHttpClient(),
+        chat: buildChatProvider(history),
+        props: { projectId: 'proj-auto-md', userAvatar: null },
+      })
+      const { container } = mounted
+
+      await vi.waitFor(() => {
+        expect(container.querySelector('[data-mol-id="chat-automatic-message"]')).not.toBeNull()
+      })
+
+      const autoCard = container.querySelector('[data-mol-id="chat-automatic-message"]')!
+      const em = autoCard.querySelector('em')
+      expect(em?.textContent).toBe('Autorun post-deploy-e2e: passed (12s).')
+      expect(autoCard.textContent).not.toContain('_Autorun')
+
+      const userCard = container.querySelector('[data-mol-id="chat-user-message"]')!
+      expect(userCard.querySelector('em')).toBeNull()
+      expect(userCard.textContent).toContain('Keep _literal_ underscores')
+    },
+  )
+
+  it(
     'renders a real user message with the user avatar + animated gradient accent (not auto-sent)',
     { timeout: PANEL_TEST_TIMEOUT_MS },
     async () => {
