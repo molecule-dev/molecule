@@ -4413,7 +4413,7 @@
     "@molecule/api-database-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/database/postgresql",
-      "version": "1.4.7",
+      "version": "1.4.8",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -11055,7 +11055,7 @@
     "@molecule/api-realtime-ws": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/ws",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -11382,7 +11382,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.12.4",
+      "version": "1.12.5",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",

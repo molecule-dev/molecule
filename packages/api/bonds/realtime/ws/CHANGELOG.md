@@ -1,5 +1,11 @@
 # @molecule/api-realtime-ws
 
+## 1.0.6
+
+### Patch Changes
+
+- Upgrade `ws` to 8.23.4 to address GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr.
+
 ## 1.0.5
 
 ### Patch Changes

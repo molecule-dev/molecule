@@ -2725,7 +2725,7 @@
       "group": "infrastructure",
       "source": "packages/api/infrastructure/bonds-default-express",
       "version": "1.3.2",
-      "digest": "48bca8caf27ebbe53541faa5864d3f74b3df0675c6e3a5cdb329ce008593adb9",
+      "digest": "3fa83500952a0a15ad9a03aa01ecfa2a0c80fe3ec4b709e8f4b8d36223b504fc",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-anthropic",
@@ -4134,8 +4134,8 @@
     "@molecule/api-database-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/database/postgresql",
-      "version": "1.4.7",
-      "digest": "99b04b811b288606aa6f8ebd0c25e20ff4ed6a6b4c527adaa37aa76b733f3e6f",
+      "version": "1.4.8",
+      "digest": "6593ff665533e737508bc1cb8a57962146c7587f9d1c13ed18f7149f4a59dc5e",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -10388,8 +10388,8 @@
     "@molecule/api-realtime-ws": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/ws",
-      "version": "1.0.5",
-      "digest": "6d299b51fafd6e71a194994830fd43783c3ba6318f325ea9a060edd98eac7fba",
+      "version": "1.0.6",
+      "digest": "1688fcb1bd8101b19c46cb6b72b65a336a6476f3f54bdcffe176f822bb0b2385",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -10710,8 +10710,8 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.12.4",
-      "digest": "979540e15ff787adb4ea477dc1410ebb9f7947fba9a0204655a179da21fa6daa",
+      "version": "1.12.5",
+      "digest": "25ceb761e76bad4896c628949b9105bf290b9e99df090b8eaaa294349ba4b74a",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -11667,7 +11667,7 @@
       "group": "resources",
       "source": "packages/api/resources/user",
       "version": "1.15.7",
-      "digest": "d22caacb9f6a5f0c24e62ef24808e42d4e7990338e245a993e0723ec3bcd80e8",
+      "digest": "bbefee11a8ada382837c33b85d84846ebe8f5020775a09d4ce50ad6c9f5b0419",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",

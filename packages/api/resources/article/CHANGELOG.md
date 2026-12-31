@@ -1,5 +1,11 @@
 # @molecule/api-resource-article
 
+## 1.12.5
+
+### Patch Changes
+
+- Document exact tag trimming, deduplication, and case preservation behavior on article inputs and endpoints.
+
 ## 1.12.4
 
 ### Patch Changes

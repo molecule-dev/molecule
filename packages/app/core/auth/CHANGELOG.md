@@ -1,5 +1,11 @@
 # @molecule/app-auth
 
+## 3.7.2
+
+### Patch Changes
+
+- Clear both unpartitioned and partitioned `mol_auth` session hint cookies independently on sign-out and guard denied `document.cookie` access.
+
 ## 3.7.1
 
 ### Patch Changes

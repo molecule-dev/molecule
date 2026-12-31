@@ -1,5 +1,11 @@
 # @molecule/api-database-postgresql
 
+## 1.4.8
+
+### Patch Changes
+
+- Upgrade `glob` to 15.0.20 to address GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553, and GHSA-ph72-6qx5-m2gq.
+
 ## 1.4.7
 
 ### Patch Changes

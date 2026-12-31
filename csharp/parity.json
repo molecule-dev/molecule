@@ -3470,7 +3470,7 @@
     "@molecule/api-database-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/database/postgresql",
-      "version": "1.4.7",
+      "version": "1.4.8",
       "sourceSha256": "449761e0fa798c8079d5103f7976f207d104876ee1c2148814f1a08cbadbc988",
       "dependencies": [
         "@molecule/api-analytics",
@@ -8849,7 +8849,7 @@
     "@molecule/api-realtime-ws": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/ws",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "sourceSha256": "be5d7358fdd3d58a109345af9dec3d019f97da756aa54bc51e43ebbdf66d9a0d",
       "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
       "status": "verified",
@@ -9120,8 +9120,8 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.12.4",
-      "sourceSha256": "3b438c5aeb9412ad7c2618b99e1c40c1b077fb0b69ddeb4357a00fff60809cec",
+      "version": "1.12.5",
+      "sourceSha256": "a8954e5e44769c1a280673ff8e8cbec1c8f8407f983d70874322967c22140b1d",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",

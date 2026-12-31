@@ -1415,8 +1415,8 @@
   "@molecule/api-database-postgresql": {
     "group": "bonds",
     "source": "packages/api/bonds/database/postgresql",
-    "version": "1.4.7",
-    "sha256": "81e93af46da70910cbaa3b8b775de224b64f104e2b25ebbbf28abf8c714227ad",
+    "version": "1.4.8",
+    "sha256": "b0149322eab84d1c4688e13e184ca876ebb93263abc0f8bf87ab3e669b846a8a",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3288,8 +3288,8 @@
   "@molecule/api-realtime-ws": {
     "group": "bonds",
     "source": "packages/api/bonds/realtime/ws",
-    "version": "1.0.5",
-    "sha256": "c55d29bd1e35c3d833d48805731477de746a06333e342802fc75ea5409968ecb",
+    "version": "1.0.6",
+    "sha256": "5b513ce5f9e3a6eb71eca96d6cbdcf3dfe9bbd84d01cabc6770a19b7a58372fc",
     "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
     "status": "verified"
   },
@@ -5125,7 +5125,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-express",
     "version": "1.3.2",
-    "sha256": "4b0fdaa2c716dde84c4467ce832b2c4ce9483f8893ee6abbd41154dfb712a20d",
+    "sha256": "89d8253cecbe9b6a25956307671d8c388b0804d10c44c3b26c277be776f57a0e",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-anthropic",
@@ -5830,8 +5830,8 @@
   "@molecule/api-resource-article": {
     "group": "resources",
     "source": "packages/api/resources/article",
-    "version": "1.12.4",
-    "sha256": "bd6501808113a85a223b54df31b346a53208005080eb1a84671cfee3125239e3",
+    "version": "1.12.5",
+    "sha256": "fc8ba9b3780ee6eeb06cb245821ccfcacb97d260a01247fd4d6edf617e339bde",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -6402,7 +6402,7 @@
     "group": "resources",
     "source": "packages/api/resources/user",
     "version": "1.15.7",
-    "sha256": "294ca5e5095c133d8fef16fcff55ac05ac3ee6a80a638d0604b37ee58c3fbc6c",
+    "sha256": "3339ebd35574bfec1d75a23efc0e98e1533d965b9b644287ebff6f20201ecae0",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
