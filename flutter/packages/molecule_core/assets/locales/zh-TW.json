@@ -2255,7 +2255,12 @@
     "markdown.elementAttributes.refused": "elementAttributes 無法在 <{{element}}> 上設定 \"{{name}}\"：該屬性由轉譯器所擁有",
     "markdown.elementAttributes.unknownElement": "elementAttributes 指定了 markdown 不會產生的 <{{element}}>",
     "markdown.footnotes.backToReference": "返回引用 {{reference}}",
-    "markdown.footnotes.label": "腳註"
+    "markdown.footnotes.label": "腳註",
+    "markdown.pieceAttributes.invalid": "pieceAttributes 必須是記錄、映射或解析器函數。",
+    "markdown.pieceAttributes.invalidMap": "元件\"{{pieceId}}\"的 pieceAttributes 必須是 HTML 屬性的物件映射。",
+    "markdown.pieceAttributes.invalidName": "\"{{name}}\"不是有效的屬性名稱（位於部件\"{{pieceId}}\"上）",
+    "markdown.pieceAttributes.invalidValue": "元件\"{{pieceId}}\"的 pieceAttributes 屬性值\"{{name}}\"必須是字串、布林值或有限數。",
+    "markdown.pieceAttributes.refused": "pieceAttributes 無法將\"{{name}}\"設定為元件\"{{pieceId}}\"：渲染器拒絕此操作。"
   },
   "@molecule/app-locales-medication-row": {
     "medication.prescribedBy": "由……規定",

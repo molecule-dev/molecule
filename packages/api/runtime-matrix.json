@@ -11364,7 +11364,7 @@
     "@molecule/api-static-site": {
       "path": "packages/api/utilities/static-site",
       "runtimes": {
-        "node": "portable-candidate",
+        "node": "needs-validation",
         "bun": "needs-validation",
         "cloudflare-workers": "requires-node-compat",
         "deno": "needs-validation"
@@ -11386,6 +11386,9 @@
         "moleculeImports": [
           "@molecule/api-sitemap-xml",
           "@molecule/api-static-verify"
+        ],
+        "dynamicImports": [
+          "packages/api/utilities/static-site/src/annotated.ts"
         ]
       }
     },

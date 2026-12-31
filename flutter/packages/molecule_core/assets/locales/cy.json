@@ -2263,7 +2263,12 @@
     "markdown.elementAttributes.refused": "Ni all elementAttributes osod \"{{name}}\" ar <{{element}}>: mae'r rendrwr yn berchen arno",
     "markdown.elementAttributes.unknownElement": "Mae elementAttributes yn enwi <{{element}}>, nad yw markdown yn ei gynhyrchu",
     "markdown.footnotes.backToReference": "Yn ôl i gyfeirnod {{reference}}",
-    "markdown.footnotes.label": "Troednodiadau"
+    "markdown.footnotes.label": "Troednodiadau",
+    "markdown.pieceAttributes.invalid": "Rhaid i pieceAttributes fod yn swyddogaeth record, Map, neu ddatryswr",
+    "markdown.pieceAttributes.invalidMap": "Rhaid i Briodoleddau darn ar gyfer darn \"{{pieceId}}\" fod yn fap gwrthrych o briodoleddau HTML",
+    "markdown.pieceAttributes.invalidName": "Nid yw \"{{name}}\" yn enw priodoledd dilys (ar ddarn \"{{pieceId}}\")",
+    "markdown.pieceAttributes.invalidValue": "Rhaid i werth pieceAttributes ar gyfer \"{{name}}\" ar ddarn \"{{pieceId}}\" fod yn llinyn, yn rhif boolaidd, neu'n rhif meidraidd",
+    "markdown.pieceAttributes.refused": "Ni all pieceAttributes osod \"{{name}}\" ar ddarn \"{{pieceId}}\": mae'r rendrwr yn ei wrthod"
   },
   "@molecule/app-locales-medication-row": {
     "medication.prescribedBy": "Wedi'i ragnodi gan",

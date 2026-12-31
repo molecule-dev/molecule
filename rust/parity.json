@@ -24042,9 +24042,12 @@
       "source": "packages/api/utilities/static-site",
       "version": "1.0.3",
       "dependencies": [
+        "@molecule/api-agent-transcript-autodetect",
+        "@molecule/api-ai-summarization-llm",
         "@molecule/api-sitemap",
         "@molecule/api-sitemap-xml",
-        "@molecule/api-static-verify"
+        "@molecule/api-static-verify",
+        "@molecule/api-text-provenance"
       ],
       "status": "unported"
     },
