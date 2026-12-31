@@ -391,7 +391,7 @@
     "@molecule/api-agent-transcript-autodetect": {
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
-      "sourceSha256": "0e7fc09c70f5c06d3a573a1aad935e8d20404441be74f5547032b2aac485ace3",
+      "sourceSha256": "6881f06cf39c8ff846a59c2aec31a60ff7d7aa7d1748c8e3c15af1a1af04d7df",
       "version": "1.3.12",
       "dependencies": [
         "@molecule/api-agent-transcript",
@@ -36065,7 +36065,7 @@
     "@molecule/api-text-provenance": {
       "group": "core",
       "source": "packages/api/core/text-provenance",
-      "sourceSha256": "547de616103247f80a295436f030282564b1d037dddb41995b7dd75eb9f6d1f8",
+      "sourceSha256": "3a5a24e97b7200ada63f7285131c911e00f64e1480ea0409d7f33869275c006f",
       "version": "1.1.1",
       "dependencies": [
         "@molecule/api-agent-transcript",
