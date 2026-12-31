@@ -11,10 +11,11 @@ import { getQueryClient, hashQueryKey } from '@molecule/app-query'
 
 import type { QueryOptionsInput, UseQueryResult } from './types.js'
 
-const IDLE: QueryState<never> = {
+const IDLE: QueryState<never> & { isLoading: boolean } = {
   data: undefined,
   status: 'idle',
   error: undefined,
+  isLoading: false,
   isFetching: false,
   updatedAt: undefined,
 }
@@ -125,7 +126,7 @@ export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
   let unsubscribe: (() => void) | null = null
 
   /** The state the observer shows right now (the retained previous document folded in). */
-  const renderValue = (): QueryState<T> => {
+  const renderValue = (): QueryState<T> & { isLoading: boolean } => {
     const state =
       stateHash === hash
         ? stateValue
@@ -146,9 +147,12 @@ export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
         data: previous.value.data,
         updatedAt: previous.value.updatedAt,
         isPreviousData: true,
+        isLoading: false,
       }
     }
-    return state
+    return typeof state.isLoading === 'boolean'
+      ? (state as QueryState<T> & { isLoading: boolean })
+      : { ...state, isLoading: state.status === 'loading' }
   }
 
   /**
@@ -172,7 +176,7 @@ export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
   }
 
   /** The state the component reads; every field getter tracks this signal. */
-  const [display, setDisplay] = createSignal<QueryState<T>>(renderValue())
+  const [display, setDisplay] = createSignal<QueryState<T> & { isLoading: boolean }>(renderValue())
 
   /** The observer's fields, read as plain values through the state signal. */
   const result: UseQueryResult<T> = {
@@ -184,6 +188,9 @@ export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
     },
     get error(): Error | undefined {
       return display().error
+    },
+    get isLoading(): boolean {
+      return display().isLoading
     },
     get isFetching(): boolean {
       return display().isFetching
@@ -199,7 +206,7 @@ export function useQuery<T>(options: QueryOptionsInput<T>): UseQueryResult<T> {
   }
 
   /** Applies one state: publishes it and re-derives the previous-document memory. */
-  const apply = (value: QueryState<T>): void => {
+  const apply = (value: QueryState<T> & { isLoading: boolean }): void => {
     setDisplay(value)
     remember(value)
   }

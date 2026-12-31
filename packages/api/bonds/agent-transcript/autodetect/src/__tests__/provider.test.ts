@@ -163,20 +163,6 @@ describe('documented JSDoc examples', () => {
       expect(diags, `example ${i} diagnostics`).toEqual([])
     }
 
-    // Execute Example 0: multi-harness autodetect + createReader(harnessReaders).
-    const logs: unknown[][] = []
-    const { outputText: out0 } = ts.transpileModule(
-      `${examples[0]!}\nmodule.exports = { claude, codex, ide, harnessOnly }\n`,
-      { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
-    )
-    const mod0: {
-      exports: {
-        claude?: agentTranscript.AgentSession
-        codex?: agentTranscript.AgentSession
-        ide?: agentTranscript.AgentSession
-        harnessOnly?: AgentTranscriptReader
-      }
-    } = { exports: {} }
     const req = (spec: string): unknown => {
       if (spec === 'node:fs') return nodeFs
       if (spec === 'node:path') return nodePath
@@ -186,58 +172,35 @@ describe('documented JSDoc examples', () => {
       if (spec === '@molecule/api-text-provenance-overlap') return textProvenanceOverlap
       throw new Error(`Unexpected import: ${spec}`)
     }
-    runInNewContext(out0, {
-      require: req,
-      module: mod0,
-      exports: mod0.exports,
-      console: { log: (...args: unknown[]) => logs.push(args) },
-    })
-    expect(mod0.exports.claude?.format).toBe('claude-code')
-    expect(mod0.exports.claude?.model).toBe('claude-haiku-4-5')
-    expect(mod0.exports.codex?.format).toBe('codex')
-    expect(mod0.exports.ide?.format).toBe('molecule-ide')
-    expect(mod0.exports.harnessOnly?.format).toBe('autodetect')
-    expect(mod0.exports.harnessOnly?.label).toContain('Claude Code')
-    expect(logs[0]).toEqual([
-      'claude-code',
-      'codex',
-      'molecule-ide',
-      'autodetect',
-      mod0.exports.harnessOnly?.label,
-    ])
 
-    // Execute Example 1: build-time provenance pipeline (`postProvenance` + `writeProvenance`).
-    const { outputText: out1 } = ts.transpileModule(examples[1]!, {
+    // Execute Example 0: typed provenance & declared transcript publication composition.
+    const { outputText: out0 } = ts.transpileModule(examples[0]!, {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     })
-    const mod1: {
+    const mod0: {
       exports: {
-        postProvenance?: (
-          blocks: string[],
-          transcriptDir: string,
-          declaredFiles: readonly string[],
-        ) => {
-          aiShare: number
-          words: number
-          aiWords: number
-          prompts: string[]
-          spans: Array<
-            | { text: string; origin: 'human' }
-            | { text: string; origin: 'ai'; prompt: string; model: string }
-          >
+        buildDocumentProvenance?: (input: {
+          units: readonly string[]
+          transcriptDir: string
+          declaredFiles: readonly string[]
+          summaries?: readonly textProvenance.AuxiliaryProvenanceInput[]
+        }) => {
+          projection: textProvenance.DocumentAttributionProjection
+          authorshipModels: readonly string[]
+          publishedTranscripts: readonly autodetectModule.PublishedTranscriptArtifact[]
         }
-        writeProvenance?: (outFile: string, provenance: unknown) => void
       }
     } = { exports: {} }
-    runInNewContext(out1, { require: req, module: mod1, exports: mod1.exports })
-    expect(typeof mod1.exports.postProvenance).toBe('function')
-    expect(typeof mod1.exports.writeProvenance).toBe('function')
+    runInNewContext(out0, { require: req, module: mod0, exports: mod0.exports })
+    expect(typeof mod0.exports.buildDocumentProvenance).toBe('function')
 
     const dir = mkdtempSync(join(tmpdir(), 'mol-autodetect-doc-'))
     try {
-      const aiParagraph =
-        'Reading logs before source code reveals the exact execution path and state transitions leading up to a failure.'
       const humanParagraph = 'I kept a short notebook beside my keyboard while investigating.'
+      const claudeParagraph =
+        'Reading logs before source code reveals the exact execution path and state transitions leading up to a failure.'
+      const codexParagraph =
+        'Atomic staged directory swaps ensure failed builds never overwrite an already published static site.'
       writeFileSync(
         join(dir, 'claude.txt'),
         [
@@ -246,27 +209,103 @@ describe('documented JSDoc examples', () => {
           '',
           '❯ Explain why engineers should read logs before source code.',
           '',
-          `● ${aiParagraph}`,
+          `● ${claudeParagraph}`,
         ].join('\n'),
       )
-      const provenance = mod1.exports.postProvenance!([humanParagraph, aiParagraph], dir, [
+      writeFileSync(
+        join(dir, 'codex.md'),
+        [
+          'Model: gpt-5.2',
+          '',
+          '## User',
+          'Explain atomic staged directory swaps.',
+          '',
+          '## Assistant (gpt-5.2)',
+          codexParagraph,
+        ].join('\n'),
+      )
+      // Undeclared file on disk must never be read or published.
+      writeFileSync(
+        join(dir, 'undeclared-private.md'),
+        'Model: private\n\n## User\nSecret\n\n## Assistant\nPrivate\n',
+      )
+
+      const baseOut = mod0.exports.buildDocumentProvenance!({
+        units: [humanParagraph, claudeParagraph, codexParagraph],
+        transcriptDir: dir,
+        declaredFiles: ['claude.txt', 'codex.md'],
+      })
+      const withSummaryOut = mod0.exports.buildDocumentProvenance!({
+        units: [humanParagraph, claudeParagraph, codexParagraph],
+        transcriptDir: dir,
+        declaredFiles: ['claude.txt', 'codex.md'],
+        summaries: [
+          {
+            id: 'sec-0',
+            kind: 'summary',
+            text: 'Logs and atomic staging protect static deployments.',
+            model: 'deepseek-chat',
+            unitIndex: 0,
+          },
+        ],
+      })
+
+      expect(baseOut.publishedTranscripts.map((t) => t.outputName)).toEqual([
         'claude.txt',
+        'codex.md',
       ])
-      expect(provenance.spans[0]).toEqual({ text: humanParagraph, origin: 'human' })
-      expect(provenance.spans[1]).toEqual({
-        text: aiParagraph,
+      expect(baseOut.authorshipModels).toEqual(['claude-haiku-4-5', 'gpt-5.2'])
+      expect(baseOut.projection.units[0]?.origin).toBe('human')
+      expect(baseOut.projection.units[1]).toMatchObject({
         origin: 'ai',
-        prompt: 'Explain why engineers should read logs before source code.',
         model: 'claude-haiku-4-5',
       })
-      expect(provenance.aiShare).toBeGreaterThan(0)
-
-      const outFile = join(dir, 'out', 'provenance.json')
-      mod1.exports.writeProvenance!(outFile, provenance)
-      const written = JSON.parse(readFileSync(outFile, 'utf8')) as typeof provenance
-      expect(written.spans).toEqual(provenance.spans)
+      expect(baseOut.projection.units[2]).toMatchObject({
+        origin: 'ai',
+        model: 'gpt-5.2',
+      })
+      // Authorship totals and authorship models stay unchanged after adding auxiliary summaries.
+      expect(withSummaryOut.projection.words).toBe(baseOut.projection.words)
+      expect(withSummaryOut.projection.aiWords).toBe(baseOut.projection.aiWords)
+      expect(withSummaryOut.projection.aiShare).toBe(baseOut.projection.aiShare)
+      expect(withSummaryOut.authorshipModels).toEqual(['claude-haiku-4-5', 'gpt-5.2'])
+      expect(withSummaryOut.projection.auxiliary).toHaveLength(1)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+
+    // Execute Example 1: multi-harness autodetect + createReader(harnessReaders).
+    const logs: unknown[][] = []
+    const { outputText: out1 } = ts.transpileModule(
+      `${examples[1]!}\nmodule.exports = { claude, codex, ide, harnessOnly }\n`,
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+    )
+    const mod1: {
+      exports: {
+        claude?: agentTranscript.AgentSession
+        codex?: agentTranscript.AgentSession
+        ide?: agentTranscript.AgentSession
+        harnessOnly?: AgentTranscriptReader
+      }
+    } = { exports: {} }
+    runInNewContext(out1, {
+      require: req,
+      module: mod1,
+      exports: mod1.exports,
+      console: { log: (...args: unknown[]) => logs.push(args) },
+    })
+    expect(mod1.exports.claude?.format).toBe('claude-code')
+    expect(mod1.exports.claude?.model).toBe('claude-haiku-4-5')
+    expect(mod1.exports.codex?.format).toBe('codex')
+    expect(mod1.exports.ide?.format).toBe('molecule-ide')
+    expect(mod1.exports.harnessOnly?.format).toBe('autodetect')
+    expect(mod1.exports.harnessOnly?.label).toContain('Claude Code')
+    expect(logs[0]).toEqual([
+      'claude-code',
+      'codex',
+      'molecule-ide',
+      'autodetect',
+      mod1.exports.harnessOnly?.label,
+    ])
   })
 })

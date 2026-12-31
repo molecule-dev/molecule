@@ -6,9 +6,81 @@
 
 import { inflateRawSync } from 'node:zlib'
 
-import type { DecodeHtmlEntitiesOptions, HtmlReference, ParsedHtmlInfo } from './types.js'
+import type {
+  DecodeHtmlEntitiesOptions,
+  HtmlDeploymentUrl,
+  HtmlReference,
+  ParsedHtmlInfo,
+} from './types.js'
 
 const LINK_ASSET_RELS = new Set(['stylesheet', 'icon', 'preload', 'modulepreload', 'manifest'])
+const META_DEPLOYMENT_URL_KEYS = new Set([
+  'og:url',
+  'og:image',
+  'og:image:url',
+  'og:image:secure_url',
+  'og:audio',
+  'og:audio:url',
+  'og:audio:secure_url',
+  'og:video',
+  'og:video:url',
+  'og:video:secure_url',
+  'twitter:url',
+  'twitter:image',
+  'twitter:image:src',
+  'twitter:player',
+])
+const NETWORK_OR_PROTOCOL_REL_URL_RE = /^(?:(?:https?|wss?):\/\/|\/\/)[^/\\]/i
+const IPV4_LOOPBACK_RE = /^127(?:\.\d{1,3}){3}$/
+
+/**
+ * Determine whether a URL attribute targets a local/loopback host (`localhost`,
+ * `*.localhost`, `127.0.0.0/8`, `[::1]`, `0.0.0.0`, or `[::]`) over HTTP(S),
+ * WebSocket, or a protocol-relative network reference.
+ *
+ * Relative paths (for example `/blog/localhost-guide/`), `#fragments`, and
+ * non-network schemes (`mailto:`, `data:`) return `false`.
+ *
+ * @param rawUrl - Trimmed HTML attribute URL value.
+ * @returns `true` when the URL targets a local/loopback deployment host.
+ */
+export function isLocalDeploymentUrl(rawUrl: string): boolean {
+  const trimmed = trimAsciiC0AndSpace(rawUrl)
+  if (!trimmed || !NETWORK_OR_PROTOCOL_REL_URL_RE.test(trimmed)) return false
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed, 'https://deployment-check.invalid')
+  } catch (_error) {
+    return false
+  }
+  if (
+    parsed.protocol !== 'http:' &&
+    parsed.protocol !== 'https:' &&
+    parsed.protocol !== 'ws:' &&
+    parsed.protocol !== 'wss:'
+  ) {
+    return false
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '')
+  return (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    IPV4_LOOPBACK_RE.test(host) ||
+    host === '[::1]' ||
+    host === '::1' ||
+    host === '0.0.0.0' ||
+    host === '[::]' ||
+    host === '::'
+  )
+}
+
+/** Extract an optional target URL from a `<meta http-equiv="refresh" content="...; url=...">` value. */
+function extractMetaRefreshUrl(content: string): string | undefined {
+  const match = /(?:^|;)\s*url\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\s]+))/i.exec(content)
+  const raw = match?.[1] ?? match?.[2] ?? match?.[3]
+  const trimmed = raw ? trimAsciiC0AndSpace(raw) : ''
+  return trimmed || undefined
+}
 
 // Official WHATWG HTML5 section 13.2.5.78 numeric character reference C1/null remappings.
 const HTML_NUMERIC_REMAP = new Map<number, number>([
@@ -782,11 +854,20 @@ export function parseSrcsetUrls(srcset: string): string[] {
  */
 export function collectHtmlInfo(html: string): ParsedHtmlInfo {
   const refs: HtmlReference[] = []
+  const deploymentUrls: HtmlDeploymentUrl[] = []
   const anchors = new Set<string>()
   let seenBody = false
   let baseHref: string | undefined
   let templateDepth = 0
   const nsStack: NamespaceFrame[] = []
+  const pushDeploymentUrl = (
+    kind: string,
+    tagName: string,
+    attribute: string,
+    rawUrl: string,
+  ): void => {
+    deploymentUrls.push({ kind, tagName, attribute, rawUrl })
+  }
   for (const { tagName, attrs, isClosing, selfClosing } of parseHtmlTags(html)) {
     if (isClosing) {
       popHtmlNamespaceOnClose(nsStack, tagName)
@@ -814,70 +895,144 @@ export function collectHtmlInfo(html: string): ParsedHtmlInfo {
       seenBody = true
     } else if (tagName === 'base' && !seenBody && baseHref === undefined) {
       const href = trimAsciiC0AndSpace(attrs.get('href') ?? '')
-      if (href) baseHref = href
+      if (href) {
+        baseHref = href
+        pushDeploymentUrl('base href', 'base', 'href', href)
+      }
     } else if (tagName === 'a') {
       const name = attrs.get('name')
       if (name) anchors.add(name)
       const href = trimAsciiC0AndSpace(attrs.get('href') ?? '')
-      if (href) refs.push({ kind: 'internal link', targetType: 'anchor', rawUrl: href })
+      if (href) {
+        refs.push({ kind: 'internal link', targetType: 'anchor', rawUrl: href })
+        pushDeploymentUrl('link href', 'a', 'href', href)
+      }
     } else if (tagName === 'img') {
       const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-      if (src) refs.push({ kind: 'image', targetType: 'asset', rawUrl: src })
+      if (src) {
+        refs.push({ kind: 'image', targetType: 'asset', rawUrl: src })
+        pushDeploymentUrl('image src', 'img', 'src', src)
+      }
       const srcset = attrs.get('srcset')
       if (srcset) {
         for (const url of parseSrcsetUrls(srcset)) {
           refs.push({ kind: 'image srcset', targetType: 'asset', rawUrl: url })
+          pushDeploymentUrl('image srcset', 'img', 'srcset', url)
         }
       }
     } else if (tagName === 'source') {
       const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-      if (src) refs.push({ kind: 'media source', targetType: 'asset', rawUrl: src })
+      if (src) {
+        refs.push({ kind: 'media source', targetType: 'asset', rawUrl: src })
+        pushDeploymentUrl('media source', 'source', 'src', src)
+      }
       const srcset = attrs.get('srcset')
       if (srcset) {
         for (const url of parseSrcsetUrls(srcset)) {
           refs.push({ kind: 'source srcset', targetType: 'asset', rawUrl: url })
+          pushDeploymentUrl('source srcset', 'source', 'srcset', url)
         }
       }
     } else if (tagName === 'video') {
       const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-      if (src) refs.push({ kind: 'video', targetType: 'asset', rawUrl: src })
+      if (src) {
+        refs.push({ kind: 'video', targetType: 'asset', rawUrl: src })
+        pushDeploymentUrl('video src', 'video', 'src', src)
+      }
       const poster = trimAsciiC0AndSpace(attrs.get('poster') ?? '')
-      if (poster) refs.push({ kind: 'video poster', targetType: 'asset', rawUrl: poster })
+      if (poster) {
+        refs.push({ kind: 'video poster', targetType: 'asset', rawUrl: poster })
+        pushDeploymentUrl('video poster', 'video', 'poster', poster)
+      }
     } else if (tagName === 'audio') {
       const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-      if (src) refs.push({ kind: 'audio', targetType: 'asset', rawUrl: src })
+      if (src) {
+        refs.push({ kind: 'audio', targetType: 'asset', rawUrl: src })
+        pushDeploymentUrl('audio src', 'audio', 'src', src)
+      }
     } else if (tagName === 'track') {
       const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-      if (src) refs.push({ kind: 'media track', targetType: 'asset', rawUrl: src })
+      if (src) {
+        refs.push({ kind: 'media track', targetType: 'asset', rawUrl: src })
+        pushDeploymentUrl('media track', 'track', 'src', src)
+      }
     } else if (tagName === 'embed') {
       const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-      if (src) refs.push({ kind: 'embedded asset', targetType: 'asset', rawUrl: src })
+      if (src) {
+        refs.push({ kind: 'embedded asset', targetType: 'asset', rawUrl: src })
+        pushDeploymentUrl('embedded asset', 'embed', 'src', src)
+      }
     } else if (tagName === 'iframe') {
       const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-      if (src) refs.push({ kind: 'iframe', targetType: 'embedded', rawUrl: src })
+      if (src) {
+        refs.push({ kind: 'iframe', targetType: 'embedded', rawUrl: src })
+        pushDeploymentUrl('iframe src', 'iframe', 'src', src)
+      }
     } else if (tagName === 'object') {
       const data = trimAsciiC0AndSpace(attrs.get('data') ?? '')
-      if (data) refs.push({ kind: 'object data', targetType: 'embedded', rawUrl: data })
+      if (data) {
+        refs.push({ kind: 'object data', targetType: 'embedded', rawUrl: data })
+        pushDeploymentUrl('object data', 'object', 'data', data)
+      }
     } else if (tagName === 'input') {
       if ((attrs.get('type') ?? '').toLowerCase() === 'image') {
         const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-        if (src) refs.push({ kind: 'image input', targetType: 'asset', rawUrl: src })
+        if (src) {
+          refs.push({ kind: 'image input', targetType: 'asset', rawUrl: src })
+          pushDeploymentUrl('image input src', 'input', 'src', src)
+        }
+      }
+      const formaction = trimAsciiC0AndSpace(attrs.get('formaction') ?? '')
+      if (formaction) {
+        pushDeploymentUrl('input formaction', 'input', 'formaction', formaction)
       }
     } else if (tagName === 'area') {
       const href = trimAsciiC0AndSpace(attrs.get('href') ?? '')
-      if (href) refs.push({ kind: 'image map area', targetType: 'anchor', rawUrl: href })
+      if (href) {
+        refs.push({ kind: 'image map area', targetType: 'anchor', rawUrl: href })
+        pushDeploymentUrl('image map area href', 'area', 'href', href)
+      }
     } else if (tagName === 'script') {
       const src = trimAsciiC0AndSpace(attrs.get('src') ?? '')
-      if (src) refs.push({ kind: 'script', targetType: 'asset', rawUrl: src })
+      if (src) {
+        refs.push({ kind: 'script', targetType: 'asset', rawUrl: src })
+        pushDeploymentUrl('script src', 'script', 'src', src)
+      }
     } else if (tagName === 'link') {
       const relTokens = (attrs.get('rel') ?? '')
         .toLowerCase()
         .split(/[\t\n\f\r ]+/)
         .filter(Boolean)
-      if (!relTokens.some((tok) => LINK_ASSET_RELS.has(tok))) continue
       const href = trimAsciiC0AndSpace(attrs.get('href') ?? '')
-      if (href) refs.push({ kind: 'link asset', targetType: 'asset', rawUrl: href })
+      if (!href) continue
+      if (relTokens.some((tok) => LINK_ASSET_RELS.has(tok))) {
+        refs.push({ kind: 'link asset', targetType: 'asset', rawUrl: href })
+      }
+      const linkKind = relTokens.includes('canonical') ? 'canonical link' : 'link href'
+      pushDeploymentUrl(linkKind, 'link', 'href', href)
+    } else if (tagName === 'form') {
+      const action = trimAsciiC0AndSpace(attrs.get('action') ?? '')
+      if (action) {
+        pushDeploymentUrl('form action', 'form', 'action', action)
+      }
+    } else if (tagName === 'button') {
+      const formaction = trimAsciiC0AndSpace(attrs.get('formaction') ?? '')
+      if (formaction) {
+        pushDeploymentUrl('button formaction', 'button', 'formaction', formaction)
+      }
+    } else if (tagName === 'meta') {
+      const content = trimAsciiC0AndSpace(attrs.get('content') ?? '')
+      if (!content) continue
+      const metaKey = (attrs.get('property') ?? attrs.get('name') ?? '').trim().toLowerCase()
+      if (metaKey && META_DEPLOYMENT_URL_KEYS.has(metaKey)) {
+        pushDeploymentUrl(`${metaKey} meta`, 'meta', 'content', content)
+      } else if ((attrs.get('http-equiv') ?? '').trim().toLowerCase() === 'refresh') {
+        const refreshUrl = extractMetaRefreshUrl(content)
+        if (refreshUrl) {
+          pushDeploymentUrl('meta refresh url', 'meta', 'content', refreshUrl)
+        }
+      }
     }
   }
-  return { refs, anchors, baseHref }
+  return { refs, deploymentUrls, anchors, baseHref }
 }

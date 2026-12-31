@@ -43,11 +43,12 @@ function isStore<T>(value: T | Readable<T>): value is Readable<T> {
  * @template T - The document type the result is shaped as.
  * @returns A fresh idle state.
  */
-function idle<T>(): QueryState<T> {
+function idle<T>(): QueryState<T> & { isLoading: boolean } {
   return {
     data: undefined,
     status: 'idle',
     error: undefined,
+    isLoading: false,
     isFetching: false,
     updatedAt: undefined,
   }
@@ -171,7 +172,7 @@ export function useQuery<T>(options: QueryOptionsInput<T>): Readable<UseQueryRes
    *
    * @returns The state to expose.
    */
-  const compute = (): QueryState<T> => {
+  const compute = (): QueryState<T> & { isLoading: boolean } => {
     const current =
       state.hash === hash
         ? state.value
@@ -179,18 +180,24 @@ export function useQuery<T>(options: QueryOptionsInput<T>): Readable<UseQueryRes
           ? getQueryClient().getState<T>(stable.key)
           : idle<T>()
     const previous = keepPreviousData ? loaded : null
-    return previous !== null &&
+    if (
+      previous !== null &&
       previous.principal === principal &&
       previous.hash !== hash &&
       current.data === undefined &&
       (current.status === 'idle' || current.status === 'loading')
-      ? {
-          ...current,
-          data: previous.value.data,
-          updatedAt: previous.value.updatedAt,
-          isPreviousData: true,
-        }
-      : current
+    ) {
+      return {
+        ...current,
+        data: previous.value.data,
+        updatedAt: previous.value.updatedAt,
+        isPreviousData: true,
+        isLoading: false,
+      }
+    }
+    return typeof current.isLoading === 'boolean'
+      ? (current as QueryState<T> & { isLoading: boolean })
+      : { ...current, isLoading: current.status === 'loading' }
   }
 
   /**

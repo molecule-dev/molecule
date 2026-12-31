@@ -18,10 +18,11 @@ import { getQueryClient, hashQueryKey } from '@molecule/app-query'
 
 import type { QueryOptionsInput, UseQueryResult } from './types.js'
 
-const IDLE: QueryState<never> = {
+const IDLE: QueryState<never> & { isLoading: boolean } = {
   data: undefined,
   status: 'idle',
   error: undefined,
+  isLoading: false,
   isFetching: false,
   updatedAt: undefined,
 }
@@ -44,6 +45,19 @@ interface KeyActions<T> {
   hash: string
   setData: UseQueryResult<T>['setData']
   refetch: UseQueryResult<T>['refetch']
+}
+
+/**
+ * Normalizes a provider's `QueryState` so `isLoading` is always a concrete boolean,
+ * deriving it from `status === 'loading'` when a custom provider omits the field.
+ *
+ * @param state - Raw query state from the bonded client.
+ * @returns State with a non-optional boolean `isLoading`.
+ */
+function normalizeState<T>(state: QueryState<T>): QueryState<T> & { isLoading: boolean } {
+  return typeof state.isLoading === 'boolean'
+    ? (state as QueryState<T> & { isLoading: boolean })
+    : { ...state, isLoading: state.status === 'loading' }
 }
 
 /**
@@ -117,9 +131,11 @@ export function useQuery<T>(queryOptions: QueryOptionsInput<T>): Ref<UseQueryRes
   const initialHash = initial ? hashQueryKey(initial.key) : ''
 
   // The subscription's last delivered state, and the hash it belongs to.
-  const state = shallowRef<{ hash: string; value: QueryState<T> }>({
+  const state = shallowRef<{ hash: string; value: QueryState<T> & { isLoading: boolean } }>({
     hash: initialHash,
-    value: initial ? getQueryClient().getState<T>(initial.key) : (IDLE as QueryState<T>),
+    value: initial
+      ? normalizeState(getQueryClient().getState<T>(initial.key))
+      : (IDLE as QueryState<T> & { isLoading: boolean }),
   })
   // The previous document is remembered ACROSS reactive updates, so the update
   // that first observes a new key still has the rows a person is looking at.
@@ -135,15 +151,15 @@ export function useQuery<T>(queryOptions: QueryOptionsInput<T>): Ref<UseQueryRes
   })
   const principal = computed(() => optionsRef.value?.principal)
 
-  const value = computed<QueryState<T>>(() => {
+  const value = computed<QueryState<T> & { isLoading: boolean }>(() => {
     const currentHash = hash.value
     const options = optionsRef.value
     const current =
       state.value.hash === currentHash
         ? state.value.value
         : options
-          ? getQueryClient().getState<T>(options.key)
-          : (IDLE as QueryState<T>)
+          ? normalizeState(getQueryClient().getState<T>(options.key))
+          : (IDLE as QueryState<T> & { isLoading: boolean })
     const previous = options?.keepPreviousData === true ? loaded.value : null
     if (
       previous !== null &&
@@ -157,6 +173,7 @@ export function useQuery<T>(queryOptions: QueryOptionsInput<T>): Ref<UseQueryRes
         data: previous.value.data,
         updatedAt: previous.value.updatedAt,
         isPreviousData: true,
+        isLoading: false,
       }
     }
     return current
@@ -203,13 +220,24 @@ export function useQuery<T>(queryOptions: QueryOptionsInput<T>): Ref<UseQueryRes
     // clears it, so a later key change can never fall back to another
     // principal's document.
     if (current.isPreviousData === true) return
-    loaded.value =
+    if (
       currentPrincipal !== undefined &&
       observed.value.principal === currentPrincipal &&
       current.data !== undefined &&
       current.status === 'success'
-        ? { hash: currentHash, principal: currentPrincipal, value: current }
-        : null
+    ) {
+      if (
+        loaded.value === null ||
+        loaded.value.hash !== currentHash ||
+        loaded.value.principal !== currentPrincipal ||
+        loaded.value.value.data !== current.data ||
+        loaded.value.value.updatedAt !== current.updatedAt
+      ) {
+        loaded.value = { hash: currentHash, principal: currentPrincipal, value: current }
+      }
+    } else if (loaded.value !== null) {
+      loaded.value = null
+    }
   }
 
   /** The subscription React runs after every render (its second effect). */
@@ -220,12 +248,12 @@ export function useQuery<T>(queryOptions: QueryOptionsInput<T>): Ref<UseQueryRes
     const options = optionsRef.value
     const currentHash = hash.value
     if (!options) {
-      state.value = { hash: '', value: IDLE as QueryState<T> }
+      state.value = { hash: '', value: IDLE as QueryState<T> & { isLoading: boolean } }
       return
     }
     const client = getQueryClient()
     unsubscribe = client.subscribe<T>(options, (next) => {
-      state.value = { hash: currentHash, value: next }
+      state.value = { hash: currentHash, value: normalizeState(next) }
     })
   }
 

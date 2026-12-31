@@ -2878,13 +2878,13 @@ describe('read_file windows', () => {
     expect(second.note).toContain('not paged')
   })
 
-  it('returns a file the one-call bound covers whole on its second window, past 24 KB (flash-m67)', async () => {
+  it('returns a file the one-call bound covers whole on its second sequential window, past 24 KB (flash-m67)', async () => {
     // 600 lines of ~42 chars: ~25 KB, the size of RealWorld's openapi.yml.
     const readFile = buildTools(windowBackend(600, 'x'.repeat(32))).find(
       (t) => t.name === 'read_file',
     )!
     await readFile.execute({ path: '/test/a.ts', offset: 200, limit: 100 })
-    const second = (await readFile.execute({ path: '/test/a.ts', offset: 40, limit: 100 })) as {
+    const second = (await readFile.execute({ path: '/test/a.ts', offset: 300, limit: 100 })) as {
       content?: string
       note?: string
     }

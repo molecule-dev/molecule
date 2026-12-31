@@ -10,6 +10,7 @@ import { isContentValidationError } from '@molecule/api-content'
 import {
   contentError,
   createProvider,
+  isValidCalendarDate,
   parseFrontMatter,
   provider,
   SLUG_RE,
@@ -133,6 +134,129 @@ describe('@molecule/api-content-markdown', () => {
         provider.parse({ source: '---\ndate: not a date\n---\nx', path: '/a/t.md' }),
       ).toThrow(/date is not a date/)
     })
+
+    it('rejects impossible calendar dates across unquoted and quoted YAML with filename-specific errors', () => {
+      const impossibleDates = [
+        '2026-02-31',
+        '2025-02-29',
+        '1900-02-29',
+        '2026-04-31',
+        '2026-06-31',
+        '2026-09-31',
+        '2026-11-31',
+        '2026-13-01',
+        '2026-00-10',
+        '2026-05-00',
+        '2026-02-31T12:00:00Z',
+        '2026-02-31T12:00:00+02:00',
+        'Mon, 31 Feb 2026 12:00:00 GMT',
+      ]
+
+      for (const bad of impossibleDates) {
+        for (const formatted of [bad, `"${bad}"`, `'${bad}'`]) {
+          const filePath = `/posts/bad-${bad.replace(/[^a-z0-9]+/gi, '-')}.md`
+          let caught: unknown
+          try {
+            provider.parse({
+              source: `---\ntitle: Bad\ndate: ${formatted}\n---\nbody`,
+              path: filePath,
+            })
+          } catch (error) {
+            caught = error
+          }
+          expect(isContentValidationError(caught), `${bad} (${formatted})`).toBe(true)
+          if (isContentValidationError(caught)) {
+            expect(caught.path).toBe(filePath)
+            expect(caught.message).toContain(filePath)
+            expect(caught.reason).toMatch(/not a valid calendar date/)
+          }
+        }
+      }
+
+      // Rejects invalid time components, invalid offsets, numeric/boolean dates, and rollover-prone strings.
+      for (const invalid of [
+        '2026-09-07T25:00:00Z',
+        '2026-09-07T12:60:00Z',
+        '2026-09-07T12:00:60Z',
+        '2026-09-07T12:00:00+25:00',
+        '2026-09-07T12:00:00+02:60',
+        '2026/02/31',
+        '"Feb 31, 2026"',
+        '2026',
+        'true',
+        '"   "',
+      ]) {
+        const filePath = '/posts/invalid-format.md'
+        expect(() =>
+          provider.parse({
+            source: `---\ntitle: Invalid\ndate: ${invalid}\n---\nbody`,
+            path: filePath,
+          }),
+        ).toThrow(new RegExp(`^${filePath}: date`))
+      }
+    })
+
+    it('preserves valid leap years, quoted and unquoted YAML dates, and ISO timestamps with offsets', () => {
+      // Valid leap years (divisible by 4 and century divisible by 400).
+      expect(
+        provider.parse({ source: '---\ndate: 2024-02-29\n---\nbody', path: '/posts/leap.md' }).date,
+      ).toBe('2024-02-29T00:00:00.000Z')
+      expect(
+        provider.parse({ source: '---\ndate: "2024-02-29"\n---\nbody', path: '/posts/leap-q.md' })
+          .date,
+      ).toBe('2024-02-29T00:00:00.000Z')
+      expect(
+        provider.parse({ source: "---\ndate: '2000-02-29'\n---\nbody", path: '/posts/century.md' })
+          .date,
+      ).toBe('2000-02-29T00:00:00.000Z')
+
+      // Valid ISO-8601 timestamps with Z, positive/negative offsets, fractional seconds, and space separator.
+      expect(
+        provider.parse({
+          source: '---\ndate: 2026-09-07T14:30:00Z\n---\nbody',
+          path: '/posts/utc.md',
+        }).date,
+      ).toBe('2026-09-07T14:30:00.000Z')
+      expect(
+        provider.parse({
+          source: '---\ndate: 2026-09-07T14:30:00+02:00\n---\nbody',
+          path: '/posts/plus-offset.md',
+        }).date,
+      ).toBe('2026-09-07T12:30:00.000Z')
+      expect(
+        provider.parse({
+          source: '---\ndate: "2026-09-07T23:30:00.250-02:30"\n---\nbody',
+          path: '/posts/minus-offset.md',
+        }).date,
+      ).toBe('2026-09-08T02:00:00.250Z')
+      expect(
+        provider.parse({
+          source: '---\ndate: 2026-09-07 14:30:00+0200\n---\nbody',
+          path: '/posts/space-offset.md',
+        }).date,
+      ).toBe('2026-09-07T12:30:00.000Z')
+      expect(
+        provider.parse({
+          source: '---\ndate: "Mon, 07 Sep 2026 12:30:00 GMT"\n---\nbody',
+          path: '/posts/rfc2822.md',
+        }).date,
+      ).toBe('2026-09-07T12:30:00.000Z')
+
+      // Preserves raw frontMatter value alongside normalized record.date.
+      const parsed = provider.parse({
+        source: '---\ndate: "2024-02-29T08:00:00+02:00"\n---\nbody',
+        path: '/posts/raw-keep.md',
+      })
+      expect(parsed.date).toBe('2024-02-29T06:00:00.000Z')
+      expect(parsed.frontMatter.date).toBe('2024-02-29T08:00:00+02:00')
+
+      // Direct helper coverage.
+      expect(isValidCalendarDate(2024, 2, 29)).toBe(true)
+      expect(isValidCalendarDate(2025, 2, 29)).toBe(false)
+      expect(isValidCalendarDate(2026, 2, 31)).toBe(false)
+      expect(isValidCalendarDate(2026, 13, 1)).toBe(false)
+      expect(isValidCalendarDate(2026, 5, 0)).toBe(false)
+    })
   })
 
   describe('readDirectory', () => {
@@ -173,6 +297,15 @@ describe('@molecule/api-content-markdown', () => {
       write('ok.md', '---\ntitle: ok\n---\nx')
       write('bad.md', '---\ntitle: bad\nnever closed')
       await expect(provider.readDirectory(dir)).rejects.toThrow(/bad\.md:1: front matter opened/)
+    })
+
+    it('rejects impossible calendar dates during readDirectory with filename-specific errors', async () => {
+      dir = mkdtempSync(join(tmpdir(), 'content-'))
+      write('good.md', '---\ntitle: Good\ndate: 2024-02-29\n---\nvalid leap year')
+      write('impossible.md', '---\ntitle: Impossible\ndate: 2026-02-31\n---\ninvalid date')
+      await expect(provider.readDirectory(dir)).rejects.toThrow(
+        /impossible\.md: date is not a valid calendar date: "2026-02-31"/,
+      )
     })
 
     it('a missing directory is an error, not an empty list', async () => {

@@ -46,7 +46,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@molecule/app-query": "^1.4.0",
+    "@molecule/app-query": "^1.6.0",
     "vue": "^3.4.0"
   },
   "devDependencies": {

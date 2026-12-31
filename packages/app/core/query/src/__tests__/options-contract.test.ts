@@ -56,4 +56,41 @@ describe('query principal contract at the compiler boundary', () => {
   ])('accepts the valid non-benchmark inventory query: %s', (options) => {
     expect(diagnostics(options)).toEqual([])
   })
+
+  it('keeps isLoading optional on QueryState so custom providers remain compatible', () => {
+    const file = fileURLToPath(new URL('../../query-state-consumer.ts', import.meta.url))
+    const source = `import type { QueryState } from './src/types.js'
+const custom: QueryState<string> = {
+  data: undefined,
+  status: 'loading',
+  error: undefined,
+  isFetching: true,
+  updatedAt: undefined,
+}
+const explicit: QueryState<string> = {
+  ...custom,
+  isLoading: true,
+}
+void custom; void explicit
+`
+    const config: ts.CompilerOptions = {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      types: [],
+    }
+    const host = ts.createCompilerHost(config)
+    const read = host.getSourceFile.bind(host)
+    host.getSourceFile = (name, ...rest) =>
+      path.resolve(name) === file
+        ? ts.createSourceFile(name, source, config.target!, true)
+        : read(name, ...rest)
+    const errors = ts
+      .getPreEmitDiagnostics(ts.createProgram([file], config, host))
+      .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+    expect(errors).toEqual([])
+  })
 })

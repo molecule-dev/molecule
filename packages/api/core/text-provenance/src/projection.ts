@@ -42,10 +42,13 @@ function freezeAuxiliaryItems(
   unitCount: number,
 ): readonly AuxiliaryProvenanceItem[] {
   if (!items || items.length === 0) return Object.freeze([])
+  const seenIds = new Set<string>()
   const frozen = items.map((item): AuxiliaryProvenanceItem => {
     const id = typeof item.id === 'string' ? item.id.trim() : ''
     const kind = typeof item.kind === 'string' ? item.kind.trim() : ''
     if (!id) throw new Error('Auxiliary provenance item requires a non-empty id')
+    if (seenIds.has(id)) throw new Error(`Duplicate auxiliary provenance item id "${id}"`)
+    seenIds.add(id)
     if (!kind) throw new Error(`Auxiliary provenance item "${id}" requires a non-empty kind`)
     if (item.unitIndex !== undefined) {
       if (!Number.isInteger(item.unitIndex) || item.unitIndex < 0 || item.unitIndex >= unitCount) {
@@ -290,4 +293,28 @@ export function appendAuxiliaryContent(
     ...items,
   ]
   return withAuxiliaryContent(projection, combined)
+}
+
+/**
+ * Returns the distinct model identities that authored original AI units in
+ * first-appearance order, strictly excluding models from `auxiliary` generated
+ * items (such as summaries or margin notes).
+ *
+ * @param projection - Document attribution projection (or an object with `units`).
+ * @returns Frozen array of distinct trimmed model identities across original units.
+ */
+export function collectAuthorshipModels(
+  projection: Pick<DocumentAttributionProjection, 'units'>,
+): readonly string[] {
+  const seen = new Set<string>()
+  const models: string[] = []
+  for (const unit of projection.units) {
+    if (unit.origin !== 'ai') continue
+    const model = normalizeOptionalMetadata(unit.model)
+    if (model && !seen.has(model)) {
+      seen.add(model)
+      models.push(model)
+    }
+  }
+  return Object.freeze(models)
 }

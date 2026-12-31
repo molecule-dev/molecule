@@ -46,6 +46,231 @@ export {
   type SummaryUnavailableReason,
 }
 
+/** Failure details passed to optional `onFailure` callbacks when strict summarization is unavailable. */
+export interface SummaryFailureInfo {
+  /** Machine-readable reason why no compliant summary was available. */
+  reason: SummaryUnavailableReason
+  /** Error message when a provider threw or emitted an error event. */
+  error?: string
+  /** Resolved cache key for the attempted request, when available. */
+  key?: string
+  /** Model identity associated with the attempt, when known. */
+  model?: string
+  /** Total model call attempts made across retries and fallback providers, when known. */
+  attempts?: number
+}
+
+/** One item to summarize in {@link summarizeBatchStrict}. */
+export interface BatchSummaryItem {
+  /** Stable unique identifier (for example a section id or record key). */
+  id: string
+  /** Summarization request for this item (overrides batch `defaults` when set). */
+  input: SummarizeInput
+}
+
+/** Failure details reported for an unavailable item in {@link summarizeBatchStrict}. */
+export interface BatchSummaryFailure extends SummaryFailureInfo {
+  /** Identifier of the batch item that did not produce an available summary. */
+  id: string
+}
+
+/** Options for {@link summarizeBatchStrict}. */
+export interface SummarizeBatchStrictOptions extends Omit<
+  SummarizeCachedStrictOptions,
+  'onFailure'
+> {
+  /**
+   * Maximum number of uncached provider calls allowed in flight concurrently
+   * (positive integer; defaults to `4`). Cache hits do not consume concurrency
+   * slots, and identical concurrent inputs share one in-flight call.
+   */
+  concurrency?: number
+  /**
+   * Optional default summarization controls (`format`, `maxWords`,
+   * `maxCharacters`, `sentences`, `attempts`, `focus`, `model`, `provider`)
+   * merged beneath each item's `input`.
+   */
+  defaults?: Omit<SummarizeInput, 'text' | 'signal'>
+  /** Optional batch-level `AbortSignal` cancelling queued and in-flight items. */
+  signal?: AbortSignal
+  /**
+   * Optional callback invoked whenever an item resolves to
+   * `{ available: false }` (for logging provider errors or cap rejections
+   * without aborting unrelated items in the batch).
+   */
+  onFailure?: (failure: BatchSummaryFailure) => void
+  /**
+   * When `true`, automatically persists `cache.save()` after all batch items
+   * finish without cancellation (default `false`).
+   */
+  saveCache?: boolean
+}
+
+const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+interface InFlightStrictEntry {
+  readonly controller: AbortController
+  readonly promise: Promise<StrictSummary>
+  waiters: number
+}
+
+const inFlightStrictByCache = new WeakMap<SummaryCache, Map<string, InFlightStrictEntry>>()
+const providerInstanceIds = new WeakMap<AISummarizationProvider, number>()
+let nextProviderInstanceId = 1
+
+/** Returns a stable monotonic numeric identifier for a provider instance. */
+function getProviderInstanceId(provider: AISummarizationProvider): number {
+  let id = providerInstanceIds.get(provider)
+  if (id === undefined) {
+    id = nextProviderInstanceId++
+    providerInstanceIds.set(provider, id)
+  }
+  return id
+}
+
+/** Returns or initializes the per-cache map of active in-flight strict summarizations. */
+function getInFlightStrictMap(cache: SummaryCache): Map<string, InFlightStrictEntry> {
+  let map = inFlightStrictByCache.get(cache)
+  if (!map) {
+    map = new Map()
+    inFlightStrictByCache.set(cache, map)
+  }
+  return map
+}
+
+/** Builds a standard `AbortError` from an optional `AbortSignal.reason`. */
+function createLocalAbortError(reason?: unknown): Error {
+  if (reason instanceof Error) return reason
+  const message =
+    typeof reason === 'string' && reason.trim()
+      ? reason.trim()
+      : 'The summarization request was aborted.'
+  const error = new Error(message)
+  error.name = 'AbortError'
+  return error
+}
+
+/** Returns a shallow clone of a `StrictSummary`, optionally marking joined hits as cached. */
+function cloneStrictSummary(result: StrictSummary, markCached: boolean): StrictSummary {
+  const constraints = result.constraints ? { ...result.constraints } : undefined
+  const usage = result.usage ? { ...result.usage } : undefined
+  if (result.available) {
+    return {
+      ...result,
+      ...(constraints ? { constraints } : {}),
+      ...(usage ? { usage } : {}),
+      cached: markCached ? true : result.cached,
+    }
+  }
+  return {
+    ...result,
+    ...(constraints ? { constraints } : {}),
+    ...(usage ? { usage } : {}),
+    cached: false,
+  }
+}
+
+/** Joins a ref-counted in-flight strict summarization while preserving per-caller `AbortSignal` isolation. */
+function awaitInFlightStrict(
+  entry: InFlightStrictEntry,
+  inFlightMap: Map<string, InFlightStrictEntry>,
+  dedupKey: string,
+  signal: AbortSignal | undefined,
+  isLeader: boolean,
+): Promise<StrictSummary> {
+  entry.waiters += 1
+  if (!signal) {
+    return entry.promise.then(
+      (result) => {
+        entry.waiters = Math.max(0, entry.waiters - 1)
+        return cloneStrictSummary(result, !isLeader)
+      },
+      (error) => {
+        entry.waiters = Math.max(0, entry.waiters - 1)
+        throw error
+      },
+    )
+  }
+
+  return new Promise<StrictSummary>((resolve, reject) => {
+    let settled = false
+    const onAbort = (): void => {
+      if (settled) return
+      settled = true
+      entry.waiters = Math.max(0, entry.waiters - 1)
+      if (entry.waiters === 0) {
+        if (inFlightMap.get(dedupKey) === entry) inFlightMap.delete(dedupKey)
+        entry.controller.abort(signal.reason)
+      }
+      reject(createLocalAbortError(signal.reason))
+    }
+
+    if (signal.aborted) {
+      onAbort()
+      return
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+
+    entry.promise.then(
+      (result) => {
+        if (settled) return
+        settled = true
+        signal.removeEventListener('abort', onAbort)
+        entry.waiters = Math.max(0, entry.waiters - 1)
+        resolve(cloneStrictSummary(result, !isLeader))
+      },
+      (error) => {
+        if (settled) return
+        settled = true
+        signal.removeEventListener('abort', onAbort)
+        entry.waiters = Math.max(0, entry.waiters - 1)
+        reject(error)
+      },
+    )
+  })
+}
+
+/** Invokes the optional `onFailure` callback when a `StrictSummary` is unavailable. */
+function reportStrictFailure(
+  result: StrictSummary,
+  onFailure: ((failure: SummaryFailureInfo) => void) | undefined,
+): void {
+  if (result.available || !onFailure) return
+  onFailure({
+    reason: result.reason,
+    ...(result.error !== undefined ? { error: result.error } : {}),
+    ...(result.key !== undefined ? { key: result.key } : {}),
+    ...(result.model !== undefined ? { model: result.model } : {}),
+    ...(result.attempts !== undefined ? { attempts: result.attempts } : {}),
+  })
+}
+
+/** Combines up to two optional `AbortSignal` instances into a single signal. */
+function combineAbortSignals(
+  a: AbortSignal | undefined,
+  b: AbortSignal | undefined,
+): AbortSignal | undefined {
+  if (!a) return b
+  if (!b) return a
+  if (a === b) return a
+  if (typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([a, b])
+  }
+  const controller = new AbortController()
+  const forward = (src: AbortSignal): void => {
+    if (!controller.signal.aborted) controller.abort(src.reason)
+  }
+  if (a.aborted) {
+    forward(a)
+  } else if (b.aborted) {
+    forward(b)
+  } else {
+    a.addEventListener('abort', () => forward(a), { once: true })
+    b.addEventListener('abort', () => forward(b), { once: true })
+  }
+  return controller.signal
+}
+
 /** One cached summary. */
 export interface CachedSummary {
   summary: string
@@ -352,11 +577,38 @@ export function createFileSummaryCache(file: string): SummaryCache {
   const serialize = (): string => JSON.stringify({ version: 1, entries: data }, null, 2) + '\n'
   if (existsSync(file)) {
     try {
-      const parsed = JSON.parse(readFileSync(file, 'utf8')) as {
-        entries?: Record<string, CachedSummary>
+      const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const rawEntries = (parsed as { entries?: unknown }).entries
+        if (rawEntries && typeof rawEntries === 'object' && !Array.isArray(rawEntries)) {
+          let droppedMalformed = false
+          for (const [entryKey, rawEntry] of Object.entries(
+            rawEntries as Record<string, unknown>,
+          )) {
+            if (UNSAFE_OBJECT_KEYS.has(entryKey)) {
+              droppedMalformed = true
+              continue
+            }
+            if (
+              rawEntry &&
+              typeof rawEntry === 'object' &&
+              !Array.isArray(rawEntry) &&
+              typeof (rawEntry as { summary?: unknown }).summary === 'string'
+            ) {
+              data[entryKey] = rawEntry as CachedSummary
+            } else {
+              droppedMalformed = true
+            }
+          }
+          lastSavedJson = droppedMalformed ? null : serialize()
+        } else {
+          data = {}
+          lastSavedJson = null
+        }
+      } else {
+        data = {}
+        lastSavedJson = null
       }
-      data = parsed.entries ?? {}
-      lastSavedJson = serialize()
     } catch (_error) {
       // A corrupt cache file is a cold cache: every text is summarized again and save() rewrites it.
       data = {}
@@ -677,6 +929,11 @@ export interface SummarizeCachedStrictOptions {
    *   empty-`summarizers` offline cache lookup.
    */
   offline?: boolean
+  /**
+   * Optional callback invoked whenever the call resolves to
+   * `{ available: false }` (for logging provider errors or cap rejections).
+   */
+  onFailure?: (failure: SummaryFailureInfo) => void
 }
 
 /**
@@ -845,7 +1102,7 @@ export async function summarizeCachedStrict(
   )
 
   if (typeof callInput.text !== 'string' || !callInput.text.trim()) {
-    return {
+    const emptyResult: StrictSummary = {
       available: false,
       reason: 'empty-input',
       ...(primaryIdentity.cacheModel ? { model: primaryIdentity.cacheModel } : {}),
@@ -853,6 +1110,8 @@ export async function summarizeCachedStrict(
       key: primaryIdentity.key,
       constraints: { ...originalConstraints },
     }
+    reportStrictFailure(emptyResult, options.onFailure)
+    return emptyResult
   }
 
   const isStrictlyUsable = (entry: CachedSummary | undefined): entry is CachedSummary => {
@@ -910,7 +1169,7 @@ export async function summarizeCachedStrict(
       if (isStrictlyUsable(hit)) return strictHitResult(hit, key, cacheModel)
     }
 
-    return {
+    const offlineMiss: StrictSummary = {
       available: false,
       reason: options.offline ? 'offline-cache-miss' : 'provider-missing',
       ...(fallbackModel ? { model: fallbackModel } : {}),
@@ -918,6 +1177,8 @@ export async function summarizeCachedStrict(
       key: fallbackKey,
       constraints: { ...originalConstraints },
     }
+    reportStrictFailure(offlineMiss, options.onFailure)
+    return offlineMiss
   }
 
   const candidates: AISummarizationProvider[] = hasExplicit
@@ -934,7 +1195,7 @@ export async function summarizeCachedStrict(
         return strictHitResult(hit, primaryIdentity.key, primaryIdentity.cacheModel)
       }
     }
-    return {
+    const missingProvider: StrictSummary = {
       available: false,
       reason: 'provider-missing',
       ...(primaryIdentity.cacheModel ? { model: primaryIdentity.cacheModel } : {}),
@@ -942,71 +1203,293 @@ export async function summarizeCachedStrict(
       key: primaryIdentity.key,
       constraints: { ...originalConstraints },
     }
+    reportStrictFailure(missingProvider, options.onFailure)
+    return missingProvider
   }
 
-  let totalAttempts: number | undefined
-  let totalUsage: TokenUsage | undefined
-  let lastFailure: StrictSummaryUnavailable | undefined
-  let lastNonMissingFailure: StrictSummaryUnavailable | undefined
+  // Immediate cache hit on the highest-priority candidate skips in-flight coordination.
+  const firstCandidateIdentity = buildIdentityFor(candidates[0], false)
+  const firstHit = options.cache.get(firstCandidateIdentity.key)
+  if (isStrictlyUsable(firstHit)) {
+    return strictHitResult(firstHit, firstCandidateIdentity.key, firstCandidateIdentity.cacheModel)
+  }
 
-  for (const candidate of candidates) {
-    throwIfAborted(callInput.signal)
-    const { cacheModel, cacheProvider, key } = buildIdentityFor(candidate, false)
-    const hit = options.cache.get(key)
-    if (isStrictlyUsable(hit)) return strictHitResult(hit, key, cacheModel)
+  // Deduplicate identical concurrent online requests per cache instance while
+  // preserving per-caller AbortSignal isolation via a ref-counted controller.
+  const inFlightMap = getInFlightStrictMap(options.cache)
+  const candidateIds = candidates.map((candidate) => getProviderInstanceId(candidate))
+  const dedupKey = JSON.stringify([
+    candidateIds,
+    summaryKey(callInput),
+    originalConstraints.maxAttempts ?? null,
+    normalizePrompt(options.prompt) ?? null,
+  ])
 
-    const strictResult = await summarizeStrict(callInput, {
-      summarizer: candidate,
-      ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
-    })
-    throwIfAborted(callInput.signal)
+  const existingInFlight = inFlightMap.get(dedupKey)
+  if (existingInFlight) {
+    const joinedResult = await awaitInFlightStrict(
+      existingInFlight,
+      inFlightMap,
+      dedupKey,
+      callInput.signal,
+      false,
+    )
+    reportStrictFailure(joinedResult, options.onFailure)
+    return joinedResult
+  }
 
-    if (typeof strictResult.attempts === 'number' && Number.isFinite(strictResult.attempts)) {
-      totalAttempts = (totalAttempts ?? 0) + strictResult.attempts
-    }
-    totalUsage = sumTokenUsage(totalUsage, strictResult.usage)
+  const controller = new AbortController()
+  const runOnline = async (): Promise<StrictSummary> => {
+    let totalAttempts: number | undefined
+    let totalUsage: TokenUsage | undefined
+    let lastFailure: StrictSummaryUnavailable | undefined
+    let lastNonMissingFailure: StrictSummaryUnavailable | undefined
 
-    if (strictResult.available) {
-      const effectiveModel = normalizeModel(strictResult.model) ?? cacheModel
-      const effectivePrompt = normalizePrompt(strictResult.prompt)
-      options.cache.set(key, {
-        summary: strictResult.summary,
-        withinCap: true,
-        ...(effectiveModel ? { model: effectiveModel } : {}),
-        ...(cacheProvider ? { provider: cacheProvider } : {}),
-        ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
-        contentKey,
-      })
-      return {
+    for (const candidate of candidates) {
+      throwIfAborted(controller.signal)
+      const { cacheModel, cacheProvider, key } = buildIdentityFor(candidate, false)
+      const hit = options.cache.get(key)
+      if (isStrictlyUsable(hit)) return strictHitResult(hit, key, cacheModel)
+
+      const strictResult = await summarizeStrict(
+        { ...callInput, signal: controller.signal },
+        {
+          summarizer: candidate,
+          ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
+        },
+      )
+      throwIfAborted(controller.signal)
+
+      if (typeof strictResult.attempts === 'number' && Number.isFinite(strictResult.attempts)) {
+        totalAttempts = (totalAttempts ?? 0) + strictResult.attempts
+      }
+      totalUsage = sumTokenUsage(totalUsage, strictResult.usage)
+
+      if (strictResult.available) {
+        const effectiveModel = normalizeModel(strictResult.model) ?? cacheModel
+        const effectivePrompt = normalizePrompt(strictResult.prompt)
+        options.cache.set(key, {
+          summary: strictResult.summary,
+          withinCap: true,
+          ...(effectiveModel ? { model: effectiveModel } : {}),
+          ...(cacheProvider ? { provider: cacheProvider } : {}),
+          ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+          contentKey,
+        })
+        return {
+          ...strictResult,
+          ...(effectiveModel ? { model: effectiveModel } : {}),
+          ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+          ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
+          ...(totalUsage ? { usage: totalUsage } : {}),
+          cached: false,
+          key,
+        }
+      }
+
+      const failure: StrictSummaryUnavailable = {
         ...strictResult,
-        ...(effectiveModel ? { model: effectiveModel } : {}),
-        ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
-        ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
-        ...(totalUsage ? { usage: totalUsage } : {}),
         cached: false,
         key,
       }
+      lastFailure = failure
+      if (failure.reason !== 'provider-missing') lastNonMissingFailure = failure
     }
 
-    const failure: StrictSummaryUnavailable = {
-      ...strictResult,
+    const chosen = lastNonMissingFailure ?? lastFailure
+    return {
+      available: false,
+      reason: chosen?.reason ?? 'provider-missing',
+      ...(chosen?.model ? { model: chosen.model } : {}),
       cached: false,
-      key,
+      key: chosen?.key ?? primaryIdentity.key,
+      ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
+      constraints: { ...originalConstraints },
+      ...(totalUsage ? { usage: totalUsage } : {}),
+      ...(chosen?.error ? { error: chosen.error } : {}),
     }
-    lastFailure = failure
-    if (failure.reason !== 'provider-missing') lastNonMissingFailure = failure
   }
 
-  const chosen = lastNonMissingFailure ?? lastFailure
-  return {
-    available: false,
-    reason: chosen?.reason ?? 'provider-missing',
-    ...(chosen?.model ? { model: chosen.model } : {}),
-    cached: false,
-    key: chosen?.key ?? primaryIdentity.key,
-    ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
-    constraints: { ...originalConstraints },
-    ...(totalUsage ? { usage: totalUsage } : {}),
-    ...(chosen?.error ? { error: chosen.error } : {}),
+  const entry: InFlightStrictEntry = {
+    controller,
+    promise: runOnline(),
+    waiters: 0,
   }
+  inFlightMap.set(dedupKey, entry)
+  // Clean up the in-flight entry and absorb any rejection on the derived chain
+  // so cancelling all waiters never triggers an unhandled rejection.
+  entry.promise
+    .finally(() => {
+      if (inFlightMap.get(dedupKey) === entry) inFlightMap.delete(dedupKey)
+    })
+    .catch((_error) => {
+      // Intentional noop: caller promises handle rejection; this absorbs cancellations on the cleanup chain.
+    })
+
+  const result = await awaitInFlightStrict(entry, inFlightMap, dedupKey, callInput.signal, true)
+  reportStrictFailure(result, options.onFailure)
+  return result
+}
+
+/**
+ * Summarizes a batch of items through {@link summarizeCachedStrict} with
+ * bounded concurrency and automatic deduplication of identical concurrent
+ * inputs.
+ *
+ * Retains explicit provider injection (`summarizer` / `summarizers`), offline
+ * and keyless cache reuse (`offline: true` or `summarizers: []`), strict cap
+ * enforcement without mid-sentence chopping, per-item failure reporting via
+ * `options.onFailure`, and cooperative `AbortSignal` cancellation.
+ *
+ * @param items - Ordered list of `{ id, input }` entries to summarize.
+ * @param options - Cache, concurrency bound (default `4`), providers, defaults, signal, and failure callback.
+ * @returns Map of `id -> StrictSummary` in caller input order.
+ */
+export async function summarizeBatchStrict(
+  items: readonly BatchSummaryItem[],
+  options: SummarizeBatchStrictOptions,
+): Promise<Record<string, StrictSummary>> {
+  throwIfAborted(options.signal)
+
+  const rawConcurrency = options.concurrency ?? 4
+  if (
+    typeof rawConcurrency !== 'number' ||
+    !Number.isFinite(rawConcurrency) ||
+    Math.floor(rawConcurrency) < 1
+  ) {
+    throw new RangeError('summarizeBatchStrict concurrency must be a positive integer')
+  }
+  const concurrency = Math.floor(rawConcurrency)
+
+  const seenIds = new Set<string>()
+  const normalizedItems: Array<{ id: string; input: SummarizeInput; hasOwnSignal: boolean }> = []
+  for (const item of items) {
+    const id = typeof item.id === 'string' ? item.id.trim() : ''
+    if (!id || UNSAFE_OBJECT_KEYS.has(id)) {
+      throw new Error(`Invalid batch summary item id: ${JSON.stringify(item.id)}`)
+    }
+    if (seenIds.has(id)) {
+      throw new Error(`Duplicate batch summary item id "${id}"`)
+    }
+    seenIds.add(id)
+    const mergedInput: SummarizeInput = {
+      ...(options.defaults ?? {}),
+      ...item.input,
+      signal: combineAbortSignals(options.signal, item.input.signal),
+    }
+    normalizedItems.push({
+      id,
+      input: mergedInput,
+      hasOwnSignal: item.input.signal !== undefined,
+    })
+  }
+
+  if (normalizedItems.length === 0) {
+    if (options.saveCache) options.cache.save()
+    return {}
+  }
+
+  // Group identical batch items that share the same batch signal so duplicate
+  // inputs do not occupy multiple concurrency slots. Items with per-item
+  // signals still deduplicate in-flight inside summarizeCachedStrict.
+  interface BatchTask {
+    leader: { id: string; input: SummarizeInput }
+    followers: Array<{ id: string }>
+  }
+  const tasks: BatchTask[] = []
+  const groupByKey = new Map<string, BatchTask>()
+
+  for (const entry of normalizedItems) {
+    if (!entry.hasOwnSignal) {
+      const constraints = resolveEffectiveConstraints(entry.input)
+      const groupKey = JSON.stringify([summaryKey(entry.input), constraints.maxAttempts ?? null])
+      const existing = groupByKey.get(groupKey)
+      if (existing) {
+        existing.followers.push({ id: entry.id })
+        continue
+      }
+      const task: BatchTask = { leader: { id: entry.id, input: entry.input }, followers: [] }
+      groupByKey.set(groupKey, task)
+      tasks.push(task)
+    } else {
+      tasks.push({ leader: { id: entry.id, input: entry.input }, followers: [] })
+    }
+  }
+
+  const perIdResults = new Map<string, StrictSummary>()
+  const innerOptions: SummarizeCachedStrictOptions = {
+    cache: options.cache,
+    ...(options.summarizer !== undefined ? { summarizer: options.summarizer } : {}),
+    ...(options.summarizers !== undefined ? { summarizers: options.summarizers } : {}),
+    ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
+    ...(options.offline !== undefined ? { offline: options.offline } : {}),
+  }
+
+  let nextTaskIndex = 0
+  let firstAbortError: unknown
+  let hasAbortError = false
+
+  const worker = async (): Promise<void> => {
+    while (!hasAbortError) {
+      if (options.signal?.aborted) {
+        hasAbortError = true
+        firstAbortError = createLocalAbortError(options.signal.reason)
+        return
+      }
+      const idx = nextTaskIndex++
+      if (idx >= tasks.length) return
+      const task = tasks[idx]!
+      try {
+        const result = await summarizeCachedStrict(task.leader.input, innerOptions)
+        perIdResults.set(task.leader.id, result)
+        if (!result.available && options.onFailure) {
+          options.onFailure({
+            id: task.leader.id,
+            reason: result.reason,
+            ...(result.error !== undefined ? { error: result.error } : {}),
+            ...(result.key !== undefined ? { key: result.key } : {}),
+            ...(result.model !== undefined ? { model: result.model } : {}),
+            ...(result.attempts !== undefined ? { attempts: result.attempts } : {}),
+          })
+        }
+        for (const follower of task.followers) {
+          const cloned = cloneStrictSummary(result, result.available)
+          perIdResults.set(follower.id, cloned)
+          if (!cloned.available && options.onFailure) {
+            options.onFailure({
+              id: follower.id,
+              reason: cloned.reason,
+              ...(cloned.error !== undefined ? { error: cloned.error } : {}),
+              ...(cloned.key !== undefined ? { key: cloned.key } : {}),
+              ...(cloned.model !== undefined ? { model: cloned.model } : {}),
+              ...(cloned.attempts !== undefined ? { attempts: cloned.attempts } : {}),
+            })
+          }
+        }
+      } catch (error) {
+        if (!hasAbortError) {
+          hasAbortError = true
+          firstAbortError = error
+        }
+        return
+      }
+    }
+  }
+
+  const workerCount = Math.min(concurrency, tasks.length)
+  await Promise.all(Array.from({ length: workerCount }, () => worker()))
+
+  if (hasAbortError) {
+    throw firstAbortError
+  }
+  throwIfAborted(options.signal)
+
+  const ordered: Record<string, StrictSummary> = {}
+  for (const entry of normalizedItems) {
+    ordered[entry.id] = perIdResults.get(entry.id)!
+  }
+  if (options.saveCache) {
+    options.cache.save()
+  }
+  return ordered
 }

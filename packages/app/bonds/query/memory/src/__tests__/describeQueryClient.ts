@@ -397,6 +397,95 @@ export function describeQueryClient(
       expect(c.get(['doc'])).toBe('after')
     })
 
+    it('populates boolean isLoading for initial loads only, distinct from background isFetching', async () => {
+      const c = createClient({ staleMs: 20 })
+      const key = ['loading-contract']
+
+      // Unknown key is idle.
+      expect(c.getState(key)).toMatchObject({
+        status: 'idle',
+        isLoading: false,
+        isFetching: false,
+      })
+
+      // Initial fetch has no cached data: both isLoading and isFetching are true.
+      let finishInitial!: (value: string) => void
+      const initial = c.fetch({
+        key,
+        fetch: () =>
+          new Promise<string>((resolve) => {
+            finishInitial = resolve
+          }),
+      })
+      await tick()
+      expect(c.getState(key)).toMatchObject({
+        status: 'loading',
+        isLoading: true,
+        isFetching: true,
+      })
+
+      // Success clears both.
+      finishInitial('v1')
+      expect(await initial).toBe('v1')
+      expect(c.getState(key)).toMatchObject({
+        status: 'success',
+        data: 'v1',
+        isLoading: false,
+        isFetching: false,
+      })
+
+      // Background refetch with stale data keeps isLoading false while isFetching is true.
+      c.invalidate(key)
+      let finishRefetch!: (value: string) => void
+      const refetch = c.fetch({
+        key,
+        fetch: () =>
+          new Promise<string>((resolve) => {
+            finishRefetch = resolve
+          }),
+      })
+      await tick()
+      expect(c.getState(key)).toMatchObject({
+        status: 'success',
+        data: 'v1',
+        isLoading: false,
+        isFetching: true,
+      })
+      finishRefetch('v2')
+      expect(await refetch).toBe('v2')
+      expect(c.getState(key)).toMatchObject({
+        status: 'success',
+        data: 'v2',
+        isLoading: false,
+        isFetching: false,
+      })
+
+      // Failed initial fetch clears both.
+      await expect(
+        c.fetch({
+          key: ['loading-error'],
+          fetch: async () => {
+            throw new Error('boom')
+          },
+        }),
+      ).rejects.toThrow('boom')
+      expect(c.getState(['loading-error'])).toMatchObject({
+        status: 'error',
+        isLoading: false,
+        isFetching: false,
+      })
+
+      // Explicit set clears both.
+      c.set(['loading-set'], 'seeded')
+      expect(c.getState(['loading-set'])).toMatchObject({
+        status: 'success',
+        data: 'seeded',
+        isLoading: false,
+        isFetching: false,
+      })
+      c.clear()
+    })
+
     it('clears everything', async () => {
       const c = createClient()
       await c.fetch({ key: ['k'], fetch: async () => 'a' })

@@ -27,6 +27,29 @@ export interface LoadedTranscriptFile {
   session: AgentSession
 }
 
+/** One explicitly declared transcript prepared for static publication. */
+export interface PublishedTranscriptArtifact {
+  /** The declared relative filename inside the source transcript directory. */
+  readonly fileName: string
+  /** Validated, collision-free relative output path for publication. */
+  readonly outputName: string
+  /** Raw UTF-8 transcript text from the explicitly declared file. */
+  readonly text: string
+  /** Parsed coding-agent session (preserving per-turn and session model identities). */
+  readonly session: AgentSession
+}
+
+/** Options for {@link prepareTranscriptArtifacts}. */
+export interface PrepareTranscriptArtifactsOptions {
+  /**
+   * Derive the relative output filename for each declared transcript.
+   * Defaults to preserving `file.fileName` (forward-slash normalized).
+   * Pass a custom mapper (for example `basename(file.fileName)` for flat
+   * publication); traversal and duplicate output names always throw.
+   */
+  outputName?: (file: LoadedTranscriptFile) => string
+}
+
 /** Options for {@link readTranscriptFiles}. */
 export interface ReadTranscriptFilesOptions {
   /** Reader to use (defaults to the autodetect provider). */
@@ -138,4 +161,50 @@ export function readTranscriptFiles(
   }
 
   return loaded
+}
+
+/**
+ * Prepares explicitly loaded transcript files (from {@link readTranscriptFiles})
+ * for static publication without ever sweeping undeclared files from disk.
+ *
+ * Validates every derived `outputName` against traversal, absolute paths,
+ * backslashes, NUL bytes, and `.`/`..` segments, and rejects duplicate output
+ * names (both exact and case-insensitive collisions) loudly so two declared
+ * transcripts can never silently overwrite one another.
+ *
+ * @param files - Explicitly declared transcripts returned by {@link readTranscriptFiles}.
+ * @param options - Optional output-name mapper (defaults to preserving `file.fileName`).
+ * @returns Deeply frozen publication artifacts in declaration order.
+ * @throws {Error} On invalid or colliding output names.
+ */
+export function prepareTranscriptArtifacts(
+  files: readonly LoadedTranscriptFile[],
+  options: PrepareTranscriptArtifactsOptions = {},
+): readonly PublishedTranscriptArtifact[] {
+  if (files.length === 0) return Object.freeze([])
+  const seenByLower = new Map<string, { fileName: string; outputName: string }>()
+  const artifacts: PublishedTranscriptArtifact[] = []
+
+  for (const file of files) {
+    const rawOutput = options.outputName ? options.outputName(file) : file.fileName
+    const outputName = validateDeclaredName(rawOutput)
+    const folded = outputName.toLowerCase()
+    const existing = seenByLower.get(folded)
+    if (existing) {
+      throw new Error(
+        `Duplicate transcript output name "${outputName}" (from "${file.fileName}" and "${existing.fileName}")`,
+      )
+    }
+    seenByLower.set(folded, { fileName: file.fileName, outputName })
+    artifacts.push(
+      Object.freeze({
+        fileName: file.fileName,
+        outputName,
+        text: file.text,
+        session: file.session,
+      }),
+    )
+  }
+
+  return Object.freeze(artifacts)
 }

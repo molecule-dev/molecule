@@ -46,7 +46,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@molecule/app-query": "^1.4.0",
+    "@molecule/app-query": "^1.6.0",
     "solid-js": "^1.8.0"
   },
   "devDependencies": {

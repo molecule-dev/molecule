@@ -12,10 +12,11 @@ import { useValueAtKeyChange } from '@molecule/app-react/render'
 
 import type { QueryOptionsInput, UseQueryResult } from './types.js'
 
-const IDLE: QueryState<never> = {
+const IDLE: QueryState<never> & { isLoading: boolean } = {
   data: undefined,
   status: 'idle',
   error: undefined,
+  isLoading: false,
   isFetching: false,
   updatedAt: undefined,
 }
@@ -153,7 +154,7 @@ export function useQuery<T>(rawOptions: QueryOptionsInput<T>): UseQueryResult<T>
   const previous = keepPreviousData ? loaded : null
   // One identity while a retained document is showing: the spread below would
   // otherwise hand the result memo a fresh object on every render.
-  const value: QueryState<T> = useMemo(
+  const value: QueryState<T> & { isLoading: boolean } = useMemo(
     () =>
       previous !== null &&
       previous.principal === principal &&
@@ -165,8 +166,14 @@ export function useQuery<T>(rawOptions: QueryOptionsInput<T>): UseQueryResult<T>
             data: previous.data,
             updatedAt: previous.updatedAt,
             isPreviousData: true,
+            isLoading: false,
           }
-        : current,
+        : typeof current.isLoading === 'boolean'
+          ? (current as QueryState<T> & { isLoading: boolean })
+          : {
+              ...current,
+              isLoading: current.status === 'loading',
+            },
     [previous, principal, hash, current],
   )
 

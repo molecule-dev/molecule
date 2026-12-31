@@ -130,12 +130,13 @@ export interface AuxiliaryProvenanceInput {
 
 /**
  * Immutable attribution projection derived once from the original document's
- * text units.
+ * stable text units.
  *
  * Original authorship totals (`units`, `words`, `aiWords`, `aiShare`,
- * `prompts`) are frozen at derivation time and isolated from `auxiliary`
- * generated content. Adding, replacing, or clearing auxiliary items never
- * recomputes or alters the original document's authorship totals.
+ * `prompts`) and per-unit model identities are frozen at derivation time and
+ * isolated from `auxiliary` generated content. Adding, replacing, or clearing
+ * auxiliary items never recomputes or alters the original document's
+ * authorship totals or authorship models.
  */
 export interface DocumentAttributionProjection {
   /** Frozen per-unit authorship in original document order. */

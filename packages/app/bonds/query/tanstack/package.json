@@ -37,7 +37,7 @@
     "@tanstack/query-core": "5.104.5"
   },
   "peerDependencies": {
-    "@molecule/app-query": "^1.4.0"
+    "@molecule/app-query": "^1.6.0"
   },
   "devDependencies": {
     "@molecule/app-query": "1.5.1",

@@ -51,10 +51,28 @@ export interface HtmlReference {
   rawUrl: string
 }
 
-/** Parsed links, fragment anchors, and optional `<base href>` extracted from an HTML document. */
+/** A deployment-facing URL attribute extracted from active HTML markup (`href`, `src`, `action`, `canonical`, `og:url`, etc.). */
+export interface HtmlDeploymentUrl {
+  /** Human-readable attribute label used in diagnostics (for example `'canonical link'`, `'og:url meta'`, `'form action'`, `'link href'`). */
+  kind: string
+  /** Lowercase HTML tag name (for example `'a'`, `'link'`, `'meta'`, `'form'`, `'base'`). */
+  tagName: string
+  /** Lowercase HTML attribute name (for example `'href'`, `'src'`, `'action'`, `'content'`). */
+  attribute: string
+  /** Trimmed attribute value collected from the HTML tag. */
+  rawUrl: string
+}
+
+/** Parsed links, deployment URL attributes, fragment anchors, and optional `<base href>` extracted from an HTML document. */
 export interface ParsedHtmlInfo {
   /** Local and external URL references discovered in active document markup. */
   refs: HtmlReference[]
+  /**
+   * Active deployment-facing URL attributes (`<base href>`, `href`/`src`/`srcset`/`poster`/`data`
+   * refs, `<link href>` including `canonical`, `<form action>`/`formaction`, and URL `<meta>` tags
+   * such as `og:url`). Excludes prose text, `<code>`/`<pre>`, comments, rawtext, and inert `<template>`.
+   */
+  deploymentUrls: HtmlDeploymentUrl[]
   /** Active `id` and `<a name>` fragment targets outside inert `<template>` trees. */
   anchors: Set<string>
   /** First non-empty `<base href>` appearing before `<body>`, if present. */
@@ -71,6 +89,11 @@ export interface VerifyStagedOutputOptions {
   publishRoot?: string
   /** Environment variables scanned for configured secrets (defaults to `process.env`). */
   env?: SecretEnvMap
+  /**
+   * When true, permit local/loopback deployment URLs (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`)
+   * inside HTML deployment attributes (`href`, `src`, `action`, `canonical`, `og:url`). Defaults to `false`.
+   */
+  allowLocalDeploymentUrls?: boolean
 }
 
 /** Options for {@link copyPublicDirSafely}. */
@@ -134,6 +157,8 @@ export interface PublishStagedBuildOptions {
   ) => Promise<void> | void
   /** Optional filesystem rename override passed to {@link swapStagedDirectory}. */
   swapRenamer?: (from: string, to: string) => Promise<void>
+  /** Permit local/loopback URLs in HTML deployment attributes (defaults to `false`). */
+  allowLocalDeploymentUrls?: boolean
 }
 
 /** Result returned by {@link publishStagedBuild}. */
@@ -155,6 +180,18 @@ export interface AssertPublishedLinksOptions {
   /** Explicit outer publish root (defaults to `outDir`). */
   publishRoot?: string
   /** Environment variables scanned for configured secrets (defaults to `process.env`). */
+  env?: SecretEnvMap
+  /** Permit local/loopback URLs in HTML deployment attributes (defaults to `false`). */
+  allowLocalDeploymentUrls?: boolean
+}
+
+/** Options for {@link assertNoLocalDeploymentUrls}. */
+export interface AssertNoLocalDeploymentUrlsOptions {
+  /** Configured base path (defaults to `'/'`). */
+  basePath?: string
+  /** When true and `basePath` is a subpath, inspect HTML under `<outDir>/<subpath>/`. */
+  mountBasePath?: boolean
+  /** Environment variables scanned when redacting error messages (defaults to `process.env`). */
   env?: SecretEnvMap
 }
 
@@ -199,6 +236,8 @@ export interface AssertOutputOwnershipOptions {
   allowedRootEntries?: readonly string[]
   /** Environment variables scanned for configured secrets (defaults to `process.env`). */
   env?: SecretEnvMap
+  /** Permit local/loopback URLs in HTML deployment attributes (defaults to `false`). */
+  allowLocalDeploymentUrls?: boolean
 }
 
 /** Options for {@link assertDraftsExcluded}. */
@@ -266,6 +305,8 @@ export interface AssertPublishedSiteOptions {
   sourceSnapshots?: readonly SourceSnapshot[]
   /** Environment variables scanned for configured secrets (defaults to `process.env`). */
   env?: SecretEnvMap
+  /** Permit local/loopback URLs in HTML deployment attributes (defaults to `false`). */
+  allowLocalDeploymentUrls?: boolean
 }
 
 /** Summary returned by {@link assertPublishedSite}. */

@@ -44,9 +44,14 @@
  *   always derive slugs from filenames, configure the provider via
  *   `createProvider({ slugFrom: 'filename' })` (`slugFrom` is a provider config
  *   option, not a `readContentDirectory` option). It is the URL, so it is validated.
- * - **Date.** `date` may be a YAML date or a string; it is normalized to an
- *   ISO-8601 string on the record (`record.date`), and the raw value stays in
- *   `frontMatter.date`. Records without a date sort last.
+ * - **Date.** `date` must be a valid Gregorian calendar date (`YYYY-MM-DD`),
+ *   ISO-8601 timestamp (with optional `Z` or `±HH:MM` offset), RFC-2822
+ *   timestamp, or `Date` value. Calendar components are strictly validated
+ *   before normalization (rejecting impossible dates such as `2026-02-31`,
+ *   `2025-02-29`, month `13`, or day `00` with a filename-specific
+ *   `ContentValidationError`, while preserving leap years like `2024-02-29` and
+ *   valid offset timestamps). Normalized values land on `record.date` and the
+ *   raw value stays in `frontMatter.date`. Records without a date sort last.
  * - **Drafts.** `draft: true` marks a draft; `readDirectory` drops drafts
  *   unless `includeDrafts` is set. `parse` returns them either way.
  * - **Body.** Everything after the closing fence, with one leading blank

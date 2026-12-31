@@ -9,11 +9,13 @@ import { createHash } from 'node:crypto'
 import { lstat, readdir, readFile, readlink, realpath } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 
+import { collectHtmlInfo } from './html.js'
 import { normalizeBasePath, resolveMountedDir } from './paths.js'
 import { collectConfiguredSecrets, redactSecrets, sanitizePathForError } from './secret-scan.js'
 import type {
   AssertDraftsExcludedOptions,
   AssertMountedAssetsOptions,
+  AssertNoLocalDeploymentUrlsOptions,
   AssertOutputOwnershipOptions,
   AssertPublishedLinksOptions,
   AssertPublishedSiteOptions,
@@ -23,7 +25,9 @@ import type {
   SnapshotSourcesOptions,
   SourceSnapshot,
 } from './types.js'
-import { verifyStagedOutput } from './verify.js'
+import { verifyHtmlDeploymentUrls, verifyStagedOutput } from './verify.js'
+
+const HTML_FILE_RE = /\.html?$/i
 
 const DEFAULT_SNAPSHOT_IGNORE: readonly string[] = ['node_modules', '.git', 'dist', '.dist-*']
 
@@ -123,7 +127,81 @@ export async function assertPublishedLinks(
     siteUrl: options.siteUrl,
     publishRoot,
     env: options.env,
+    allowLocalDeploymentUrls: options.allowLocalDeploymentUrls,
   })
+}
+
+/**
+ * Parse every emitted HTML file under `outDir` with {@link collectHtmlInfo} and assert that no
+ * active deployment URL attribute (`href`, `src`, `srcset`, `action`, `formaction`, `canonical`,
+ * `og:url`, `<base href>`, etc.) points at a local/loopback host (`localhost`, `127.0.0.1`,
+ * `[::1]`, `0.0.0.0`).
+ *
+ * Authored prose inside `<p>`/`<code>`/`<pre>`, HTML comments, inert `<template>` trees, and
+ * non-HTML files such as published transcripts mentioning `localhost` remain valid.
+ *
+ * @param outDir - Published output directory (for example `dist`).
+ * @param options - Base path, mount flag, and secret-redaction options.
+ * @returns Count of verified HTML documents.
+ */
+export async function assertNoLocalDeploymentUrls(
+  outDir: string,
+  options: AssertNoLocalDeploymentUrlsOptions = {},
+): Promise<number> {
+  const secrets = collectConfiguredSecrets(options.env)
+  const canonicalOutDir = await assertRealDirectory(outDir, 'published output directory', secrets)
+  const basePath = normalizeBasePath(options.basePath ?? '/')
+  const mountBasePath = Boolean(options.mountBasePath)
+  const emitTarget = resolveMountedDir(canonicalOutDir, basePath, mountBasePath)
+  const canonicalEmitRoot = await assertRealDirectory(
+    emitTarget,
+    mountBasePath && basePath !== '/'
+      ? `mounted output directory for "${basePath}"`
+      : 'output root',
+    secrets,
+  )
+  if (
+    canonicalEmitRoot !== canonicalOutDir &&
+    !canonicalEmitRoot.startsWith(`${canonicalOutDir}${sep}`)
+  ) {
+    throw new Error(
+      redactSecrets(
+        `Mounted output directory escapes output root: ${sanitizePathForError(emitTarget, secrets)}`,
+        secrets,
+      ),
+    )
+  }
+
+  let htmlCount = 0
+  const walk = async (dir: string): Promise<void> => {
+    const entries = await readdir(dir, { withFileTypes: true })
+    for (const entry of entries) {
+      const fullPath = join(dir, entry.name)
+      const relPath = relative(canonicalEmitRoot, fullPath).split(sep).join('/')
+      const safeRel = sanitizePathForError(relPath, secrets)
+      const st = await lstat(fullPath)
+      if (st.isSymbolicLink()) {
+        throw new Error(redactSecrets(`Refusing symlink in static output: ${safeRel}`, secrets))
+      }
+      const realEntry = await realpath(fullPath)
+      if (realEntry !== canonicalEmitRoot && !realEntry.startsWith(`${canonicalEmitRoot}${sep}`)) {
+        throw new Error(
+          redactSecrets(`Static output path escapes output directory: ${safeRel}`, secrets),
+        )
+      }
+      if (st.isDirectory()) {
+        await walk(fullPath)
+        continue
+      }
+      if (!st.isFile() || !HTML_FILE_RE.test(entry.name)) continue
+      htmlCount += 1
+      const html = await readFile(fullPath, 'utf8')
+      const info = collectHtmlInfo(html)
+      verifyHtmlDeploymentUrls(safeRel, info.deploymentUrls, secrets)
+    }
+  }
+  await walk(canonicalEmitRoot)
+  return htmlCount
 }
 
 /**
@@ -312,6 +390,7 @@ export async function assertOutputOwnership(
     mountBasePath,
     publishRoot: canonicalOutDir,
     env: options.env,
+    allowLocalDeploymentUrls: options.allowLocalDeploymentUrls,
   })
 }
 
@@ -564,6 +643,7 @@ export async function assertPublishedSite(
     siteUrl: options.siteUrl,
     allowedRootEntries: options.allowedRootEntries,
     env: options.env,
+    allowLocalDeploymentUrls: options.allowLocalDeploymentUrls,
   })
 
   if (

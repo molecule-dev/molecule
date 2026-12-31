@@ -107,6 +107,7 @@ class TanstackClient implements QueryClient {
         data: undefined,
         status: 'idle',
         error: undefined,
+        isLoading: false,
         isFetching: false,
         updatedAt: undefined,
       }
@@ -118,6 +119,7 @@ class TanstackClient implements QueryClient {
       data: s.data,
       status,
       error: s.error ?? undefined,
+      isLoading: status === 'loading',
       isFetching: s.fetchStatus === 'fetching',
       updatedAt: s.dataUpdatedAt || undefined,
     }

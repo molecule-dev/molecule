@@ -12,11 +12,14 @@
  * 2. **Output verification (`verifyStagedOutput`)**:
  *    scans every staged path and file (including binary extensions and siblings outside a mounted
  *    subpath) for configured environment secrets with redacted diagnostics, rejects empty HTML,
- *    and checks local links, `#fragments`, `<base href>`, assets, `srcset`, embedded resources,
- *    and mounted `basePath` URL ownership.
+ *    rejects local/loopback deployment URLs (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`) inside
+ *    parsed HTML deployment attributes (`href`, `src`, `action`, `canonical`, `og:url`, etc.)
+ *    without flagging authored prose, code snippets, or published transcripts, and checks local
+ *    links, `#fragments`, `<base href>`, assets, `srcset`, embedded resources, and mounted
+ *    `basePath` URL ownership.
  * 3. **Reusable publication assertions (`assertPublishedSite`, `assertPublishedLinks`,
- *    `assertMountedAssets`, `assertOutputOwnership`, `assertDraftsExcluded`,
- *    `snapshotSourceFiles`, `assertSourceFilesUnchanged`)**:
+ *    `assertNoLocalDeploymentUrls`, `assertMountedAssets`, `assertOutputOwnership`,
+ *    `assertDraftsExcluded`, `snapshotSourceFiles`, `assertSourceFilesUnchanged`)**:
  *    ready-made assertions for static-site build scripts and test suites.
  *
  * @example Atomic build, verification, and publication assertions

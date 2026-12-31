@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -12,11 +12,14 @@ import {
 import { unbond } from '@molecule/api-bond'
 
 import {
+  type BatchSummaryFailure,
   createFileSummaryCache,
+  summarizeBatchStrict,
   summarizeCached,
   summarizeCachedStrict,
   summarizeStrict,
   summaryContentKey,
+  type SummaryFailureInfo,
   summaryKey,
 } from '../cache.js'
 import { createProvider } from '../provider.js'
@@ -1202,5 +1205,407 @@ describe('summarizeCachedStrict', () => {
         { cache: keylessCache, providers: [] },
       ),
     ).rejects.toThrow()
+  })
+
+  it('deduplicates identical concurrent summarizeCachedStrict calls with ref-counted AbortSignal isolation', async () => {
+    const cache = createFileSummaryCache(tempCacheFile())
+    let calls = 0
+    let releaseFirst!: () => void
+    const gate = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    const slowAi: AIProvider = {
+      name: 'dedup-ai',
+      async *chat(params) {
+        calls += 1
+        await gate
+        params.signal?.throwIfAborted()
+        yield { type: 'text' as const, content: 'Shared deduplicated summary.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 12, outputTokens: 6 },
+          provider: { model: 'dedup-v1' },
+        }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: slowAi })
+
+    // Three concurrent calls with whitespace-equivalent identical text share ONE provider call.
+    const p1 = summarizeCachedStrict(
+      { text: 'Concurrent   article section.', format: 'tldr', maxWords: 10 },
+      { cache, summarizer, prompt: 'dedup-v1' },
+    )
+    const p2 = summarizeCachedStrict(
+      { text: ' Concurrent article section.\n', format: 'tldr', maxWords: 10 },
+      { cache, summarizer, prompt: 'dedup-v1' },
+    )
+    const cancelA = new AbortController()
+    const p3 = summarizeCachedStrict(
+      {
+        text: 'Concurrent article section.',
+        format: 'tldr',
+        maxWords: 10,
+        signal: cancelA.signal,
+      },
+      { cache, summarizer, prompt: 'dedup-v1' },
+    )
+
+    // Aborting one waiter rejects ONLY that waiter; surviving callers complete normally.
+    cancelA.abort(new Error('caller-3-cancelled'))
+    await expect(p3).rejects.toThrow(/caller-3-cancelled/)
+
+    releaseFirst()
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(calls).toBe(1)
+    expect(r1).toMatchObject({
+      available: true,
+      summary: 'Shared deduplicated summary.',
+      model: 'dedup-v1',
+      prompt: 'dedup-v1',
+      cached: false,
+    })
+    expect(r2).toMatchObject({
+      available: true,
+      summary: 'Shared deduplicated summary.',
+      model: 'dedup-v1',
+      prompt: 'dedup-v1',
+      cached: true,
+    })
+
+    // When ALL concurrent waiters abort, the shared upstream provider signal aborts and nothing caches.
+    const abortCache = createFileSummaryCache(tempCacheFile())
+    let upstreamAborted = false
+    const abortWaitAi: AIProvider = {
+      name: 'abort-all-ai',
+      async *chat(params) {
+        await new Promise<void>((_resolve, reject) => {
+          params.signal?.addEventListener(
+            'abort',
+            () => {
+              upstreamAborted = true
+              reject(params.signal?.reason ?? new Error('aborted'))
+            },
+            { once: true },
+          )
+        })
+        yield { type: 'text' as const, content: 'Unreachable.' }
+        yield { type: 'done' as const, usage: { inputTokens: 1, outputTokens: 1 } }
+      },
+    }
+    const abortSum = createProvider({ aiProvider: abortWaitAi })
+    const c1 = new AbortController()
+    const c2 = new AbortController()
+    const w1 = summarizeCachedStrict(
+      { text: 'All cancel prose.', maxWords: 10, signal: c1.signal },
+      { cache: abortCache, summarizer: abortSum },
+    )
+    const w2 = summarizeCachedStrict(
+      { text: 'All cancel prose.', maxWords: 10, signal: c2.signal },
+      { cache: abortCache, summarizer: abortSum },
+    )
+    c1.abort()
+    await expect(w1).rejects.toThrow()
+    expect(upstreamAborted).toBe(false)
+    c2.abort()
+    await expect(w2).rejects.toThrow()
+    expect(upstreamAborted).toBe(true)
+    expect(abortCache.entries()).toEqual({})
+  })
+
+  it('enforces bounded concurrency, deduplicates duplicates, propagates failures and onFailure logs, and supports offline and cold keyless batch builds', async () => {
+    const file = tempCacheFile()
+    const cache = createFileSummaryCache(file)
+
+    let active = 0
+    let maxActive = 0
+    let totalCalls = 0
+    const batchAi: AIProvider = {
+      name: 'batch-ai',
+      async *chat(params) {
+        active += 1
+        maxActive = Math.max(maxActive, active)
+        totalCalls += 1
+        const userText = String(params.messages[0]?.content ?? '')
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        try {
+          params.signal?.throwIfAborted()
+          if (userText.includes('FAIL_PROVIDER')) {
+            yield { type: 'error' as const, message: 'upstream 503 overloaded' }
+            return
+          }
+          if (userText.includes('FRAGMENT_ONLY')) {
+            yield { type: 'text' as const, content: 'Cut off mid phrase ending with the' }
+            yield {
+              type: 'done' as const,
+              usage: { inputTokens: 6, outputTokens: 5 },
+              provider: { model: 'batch-model-v1' },
+            }
+            return
+          }
+          yield { type: 'text' as const, content: `Summary for ${userText.slice(0, 12).trim()}.` }
+          yield {
+            type: 'done' as const,
+            usage: { inputTokens: 10, outputTokens: 6 },
+            provider: { model: 'batch-model-v1' },
+          }
+        } finally {
+          active -= 1
+        }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: batchAi })
+    const loggedFailures: BatchSummaryFailure[] = []
+
+    const results = await summarizeBatchStrict(
+      [
+        { id: 'sec-1', input: { text: 'Alpha section prose.' } },
+        { id: 'sec-1-dup', input: { text: '  Alpha   section prose. ' } },
+        { id: 'sec-2', input: { text: 'Beta section prose.' } },
+        { id: 'sec-3', input: { text: 'Gamma section prose.' } },
+        { id: 'sec-4', input: { text: 'Delta section prose.' } },
+        { id: 'sec-fail', input: { text: 'FAIL_PROVIDER section prose.' } },
+        { id: 'sec-frag', input: { text: 'FRAGMENT_ONLY section prose.', attempts: 2 } },
+      ],
+      {
+        cache,
+        summarizer,
+        concurrency: 2,
+        defaults: { format: 'tldr', maxWords: 12, maxCharacters: 90 },
+        prompt: 'batch-tldr-v1',
+        saveCache: true,
+        onFailure: (failure) => loggedFailures.push(failure),
+      },
+    )
+
+    // Concurrency never exceeded 2 and actually ran 2 workers concurrently.
+    expect(maxActive).toBe(2)
+    // 4 unique valid + 1 provider-error + 2 attempts for fragment = 7 calls (sec-1-dup did NOT add a call!).
+    expect(totalCalls).toBe(7)
+    expect(Object.keys(results)).toEqual([
+      'sec-1',
+      'sec-1-dup',
+      'sec-2',
+      'sec-3',
+      'sec-4',
+      'sec-fail',
+      'sec-frag',
+    ])
+    expect(results['sec-1']).toMatchObject({
+      available: true,
+      summary: 'Summary for Alpha sectio.',
+      model: 'batch-model-v1',
+      prompt: 'batch-tldr-v1',
+      cached: false,
+    })
+    expect(results['sec-1-dup']).toMatchObject({
+      available: true,
+      summary: 'Summary for Alpha sectio.',
+      model: 'batch-model-v1',
+      prompt: 'batch-tldr-v1',
+      cached: true,
+    })
+    // Provider failure propagated with error detail and logged via onFailure without halting siblings.
+    expect(results['sec-fail']).toMatchObject({
+      available: false,
+      reason: 'provider-error',
+      error: expect.stringContaining('upstream 503 overloaded'),
+      cached: false,
+    })
+    // Rejected fragments are never chopped mid-sentence and never cached.
+    expect(results['sec-frag']).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+      cached: false,
+    })
+    expect(loggedFailures).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'sec-fail',
+          reason: 'provider-error',
+          error: expect.stringContaining('upstream 503 overloaded'),
+        }),
+        expect.objectContaining({ id: 'sec-frag', reason: 'cap-exceeded' }),
+      ]),
+    )
+    expect(Object.keys(cache.entries())).toHaveLength(4)
+
+    // Single-call onFailure also observes provider errors directly.
+    const singleFailures: SummaryFailureInfo[] = []
+    const singleErr = await summarizeCachedStrict(
+      { text: 'FAIL_PROVIDER single call.', maxWords: 10 },
+      { cache, summarizer, onFailure: (f) => singleFailures.push(f) },
+    )
+    expect(singleErr).toMatchObject({ available: false, reason: 'provider-error' })
+    expect(singleFailures).toHaveLength(1)
+    expect(singleFailures[0]?.error).toContain('upstream 503 overloaded')
+
+    // Offline reuse against the saved cache makes zero provider calls.
+    const callsBeforeOffline = totalCalls
+    const reopened = createFileSummaryCache(file)
+    const offlineBatch = await summarizeBatchStrict(
+      [
+        { id: 'sec-1', input: { text: 'Alpha section prose.' } },
+        { id: 'sec-unseen', input: { text: 'Never summarized prose.' } },
+      ],
+      {
+        cache: reopened,
+        offline: true,
+        defaults: { format: 'tldr', maxWords: 12, maxCharacters: 90 },
+      },
+    )
+    expect(totalCalls).toBe(callsBeforeOffline)
+    expect(offlineBatch['sec-1']).toMatchObject({
+      available: true,
+      summary: 'Summary for Alpha sectio.',
+      model: 'batch-model-v1',
+      prompt: 'batch-tldr-v1',
+      cached: true,
+    })
+    expect(offlineBatch['sec-unseen']).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+      cached: false,
+    })
+
+    // Cold keyless build (`summarizers: []` on an empty cache) returns deterministic provider-missing.
+    const coldCache = createFileSummaryCache(tempCacheFile())
+    const coldFailures: BatchSummaryFailure[] = []
+    const coldBatch = await summarizeBatchStrict(
+      [
+        { id: 'cold-1', input: { text: 'Cold keyless section one.' } },
+        { id: 'cold-2', input: { text: 'Cold keyless section two.' } },
+      ],
+      {
+        cache: coldCache,
+        summarizers: [],
+        defaults: { format: 'tldr', maxWords: 12 },
+        onFailure: (f) => coldFailures.push(f),
+      },
+    )
+    expect(coldBatch['cold-1']).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+    expect(coldBatch['cold-2']).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+    expect(coldFailures.map((f) => [f.id, f.reason])).toEqual([
+      ['cold-1', 'provider-missing'],
+      ['cold-2', 'provider-missing'],
+    ])
+
+    // Batch validation rejects invalid concurrency and duplicate IDs.
+    await expect(
+      summarizeBatchStrict([], { cache: coldCache, summarizers: [], concurrency: 0 }),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      summarizeBatchStrict(
+        [
+          { id: 'dup', input: { text: 'A.' } },
+          { id: 'dup', input: { text: 'B.' } },
+        ],
+        { cache: coldCache, summarizers: [] },
+      ),
+    ).rejects.toThrow(/Duplicate batch summary item id/)
+  })
+
+  it('aborts queued and in-flight batch work cleanly on batch AbortSignal without saving cache', async () => {
+    const file = tempCacheFile()
+    const cache = createFileSummaryCache(file)
+    const controller = new AbortController()
+    let started = 0
+    const slowAi: AIProvider = {
+      name: 'abort-batch-ai',
+      async *chat(params) {
+        started += 1
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(resolve, 60)
+          params.signal?.addEventListener(
+            'abort',
+            () => {
+              clearTimeout(timer)
+              reject(params.signal?.reason ?? new Error('batch-aborted'))
+            },
+            { once: true },
+          )
+        })
+        yield { type: 'text' as const, content: 'Done.' }
+        yield { type: 'done' as const, usage: { inputTokens: 1, outputTokens: 1 } }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: slowAi })
+
+    const batchPromise = summarizeBatchStrict(
+      [
+        { id: 'a', input: { text: 'First item.' } },
+        { id: 'b', input: { text: 'Second item.' } },
+        { id: 'c', input: { text: 'Third item.' } },
+      ],
+      {
+        cache,
+        summarizer,
+        concurrency: 1,
+        defaults: { format: 'tldr', maxWords: 10 },
+        signal: controller.signal,
+        saveCache: true,
+      },
+    )
+
+    setTimeout(() => controller.abort(new Error('stop-batch')), 10)
+    await expect(batchPromise).rejects.toThrow(/stop-batch/)
+    expect(started).toBe(1)
+    expect(cache.entries()).toEqual({})
+  })
+
+  it('recovers cleanly from corrupted JSON, malformed root shapes, and malformed cache entries', async () => {
+    const cases: Array<{ name: string; content: string }> = [
+      { name: 'truncated json', content: '{"version": 1, "entries": {' },
+      { name: 'string root', content: '"not-an-object"' },
+      { name: 'array entries', content: JSON.stringify({ version: 1, entries: ['bad'] }) },
+      {
+        name: 'mixed malformed rows',
+        content: JSON.stringify({
+          version: 1,
+          entries: {
+            brokenNull: null,
+            brokenNumber: 42,
+            brokenSummaryType: { summary: 123 },
+            validKey: { summary: 'Valid kept summary.', withinCap: true, model: 'kept-v1' },
+          },
+        }),
+      },
+    ]
+
+    for (const tc of cases) {
+      const f = tempCacheFile()
+      writeFileSync(f, tc.content, 'utf8')
+      const cache = createFileSummaryCache(f)
+      const ai = makeAiProvider(['Recovered summary.'], 'recover-v1', 'recover-vendor')
+      const res = await summarizeCachedStrict(
+        { text: `Text for ${tc.name}.`, format: 'tldr', maxWords: 10 },
+        { cache, summarizer: createProvider({ aiProvider: ai.ai }) },
+      )
+      expect(res, tc.name).toMatchObject({
+        available: true,
+        summary: 'Recovered summary.',
+        model: 'recover-v1',
+        cached: false,
+      })
+      cache.save()
+      const disk = JSON.parse(readFileSync(f, 'utf8')) as {
+        version: number
+        entries: Record<string, { summary: string }>
+      }
+      expect(disk.version, tc.name).toBe(1)
+      expect(disk.entries[res.key!]?.summary, tc.name).toBe('Recovered summary.')
+      if (tc.name === 'mixed malformed rows') {
+        expect(disk.entries.validKey?.summary).toBe('Valid kept summary.')
+        expect('brokenNull' in disk.entries).toBe(false)
+        expect('brokenSummaryType' in disk.entries).toBe(false)
+      }
+    }
   })
 })

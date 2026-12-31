@@ -303,7 +303,13 @@ export function attachMarginNotes(doc: Document = document): () => void {
       for (const note of new Set([...hoveredNotes, ...focusedNotes])) {
         if (note.getAttribute('data-mn-where') !== 'gutter' || note.hidden) continue
         const id = note.getAttribute('data-mn-note') ?? ''
-        const accent = note.style.getPropertyValue('--mn-note-accent')
+        const slot = note.getAttribute('data-mn-accent')
+        const accent =
+          note.style.getPropertyValue('--mn-note-accent').trim() ||
+          (slot ? `var(--mn-accent-${slot})` : '') ||
+          (typeof win.getComputedStyle === 'function'
+            ? win.getComputedStyle(note).getPropertyValue('--mn-note-accent').trim()
+            : '')
         for (const block of blocks) {
           if (words(block.getAttribute('data-mn-notes')).includes(id)) {
             tintByBlock.set(block, accent)
@@ -991,9 +997,18 @@ export function attachMarginNotes(doc: Document = document): () => void {
       if (typeof doc.createElement === 'function' && root.isConnected) {
         const probe = doc.createElement('div')
         probe.setAttribute('aria-hidden', 'true')
-        probe.style.cssText =
-          'position:fixed;top:var(--mn-sticky-top,0px);left:0;right:auto;bottom:auto;' +
-          'width:0;height:0;margin:0;padding:0;border:0;visibility:hidden;pointer-events:none;'
+        probe.style.position = 'fixed'
+        probe.style.top = 'var(--mn-sticky-top,0px)'
+        probe.style.left = '0'
+        probe.style.right = 'auto'
+        probe.style.bottom = 'auto'
+        probe.style.width = '0'
+        probe.style.height = '0'
+        probe.style.margin = '0'
+        probe.style.padding = '0'
+        probe.style.border = '0'
+        probe.style.visibility = 'hidden'
+        probe.style.pointerEvents = 'none'
         root.appendChild(probe)
         try {
           const computedTop = win.getComputedStyle(probe).top.trim()

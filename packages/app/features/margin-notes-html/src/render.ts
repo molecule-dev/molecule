@@ -354,17 +354,26 @@ export function marginNotesTargetAttrs(options: MarginNotesTargetAttrsOptions): 
 }
 
 /**
- * The accent colour of a kind: its own `accent`, else `--mn-accent-<n>` by position.
+ * Emits accent attributes for a kind. Default slots 1..3 use `data-mn-accent`
+ * without an inline `style` attribute so pages stay compliant with strict
+ * `style-src 'self'` CSP; explicit `kind.accent` values or slots above 3 emit
+ * `--mn-note-accent` inline as well.
  *
- * @param kinds - The switchable kinds.
- * @param kindId - The note's kind.
- * @returns A CSS colour value.
+ * @param kinds - The declared kinds list.
+ * @param kindId - The note's kind id.
+ * @returns Leading-space HTML attribute fragment.
  */
-function accentOf(kinds: MarginNoteKind[], kindId: string): string {
+function accentAttrs(kinds: MarginNoteKind[], kindId: string): string {
   const i = kinds.findIndex((k) => k.id === kindId)
   const kind = kinds[i]
-  if (kind?.accent) return kind.accent
-  return `var(--mn-accent-${i >= 0 ? i + 1 : 1})`
+  const slot = i >= 0 ? i + 1 : 1
+  if (kind?.accent) {
+    return ` data-mn-accent="${slot}" style="--mn-note-accent: ${escapeHtml(kind.accent)}"`
+  }
+  if (slot <= 3) {
+    return ` data-mn-accent="${slot}"`
+  }
+  return ` data-mn-accent="${slot}" style="--mn-note-accent: var(--mn-accent-${slot})"`
 }
 
 /**
@@ -398,7 +407,7 @@ function renderSwitches(
       return (
         `<button type="button" role="switch" aria-checked="${on}" data-mn-switch data-mn-kind="${k}"` +
         ` data-mn-for="${escapeHtml(rootId)}" data-mol-id="margin-notes-switch-${placement}-${k}"` +
-        ` style="--mn-note-accent: ${escapeHtml(accentOf(allKinds, kind.id))}">` +
+        `${accentAttrs(allKinds, kind.id)}>` +
         `<span data-mn-track aria-hidden="true"><span data-mn-knob></span></span>` +
         `<span data-mn-switch-label>${escapeHtml(visibleLabel)}</span></button>`
       )
@@ -439,7 +448,7 @@ function renderNote(
     ` data-mn-kind="${escapeHtml(note.kind)}" data-mn-where="gutter"` +
     ` data-mn-home="${escapeHtml(rowId)}" tabindex="0"${hidden ? ' hidden' : ''}` +
     ` data-mol-id="margin-note-gutter-${noteId}"` +
-    ` style="--mn-note-accent: ${escapeHtml(accentOf(kinds, note.kind))}">` +
+    `${accentAttrs(kinds, note.kind)}>` +
     `${label}<div data-mn-note-body>${note.html}</div></aside>`
   )
 }

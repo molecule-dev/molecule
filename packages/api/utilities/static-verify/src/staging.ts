@@ -284,6 +284,7 @@ export async function publishStagedBuild(
       siteUrl: options.siteUrl,
       publishRoot: stagingDir,
       env: options.env,
+      allowLocalDeploymentUrls: options.allowLocalDeploymentUrls,
     })
 
     await swapStagedDirectory(stagingDir, outDir, {

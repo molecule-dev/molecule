@@ -111,6 +111,15 @@ export interface QueryState<T> {
    */
   error: Error | undefined
 
+  /**
+   * `true` during the initial load when no document is available yet (`status === 'loading'`
+   * without cached or retained previous data). Distinct from `isFetching`, which is also `true`
+   * during background refreshes. Optional on the provider contract for compatibility with custom
+   * providers; built-in bonds always populate it and framework `useQuery` adapters always expose
+   * a non-optional boolean.
+   */
+  isLoading?: boolean
+
   /** A fetch is in flight (also while stale data is shown). */
   isFetching: boolean
 

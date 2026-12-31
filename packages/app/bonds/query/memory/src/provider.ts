@@ -73,6 +73,7 @@ class MemoryQueryClient implements QueryClient {
           data: undefined,
           status: 'idle',
           error: undefined,
+          isLoading: false,
           isFetching: false,
           updatedAt: undefined,
         },
@@ -158,10 +159,12 @@ class MemoryQueryClient implements QueryClient {
   private start<T>(entry: Entry<T>, options: QueryOptions<T>): Promise<T> {
     if (entry.inflight) return entry.inflight.promise
     const controller = new AbortController()
+    const status = entry.state.data === undefined ? 'loading' : entry.state.status
     entry.state = {
       ...entry.state,
+      isLoading: status === 'loading',
       isFetching: true,
-      status: entry.state.data === undefined ? 'loading' : entry.state.status,
+      status,
     }
     this.emit(entry)
     const owns = (): boolean => entry.inflight?.controller === controller
@@ -176,6 +179,7 @@ class MemoryQueryClient implements QueryClient {
           data,
           status: 'success',
           error: undefined,
+          isLoading: false,
           isFetching: false,
           updatedAt: Date.now(),
         }
@@ -189,7 +193,13 @@ class MemoryQueryClient implements QueryClient {
           thrown instanceof Error ? thrown : new Error(String(thrown), { cause: thrown })
         if (owns()) {
           entry.inflight = null
-          entry.state = { ...entry.state, status: 'error', error, isFetching: false }
+          entry.state = {
+            ...entry.state,
+            status: 'error',
+            error,
+            isLoading: false,
+            isFetching: false,
+          }
           this.emit(entry)
           this.scheduleGc(entry)
         }
@@ -216,6 +226,7 @@ class MemoryQueryClient implements QueryClient {
       ...entry.state,
       status: entry.state.data === undefined ? 'idle' : entry.state.status,
       error: entry.state.data === undefined ? undefined : entry.state.error,
+      isLoading: false,
       isFetching: false,
     }
     controller.abort()
@@ -246,6 +257,7 @@ class MemoryQueryClient implements QueryClient {
           data: undefined,
           status: 'idle',
           error: undefined,
+          isLoading: false,
           isFetching: false,
           updatedAt: undefined,
         }
@@ -304,6 +316,7 @@ class MemoryQueryClient implements QueryClient {
       data,
       status: 'success',
       error: undefined,
+      isLoading: false,
       isFetching: false,
       updatedAt: Date.now(),
     }

@@ -8,7 +8,7 @@
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 
-import { collectHtmlInfo } from './html.js'
+import { collectHtmlInfo, isLocalDeploymentUrl } from './html.js'
 import { normalizeBasePath } from './paths.js'
 import {
   collectConfiguredSecrets,
@@ -19,7 +19,13 @@ import {
   scanBufferForSecrets,
   scanPathForSecrets,
 } from './secret-scan.js'
-import type { ConfiguredSecret, HtmlReference, VerifyStagedOutputOptions } from './types.js'
+import type {
+  ConfiguredSecret,
+  HtmlDeploymentUrl,
+  HtmlReference,
+  ParsedHtmlInfo,
+  VerifyStagedOutputOptions,
+} from './types.js'
 
 const HTML_FILE_RE = /\.html?$/i
 const SYNTHETIC_LOCAL_ORIGIN = 'https://local.molecule.invalid'
@@ -113,6 +119,40 @@ function matchMountedSubpath(
     matched: true,
     exact: false,
     subPath: rawPathSegments.slice(baseSegments.length).join('/'),
+  }
+}
+
+/**
+ * Reject local/loopback deployment URLs (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`) inside
+ * active HTML deployment attributes (`href`, `src`, `action`, `canonical`, `og:url`, etc.).
+ *
+ * Prose text, `<code>`/`<pre>` snippets, HTML comments, inert `<template>` trees, and non-HTML
+ * artifacts such as published transcripts are never inspected here.
+ *
+ * @param relHtml - Sanitized relative HTML file path for error reporting.
+ * @param deploymentUrls - Structured deployment URL attributes extracted by {@link collectHtmlInfo}.
+ * @param secrets - Configured secrets used for diagnostic redaction.
+ */
+export function verifyHtmlDeploymentUrls(
+  relHtml: string,
+  deploymentUrls: readonly HtmlDeploymentUrl[],
+  secrets: readonly ConfiguredSecret[],
+): void {
+  for (const entry of deploymentUrls) {
+    if (!isLocalDeploymentUrl(entry.rawUrl)) continue
+    let resolvedUrl: URL | undefined
+    try {
+      resolvedUrl = new URL(entry.rawUrl, 'https://deployment-check.invalid')
+    } catch (_error) {
+      resolvedUrl = undefined
+    }
+    const safeUrl = sanitizeUrlForError(entry.rawUrl, secrets, { resolvedUrl })
+    throw new Error(
+      redactSecrets(
+        `Local deployment URL in ${relHtml} (<${entry.tagName} ${entry.attribute}> ${entry.kind}): "${safeUrl}"`,
+        secrets,
+      ),
+    )
   }
 }
 
@@ -359,11 +399,8 @@ export async function verifyStagedOutput(
   }
   await walk(canonicalPublishRoot)
 
-  // Pass 2: validate non-empty HTML and verify local links, assets, srcset, <base href>, basePath, and #fragments.
-  const parsedByFile = new Map<
-    string,
-    { refs: HtmlReference[]; anchors: Set<string>; baseHref?: string }
-  >()
+  // Pass 2: validate non-empty HTML, structured deployment URLs, and local links/assets/fragments.
+  const parsedByFile = new Map<string, ParsedHtmlInfo>()
   const anchorsByFile = new Map<string, Set<string>>()
   for (const file of htmlFiles) {
     if (file.text.trim().length === 0) {
@@ -375,6 +412,9 @@ export async function verifyStagedOutput(
   }
   for (const file of htmlFiles) {
     const info = parsedByFile.get(file.fullPath)!
+    if (options.allowLocalDeploymentUrls !== true) {
+      verifyHtmlDeploymentUrls(file.relPath, info.deploymentUrls, configuredSecrets)
+    }
     verifyHtmlLocalRefs(
       canonicalRoot,
       file.fullPath,

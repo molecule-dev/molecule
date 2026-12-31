@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   assertDraftsExcluded,
   assertMountedAssets,
+  assertNoLocalDeploymentUrls,
   assertOutputOwnership,
   assertPublishedLinks,
   assertPublishedSite,
@@ -24,6 +25,7 @@ import {
   collectHtmlInfo,
   copyPublicDirSafely,
   decodeHtmlEntities,
+  isLocalDeploymentUrl,
   normalizeBasePath,
   parseSrcsetUrls,
   publishStagedBuild,
@@ -1414,5 +1416,228 @@ describe('publish-assertions: reusable helpers for links, mounted assets, owners
     rmSync(join(snapRoot, 'latest.md'))
     symlinkSync('other.md', join(snapRoot, 'latest.md'))
     await expect(assertSourceFilesUnchanged(snap)).rejects.toThrow(/modified \[latest\.md\]/)
+  })
+})
+
+describe('structured HTML deployment URL validation (local/loopback URL detection)', () => {
+  it('classifies loopback and local bind URLs accurately while ignoring relative paths and non-network schemes', () => {
+    expect(isLocalDeploymentUrl('http://localhost:3000/posts/hello/')).toBe(true)
+    expect(isLocalDeploymentUrl('https://sub.localhost/docs')).toBe(true)
+    expect(isLocalDeploymentUrl('http://127.0.0.1:4000/')).toBe(true)
+    expect(isLocalDeploymentUrl('http://127.0.1.1:8080/api')).toBe(true)
+    expect(isLocalDeploymentUrl('http://[::1]:3000/')).toBe(true)
+    expect(isLocalDeploymentUrl('http://0.0.0.0:4173/')).toBe(true)
+    expect(isLocalDeploymentUrl('//localhost:3000/proto-rel')).toBe(true)
+    expect(isLocalDeploymentUrl('ws://127.0.0.1:5173/hmr')).toBe(true)
+
+    expect(isLocalDeploymentUrl('https://example.com/posts/localhost-guide/')).toBe(false)
+    expect(isLocalDeploymentUrl('/blog/localhost-setup/')).toBe(false)
+    expect(isLocalDeploymentUrl('#localhost-setup')).toBe(false)
+    expect(isLocalDeploymentUrl('mailto:dev@localhost')).toBe(false)
+    expect(isLocalDeploymentUrl('data:text/plain,http://localhost:3000')).toBe(false)
+  })
+
+  it('rejects localhost and 127.0.0.1 in parsed HTML deployment attributes (href, src, srcset, action, canonical, og:url, base)', async () => {
+    const root = makeTempDir()
+    const badCases: Array<{ name: string; head?: string; body?: string; pattern: RegExp }> = [
+      {
+        name: 'anchor-localhost',
+        body: '<a href="http://localhost:3000/posts/hello/">Local Link</a>',
+        pattern:
+          /Local deployment URL in index\.html \(<a href> link href\): "http:\/\/localhost:3000\/posts\/hello\/"/,
+      },
+      {
+        name: 'canonical-127',
+        head: '<link rel="canonical" href="http://127.0.0.1:4000/blog/hello/" />',
+        pattern:
+          /Local deployment URL in index\.html \(<link href> canonical link\): "http:\/\/127\.0\.0\.1:4000\/blog\/hello\/"/,
+      },
+      {
+        name: 'og-url-localhost',
+        head: '<meta property="og:url" content="http://localhost:4173/blog/" />',
+        pattern: /Local deployment URL in index\.html \(<meta content> og:url meta\)/,
+      },
+      {
+        name: 'og-image-127',
+        head: '<meta property="og:image" content="http://127.0.0.1:4173/og.png" />',
+        pattern: /Local deployment URL in index\.html \(<meta content> og:image meta\)/,
+      },
+      {
+        name: 'form-action-localhost',
+        body: '<form action="http://localhost:8080/subscribe"><button>Go</button></form>',
+        pattern: /Local deployment URL in index\.html \(<form action> form action\)/,
+      },
+      {
+        name: 'button-formaction-127',
+        body: '<form><button formaction="http://127.0.0.1:8080/submit">Go</button></form>',
+        pattern: /Local deployment URL in index\.html \(<button formaction> button formaction\)/,
+      },
+      {
+        name: 'img-src-localhost',
+        body: '<img src="http://localhost:3000/hero.png" alt="Hero" />',
+        pattern: /Local deployment URL in index\.html \(<img src> image src\)/,
+      },
+      {
+        name: 'script-src-127',
+        body: '<script src="http://127.0.0.1:5173/main.js"></script>',
+        pattern: /Local deployment URL in index\.html \(<script src> script src\)/,
+      },
+      {
+        name: 'iframe-ipv6-loopback',
+        body: '<iframe src="http://[::1]:3000/embed/"></iframe>',
+        pattern: /Local deployment URL in index\.html \(<iframe src> iframe src\)/,
+      },
+      {
+        name: 'base-href-localhost',
+        head: '<base href="http://localhost:3000/" />',
+        pattern: /Local deployment URL in index\.html \(<base href> base href\)/,
+      },
+      {
+        name: 'proto-relative-localhost',
+        body: '<a href="//localhost:3000/app/">Proto rel</a>',
+        pattern: /Local deployment URL in index\.html \(<a href> link href\)/,
+      },
+      {
+        name: 'meta-refresh-localhost',
+        head: '<meta http-equiv="refresh" content="0; url=http://localhost:3000/next" />',
+        pattern: /Local deployment URL in index\.html \(<meta content> meta refresh url\)/,
+      },
+    ]
+
+    for (const tc of badCases) {
+      const outDir = join(root, tc.name)
+      const html = makeBasePage(tc.body ?? '<p>Body</p>', tc.head ?? '', '/')
+      await expect(
+        publishStagedBuild({
+          outDir,
+          basePath: '/',
+          siteUrl: 'https://example.com',
+          build: async (ctx) => {
+            await ctx.writeTextFile('site.css', 'body{}\n')
+            await ctx.writeTextFile('index.html', html)
+          },
+        }),
+        tc.name,
+      ).rejects.toThrow(tc.pattern)
+
+      // Also verify standalone assertNoLocalDeploymentUrls rejects the same HTML on disk.
+      const diskDir = join(root, `disk-${tc.name}`)
+      mkdirSync(diskDir, { recursive: true })
+      writeFileSync(join(diskDir, 'index.html'), html)
+      await expect(assertNoLocalDeploymentUrls(diskDir), `disk:${tc.name}`).rejects.toThrow(
+        tc.pattern,
+      )
+    }
+
+    // Credentials and query strings inside a local deployment URL are redacted from thrown diagnostics.
+    const credDir = join(root, 'cred-local')
+    mkdirSync(credDir, { recursive: true })
+    writeFileSync(
+      join(credDir, 'index.html'),
+      '<!doctype html><html><body><a href="http://dev:supersecret99@localhost:3000/cb?token=tok123">Bad</a></body></html>',
+    )
+    let credErr: Error | undefined
+    try {
+      await assertNoLocalDeploymentUrls(credDir)
+    } catch (error) {
+      credErr = error as Error
+    }
+    expect(credErr).toBeDefined()
+    expect(credErr!.message).toContain('[REDACTED]@localhost:3000')
+    expect(credErr!.message).not.toContain('supersecret99')
+    expect(credErr!.message).not.toContain('tok123')
+  })
+
+  it('allows localhost and 127.0.0.1 in authored prose, code snippets, pre blocks, comments, templates, and published transcripts', async () => {
+    const root = makeTempDir()
+    const outDir = join(root, 'valid-docs-with-localhost-prose')
+
+    const published = await publishStagedBuild({
+      outDir,
+      basePath: '/blog/',
+      siteUrl: 'https://example.com',
+      mountBasePath: true,
+      build: async (ctx) => {
+        await ctx.writeTextFile('site.css', 'body { margin: 0; }\n')
+        await ctx.writeTextFile(
+          'index.html',
+          makeBasePage(
+            [
+              '<h1 id="local-dev">Local Development</h1>',
+              '<p>Start the preview server and visit http://localhost:3000 or http://127.0.0.1:4173/blog/ in your browser.</p>',
+              '<p>Inspect <code>http://localhost:3000/api/health</code> for status checks.</p>',
+              '<pre><code>curl -i http://localhost:3000/blog/\ncurl -i http://127.0.0.1:4000/</code></pre>',
+              '<!-- <a href="http://localhost:3000/commented-out">Comment</a> -->',
+              '<template><a href="http://localhost:3000/inert-template">Inert</a></template>',
+              '<script>const exampleDevUrl = "http://localhost:3000/preview";</script>',
+              '<a href="/blog/posts/local-guide/">Local Guide</a>',
+              '<a href="/blog/transcripts/session.md">Transcript</a>',
+            ].join('\n'),
+            '<link rel="canonical" href="https://example.com/blog/" />' +
+              '<meta property="og:url" content="https://example.com/blog/" />',
+            '/blog/',
+          ),
+        )
+        await ctx.writeTextFile(
+          'posts/local-guide/index.html',
+          makeBasePage(
+            '<p>Example dev command: <code>PORT=3000 npm run dev</code> listens on http://127.0.0.1:3000.</p>',
+            '<link rel="canonical" href="https://example.com/blog/posts/local-guide/" />',
+            '/blog/',
+          ),
+        )
+        await ctx.writeTextFile(
+          'transcripts/session.md',
+          [
+            '## User',
+            'Test the preview server on http://localhost:3000 and http://127.0.0.1:4000.',
+            '',
+            '## Assistant (gpt-5.2)',
+            'Verified <a href="http://localhost:3000/">preview</a> and checked http://127.0.0.1:4173/blog/.',
+          ].join('\n'),
+        )
+        await ctx.writeTextFile(
+          'posts/local-guide/provenance.json',
+          JSON.stringify({
+            prompts: ['Test http://localhost:3000 locally.'],
+          }),
+        )
+      },
+    })
+
+    expect(published.fileCount).toBe(5)
+    await expect(
+      assertNoLocalDeploymentUrls(outDir, { basePath: '/blog/', mountBasePath: true }),
+    ).resolves.toBe(2)
+    await expect(
+      assertPublishedSite(outDir, {
+        basePath: '/blog/',
+        siteUrl: 'https://example.com',
+        mountBasePath: true,
+        requiredFiles: ['index.html', 'site.css', 'transcripts/session.md'],
+      }),
+    ).resolves.toMatchObject({ fileCount: 5 })
+
+    // Explicit opt-out allows intentionally local preview builds when allowLocalDeploymentUrls: true.
+    const previewDir = join(root, 'local-preview-opt-out')
+    await expect(
+      publishStagedBuild({
+        outDir: previewDir,
+        basePath: '/',
+        siteUrl: 'http://127.0.0.1:4173',
+        allowLocalDeploymentUrls: true,
+        build: async (ctx) => {
+          await ctx.writeTextFile('site.css', 'body{}\n')
+          await ctx.writeTextFile(
+            'index.html',
+            makeBasePage(
+              '<p>Preview</p>',
+              '<link rel="canonical" href="http://127.0.0.1:4173/" />',
+              '/',
+            ),
+          )
+        },
+      }),
+    ).resolves.toMatchObject({ fileCount: 2 })
   })
 })

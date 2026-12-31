@@ -58,15 +58,30 @@
  * modes.
  *
  * Env conventions the config reads: `VITE_PORT` (dev port, default 3000),
- * `VITE_HOST` (explicit bind address — also selects sandbox behavior),
+ * `VITE_HOST` (explicit bind address; also selects sandbox behavior),
  * `VITE_ALLOWED_HOSTS` (standalone Host-allowlist extension),
- * `VITE_API_URL` (proxy target for /api,
- * /health, /socket.io; defaults to http://localhost:PORT with PORT
- * defaulting to 4000), `VITE_CACHE_DIR` (per-app Vite cache dir — under
- * workspace-symlinked node_modules the default cache is shared machine-wide
- * and corrupts under concurrent dev servers), and `VITE_OPEN=false` or
- * `BROWSER=none` to stop the dev server auto-opening a browser tab (vite's
- * `--open` flag takes no value — from automation, use the env vars).
+ * `VITE_API_PROXY_TARGET` (explicit upstream origin for Vite's dev and preview
+ * proxies for `/api` or a custom prefix, `/health`, and `/socket.io`, for example
+ * `http://localhost:4010` or `https://staging.example.com`; any path or trailing
+ * slash is stripped to the origin; preferred when pointing local dev or preview
+ * at a custom API port while keeping browser requests same-origin),
+ * `VITE_API_URL` (browser API base URL, defaulting to `/api`; accepts a relative
+ * prefix such as `/api` or `/v1`, or an absolute URL such as
+ * `https://api.example.com/api` or `http://localhost:4010/api`, with trailing
+ * slashes stripped; when set to an origin-only local loopback URL such as
+ * `http://localhost:4010`, Vite derives the proxy target origin from it and keeps
+ * the browser API base on `/api` so local requests stay same-origin and preserve
+ * cookies and CSRF checks; when `VITE_API_PROXY_TARGET` is unset, Vite falls back
+ * to the origin of an absolute `VITE_API_URL`, then `http://localhost:PORT` with
+ * `PORT` defaulting to 4000; local loopback proxy targets keep `changeOrigin: false`
+ * on API and health routes so cookie-authenticated writes match `Origin` and `Host`,
+ * while external origins enable `changeOrigin: true`),
+ * `VITE_CACHE_DIR` (per-app Vite cache dir; under workspace-symlinked node_modules
+ * the default cache is shared machine-wide and corrupts under concurrent dev
+ * servers), and `VITE_OPEN=false` or `BROWSER=none` to stop the dev server
+ * auto-opening a browser tab (vite's `--open` flag takes no value; from
+ * automation, use the env vars). `resolveApiBaseUrl` and `resolveViteApiConfig`
+ * expose the same API-base and proxy-target resolution for app configs and tests.
  *
  * Every `@molecule/*` package is EXCLUDED from dependency pre-bundling
  * (bond state lives in module-level singletons; pre-bundling duplicates

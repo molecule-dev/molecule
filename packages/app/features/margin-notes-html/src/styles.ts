@@ -1,6 +1,7 @@
 /**
  * Plain CSS string (include BEFORE site CSS, 768px breakpoint) selecting exclusively on `data-mn-*` attributes.
  *
+ * Serve as an external stylesheet (for example `/margin-notes.css`) for strict CSP, or inline via {@link marginNotesStyleTag}.
  * Customize via `:root` / `[data-mn-root]` custom properties (`--mn-measure`, `--mn-gutter`, `--mn-gap`, `--mn-prose-size`, `--mn-prose-size-phone`, `--mn-line-height`, `--mn-note-scale`, `--mn-panel-scale`, `--mn-accent-1`..`3`, `--mn-sticky-top`, `--mn-surface`). Runtime offsets (`--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, `--mn-bar-space`) are maintained by `attachMarginNotes()`.
  */
 export const marginNotesCss: string = `
@@ -22,6 +23,9 @@ export const marginNotesCss: string = `
 @media (prefers-color-scheme: dark) {
   :where(:root) { --mn-accent-1: #60a5fa; --mn-accent-2: #f59e0b; --mn-accent-3: #34d399; }
 }
+[data-mn-accent="1"] { --mn-note-accent: var(--mn-accent-1); }
+[data-mn-accent="2"] { --mn-note-accent: var(--mn-accent-2); }
+[data-mn-accent="3"] { --mn-note-accent: var(--mn-accent-3); }
 [data-mn-root] {
   box-sizing: border-box;
   max-width: var(--mn-measure);

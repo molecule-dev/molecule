@@ -17,6 +17,12 @@ import type { QueryOptions, QueryState } from '@molecule/app-query'
  */
 export interface UseQueryResult<T> extends QueryState<T> {
   /**
+   * `true` during the initial load when no document is available yet (not cached and not showing
+   * retained previous data). Distinct from `isFetching`, which is also `true` during background
+   * refreshes and `keepPreviousData` transitions.
+   */
+  isLoading: boolean
+  /**
    * Publish a saved document to this key and all its observers. Render `data`
    * directly instead of copying it to a local ref: later cache updates then
    * remain visible. A function receives this key's current cached document,

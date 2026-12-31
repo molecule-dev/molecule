@@ -52,7 +52,7 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@molecule/app-query": "^1.4.0",
+    "@molecule/app-query": "^1.6.0",
     "svelte": "^5.0.0"
   },
   "devDependencies": {

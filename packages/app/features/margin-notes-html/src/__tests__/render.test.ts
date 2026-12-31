@@ -158,10 +158,11 @@ describe('renderMarginNotes', () => {
     expect(doc.querySelector('#b2 [data-mn-mark]')?.getAttribute('role')).toBe('img')
     expect(doc.querySelector('#b3 [data-mn-mark]')).toBeNull()
     const accent = (id: string) =>
-      (
-        doc.querySelector(`[data-mn-where="gutter"][data-mn-note="${id}"]`) as HTMLElement
-      ).style.getPropertyValue('--mn-note-accent')
+      doc
+        .querySelector(`[data-mn-where="gutter"][data-mn-note="${id}"]`)
+        ?.getAttribute('data-mn-accent')
     expect(accent('s0')).not.toBe(accent('p0'))
+    expect(doc.querySelector('[data-mn-note="s0"]')?.hasAttribute('style')).toBe(false)
     expect(html).toContain('&lt;b&gt;&amp;')
     expect(escapeHtml(`"'<>&`)).toBe('&quot;&#39;&lt;&gt;&amp;')
   })
@@ -415,11 +416,13 @@ describe('renderMarginNotes', () => {
       )
       expect(sw).not.toBeNull()
       expect(sw!.getAttribute('aria-checked')).toBe('false')
-      expect(sw!.style.getPropertyValue('--mn-note-accent')).toBe('var(--mn-accent-2)')
+      expect(sw!.getAttribute('data-mn-accent')).toBe('2')
+      expect(sw!.hasAttribute('style')).toBe(false)
     }
     const note = doc.querySelector<HTMLElement>('[data-mn-note="p0"]')!
     expect(note.hasAttribute('hidden')).toBe(true)
-    expect(note.style.getPropertyValue('--mn-note-accent')).toBe('var(--mn-accent-2)')
+    expect(note.getAttribute('data-mn-accent')).toBe('2')
+    expect(note.hasAttribute('style')).toBe(false)
   })
 
   it('handles orphan notes, merged aliases, undeclared kinds, and default-off placed kinds cleanly', () => {
@@ -455,8 +458,8 @@ describe('renderMarginNotes', () => {
     expect(
       mergedDoc
         .querySelector<HTMLElement>('[data-mn-switches="side"] [data-mn-kind="prompt"]')
-        ?.style.getPropertyValue('--mn-note-accent'),
-    ).toBe('var(--mn-accent-2)')
+        ?.getAttribute('data-mn-accent'),
+    ).toBe('2')
 
     // 3. Undeclared kinds remain always visible without emitting switches when no declared kind is placed.
     const undeclaredOnly = renderMarginNotes({

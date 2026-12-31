@@ -8,6 +8,7 @@ import {
   normalizePath,
   type Plugin,
   type PluginOption,
+  type ProxyOptions,
   searchForWorkspaceRoot,
   type UserConfig,
   version as viteVersion,
@@ -162,6 +163,183 @@ type PrecacheEntry = Parameters<
 
 /** The dev server's default warmup: a React app's entry, root component and bonds. */
 const REACT_WARMUP = ['src/main.tsx', 'src/App.tsx', 'src/bonds/*.ts']
+
+/** Default browser API route prefix proxied by Vite dev and preview servers. */
+const DEFAULT_API_PREFIX = '/api'
+
+/** Matches local loopback HTTP(S) origins whose Host header should stay untouched by the proxy. */
+const LOCAL_ORIGIN_RE = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i
+
+/** Environment variables that configure the browser API base and Vite dev/preview proxy. */
+export interface ViteApiEnv {
+  /** Browser API base URL or relative prefix (defaults to `'/api'`). */
+  VITE_API_URL?: string
+  /** Explicit upstream origin for Vite's dev and preview proxies (e.g. `'http://localhost:4010'`). */
+  VITE_API_PROXY_TARGET?: string
+  /** Fallback local API port when neither `VITE_API_PROXY_TARGET` nor an absolute `VITE_API_URL` is set. */
+  PORT?: string
+}
+
+/** Resolved browser API base URL, proxied path prefix, and upstream proxy target. */
+export interface ResolvedViteApiConfig {
+  /**
+   * Canonical browser API base URL (`'/api'`, a custom relative prefix such as `'/v1'`, or an
+   * absolute URL with any trailing slash removed). Local origin-only `VITE_API_URL` values
+   * (such as `'http://localhost:4010'`) normalize to `'/api'` so browser requests stay same-origin
+   * through the Vite proxy with cookies and CSRF headers intact.
+   */
+  apiBaseUrl: string
+  /**
+   * Path prefix proxied to the upstream API (always starts with `'/'`, no trailing slash;
+   * defaults to `'/api'`).
+   */
+  apiPrefix: string
+  /**
+   * Upstream origin that Vite's dev and preview proxies forward to (origin only, no path or
+   * trailing slash; e.g. `'http://localhost:4000'` or `'https://api.example.test'`).
+   */
+  proxyTarget: string
+  /**
+   * `true` when `proxyTarget` points to loopback (`localhost`, `127.0.0.1`, `[::1]`). Local
+   * targets keep `changeOrigin: false` on API and health routes so cookie-authenticated writes
+   * preserve the browser's `Host` header for CSRF `Origin` vs `Host` validation.
+   */
+  isLocalTarget: boolean
+}
+
+/**
+ * Escapes regular-expression metacharacters in a literal path prefix.
+ *
+ * @param value - Raw prefix string.
+ * @returns Escaped pattern safe for `new RegExp(...)`.
+ */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * Normalizes an API path prefix: trims whitespace, removes trailing slashes, and ensures a
+ * leading slash (returning `''` for empty or root-only paths).
+ *
+ * @param raw - Raw path or pathname.
+ * @returns Normalized prefix (e.g. `'/api'`) or `''`.
+ */
+function normalizeApiPath(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '')
+  if (!trimmed || trimmed === '/') return ''
+  return trimmed.startsWith('/') ? trimmed : `/${trimmed}`
+}
+
+/**
+ * Parses an absolute HTTP(S) URL string, returning `null` for relative paths or invalid URLs.
+ *
+ * @param raw - Candidate URL string.
+ * @returns Parsed `URL`, or `null` when not a valid HTTP(S) URL.
+ */
+function parseHttpUrl(raw: string | undefined): URL | null {
+  const trimmed = raw?.trim() ?? ''
+  if (!/^https?:\/\//i.test(trimmed)) return null
+  try {
+    return new URL(trimmed)
+  } catch (_error) {
+    // Malformed URL strings are treated as non-URL inputs so callers fall back safely.
+    return null
+  }
+}
+
+/**
+ * Resolves the canonical browser API base URL from `VITE_API_URL`.
+ *
+ * - Empty or unset values default to `defaultPrefix` (`'/api'`).
+ * - Relative prefixes keep a leading slash and drop trailing slashes (`'/v1/'` -> `'/v1'`).
+ * - Absolute URLs with an explicit path preserve origin plus normalized path without a trailing
+ *   slash (`'http://localhost:4010/api/'` -> `'http://localhost:4010/api'`).
+ * - Origin-only local loopback URLs (`'http://localhost:4010'`, `'http://127.0.0.1:4010/'`)
+ *   normalize to `defaultPrefix` (`'/api'`) so local browser requests go through the Vite proxy
+ *   instead of bypassing `/api` or breaking same-origin cookies and CSRF checks.
+ * - Origin-only external URLs (`'https://api.example.test/'`) preserve their origin without a
+ *   trailing slash (`'https://api.example.test'`).
+ *
+ * @param rawUrl - Raw `VITE_API_URL` value.
+ * @param defaultPrefix - Fallback relative API prefix (defaults to `'/api'`).
+ * @returns Canonical browser API base URL.
+ */
+export function resolveApiBaseUrl(
+  rawUrl?: string,
+  defaultPrefix: string = DEFAULT_API_PREFIX,
+): string {
+  const fallback = normalizeApiPath(defaultPrefix) || DEFAULT_API_PREFIX
+  const trimmed = rawUrl?.trim() ?? ''
+  if (!trimmed) return fallback
+  const parsed = parseHttpUrl(trimmed)
+  if (parsed) {
+    const path = normalizeApiPath(parsed.pathname)
+    if (!path) {
+      return LOCAL_ORIGIN_RE.test(parsed.origin) ? fallback : parsed.origin
+    }
+    return `${parsed.origin}${path}`
+  }
+  return normalizeApiPath(trimmed) || fallback
+}
+
+/**
+ * Derives Vite's dev/preview proxy target origin separately from the browser API base and prefix.
+ *
+ * Proxy target precedence:
+ * 1. Origin of `VITE_API_PROXY_TARGET` (when set to a valid HTTP/HTTPS URL; any path or trailing
+ *    slash is stripped).
+ * 2. Origin of `VITE_API_URL` (when set to a valid HTTP/HTTPS URL; any path or trailing slash is
+ *    stripped).
+ * 3. `http://localhost:${PORT || 4000}`.
+ *
+ * @param env - Environment map (defaults to `process.env`).
+ * @returns Resolved browser base URL, proxied API prefix, proxy target origin, and loopback flag.
+ */
+export function resolveViteApiConfig(env: ViteApiEnv = process.env): ResolvedViteApiConfig {
+  const rawApiUrl = env.VITE_API_URL?.trim() ?? ''
+  const rawProxyTarget = env.VITE_API_PROXY_TARGET?.trim() ?? ''
+  const rawPort = env.PORT?.trim() || '4000'
+  const parsedProxyTarget = parseHttpUrl(rawProxyTarget)
+  const parsedApiUrl = parseHttpUrl(rawApiUrl)
+
+  const proxyTarget =
+    parsedProxyTarget?.origin ?? parsedApiUrl?.origin ?? `http://localhost:${rawPort}`
+  const isLocalTarget = LOCAL_ORIGIN_RE.test(proxyTarget)
+  const apiPrefix = parsedApiUrl
+    ? normalizeApiPath(parsedApiUrl.pathname) || DEFAULT_API_PREFIX
+    : rawApiUrl
+      ? normalizeApiPath(rawApiUrl) || DEFAULT_API_PREFIX
+      : DEFAULT_API_PREFIX
+  const apiBaseUrl = resolveApiBaseUrl(rawApiUrl, DEFAULT_API_PREFIX)
+
+  return {
+    apiBaseUrl,
+    apiPrefix,
+    proxyTarget,
+    isLocalTarget,
+  }
+}
+
+/**
+ * Normalizes `config.env.VITE_API_URL` so browser code reading `import.meta.env.VITE_API_URL`
+ * observes the same canonical base URL contract (stripping trailing slashes and keeping local
+ * origin-only values on same-origin `/api` through the proxy).
+ *
+ * @returns Vite plugin that normalizes `config.env.VITE_API_URL` on config resolution.
+ */
+function apiBaseUrlNormalizePlugin(): Plugin {
+  return {
+    name: 'molecule:api-base-url',
+    configResolved(config) {
+      const raw = config.env?.VITE_API_URL
+      if (typeof raw !== 'string' || raw.trim() === '') return
+      const normalized = resolveApiBaseUrl(raw)
+      if (normalized !== raw) {
+        config.env.VITE_API_URL = normalized
+      }
+    },
+  }
+}
 
 /**
  * The framework packages that hold state per module copy: two copies in one app split React's
@@ -993,6 +1171,14 @@ export function createFrameworkViteConfig(
     ...userImportScripts,
   ]
 
+  const apiConfig = resolveViteApiConfig(process.env)
+  const fallbackDenylistRoutes =
+    apiConfig.apiPrefix === DEFAULT_API_PREFIX
+      ? /^\/(?:api|health|socket\.io)(?:\/|\?|$)/
+      : new RegExp(
+          `^/(?:${escapeRegExp(apiConfig.apiPrefix.slice(1))}|api|health|socket\\.io)(?:/|\\?|$)`,
+        )
+
   const defaultWorkbox: NonNullable<VitePWAOptions['workbox']> = {
     // In `prompt` mode the new worker activates when the update banner posts
     // SKIP_WAITING; without clientsClaim it never takes control of the open
@@ -1031,7 +1217,7 @@ export function createFrameworkViteConfig(
       }),
     ],
     // OAuth and other server routes still go to the network on document loads.
-    navigateFallbackDenylist: [/^\/(?:api|health|socket\.io)(?:\/|\?|$)/],
+    navigateFallbackDenylist: [fallbackDenylistRoutes],
     // SvelteKit's hashed files live under _app/immutable/, and its shell is several
     // files rather than one entry: precache the ones a page load needs.
     ...(svelteKit
@@ -1148,18 +1334,19 @@ export function createFrameworkViteConfig(
       : ['localhost', '.localhost', ...extraAllowedHosts]
 
   // The API routes the dev server and `vite preview` both proxy.
-  const apiTarget =
-    process.env.VITE_API_URL?.replace(/\/api$/, '') ||
-    `http://localhost:${process.env.PORT || 4000}`
+  // The upstream proxy origin is derived separately from the browser API prefix:
+  // VITE_API_PROXY_TARGET (origin) -> absolute VITE_API_URL (origin) -> http://localhost:PORT.
+  const apiTarget = apiConfig.proxyTarget
   // Keep the browser's Host header for local targets so cookie-authenticated
   // writes after a page reload match Origin vs Host in the API's CSRF check.
-  const isLocalApiTarget = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(
-    apiTarget,
-  )
-  const apiProxy = {
+  const isLocalApiTarget = apiConfig.isLocalTarget
+  const apiProxy: Record<string, ProxyOptions> = {
+    ...(apiConfig.apiPrefix !== DEFAULT_API_PREFIX
+      ? { [apiConfig.apiPrefix]: { target: apiTarget, changeOrigin: !isLocalApiTarget } }
+      : {}),
     '/api': { target: apiTarget, changeOrigin: !isLocalApiTarget },
     '/health': { target: apiTarget, changeOrigin: !isLocalApiTarget },
-    // Realtime shares the API port at /socket.io — the API attaches its
+    // Realtime shares the API port at /socket.io. The API attaches its
     // socket.io server to the same HTTP server (see
     // @molecule/api-realtime-socketio deferAttach). ws: true proxies the
     // websocket upgrade.
@@ -1231,6 +1418,7 @@ export function createFrameworkViteConfig(
       // one-line summary of what a waiting update brings.
       ...(releaseNotesEnabled ? [releaseNotesPlugin()] : []),
       rootRelativeAssetsPlugin(),
+      apiBaseUrlNormalizePlugin(),
       // @molecule dist files without the maps that name src files a package does not ship.
       moleculeDistWithoutSourcemap(),
       ...(svelteKit

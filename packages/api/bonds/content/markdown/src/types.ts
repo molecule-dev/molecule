@@ -24,6 +24,11 @@ export interface MarkdownContentConfig {
   slugFrom?: 'frontMatter' | 'filename'
   /** The front-matter field that marks a draft. Defaults to `'draft'`. */
   draftField?: string
-  /** The front-matter field that holds the date. Defaults to `'date'`. */
+  /**
+   * The front-matter field that holds the date (`YYYY-MM-DD`, ISO-8601
+   * timestamp with optional offset, RFC-2822 timestamp, or `Date`). Calendar
+   * components are strictly validated before ISO-8601 normalization. Defaults
+   * to `'date'`.
+   */
   dateField?: string
 }

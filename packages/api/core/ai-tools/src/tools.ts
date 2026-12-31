@@ -1697,8 +1697,72 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
     return resolved
   }
 
-  /** Paths read with a window in this tool set, to tell paging from one targeted read. */
-  const windowedReads = new Set<string>()
+  /** Minimum lines per window before two consecutive sequential reads count as file paging. */
+  const SEQUENTIAL_PAGE_MIN_LINES = 40
+  /** Minimum consecutive sequential windows and cumulative line span before smaller windows count as paging. */
+  const SEQUENTIAL_CHAIN_MIN_WINDOWS = 3
+  const SEQUENTIAL_CHAIN_MIN_LINES = 60
+
+  interface WindowSpan {
+    offset: number
+    end: number
+    lines: number
+  }
+
+  interface WindowReadRecord {
+    content: string
+    windows: WindowSpan[]
+  }
+
+  /**
+   * Returns `true` when `next` steps forward sequentially from `prev` (contiguous or slightly
+   * overlapping) and extends past `prev.end`.
+   *
+   * @param prev - Previous windowed read span.
+   * @param next - Current windowed read span.
+   * @returns Whether `next` sequentially continues `prev`.
+   */
+  function isSequentialContinuation(prev: WindowSpan, next: WindowSpan): boolean {
+    return next.offset > prev.offset && next.offset <= prev.end + 1 && next.end > prev.end
+  }
+
+  /**
+   * Returns `true` when prior windowed reads and `current` form repeated sequential paging
+   * (either two consecutive page-sized windows or a 3+ window sequential scan spanning at least
+   * {@link SEQUENTIAL_CHAIN_MIN_LINES} lines), as opposed to narrow targeted reads.
+   *
+   * @param previous - Recorded windowed spans for the same unchanged file version.
+   * @param current - Current windowed read span.
+   * @returns Whether the pattern indicates repeated sequential paging.
+   */
+  function isRepeatedSequentialPaging(
+    previous: readonly WindowSpan[],
+    current: WindowSpan,
+  ): boolean {
+    if (previous.length === 0) return false
+    const last = previous[previous.length - 1]
+    if (!isSequentialContinuation(last, current)) return false
+    if (last.lines >= SEQUENTIAL_PAGE_MIN_LINES && current.lines >= SEQUENTIAL_PAGE_MIN_LINES) {
+      return true
+    }
+    let chainCount = 2
+    let chainStart = last.offset
+    let cursor = last
+    for (let i = previous.length - 2; i >= 0; i--) {
+      const candidate = previous[i]
+      if (!isSequentialContinuation(candidate, cursor)) break
+      chainCount += 1
+      chainStart = candidate.offset
+      cursor = candidate
+    }
+    return (
+      chainCount >= SEQUENTIAL_CHAIN_MIN_WINDOWS &&
+      current.end - chainStart + 1 >= SEQUENTIAL_CHAIN_MIN_LINES
+    )
+  }
+
+  /** Per-path windowed read history for the current content version, used to detect sequential paging. */
+  const windowedReads = new Map<string, WindowReadRecord>()
   /** The text each path was last handed back WHOLE as, so that correction fires once per version. */
   const wholeReturned = new Map<string, string>()
 
@@ -2252,23 +2316,34 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         !sliceLines(content, window) && serializedChars(content) > maxChars
           ? { offset: 1, limit: linesWithinSerialized(content, maxChars) }
           : window
-      // A SECOND window of the same small file: hand back all of it (one window is a targeted read). X1 flash-m50 paged files that fit in one
-      // call 13 times in a row, each window answered with "read it again with no offset/limit".
-      // The bound is the one that note states (SMALL_FILE_WHOLE_CHARS = MAX_READ_RETURN_CHARS): 24 KB left
-      // RealWorld's 24,935-byte openapi.yml paged nine times under "fits in ONE call" (flash-m67).
+      // Respect explicit narrow targeted windows instead of expanding them into a full-file dump.
+      // Auto-expand a small file only when repeated sequential paging is detected on the same
+      // unchanged content (and at most once per version of the file).
       const small = sliceLines(content, window)
-      const pagedBefore = small?.truncated ? windowedReads.has(path) : false
-      if (small?.truncated) windowedReads.add(path)
-      // Once per version of the file: after the whole text went back, a later window is a
-      // targeted read and gets its window (X1 flash-m67: 25 firings, 8 byte-identical repeats).
       const sentWhole = wholeReturned.get(path) === content
+      let sequentialPaging = false
+      if (small?.truncated) {
+        const currentSpan: WindowSpan = {
+          offset: small.offset,
+          end: small.offset + small.lines - 1,
+          lines: small.lines,
+        }
+        const prior = windowedReads.get(path)
+        const priorWindows = prior && prior.content === content ? prior.windows : []
+        sequentialPaging = isRepeatedSequentialPaging(priorWindows, currentSpan)
+        windowedReads.set(path, {
+          content,
+          windows: [...priorWindows, currentSpan],
+        })
+      }
       if (
         small?.truncated &&
-        pagedBefore &&
+        sequentialPaging &&
         !sentWhole &&
         serializedChars(content) <= Math.min(SMALL_FILE_WHOLE_CHARS, maxChars)
       ) {
         wholeReturned.set(path, content)
+        windowedReads.delete(path)
         return noted({
           path,
           content: sanitizeFileContent(content, path),
@@ -2280,6 +2355,10 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
       }
       const windowed = sliceLines(content, effectiveWindow)
       if (windowed) {
+        if (!windowed.truncated) {
+          wholeReturned.set(path, content)
+          windowedReads.delete(path)
+        }
         return noted({
           path,
           content: sanitizeFileContent(windowed.text, path),
@@ -2292,7 +2371,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           ...(windowed.truncated ? { truncated: true } : {}),
           // The note decides the executor's next call. Observed (X0 run x7): a
           // 44 KB README read as seven 300-line windows, one round trip each,
-          // because the note only ever said "read another window" — when the
+          // because the note only ever said "read another window": when the
           // whole file fits in one call, say that; when it does not, name the
           // exact next window so the executor does not have to compute it.
           ...(windowed.truncated
@@ -2303,7 +2382,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
                   : serializedChars(content) <= MAX_READ_RETURN_CHARS
                     ? `Lines ${windowed.offset}-${windowed.offset + windowed.lines - 1} of ` +
                       `${windowed.totalLines}. The whole file is ${Math.round(content.length / 1024)} KB ` +
-                      `and fits in ONE call — read it again with no offset/limit instead of paging.`
+                      `and fits in ONE call; read it again with no offset/limit instead of paging.`
                     : `Lines ${windowed.offset}-${windowed.offset + windowed.lines - 1} of ` +
                       `${windowed.totalLines}. Next window: offset ${windowed.offset + windowed.lines}, ` +
                       `limit ${windowed.lines}.`,
@@ -2311,6 +2390,8 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             : {}),
         })
       }
+      wholeReturned.set(path, content)
+      windowedReads.delete(path)
       return noted({ path, content: sanitizeFileContent(content, path) })
     } catch (e: unknown) {
       // Backends (e.g. the docker provider's `cat`) already prefix "Failed to read <path>: ";

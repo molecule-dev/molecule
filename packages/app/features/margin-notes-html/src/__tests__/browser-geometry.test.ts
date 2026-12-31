@@ -10,10 +10,12 @@
  * @module
  */
 
+import { createServer, type Server } from 'node:http'
+
 import { type Browser, chromium, type Page } from '@playwright/test'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { marginNotesScriptTag } from '../client.js'
+import { marginNotesScript, marginNotesScriptTag } from '../client.js'
 import {
   buildMarginNotesTargetAttrs,
   escapeHtml,
@@ -22,13 +24,14 @@ import {
   renderMarginNotes,
   serializeMarginNotesTargetAttrs,
 } from '../render.js'
-import { marginNotesStyleTag } from '../styles.js'
+import { marginNotesCss, marginNotesStyleTag } from '../styles.js'
 import type { RenderMarginNotesOptions } from '../types.js'
 
 function buildPageHtml(options: RenderMarginNotesOptions, includeScript = true): string {
   const layout = renderMarginNotes(options)
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">' +
     `${marginNotesStyleTag()}` +
     '<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;}h2{margin:0 0 16px;}p{margin:0 0 16px;}blockquote{margin:0 0 16px;padding-left:16px;border-left:2px solid #ccc;}</style>' +
     '</head><body>' +
@@ -1627,16 +1630,20 @@ describe('margin-notes-html real browser computed geometry', () => {
             summarySwitchExists: Boolean(document.querySelector('[data-mn-kind="summary"]')),
             checked: sideSwitch.getAttribute('aria-checked'),
             noteHidden: note.hidden,
-            switchAccentVar: sideSwitch.style.getPropertyValue('--mn-note-accent'),
-            noteAccentVar: note.style.getPropertyValue('--mn-note-accent'),
+            switchAccentSlot: sideSwitch.getAttribute('data-mn-accent'),
+            noteAccentSlot: note.getAttribute('data-mn-accent'),
+            switchHasInlineStyle: sideSwitch.hasAttribute('style'),
+            noteHasInlineStyle: note.hasAttribute('style'),
           }
         })
         expect(beforeToggle).toEqual({
           summarySwitchExists: false,
           checked: 'false',
           noteHidden: true,
-          switchAccentVar: 'var(--mn-accent-2)',
-          noteAccentVar: 'var(--mn-accent-2)',
+          switchAccentSlot: '2',
+          noteAccentSlot: '2',
+          switchHasInlineStyle: false,
+          noteHasInlineStyle: false,
         })
 
         // Toggle prompt switch ON and verify computed label and track colors match --mn-accent-2 (rgb(180, 83, 9)).
@@ -1857,6 +1864,475 @@ describe('margin-notes-html real browser computed geometry', () => {
         })
       } finally {
         await page.close()
+      }
+    },
+  )
+
+  it(
+    'keeps plain note-free content on the exact same type scale and centered measure as annotated pages across desktop and phone',
+    { timeout: 20_000 },
+    async () => {
+      const plainOptions: RenderMarginNotesOptions = {
+        blocks: [
+          { id: 'plain-h', html: '<h1>Plain Reading Essay</h1>' },
+          {
+            id: 'plain-p',
+            html: '<p>Unannotated prose must share the exact same font size and line height as annotated pages while centering at --mn-measure without a gutter.</p>',
+          },
+        ],
+        notes: [],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true },
+          { id: 'note', label: 'Notes', defaultOn: false, panel: 'tap' },
+        ],
+      }
+      const annotatedOptions: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          { id: 'ann-h', section: 's0', html: '<h1>Annotated Essay</h1>', noteIds: ['s0'] },
+          {
+            id: 'ann-p',
+            section: 's0',
+            html: '<p>Annotated prose shares one scale with plain pages.</p>',
+            noteIds: ['s0'],
+          },
+        ],
+        notes: [{ id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Summary.</p>' }],
+        kinds: plainOptions.kinds,
+      }
+
+      const plainLayout = renderMarginNotes(plainOptions)
+      expect(plainLayout.hasNotes).toBe(false)
+      expect(plainLayout.switchesHtml).toBe('')
+
+      const page = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await page.setContent(buildPageHtml(plainOptions, false), { waitUntil: 'load' })
+        const plainDesktop = await page.evaluate(() => {
+          const root = document.querySelector<HTMLElement>('[data-mn-root]')!
+          const p = document.querySelector<HTMLElement>('#plain-p p')!
+          const rect = root.getBoundingClientRect()
+          const cs = getComputedStyle(p)
+          return {
+            hasGutter: Boolean(document.querySelector('[data-mn-gutter]')),
+            hasBar: Boolean(document.querySelector('[data-mn-bar]')),
+            hasSwitches: Boolean(document.querySelector('[data-mn-switch]')),
+            rootWidth: Math.round(rect.width),
+            centeredDiff: Math.abs(rect.left - (window.innerWidth - rect.right)),
+            fontSize: cs.fontSize,
+            lineHeight: cs.lineHeight,
+          }
+        })
+
+        await page.setContent(buildPageHtml(annotatedOptions, true), { waitUntil: 'load' })
+        const annotatedDesktop = await page.evaluate(() => {
+          const root = document.querySelector<HTMLElement>('[data-mn-root]')!
+          const p = document.querySelector<HTMLElement>('#ann-p p')!
+          const cs = getComputedStyle(p)
+          return {
+            rootWidth: Math.round(root.getBoundingClientRect().width),
+            fontSize: cs.fontSize,
+            lineHeight: cs.lineHeight,
+          }
+        })
+
+        expect(plainDesktop.hasGutter).toBe(false)
+        expect(plainDesktop.hasBar).toBe(false)
+        expect(plainDesktop.hasSwitches).toBe(false)
+        expect(plainDesktop.centeredDiff).toBeLessThanOrEqual(2)
+        expect(plainDesktop.rootWidth).toBeLessThan(annotatedDesktop.rootWidth)
+        expect(plainDesktop.fontSize).toBe(annotatedDesktop.fontSize)
+        expect(plainDesktop.lineHeight).toBe(annotatedDesktop.lineHeight)
+
+        // Verify phone scale parity as well (< 768px).
+        await page.setViewportSize({ width: 390, height: 844 })
+        const annotatedPhone = await page.evaluate(() => {
+          const cs = getComputedStyle(document.querySelector<HTMLElement>('#ann-p p')!)
+          return { fontSize: cs.fontSize, lineHeight: cs.lineHeight }
+        })
+        await page.setContent(buildPageHtml(plainOptions, false), { waitUntil: 'load' })
+        const plainPhone = await page.evaluate(() => {
+          const cs = getComputedStyle(document.querySelector<HTMLElement>('#plain-p p')!)
+          return { fontSize: cs.fontSize, lineHeight: cs.lineHeight }
+        })
+        expect(plainPhone).toEqual(annotatedPhone)
+      } finally {
+        await page.close()
+      }
+    },
+  )
+
+  it(
+    'aligns shared notes to their first target, tints multiple targets together, and tracks multi-section scroll both down and back up',
+    { timeout: 20_000 },
+    async () => {
+      const listItemA = marginNotesTargetAttrs({ noteIds: ['s1', 'p1'], marked: true })
+      const listItemB = marginNotesTargetAttrs({ noteIds: ['s1', 'p2'], marked: true })
+      const options: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'sec0-h',
+            section: 'sec-0',
+            html: '<h2>Section Zero</h2><p>Opening paragraph for section zero.</p><div style="height:450px"></div>',
+            noteIds: ['s0'],
+          },
+          {
+            id: 'sec1-h',
+            section: 'sec-1',
+            html: '<h2>Section One</h2>',
+            noteIds: ['s1'],
+          },
+          {
+            id: 'sec1-list',
+            section: 'sec-1',
+            targetsInHtml: true,
+            noteIds: ['s1', 'p1', 'p2'],
+            html: `<ul><li id="li-a" ${listItemA}>First annotated item in section one.</li><li id="li-b" ${listItemB}>Second annotated item in section one.</li></ul><div style="height:500px"></div>`,
+          },
+          {
+            id: 'sec2-empty',
+            section: 'sec-2',
+            html: '<h2>Unannotated Interlude</h2><p>No notes belong to this middle section.</p><div style="height:950px"></div>',
+          },
+          {
+            id: 'sec3-h',
+            section: 'sec-3',
+            html: '<h2>Section Three</h2><p>Closing annotated section.</p>',
+            noteIds: ['s3'],
+          },
+        ],
+        notes: [
+          { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Zero summary.</p>' },
+          { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Shared section one summary.</p>' },
+          { id: 'p1', kind: 'note', label: 'Item A', html: '<p>Detail for item A.</p>' },
+          { id: 'p2', kind: 'note', label: 'Item B', html: '<p>Detail for item B.</p>' },
+          { id: 's3', kind: 'summary', label: 'TL;DR', html: '<p>Three summary.</p>' },
+        ],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
+          { id: 'note', label: 'Notes', defaultOn: true, panel: 'tap' },
+        ],
+      }
+
+      const page = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await page.setContent(buildPageHtml(options), { waitUntil: 'load' })
+        await page.waitForTimeout(80)
+
+        // Focusing shared note s1 tints ALL linked targets in section one (#sec1-h, #li-a, #li-b).
+        await page.focus('[data-mn-note="s1"]')
+        const multiTarget = await page.evaluate(() => {
+          const rect = (sel: string) =>
+            document.querySelector<HTMLElement>(sel)!.getBoundingClientRect()
+          return {
+            tintedIds: [...document.querySelectorAll('[data-mn-tint]')].map((el) => el.id),
+            s1FirstTargetDrift: Math.abs(rect('[data-mn-note="s1"]').top - rect('#sec1-h h2').top),
+            p1AboveP2: rect('[data-mn-note="p1"]').bottom <= rect('[data-mn-note="p2"]').top + 0.5,
+          }
+        })
+        expect(multiTarget.tintedIds).toEqual(['sec1-h', 'li-a', 'li-b'])
+        expect(multiTarget.s1FirstTargetDrift).toBeLessThanOrEqual(2)
+        expect(multiTarget.p1AboveP2).toBe(true)
+
+        // Mobile bidirectional scroll tracking: sec-0 -> sec-1 -> empty sec-2 -> sec-3 -> back up to sec-1 -> sec-0.
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.waitForTimeout(100)
+        const visiblePanelIds = () =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
+              (el) => el.getAttribute('data-mn-note'),
+            ),
+          )
+        expect(await visiblePanelIds()).toEqual(['s0'])
+
+        await page.evaluate(() => document.querySelector('#sec1-h')!.scrollIntoView())
+        await page.waitForTimeout(120)
+        expect(await visiblePanelIds()).toEqual(['s1', 'p1', 'p2'])
+
+        await page.evaluate(() => document.querySelector('#sec2-empty')!.scrollIntoView())
+        await page.waitForTimeout(120)
+        expect(await visiblePanelIds()).toEqual([])
+
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await page.waitForTimeout(120)
+        expect(await visiblePanelIds()).toEqual(['s3'])
+
+        // Scroll back up to section one and then back to the top.
+        await page.evaluate(() => document.querySelector('#sec1-h')!.scrollIntoView())
+        await page.waitForTimeout(120)
+        expect(await visiblePanelIds()).toEqual(['s1', 'p1', 'p2'])
+
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await page.waitForTimeout(120)
+        expect(await visiblePanelIds()).toEqual(['s0'])
+      } finally {
+        await page.close()
+      }
+    },
+  )
+
+  it(
+    'handles mobile touch tap reveal, target switching, second-tap dismissal, Hide notes tap, and Escape dismissal',
+    { timeout: 20_000 },
+    async () => {
+      const options: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          { id: 't-h', section: 's1', html: '<h2>Touch Article</h2>', noteIds: ['sum'] },
+          {
+            id: 't-p1',
+            section: 's1',
+            html: '<p>First tap-annotated paragraph.</p>',
+            noteIds: ['sum', 'note-1'],
+            marked: true,
+          },
+          {
+            id: 't-p2',
+            section: 's1',
+            html: '<p>Second tap-annotated paragraph.</p>',
+            noteIds: ['sum', 'note-2'],
+            marked: true,
+          },
+        ],
+        notes: [
+          { id: 'sum', kind: 'summary', label: 'TL;DR', html: '<p>Follow summary.</p>' },
+          { id: 'note-1', kind: 'note', label: 'Note 1', html: '<p>Tap note one.</p>' },
+          { id: 'note-2', kind: 'note', label: 'Note 2', html: '<p>Tap note two.</p>' },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          { id: 'note', label: 'Notes', barLabel: 'Note', defaultOn: false, panel: 'tap' },
+        ],
+      }
+
+      const context = await browser!.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const page = await context.newPage()
+      try {
+        await page.setContent(buildPageHtml(options), { waitUntil: 'load' })
+        await page.waitForTimeout(80)
+        const state = () =>
+          page.evaluate(() => ({
+            panelNotes: [
+              ...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])'),
+            ].map((el) => el.getAttribute('data-mn-note')),
+            dismissHidden: document.querySelector<HTMLElement>('[data-mn-dismiss]')!.hidden,
+            totalNodes: document.querySelectorAll('[data-mn-note]').length,
+          }))
+
+        expect(await state()).toEqual({
+          panelNotes: ['sum'],
+          dismissHidden: true,
+          totalNodes: 3,
+        })
+
+        // 1. Touch tap opens note-1 alongside follow summary, then tapping t-p2 switches to note-2.
+        await page.tap('#t-p1')
+        await page.waitForTimeout(80)
+        expect(await state()).toEqual({
+          panelNotes: ['sum', 'note-1'],
+          dismissHidden: false,
+          totalNodes: 3,
+        })
+
+        await page.tap('#t-p2')
+        await page.waitForTimeout(80)
+        expect(await state()).toEqual({
+          panelNotes: ['sum', 'note-2'],
+          dismissHidden: false,
+          totalNodes: 3,
+        })
+
+        // 2. Second tap on the active pinned target dismisses note-2.
+        await page.tap('#t-p2')
+        await page.waitForTimeout(80)
+        expect(await state()).toEqual({
+          panelNotes: ['sum'],
+          dismissHidden: true,
+          totalNodes: 3,
+        })
+
+        // 3. Tap to re-open, then tap [data-mn-dismiss] ("Hide notes") to dismiss.
+        await page.tap('#t-p1')
+        await page.waitForTimeout(80)
+        expect((await state()).panelNotes).toEqual(['sum', 'note-1'])
+        await page.tap('[data-mn-dismiss]')
+        await page.waitForTimeout(80)
+        expect(await state()).toEqual({
+          panelNotes: ['sum'],
+          dismissHidden: true,
+          totalNodes: 3,
+        })
+
+        // 4. Tap to re-open, then Escape dismisses cleanly and restores note-1 to gutter.
+        await page.tap('#t-p1')
+        await page.waitForTimeout(80)
+        expect((await state()).panelNotes).toEqual(['sum', 'note-1'])
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(80)
+        expect(await state()).toEqual({
+          panelNotes: ['sum'],
+          dismissHidden: true,
+          totalNodes: 3,
+        })
+      } finally {
+        await page.close()
+        await context.close()
+      }
+    },
+  )
+
+  it(
+    'runs with zero CSP violations using external marginNotesCss and marginNotesScript under strict default-src/script-src/style-src self',
+    { timeout: 20_000 },
+    async () => {
+      const layout = renderMarginNotes({
+        align: 'first-target',
+        blocks: [
+          { id: 'csp-h', section: 'intro', html: '<h2>Strict CSP Essay</h2>', noteIds: ['csp-s'] },
+          {
+            id: 'csp-p',
+            section: 'intro',
+            html: '<p>Served with external CSS and JS assets and zero inline styles or scripts.</p>',
+            noteIds: ['csp-s', 'csp-n'],
+            marked: true,
+          },
+        ],
+        notes: [
+          {
+            id: 'csp-s',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>External assets work cleanly.</p>',
+          },
+          { id: 'csp-n', kind: 'note', label: 'Note', html: '<p>Interactive tap note.</p>' },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          { id: 'note', label: 'Notes', barLabel: 'Note', defaultOn: false, panel: 'tap' },
+        ],
+        markLabel: 'Annotated passage',
+      })
+
+      const pageHtml =
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<link rel="stylesheet" href="/assets/margin-notes.css">' +
+        '<link rel="stylesheet" href="/assets/site.css">' +
+        '</head><body>' +
+        `<header class="page-head">${layout.switchesHtml}</header>` +
+        `<main>${layout.html}</main>` +
+        '<script src="/assets/margin-notes.js" defer></script>' +
+        '</body></html>'
+
+      const siteCss =
+        ':root { --mn-accent-1: rgb(16, 122, 87); --mn-sticky-top: calc(2rem + 12px); }\n' +
+        'body { margin: 0; padding: 24px; font-family: system-ui, sans-serif; }\n' +
+        '.page-head { margin-bottom: 24px; }\n'
+
+      const strictCsp = "default-src 'self'; script-src 'self'; style-src 'self'"
+
+      const server: Server = createServer((req, res) => {
+        res.setHeader('Content-Security-Policy', strictCsp)
+        if (req.url === '/assets/margin-notes.css') {
+          res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' })
+          res.end(marginNotesCss)
+          return
+        }
+        if (req.url === '/assets/site.css') {
+          res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' })
+          res.end(siteCss)
+          return
+        }
+        if (req.url === '/assets/margin-notes.js') {
+          res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
+          res.end(marginNotesScript)
+          return
+        }
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+        res.end(pageHtml)
+      })
+
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const address = server.address()
+      const port = typeof address === 'object' && address ? address.port : 0
+      const page = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      const pageErrors: string[] = []
+      page.on('pageerror', (err) => pageErrors.push(err.message))
+
+      try {
+        await page.addInitScript(() => {
+          ;(window as unknown as { __cspViolations: string[] }).__cspViolations = []
+          document.addEventListener('securitypolicyviolation', (ev) => {
+            ;(window as unknown as { __cspViolations: string[] }).__cspViolations.push(
+              `${ev.violatedDirective}:${ev.blockedURI}`,
+            )
+          })
+        })
+        await page.emulateMedia({ colorScheme: 'light' })
+        await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'networkidle' })
+        await page.waitForTimeout(80)
+
+        // Toggle Notes ON on desktop, hover note to exercise tinting, then switch to phone and tap dismiss.
+        await page.click('[data-mn-switches="side"] [data-mn-kind="note"]')
+        await page.waitForTimeout(80)
+
+        const desktopCheck = await page.evaluate(() => {
+          const root = document.querySelector<HTMLElement>('[data-mn-root]')!
+          const summaryLabel = document.querySelector<HTMLElement>(
+            '[data-mn-note="csp-s"] [data-mn-note-label]',
+          )!
+          const noteEl = document.querySelector<HTMLElement>('[data-mn-note="csp-n"]')!
+          return {
+            attached: root.hasAttribute('data-mn-attached'),
+            noteVisible: !noteEl.hidden,
+            accent1Color: getComputedStyle(summaryLabel).color,
+            drift: Math.abs(
+              document.querySelector<HTMLElement>('[data-mn-note="csp-s"]')!.getBoundingClientRect()
+                .top -
+                document.querySelector<HTMLElement>('#csp-h h2')!.getBoundingClientRect().top,
+            ),
+            violations: (window as unknown as { __cspViolations: string[] }).__cspViolations,
+          }
+        })
+
+        expect(desktopCheck.attached).toBe(true)
+        expect(desktopCheck.noteVisible).toBe(true)
+        // Site CSS loaded after marginNotesCss overrode --mn-accent-1 cleanly.
+        expect(desktopCheck.accent1Color).toBe('rgb(16, 122, 87)')
+        expect(desktopCheck.drift).toBeLessThanOrEqual(2)
+        expect(desktopCheck.violations).toEqual([])
+
+        // Resize to phone (< 768px) to exercise mobile panel movement and CSS calc() --mn-sticky-top probe.
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.waitForTimeout(100)
+        const mobileCheck = await page.evaluate(() => ({
+          panelNotes: [
+            ...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])'),
+          ].map((el) => el.getAttribute('data-mn-note')),
+          violations: (window as unknown as { __cspViolations: string[] }).__cspViolations,
+        }))
+        expect(mobileCheck.panelNotes).toEqual(['csp-s', 'csp-n'])
+        expect(mobileCheck.violations).toEqual([])
+        expect(pageErrors).toEqual([])
+      } finally {
+        await page.close()
+        await new Promise<void>((resolve) => server.close(() => resolve()))
       }
     },
   )
