@@ -296,6 +296,58 @@ describe('articles', () => {
     expect((await tagsInTable(article.id)).map((row) => row.tag)).toEqual(['apple', 'zebra'])
   })
 
+  it('preserves tag case while trimming, stripping blanks, and deduplicating by exact match', async () => {
+    const longTag = `LongCaseTag-${'x'.repeat(60)}`
+    const extraTags = Array.from({ length: 22 }, (_, i) => `MixedBulk-${i}`)
+    const created = await createArticle(ALICE, {
+      title: 'Case Preserved Tags',
+      body: 'Verifies exact tag normalization semantics.',
+      tagList: [
+        '  TypeScript  ',
+        'typescript',
+        'TypeScript',
+        '   ',
+        '',
+        'GraphQL',
+        ` ${longTag} `,
+        ...extraTags,
+      ],
+    })
+
+    // Preserves mixed case and first-seen order, trims whitespace, drops blank entries,
+    // deduplicates exact matches only, and imposes no 20-tag or 50-char cap on direct service calls.
+    expect(created.tagList).toEqual(['TypeScript', 'typescript', 'GraphQL', longTag, ...extraTags])
+    expect((await tagsInTable(created.id)).map((row) => row.tag)).toEqual(created.tagList)
+
+    // Filtering by tag matches exact stored casing without case-folding.
+    expect((await listArticles({ tag: 'TypeScript' })).data.map((a) => a.id)).toContain(created.id)
+    expect((await listArticles({ tag: 'typescript' })).data.map((a) => a.id)).toContain(created.id)
+    expect((await listArticles({ tag: 'TYPESCRIPT' })).data.map((a) => a.id)).not.toContain(
+      created.id,
+    )
+
+    // Tag catalogs keep distinct casings as separate entries; omitted limit (allTags) returns all
+    // while explicit caps (popularTags(N)) return at most N entries.
+    const catalog = await allTags()
+    const byTag = new Map(catalog.map((entry) => [entry.tag, entry.count]))
+    expect(byTag.get('TypeScript')).toBeGreaterThanOrEqual(1)
+    expect(byTag.get('typescript')).toBeGreaterThanOrEqual(1)
+    expect(byTag.get(longTag)).toBe(1)
+    expect(await popularTags(2)).toEqual(catalog.slice(0, 2))
+
+    // Updating tags applies the same trim, blank-stripping, exact-dedup, and case-preservation rules.
+    const updated = await updateArticle(created.slug, ALICE, {
+      tagList: [' React ', 'react', 'React', '  '],
+    })
+    expect(updated.status).toBe('ok')
+    if (updated.status !== 'ok') return
+    expect(updated.article.tagList).toEqual(['React', 'react'])
+    expect((await listArticles({ tag: 'React' })).data.map((a) => a.id)).toContain(created.id)
+    expect((await listArticles({ tag: 'react' })).data.map((a) => a.id)).toContain(created.id)
+    expect((await listArticles({ tag: 'REACT' })).data.map((a) => a.id)).not.toContain(created.id)
+    await deleteArticle(updated.article.slug, ALICE)
+  })
+
   it('enumerates and counts the entire catalog beyond the database single-read cap', async () => {
     const labels = Array.from({ length: 10_005 }, (_, index) => `catalog-${index}`)
     const article = await createArticle(CAROL, { title: 'Complete catalog', body: 'Catalog' })

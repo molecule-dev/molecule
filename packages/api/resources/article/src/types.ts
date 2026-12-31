@@ -85,7 +85,7 @@ export interface Article {
   description: string
   /** Full body. */
   body: string
-  /** Tag names, in the order they were given. */
+  /** Tag names, trimmed, exact-deduplicated, and case-preserved in submission order. */
   tagList: string[]
   /** The user who wrote it. */
   authorId: string
@@ -117,7 +117,13 @@ export interface CreateArticleInput {
   description?: string
   /** Full body. */
   body: string
-  /** Tag names. */
+  /**
+   * Tag names. Stored trimmed, deduplicated by exact match, and case-preserved
+   * in first-seen order (no case-folding; `'React'` and `'react'` stay distinct).
+   * Direct `createArticle()` calls strip blank entries without count or length
+   * caps; HTTP `createArticleSchema` rejects blank entries and enforces
+   * `ARTICLE_LIMITS` (`tagMaxCount: 20`, `tagMaxLength: 50`) unless overridden.
+   */
   tagList?: string[]
   /** Publication state (`'published'` when omitted). */
   status?: ArticleStatus
@@ -141,7 +147,13 @@ export interface UpdateArticleInput {
   description?: string
   /** New body. */
   body?: string
-  /** New tag names (replaces the old ones). */
+  /**
+   * New tag names (replaces the old ones). Stored trimmed, deduplicated by exact
+   * match, and case-preserved in first-seen order (no case-folding). Direct
+   * `updateArticle()` calls strip blank entries without count or length caps;
+   * HTTP `updateArticleSchema` rejects blank entries and enforces
+   * `ARTICLE_LIMITS` (`tagMaxCount: 20`, `tagMaxLength: 50`) unless overridden.
+   */
   tagList?: string[]
   /** New publication state (`'draft'` or `'published'`). */
   status?: ArticleStatus
@@ -162,7 +174,7 @@ export interface UpdateArticleInput {
  * Filters and paging for {@link listArticles}.
  */
 export interface ListArticlesOptions {
-  /** Only articles with this tag. */
+  /** Only articles with this exact tag (case-preserved match against stored `tagList`). */
   tag?: string
   /** Only articles by this author id. */
   authorId?: string

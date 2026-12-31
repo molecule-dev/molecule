@@ -108,7 +108,7 @@
  *
  * ## Compact Contract
  *
- * - **`Article` fields:** `tagList: string[]` is decoded in submission order; `status: 'draft' | 'published'` (defaults to `'published'`); `publishedAt: string | null` (`null` while in draft); `author?: ArticleAuthor | null` is optional and nullable (hydrated when `@molecule/api-resource-user` is loaded); `favoritesCount: number`; `favorited: boolean` (`false` when signed out).
+ * - **`Article` fields:** `tagList: string[]` is decoded in submission order with each tag trimmed, deduplicated by exact match, and case-preserved (no case-folding; direct service calls strip blank entries without count/length caps, while HTTP `createArticleSchema`/`updateArticleSchema` reject blank entries and cap at `ARTICLE_LIMITS.tagMaxCount` 20 x `tagMaxLength` 50 unless overridden); `status: 'draft' | 'published'` (defaults to `'published'`); `publishedAt: string | null` (`null` while in draft); `author?: ArticleAuthor | null` is optional and nullable (hydrated when `@molecule/api-resource-user` is loaded); `favoritesCount: number`; `favorited: boolean` (`false` when signed out).
  * - **Slug update policy (`preserveSlug`):** `UpdateArticleInput.preserveSlug` accepts `boolean | 'published'`. `createArticleRouter()` defaults `PUT /articles/:slug` to `'published'` (keeps published slugs stable on title edits, re-slugs unpublished drafts); direct `updateArticle()` regenerates the slug unless `preserveSlug` is `true` or `'published'`.
  * - **Pagination envelope (`PaginatedArticles`):** `GET /articles`, `GET /articles/feed`, `listArticles()`, and `getFeed()` return `{ data: Article[], total: number, limit: number, offset: number }` (default `limit: 20`, max `100`, default `offset: 0`, newest first). `GET /articles/tags` returns a bare `TagCount[]` array (`Array<{ tag: string, count: number }>`).
  * - **Access policy and draft privacy:** `createArticleRouter()`, `createArticleHandlers()`, or `registerArticleResourceAccess()` registers the `'article'` access policy, slug-to-UUID resolver, and `'articles' -> 'article'` alias. Drafts are author-only (`404` to non-authors on single read/update/delete, `401`/`403` on `status=draft|all` lists, excluded from tags/feed/favorites/comments); published updates/deletes by non-authors return `403`.
@@ -279,12 +279,16 @@
  *   on both `POST /articles` and `PUT /articles/:slug` while keeping the 16 KB
  *   serialized UTF-8 ceiling enforced at the HTTP boundary. Direct service calls
  *   (`createArticle`, `updateArticle`) accept `metadata` (up to `16_384` UTF-8
- *   bytes) and relax `tagList` to `string[]` (trimmed and deduplicated, without
- *   the HTTP 20-tag cap) for bulk imports.
+ *   bytes) and accept `tagList` as `string[]` (trimmed, blank entries stripped,
+ *   deduplicated by exact match, and case-preserved in first-seen order, without
+ *   the HTTP 20-tag or 50-char caps) for bulk imports.
  * - **Built-in tags and `GET /articles/tags`:** `articles` already includes
  *   built-in tags (`tagList`, `allTags()`, `popularTags(limit)`, `GET /articles/tags`),
  *   so blog and publishing apps do not need `@molecule/api-resource-tag` unless
- *   they need standalone cross-resource tagging. `GET /articles/tags` is mounted
+ *   they need standalone cross-resource tagging. Tags are trimmed, exact-deduplicated,
+ *   and case-preserved in submission order (never lowercased or case-folded, so
+ *   `?tag=` filters match stored casing and tag counts keep distinct casings separate).
+ *   `GET /articles/tags` is mounted
  *   before `/articles/:slug` and returns `TagCount[]` (`Array<{ tag, count }>`)
  *   ordered most-used first (ties alphabetical), excluding draft articles: with
  *   no `?limit=` it calls `allTags()` (every tag in use), and with `?limit=N` it

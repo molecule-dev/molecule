@@ -884,77 +884,485 @@ describe('JWT Auth Client', () => {
       expect(client.isAuthenticated()).toBe(false)
     })
 
-    it('clears the mol_auth hint with Secure + SameSite=None + Partitioned when embedded in a cross-site iframe', async () => {
-      // In the cross-site live-preview iframe the server issues `mol_auth` as a
-      // Partitioned cookie; a Partitioned cookie can only be deleted by a write
-      // that ALSO carries Partitioned. The client detects the iframe via
-      // window.self !== window.top and appends those attrs — otherwise the stale
-      // hint survives and initialize() keeps probing/restoring.
-      const topWindow = {}
-      ;(globalThis as { document?: { cookie: string } }).document = { cookie: 'mol_auth=1' }
-      ;(globalThis as { window?: unknown }).window = { self: {}, top: topWindow } // self !== top
-      try {
-        mockFetch.mockImplementation(() =>
-          createMockResponse({
-            user: mockUser,
-            accessToken: createMockJWT({
-              sub: mockUser.id,
-              exp: Math.floor(Date.now() / 1000) + 3600,
-            }),
-          }),
+    describe('session hint cookie cleanup across dual cookie jars', () => {
+      interface DualJarOptions {
+        secureContext?: boolean
+        thirdPartyBlocked?: boolean
+        blockReads?: boolean
+        blockWrites?: boolean
+        throwOnPlainWrite?: boolean
+        throwOnPartitionedWrite?: boolean
+        rejectPartitioned?: boolean
+        initialPlain?: Record<string, string>
+        initialPartitioned?: Record<string, string>
+      }
+
+      const createDualJarDocument = (options: DualJarOptions = {}) => {
+        const secureContext = options.secureContext ?? true
+        const plain = new Map<string, string>(Object.entries(options.initialPlain ?? {}))
+        const partitioned = new Map<string, string>(
+          Object.entries(options.initialPartitioned ?? {}),
         )
-        const client = createJWTAuthClient()
-        await client.login({ email: 'test@example.com', password: 'password' })
+        const writes: string[] = []
 
-        mockFetch.mockImplementation(() => createMockResponse({}))
-        await client.logout()
+        const doc = {
+          get cookie(): string {
+            if (options.blockReads) {
+              throw new DOMException('The operation is insecure.', 'SecurityError')
+            }
+            const entries: string[] = []
+            if (!options.thirdPartyBlocked) {
+              for (const [k, v] of plain.entries()) entries.push(`${k}=${v}`)
+            }
+            if (secureContext) {
+              for (const [k, v] of partitioned.entries()) entries.push(`${k}=${v}`)
+            }
+            return entries.join('; ')
+          },
+          set cookie(raw: string) {
+            writes.push(raw)
+            if (options.blockWrites) {
+              throw new DOMException('The operation is insecure.', 'SecurityError')
+            }
+            const parts = raw.split(';').map((part) => part.trim())
+            const [pair = '', ...attrs] = parts
+            const eq = pair.indexOf('=')
+            if (eq <= 0) return
+            const name = pair.slice(0, eq).trim()
+            const value = pair.slice(eq + 1).trim()
 
-        const cookie = (globalThis as { document?: { cookie: string } }).document?.cookie ?? ''
-        expect(cookie).toContain('mol_auth=')
-        expect(cookie).toContain('Max-Age=0')
-        expect(cookie).toContain('path=/')
-        expect(cookie).toMatch(/;\s*Secure/)
-        expect(cookie).toMatch(/;\s*SameSite=None/)
-        expect(cookie).toMatch(/;\s*Partitioned/)
-      } finally {
+            let isSecure = false
+            let isPartitioned = false
+            let maxAge: number | undefined
+            let path = '/'
+
+            for (const attr of attrs) {
+              const lower = attr.toLowerCase()
+              if (lower === 'secure') isSecure = true
+              else if (lower === 'partitioned') isPartitioned = true
+              else if (lower.startsWith('max-age=')) maxAge = Number(attr.slice('max-age='.length))
+              else if (lower.startsWith('path=')) path = attr.slice('path='.length)
+            }
+
+            if (isPartitioned && options.throwOnPartitionedWrite) {
+              throw new TypeError('Partitioned cookies are not supported')
+            }
+            if (!isPartitioned && options.throwOnPlainWrite) {
+              throw new TypeError('Unpartitioned cookie write denied')
+            }
+            if (isPartitioned && options.rejectPartitioned) return
+            if ((isSecure || isPartitioned) && !secureContext) return
+            if (isPartitioned && !isSecure) return
+            if (!isPartitioned && options.thirdPartyBlocked) return
+            if (path !== '/') return
+
+            const target = isPartitioned ? partitioned : plain
+            if (maxAge !== undefined && maxAge <= 0) {
+              target.delete(name)
+            } else {
+              target.set(name, value)
+            }
+          },
+        }
+
+        return { doc, plain, partitioned, writes }
+      }
+
+      const installBrowser = (
+        doc: { cookie: string } | undefined,
+        frame: 'top' | 'iframe' | 'none' = 'top',
+      ) => {
+        if (doc === undefined) {
+          delete (globalThis as { document?: unknown }).document
+        } else {
+          ;(globalThis as { document?: { cookie: string } }).document = doc
+        }
+        if (frame === 'none') {
+          delete (globalThis as { window?: unknown }).window
+        } else if (frame === 'iframe') {
+          ;(globalThis as { window?: unknown }).window = { self: {}, top: {} }
+        } else {
+          const shared = {}
+          ;(globalThis as { window?: unknown }).window = { self: shared, top: shared }
+        }
+      }
+
+      const uninstallBrowser = () => {
         delete (globalThis as { document?: unknown }).document
         delete (globalThis as { window?: unknown }).window
       }
-    })
 
-    it('clears the mol_auth hint WITHOUT cross-site attrs at top level (plain Lax hint)', async () => {
-      // The molecule.dev IDE itself and a normally-deployed app are top-level
-      // (window.self === window.top): the hint is a plain Lax cookie the bare
-      // deletion already matches, so appending Partitioned would target the wrong
-      // jar and miss it.
-      const shared = {}
-      ;(globalThis as { document?: { cookie: string } }).document = { cookie: 'mol_auth=1' }
-      ;(globalThis as { window?: unknown }).window = { self: shared, top: shared } // self === top
-      try {
-        mockFetch.mockImplementation(() =>
-          createMockResponse({
-            user: mockUser,
-            accessToken: createMockJWT({
-              sub: mockUser.id,
-              exp: Math.floor(Date.now() / 1000) + 3600,
-            }),
-          }),
-        )
-        const client = createJWTAuthClient()
-        await client.login({ email: 'test@example.com', password: 'password' })
+      const validToken = () =>
+        createMockJWT({
+          sub: mockUser.id,
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        })
 
-        mockFetch.mockImplementation(() => createMockResponse({}))
-        await client.logout()
+      it.each([
+        {
+          label: 'cross-site iframe with partitioned cookie (third-party cookies blocked)',
+          frame: 'iframe' as const,
+          jarOptions: {
+            secureContext: true,
+            thirdPartyBlocked: true,
+            initialPartitioned: { mol_auth: '1' },
+          },
+        },
+        {
+          label: 'top-level localhost with MOL_CROSS_SITE_COOKIES=1 (server set partitioned jar)',
+          frame: 'top' as const,
+          jarOptions: {
+            secureContext: true,
+            initialPartitioned: { mol_auth: '1' },
+          },
+        },
+        {
+          label: 'top-level HTTPS production (server set plain Secure Lax cookie)',
+          frame: 'top' as const,
+          jarOptions: {
+            secureContext: true,
+            initialPlain: { mol_auth: '1' },
+          },
+        },
+        {
+          label: 'plain HTTP non-localhost (Secure/Partitioned writes ignored by browser)',
+          frame: 'top' as const,
+          jarOptions: {
+            secureContext: false,
+            initialPlain: { mol_auth: '1' },
+          },
+        },
+        {
+          label: 'same-site iframe with plain Lax cookie',
+          frame: 'iframe' as const,
+          jarOptions: {
+            secureContext: true,
+            initialPlain: { mol_auth: '1' },
+          },
+        },
+        {
+          label: 'mixed jars (both plain and partitioned mol_auth cookies present)',
+          frame: 'top' as const,
+          jarOptions: {
+            secureContext: true,
+            initialPlain: { mol_auth: '1' },
+            initialPartitioned: { mol_auth: '1' },
+          },
+        },
+      ])('clears mol_auth and skips reload restore in $label', async ({ frame, jarOptions }) => {
+        const jar = createDualJarDocument(jarOptions)
+        installBrowser(jar.doc, frame)
+        try {
+          // Login, restore from cookie, then logout and reload into a fresh memory client.
+          mockFetch.mockImplementation((url: string) => {
+            if (url.includes('/auth/login')) {
+              return createMockResponse({ user: mockUser, accessToken: validToken() })
+            }
+            if (url.includes('/users/me')) {
+              return createMockResponse({ user: mockUser })
+            }
+            return createMockResponse({ success: true })
+          })
 
-        const cookie = (globalThis as { document?: { cookie: string } }).document?.cookie ?? ''
-        expect(cookie).toContain('mol_auth=')
-        expect(cookie).toContain('Max-Age=0')
-        expect(cookie).not.toMatch(/Partitioned/)
-        expect(cookie).not.toMatch(/SameSite=None/)
-      } finally {
-        delete (globalThis as { document?: unknown }).document
-        delete (globalThis as { window?: unknown }).window
-      }
+          const first = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await first.login({ email: 'test@example.com', password: 'password' })
+          expect(first.isAuthenticated()).toBe(true)
+
+          // Fresh memory client restores cleanly from the active cookie jar.
+          const restored = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await restored.initialize()
+          expect(restored.isAuthenticated()).toBe(true)
+          expect(restored.getUser()).toEqual(mockUser)
+
+          // Logout clears every accessible jar synchronously before the reload.
+          mockFetch.mockClear()
+          await restored.logout()
+
+          expect(jar.plain.has('mol_auth')).toBe(false)
+          expect(jar.partitioned.has('mol_auth')).toBe(false)
+          expect(jar.doc.cookie).toBe('')
+          expect(jar.writes).toContain('mol_auth=; Max-Age=0; path=/')
+          expect(jar.writes).toContain(
+            'mol_auth=; Max-Age=0; path=/; Secure; SameSite=None; Partitioned',
+          )
+
+          // Immediate reload into a fresh memory client sends zero /users/me probes.
+          mockFetch.mockClear()
+          const reloaded = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await reloaded.initialize()
+          expect(reloaded.getState()).toMatchObject({
+            initialized: true,
+            authenticated: false,
+            status: 'unauthenticated',
+            user: null,
+          })
+          expect(mockFetch).not.toHaveBeenCalled()
+        } finally {
+          uninstallBrowser()
+        }
+      })
+
+      it('survives immediate reload before the server logout POST completes (top-level partitioned jar)', async () => {
+        const jar = createDualJarDocument({
+          secureContext: true,
+          initialPartitioned: { mol_auth: '1' },
+        })
+        installBrowser(jar.doc, 'top')
+        let resolveLogout!: (res: Response) => void
+        try {
+          mockFetch.mockImplementation((url: string) => {
+            if (url.includes('/users/me')) return createMockResponse({ user: mockUser })
+            return new Promise<Response>((resolve) => {
+              resolveLogout = resolve
+            })
+          })
+
+          const client = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await client.initialize()
+          expect(client.isAuthenticated()).toBe(true)
+
+          // Start logout without awaiting its network round trip (simulates immediate navigation).
+          const pendingLogout = client.logout()
+
+          expect(client.isAuthenticated()).toBe(false)
+          expect(jar.plain.has('mol_auth')).toBe(false)
+          expect(jar.partitioned.has('mol_auth')).toBe(false)
+
+          // Fresh memory client on immediate reload makes zero /users/me requests.
+          const afterReloadFetch = vi.fn(() => createMockResponse({ error: 'Unauthorized' }, 401))
+          global.fetch = afterReloadFetch
+          const reloaded = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await reloaded.initialize()
+          expect(reloaded.getState().status).toBe('unauthenticated')
+          expect(afterReloadFetch).not.toHaveBeenCalled()
+
+          resolveLogout(await createMockResponse({ success: true }))
+          await pendingLogout
+        } finally {
+          global.fetch = mockFetch
+          uninstallBrowser()
+        }
+      })
+
+      it('handles blocked document.cookie access and partial write failures without throwing', async () => {
+        // 1. Both reads and writes denied by opaque/sandboxed context.
+        const blocked = createDualJarDocument({ blockReads: true, blockWrites: true })
+        installBrowser(blocked.doc, 'iframe')
+        try {
+          const hintClient = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await expect(hintClient.initialize()).resolves.toBeUndefined()
+          expect(hintClient.getState().status).toBe('unauthenticated')
+          expect(mockFetch).not.toHaveBeenCalled()
+
+          // Explicit cookieRestore: 'always' still probes even when document.cookie reads throw.
+          mockFetch.mockImplementation(() => createMockResponse({ user: mockUser }))
+          const alwaysClient = createJWTAuthClient({
+            storage: 'memory',
+            autoRefresh: false,
+            cookieRestore: 'always',
+          })
+          await alwaysClient.initialize()
+          expect(alwaysClient.isAuthenticated()).toBe(true)
+          mockFetch.mockImplementation(() => createMockResponse({ success: true }))
+          await expect(alwaysClient.logout()).resolves.toBeUndefined()
+          expect(alwaysClient.getState().status).toBe('unauthenticated')
+        } finally {
+          uninstallBrowser()
+        }
+
+        // 2. Strict engine throwing on Partitioned write still clears the plain jar.
+        const strictPartitioned = createDualJarDocument({
+          secureContext: true,
+          throwOnPartitionedWrite: true,
+          initialPlain: { mol_auth: '1' },
+        })
+        installBrowser(strictPartitioned.doc, 'top')
+        try {
+          mockFetch.mockImplementation(() => createMockResponse({ user: mockUser }))
+          const client = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await client.initialize()
+          expect(client.isAuthenticated()).toBe(true)
+          mockFetch.mockImplementation(() => createMockResponse({ success: true }))
+          await expect(client.logout()).resolves.toBeUndefined()
+          expect(strictPartitioned.plain.has('mol_auth')).toBe(false)
+        } finally {
+          uninstallBrowser()
+        }
+
+        // 3. Context throwing on unpartitioned write still clears the partitioned jar.
+        const strictPlain = createDualJarDocument({
+          secureContext: true,
+          throwOnPlainWrite: true,
+          initialPartitioned: { mol_auth: '1' },
+        })
+        installBrowser(strictPlain.doc, 'iframe')
+        try {
+          mockFetch.mockImplementation(() => createMockResponse({ user: mockUser }))
+          const client = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await client.initialize()
+          expect(client.isAuthenticated()).toBe(true)
+          mockFetch.mockImplementation(() => createMockResponse({ success: true }))
+          await expect(client.logout()).resolves.toBeUndefined()
+          expect(strictPlain.partitioned.has('mol_auth')).toBe(false)
+        } finally {
+          uninstallBrowser()
+        }
+      })
+
+      it('preserves SSR safety when document is undefined', async () => {
+        installBrowser(undefined, 'none')
+        const hintClient = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+        await expect(hintClient.initialize()).resolves.toBeUndefined()
+        expect(hintClient.getState().status).toBe('unauthenticated')
+        await expect(hintClient.logout()).resolves.toBeUndefined()
+        expect(mockFetch).not.toHaveBeenCalled()
+
+        mockFetch.mockImplementation(() => createMockResponse({ user: mockUser }))
+        const alwaysClient = createJWTAuthClient({
+          storage: 'memory',
+          autoRefresh: false,
+          cookieRestore: 'always',
+        })
+        await alwaysClient.initialize()
+        expect(alwaysClient.isAuthenticated()).toBe(true)
+      })
+
+      it('supports re-login after logout and discards late responses across both jars', async () => {
+        const jar = createDualJarDocument({
+          secureContext: true,
+          initialPartitioned: { mol_auth: '1' },
+        })
+        installBrowser(jar.doc, 'top')
+        try {
+          // 1. Re-login after logout restores cleanly on a fresh client.
+          mockFetch.mockImplementation((url: string) => {
+            if (url.includes('/users/me')) return createMockResponse({ user: mockUser })
+            if (url.includes('/auth/login')) {
+              jar.partitioned.set('mol_auth', '1')
+              return createMockResponse({ user: mockUser, accessToken: validToken() })
+            }
+            return createMockResponse({ success: true })
+          })
+          const client = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await client.initialize()
+          await client.logout()
+          expect(jar.partitioned.has('mol_auth')).toBe(false)
+
+          await client.login({ email: 'test@example.com', password: 'password' })
+          expect(client.isAuthenticated()).toBe(true)
+          expect(jar.partitioned.get('mol_auth')).toBe('1')
+
+          const afterReLogin = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await afterReLogin.initialize()
+          expect(afterReLogin.isAuthenticated()).toBe(true)
+
+          // 2. A late login response arriving after logout clears both jars and cannot resurrect session.
+          let resolveLateLogin!: (res: Response) => void
+          mockFetch.mockImplementation((url: string) => {
+            if (url.includes('/auth/login')) {
+              return new Promise<Response>((resolve) => {
+                resolveLateLogin = resolve
+              })
+            }
+            return createMockResponse({ success: true })
+          })
+
+          const raceClient = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await raceClient.initialize()
+          const pendingLogin = raceClient.login({ email: 'test@example.com', password: 'password' })
+          await raceClient.logout()
+
+          // Late response arrives and simulates the server re-setting both hint jars.
+          jar.plain.set('mol_auth', '1')
+          jar.partitioned.set('mol_auth', '1')
+          resolveLateLogin(await createMockResponse({ user: mockUser, accessToken: validToken() }))
+          await pendingLogin
+          await Promise.resolve()
+
+          expect(raceClient.isAuthenticated()).toBe(false)
+          expect(jar.plain.has('mol_auth')).toBe(false)
+          expect(jar.partitioned.has('mol_auth')).toBe(false)
+
+          mockFetch.mockClear()
+          const freshAfterRace = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+          await freshAfterRace.initialize()
+          expect(freshAfterRace.getState().status).toBe('unauthenticated')
+          expect(mockFetch).not.toHaveBeenCalled()
+        } finally {
+          uninstallBrowser()
+        }
+      })
+
+      it.each([
+        { status: 401, rejections: undefined },
+        { status: 403, rejections: undefined },
+        { status: 410, rejections: [410] },
+      ])(
+        'clears both plain and partitioned jars on rejected restore ($status)',
+        async ({ status, rejections }) => {
+          const jar = createDualJarDocument({
+            secureContext: true,
+            initialPlain: { mol_auth: '1' },
+            initialPartitioned: { mol_auth: '1' },
+          })
+          installBrowser(jar.doc, 'top')
+          try {
+            mockFetch.mockImplementation(() => createMockResponse({ error: 'Rejected' }, status))
+            const client = createJWTAuthClient({
+              storage: 'memory',
+              autoRefresh: false,
+              ...(rejections ? { currentUserRejectionStatuses: rejections } : {}),
+            })
+            await client.initialize()
+
+            expect(client.getState().status).toBe('unauthenticated')
+            expect(jar.plain.has('mol_auth')).toBe(false)
+            expect(jar.partitioned.has('mol_auth')).toBe(false)
+
+            mockFetch.mockClear()
+            const reloaded = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+            await reloaded.initialize()
+            expect(mockFetch).not.toHaveBeenCalled()
+          } finally {
+            uninstallBrowser()
+          }
+        },
+      )
+
+      it.each([404, 503, 'network'] as const)(
+        'retains both jars and stays retryable on transient restore error (%s)',
+        async (failure) => {
+          const jar = createDualJarDocument({
+            secureContext: true,
+            initialPlain: { mol_auth: '1' },
+            initialPartitioned: { mol_auth: '1' },
+          })
+          installBrowser(jar.doc, 'top')
+          try {
+            mockFetch.mockImplementationOnce(() => {
+              if (failure === 'network') return Promise.reject(new TypeError('Network down'))
+              return createMockResponse({ error: 'Unavailable' }, failure)
+            })
+            mockFetch.mockImplementationOnce(() => createMockResponse({ user: mockUser }))
+
+            const client = createJWTAuthClient({ storage: 'memory', autoRefresh: false })
+            await client.initialize()
+
+            expect(client.getState().status).toBe('unavailable')
+            expect(jar.plain.get('mol_auth')).toBe('1')
+            expect(jar.partitioned.get('mol_auth')).toBe('1')
+
+            await client.validateSession!()
+            expect(client.getState()).toMatchObject({
+              status: 'authenticated',
+              authenticated: true,
+              user: mockUser,
+            })
+          } finally {
+            uninstallBrowser()
+          }
+        },
+      )
     })
   })
 

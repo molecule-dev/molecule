@@ -128,6 +128,25 @@ describe('ARTICLE_LIMITS', () => {
     expect(articleMetadataSchema.safeParse(oneByteOverUtf8).success).toBe(false)
     expect(articleMetadataSchema.safeParse(sixThousandEuros).success).toBe(false)
   })
+
+  it('trims tags, preserves casing, and rejects blank tags in HTTP schemas', () => {
+    const parsedCreate = createArticleSchema.parse({
+      title: 'Tag Schema Check',
+      body: 'Body',
+      tagList: ['  TypeScript  ', 'typescript', 'GraphQL'],
+    })
+    expect(parsedCreate.tagList).toEqual(['TypeScript', 'typescript', 'GraphQL'])
+
+    const parsedUpdate = updateArticleSchema.parse({
+      tagList: ['  React  ', 'react'],
+    })
+    expect(parsedUpdate.tagList).toEqual(['React', 'react'])
+
+    expect(
+      createArticleSchema.safeParse({ title: 'Blank', body: 'Body', tagList: ['   '] }).success,
+    ).toBe(false)
+    expect(updateArticleSchema.safeParse({ tagList: [''] }).success).toBe(false)
+  })
 })
 
 describe('ArticleListQuery DTO', { timeout: 20_000 }, () => {
@@ -159,12 +178,19 @@ describe('ArticleListQuery DTO', { timeout: 20_000 }, () => {
   })
 })
 
-describe('built-in tags and DTO documentation in src/index.ts', () => {
-  it('documents built-in tags, ARTICLE_LIMITS, and ArticleListQuery without em-dashes in added remarks', () => {
-    const source = readFileSync(new URL('../index.ts', import.meta.url), 'utf8')
-    expect(source).toContain('@molecule/api-resource-tag')
-    expect(source).toContain('GET /articles/tags')
-    expect(source).toContain('ARTICLE_LIMITS')
-    expect(source).toContain('ArticleListQuery')
+describe('built-in tags and DTO documentation in src/index.ts and src/types.ts', () => {
+  it('documents built-in tags, normalization contract, ARTICLE_LIMITS, and ArticleListQuery without em-dashes', () => {
+    const indexSource = readFileSync(new URL('../index.ts', import.meta.url), 'utf8')
+    const typesSource = readFileSync(new URL('../types.ts', import.meta.url), 'utf8')
+    expect(indexSource).toContain('@molecule/api-resource-tag')
+    expect(indexSource).toContain('GET /articles/tags')
+    expect(indexSource).toContain('ARTICLE_LIMITS')
+    expect(indexSource).toContain('ArticleListQuery')
+    expect(indexSource).toContain('case-preserved')
+    expect(indexSource).toContain('exact-deduplicated')
+    expect(indexSource.includes('\u2014')).toBe(false)
+    expect(typesSource).toContain('case-preserved')
+    expect(typesSource).toContain('deduplicated by exact match')
+    expect(typesSource.includes('\u2014')).toBe(false)
   })
 })

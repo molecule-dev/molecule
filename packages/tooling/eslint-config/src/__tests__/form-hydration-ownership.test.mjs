@@ -415,3 +415,185 @@ test('a nullable record mounted only after its atomic initial load is already fi
     [],
   )
 })
+
+const searchRouteMirror = `import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+export function ArticleSearch() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialQuery = (searchParams.get('q') ?? '').trim();
+  const [query, setQuery] = useState(initialQuery);
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery]);
+  const handleClear = () => {
+    setQuery('');
+    const next = new URLSearchParams(searchParams);
+    next.delete('q');
+    setSearchParams(next);
+  };
+  return (
+    <form>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} />
+      <button type="button" onClick={handleClear}>Clear</button>
+    </form>
+  );
+}`
+
+test('an immutable route projection with Back/Forward sync and unchanged-URL clear button is allowed', () => {
+  assert.deepEqual(messages(searchRouteMirror), [])
+})
+
+test('immutable route projections with optional access, literal fallbacks, and trim are allowed across router hooks', () => {
+  const listRouteCase = `import { useEffect, useState } from 'react';
+import { useListRoute } from '@molecule/app-routing-react-router';
+export function FlagSearch() {
+  const route = useListRoute({ filters: { q: {} } });
+  const q = (route.query?.q ?? '').trim();
+  const [search, setSearch] = useState(q);
+  useEffect(() => {
+    setSearch(q);
+  }, [q]);
+  return <input value={search} onChange={(e) => setSearch(e.target.value)} />;
+}`
+  assert.deepEqual(messages(listRouteCase), [])
+
+  const routerHookCase = `import { useEffect, useState } from 'react';
+import { useRouter } from '@molecule/app-react';
+export function QueryFilter() {
+  const route = useRouter();
+  const q = (route.query?.q || '').trim();
+  const [search, setSearch] = useState(q);
+  useEffect(() => {
+    setSearch(q);
+  }, [q]);
+  return <input value={search} onChange={(e) => setSearch(e.target.value)} />;
+}`
+  assert.deepEqual(messages(routerHookCase), [])
+
+  const paramsCase = `import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+export function TagEditor() {
+  const { tag = '' } = useParams();
+  const initialTag = tag.trim();
+  const [draft, setDraft] = useState(initialTag);
+  useEffect(() => {
+    setDraft(initialTag);
+  }, [initialTag]);
+  return <input value={draft} onChange={(e) => setDraft(e.target.value)} />;
+}`
+  assert.deepEqual(messages(paramsCase), [])
+
+  const locationCase = `import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
+export function SearchBox() {
+  const location = useLocation();
+  const initialQuery = (new URLSearchParams(location.search).get('q') ?? '').trim();
+  const [query, setQuery] = useState(() => (new URLSearchParams(location.search).get('q') ?? '').trim());
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery]);
+  return <input value={query} onChange={(e) => setQuery(e.target.value)} />;
+}`
+  assert.deepEqual(messages(locationCase), [])
+})
+
+test('mutable route aliases are rejected even without an explicit reassignment', () => {
+  const mutableLet = searchRouteMirror.replace(
+    "const initialQuery = (searchParams.get('q') ?? '').trim();",
+    "let initialQuery = (searchParams.get('q') ?? '').trim();",
+  )
+  assert.equal(messages(mutableLet)[0]?.messageId, 'overwrite')
+
+  const mutatedParams = searchRouteMirror.replace(
+    "const initialQuery = (searchParams.get('q') ?? '').trim();",
+    "searchParams.set('q', 'mutated'); const initialQuery = (searchParams.get('q') ?? '').trim();",
+  )
+  assert.equal(messages(mutatedParams)[0]?.messageId, 'overwrite')
+
+  const aliasedMutation = searchRouteMirror.replace(
+    "const initialQuery = (searchParams.get('q') ?? '').trim();",
+    "const alias = searchParams; alias.set('q', 'mutated'); const initialQuery = (searchParams.get('q') ?? '').trim();",
+  )
+  assert.equal(messages(aliasedMutation)[0]?.messageId, 'overwrite')
+})
+
+test('mixed route and non-route sources, non-route deps, and missing deps remain rejected', () => {
+  const mixedFallback = `import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+export function ArticleSearch({ record }) {
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? record?.title ?? '';
+  const [query, setQuery] = useState(initialQuery);
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery]);
+  return <input value={query} onChange={(e) => setQuery(e.target.value)} />;
+}`
+  assert.equal(messages(mixedFallback)[0]?.messageId, 'overwrite')
+
+  const mixedDeps = `import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+export function ArticleSearch({ record }) {
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(initialQuery);
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery, record]);
+  return <input value={query} onChange={(e) => setQuery(e.target.value)} />;
+}`
+  assert.equal(messages(mixedDeps)[0]?.messageId, 'overwrite')
+
+  const missingDeps = searchRouteMirror.replace('}, [initialQuery]);', '});')
+  assert.equal(messages(missingDeps)[0]?.messageId, 'overwrite')
+
+  const nonLiteralParamDefault = `import { useEffect, useState } from 'react';
+import { useParams } from 'react-router';
+export function TagEditor({ record }) {
+  const { tag = record.tag } = useParams();
+  const [draft, setDraft] = useState(tag);
+  useEffect(() => {
+    setDraft(tag);
+  }, [tag]);
+  return <input value={draft} onChange={(e) => setDraft(e.target.value)} />;
+}`
+  assert.equal(messages(nonLiteralParamDefault)[0]?.messageId, 'overwrite')
+})
+
+test('late hydration, mismatched initializers, and shadowed bindings cannot pass as route mirrors', () => {
+  const lateHydration = `import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+export function ArticleSearch() {
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(initialQuery);
+  useEffect(() => {
+    loadSavedSearch().then((saved) => setQuery(saved.q));
+  }, []);
+  return <input value={query} onChange={(e) => setQuery(e.target.value)} />;
+}`
+  assert.equal(messages(lateHydration)[0]?.messageId, 'overwrite')
+
+  const asyncRouteWrite = searchRouteMirror.replace(
+    'setQuery(initialQuery);',
+    'loadSavedSearch().then(() => setQuery(initialQuery));',
+  )
+  assert.equal(messages(asyncRouteWrite)[0]?.messageId, 'overwrite')
+
+  const mismatchedInit = searchRouteMirror.replace('useState(initialQuery)', "useState('')")
+  assert.equal(messages(mismatchedInit)[0]?.messageId, 'overwrite')
+
+  const shadowedBinding = `import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+export function ArticleSearch({ record }) {
+  const [searchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? '';
+  const [query, setQuery] = useState(initialQuery);
+  useEffect(() => {
+    const initialQuery = record?.title ?? '';
+    setQuery(initialQuery);
+  }, [searchParams, record]);
+  return <input value={query} onChange={(e) => setQuery(e.target.value)} />;
+}`
+  assert.equal(messages(shadowedBinding)[0]?.messageId, 'overwrite')
+})

@@ -3141,13 +3141,63 @@ describe('logout (POST /users/logout — revoke device + clear cookies)', () => 
 
     await logout()({} as unknown as MoleculeRequest, res)
 
-    // Prod clears the `__Host-` names with Lax + Secure + Path=/, no Partitioned.
+    // Prod clears the `__Host-` names and `mol_auth` with Lax + Secure + Path=/, no Partitioned.
     const hostToken = clears.find((c) => c.name === '__Host-token')
     expect(hostToken, '__Host-token must be cleared').toBeTruthy()
     expect(hostToken?.options?.sameSite).toBe('lax')
     expect(hostToken?.options?.secure).toBe(true)
     expect(hostToken!.options!.partitioned).toBeUndefined()
     expect(hostToken?.options?.path).toBe('/')
+
+    const molAuth = clears.find((c) => c.name === 'mol_auth')
+    expect(molAuth, 'mol_auth must be cleared').toBeDefined()
+    expect(molAuth!.options).toEqual({ secure: true, sameSite: 'lax', path: '/' })
+    expect(molAuth!.options!.partitioned).toBeUndefined()
+  })
+
+  it('development top-level (no MOL_CROSS_SITE_COOKIES): clears mol_auth with plain path:/ and no Partitioned', async () => {
+    mockGetConfig.mockImplementation((key: string) => (key === 'NODE_ENV' ? 'development' : ''))
+    const clears: Array<{ name: string; options?: Record<string, unknown> }> = []
+    const res = {
+      locals: { session: { userId: 'u1', deviceId: 'd1' } },
+      clearCookie: (name: string, options?: Record<string, unknown>) =>
+        clears.push({ name, options }),
+      removeHeader: vi.fn(),
+    } as unknown as MoleculeResponse
+
+    await logout()({} as unknown as MoleculeRequest, res)
+
+    const molAuth = clears.find((c) => c.name === 'mol_auth')
+    expect(molAuth, 'mol_auth must be cleared').toBeDefined()
+    expect(molAuth!.options).toEqual({ secure: false, sameSite: 'lax', path: '/' })
+    expect(molAuth!.options!.partitioned).toBeUndefined()
+  })
+
+  it('production with MOL_CROSS_SITE_COOKIES=1: clears __Host- credentials and mol_auth with Partitioned plus legacy plain clears', async () => {
+    mockGetConfig.mockImplementation((key: string) =>
+      key === 'MOL_CROSS_SITE_COOKIES' ? '1' : key === 'NODE_ENV' ? 'production' : '',
+    )
+    const clears: Array<{ name: string; options?: Record<string, unknown> }> = []
+    const res = {
+      locals: { session: { userId: 'u1', deviceId: 'd1' } },
+      clearCookie: (name: string, options?: Record<string, unknown>) =>
+        clears.push({ name, options }),
+      removeHeader: vi.fn(),
+    } as unknown as MoleculeResponse
+
+    await logout()({} as unknown as MoleculeRequest, res)
+
+    const expectedCrossSite = {
+      secure: true,
+      sameSite: 'none',
+      partitioned: true,
+      path: '/',
+    }
+    expect(clears).toContainEqual({ name: '__Host-token', options: expectedCrossSite })
+    expect(clears).toContainEqual({ name: '__Host-sessionId', options: expectedCrossSite })
+    expect(clears).toContainEqual({ name: 'mol_auth', options: expectedCrossSite })
+    expect(clears).toContainEqual({ name: 'token', options: { path: '/' } })
+    expect(clears).toContainEqual({ name: 'sessionId', options: { path: '/' } })
   })
 
   it('still clears cookies (200) when there is no device on the session', async () => {

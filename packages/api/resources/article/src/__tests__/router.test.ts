@@ -329,6 +329,104 @@ describe('createArticleRouter', () => {
     expect(renamed.body).toMatchObject({ slug: 'new-headline' })
   })
 
+  it('preserves tag case across HTTP routes, supports omitted and explicit /articles/tags limits, and allows schema overrides', async () => {
+    const { call } = await start()
+
+    // Default HTTP schema rejects blank tags and counts above ARTICLE_LIMITS.tagMaxCount (20).
+    expect(
+      (
+        await call('/articles', 'POST', 'alice', {
+          title: 'Blank Tag',
+          body: 'Body',
+          tagList: ['   '],
+        })
+      ).status,
+    ).toBe(400)
+    expect(
+      (
+        await call('/articles', 'POST', 'alice', {
+          title: 'Too Many Tags',
+          body: 'Body',
+          tagList: Array.from({ length: ARTICLE_LIMITS.tagMaxCount + 1 }, (_, i) => `t-${i}`),
+        })
+      ).status,
+    ).toBe(400)
+
+    // Create trims, deduplicates exact matches, and preserves mixed casing in first-seen order.
+    const created = await call('/articles', 'POST', 'alice', {
+      title: 'Mixed Case Post',
+      body: 'Body content',
+      tagList: ['  TypeScript  ', 'typescript', 'TypeScript', 'NodeJS'],
+    })
+    expect(created.status).toBe(201)
+    expect(created.body).toMatchObject({
+      tagList: ['TypeScript', 'typescript', 'NodeJS'],
+    })
+
+    // ?tag= matches exact stored casing.
+    expect((await call('/articles?tag=TypeScript')).body).toMatchObject({ total: 1 })
+    expect((await call('/articles?tag=typescript')).body).toMatchObject({ total: 1 })
+    expect((await call('/articles?tag=TYPESCRIPT')).body).toMatchObject({ total: 0 })
+
+    // Seed > 20 distinct tags across a second article to verify omitted vs explicit ?limit= on GET /articles/tags.
+    const moreTags = Array.from({ length: 20 }, (_, i) => `Tag-${String(i).padStart(2, '0')}`)
+    expect(
+      (
+        await call('/articles', 'POST', 'alice', {
+          title: 'Many Tags Post',
+          body: 'Body content',
+          tagList: moreTags,
+        })
+      ).status,
+    ).toBe(201)
+
+    const allTagsRes = await call('/articles/tags')
+    expect(allTagsRes.status).toBe(200)
+    const allTagItems = allTagsRes.body as Array<{ tag: string; count: number }>
+    expect(allTagItems.length).toBe(23)
+    expect(allTagItems.map((entry) => entry.tag)).toEqual(
+      expect.arrayContaining(['TypeScript', 'typescript', 'NodeJS', 'Tag-00', 'Tag-19']),
+    )
+
+    const cappedTagsRes = await call('/articles/tags?limit=2')
+    expect(cappedTagsRes.status).toBe(200)
+    expect((cappedTagsRes.body as Array<{ tag: string; count: number }>).length).toBe(2)
+
+    // Adjustable createSchema/updateSchema lets callers customize tag transforms or limits.
+    const lowerTagList = z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .transform((tag) => tag.toLowerCase()),
+      )
+      .max(2)
+      .optional()
+    const custom = await start({
+      createSchema: createArticleSchema.extend({ tagList: lowerTagList }),
+      updateSchema: updateArticleSchema.extend({ tagList: lowerTagList }),
+    })
+
+    expect(
+      (
+        await custom.call('/articles', 'POST', 'alice', {
+          title: 'Exceeds Custom Cap',
+          body: 'Body',
+          tagList: ['a', 'b', 'c'],
+        })
+      ).status,
+    ).toBe(400)
+
+    const folded = await custom.call('/articles', 'POST', 'alice', {
+      title: 'Custom Normalized Post',
+      body: 'Body',
+      tagList: ['  React  ', 'react'],
+    })
+    expect(folded.status).toBe(201)
+    expect(folded.body).toMatchObject({ tagList: ['react'] })
+  })
+
   it('respects enableFeed, enableFavorites, enableFavoritesFilter, and sub-router factories', async () => {
     const standalone = await start({ enableFeed: false, enableFavorites: false })
     const created = await standalone.call('/articles', 'POST', 'alice', {

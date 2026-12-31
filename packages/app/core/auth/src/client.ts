@@ -169,45 +169,30 @@ const runAuthOperation = async <R>(operation: () => Promise<R>): Promise<R> => {
 }
 
 /**
- * Whether this app is running inside a CROSS-SITE iframe — i.e. the molecule.dev
- * live preview (the app at `127.0.0.1:<port>` embedded in the `localhost:3000`
- * IDE). This mirrors the server's cross-site-preview decision (see
- * `@molecule/api-resource-user` `getAuthCookieOptions`): in that case the server
- * issues the `mol_auth` hint as `Secure; SameSite=None; Partitioned`, and a
- * Partitioned cookie can only be deleted by a Set-Cookie / `document.cookie`
- * write that ALSO carries Partitioned. A top-level document (the IDE itself, a
- * normally-deployed app, or local `vite dev`) sets a plain `Lax` hint that the
- * bare deletion already matches — so we must NOT append the cross-site attrs
- * there (they would target the wrong cookie jar and miss the real cookie).
+ * Deletes the non-httpOnly `mol_auth` session-presence hint from both the
+ * unpartitioned and partitioned host-only cookie jars so `initialize()` will
+ * not probe for cookie-restore on later loads.
  *
- * Comparing `window.self !== window.top` is reference-only, so it never throws
- * on a cross-origin embed.
- *
- * @returns `true` when embedded in a (cross-site) iframe, `false` at top level.
- */
-const isCrossSitePreviewFrame = (): boolean => {
-  try {
-    return typeof window !== 'undefined' && window.self !== window.top
-  } catch (_error) {
-    // A cross-origin frame can, in rare engines, throw on `window.top` access —
-    // if we can't tell, assume top-level (the safe default matching a Lax hint).
-    return false
-  }
-}
-
-/**
- * Deletes the non-httpOnly `mol_auth` session-presence hint so `initialize()`
- * won't probe for cookie-restore on later loads. The deletion must MATCH the
- * attributes the server SET the hint with, or it targets the wrong cookie jar
- * and the stale hint survives: only the cross-site live-preview iframe issues
- * `mol_auth` as `Secure; SameSite=None; Partitioned` (a Partitioned cookie can
- * only be deleted by a write that ALSO carries Partitioned); a top-level
- * document sets a plain `Lax` hint the bare deletion already matches.
+ * A server configured with cross-site cookies issues `mol_auth` as
+ * `Secure; SameSite=None; Partitioned` regardless of frame position (including
+ * top-level localhost previews), while standard deployments issue a plain
+ * `Lax` cookie. CHIPS permits both jars to coexist, and expiring one jar does
+ * not remove the other. Attempting each expiration independently ensures every
+ * accessible jar is cleared without throwing when cookie access is blocked or
+ * `Partitioned` is rejected.
  */
 const clearSessionHintCookie = (): void => {
   if (typeof document === 'undefined') return
-  const previewAttrs = isCrossSitePreviewFrame() ? '; Secure; SameSite=None; Partitioned' : ''
-  document.cookie = `mol_auth=; Max-Age=0; path=/${previewAttrs}`
+  try {
+    document.cookie = 'mol_auth=; Max-Age=0; path=/'
+  } catch (_error) {
+    // Blocked or opaque contexts can deny cookie writes; still attempt the partitioned jar.
+  }
+  try {
+    document.cookie = 'mol_auth=; Max-Age=0; path=/; Secure; SameSite=None; Partitioned'
+  } catch (_error) {
+    // Blocked contexts or strict engines rejecting Partitioned must not abort sign-out.
+  }
 }
 
 /**
@@ -917,12 +902,21 @@ export const createJWTAuthClient = <
     })
   }
 
+  const hasSessionHintCookie = (): boolean => {
+    if (typeof document === 'undefined') return false
+    try {
+      const cookies = document.cookie
+      return typeof cookies === 'string' && /(?:^|;\s*)mol_auth=1(?:;|$)/.test(cookies)
+    } catch (_error) {
+      // Blocked or opaque contexts can deny reading document.cookie.
+      return false
+    }
+  }
+
   // The readable hint avoids probing anonymous loads by default. Retries for
   // a known candidate and cookie APIs configured to always probe need no hint.
   const hasCookieRestoreCandidate = (): boolean =>
-    cookieSessionCandidate ||
-    cookieRestore === 'always' ||
-    (typeof document !== 'undefined' && /(?:^|;\s*)mol_auth=1(?:;|$)/.test(document.cookie))
+    cookieSessionCandidate || cookieRestore === 'always' || hasSessionHintCookie()
 
   // Re-read the current user through the HttpOnly session cookie. The server
   // can restore that session without exposing its cookie to JavaScript.

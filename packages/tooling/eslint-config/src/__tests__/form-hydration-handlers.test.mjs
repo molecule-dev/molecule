@@ -128,7 +128,7 @@ test('a control whose state only an effect writes is not an editable draft', () 
     [],
   )
 })
-test('a safe mutation cannot certify another mutator that omits the dirty witness', () => {
+test('a safe mutation cannot certify another mutator that omits the dirty witness and names the conflicting callback', () => {
   const code = scalar
     .replace('if(!record)return;', 'if(!record||dirty.current)return;')
     .replace('function update(value){', 'function update(value){dirty.current=true;')
@@ -137,5 +137,70 @@ test('a safe mutation cannot certify another mutator that omits the dirty witnes
       'const reset=()=>setName("");return <><button onClick={reset}>Reset</button><input',
     )
     .replace('/>;', '/></>;')
-  assert.equal(messages(code)[0]?.messageId, 'overwrite')
+  const rows = messages(code)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].messageId, 'overwrite')
+  assert.match(
+    rows[0].message,
+    /Dirty guard `dirty\.current` is missing from `setName` in `reset` \(line 6\)/,
+  )
+  assert.match(rows[0].message, /instead of deleting a reset/)
+  assert.equal(rows[0].message.includes('\u2014'), false)
+})
+
+test('a multiline clear handler lacking the dirty ref names both the setter line and callback line', () => {
+  const code = `import { useEffect, useRef, useState } from 'react';
+export function SearchForm({ record, onClear }) {
+  const [query, setQuery] = useState('');
+  const dirtyRef = useRef(false);
+  useEffect(() => {
+    if (!record || dirtyRef.current) return;
+    setQuery(record.query);
+  }, [record]);
+  const handleClear = () => {
+    onClear();
+    setQuery('');
+  };
+  return (
+    <>
+      <input value={query} onChange={(e) => { dirtyRef.current = true; setQuery(e.target.value); }} />
+      <button type="button" onClick={handleClear}>Clear</button>
+    </>
+  );
+}`
+  const rows = messages(code)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].messageId, 'overwrite')
+  assert.match(
+    rows[0].message,
+    /Dirty guard `dirtyRef\.current` is missing from `setQuery` \(line 11\) in `handleClear` \(line 9\)/,
+  )
+  assert.match(rows[0].message, /instead of deleting a reset/)
+  assert.equal(rows[0].message.includes('\u2014'), false)
+})
+
+test('an inline clear button handler lacking the dirty flag names the onClick callback and line', () => {
+  const code = `import { useEffect, useState } from 'react';
+export function SearchForm({ record }) {
+  const [query, setQuery] = useState('');
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    if (!record || touched) return;
+    setQuery(record.query);
+  }, [record, touched]);
+  return (
+    <>
+      <input value={query} onChange={(e) => { setTouched(true); setQuery(e.target.value); }} />
+      <button type="button" onClick={() => setQuery('')}>Clear</button>
+    </>
+  );
+}`
+  const rows = messages(code)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].messageId, 'overwrite')
+  assert.match(
+    rows[0].message,
+    /Dirty guard `touched` is missing from `setQuery` in `onClick` callback \(line 12\)/,
+  )
+  assert.equal(rows[0].message.includes('\u2014'), false)
 })

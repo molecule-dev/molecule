@@ -9,7 +9,7 @@ export default {
     },
     messages: {
       overwrite:
-        'This effect can overwrite typed edits. Fix: gate rendering until loaded (`if (!record) return null; return <Form key={record.id} record={record} />` with `useState(record.field)`), use `useForm({ values: record })` from `@molecule/app-react`, or guard a single scalar field with `if (dirtyRef.current) return` set in `onChange`.',
+        'This effect can overwrite typed edits.{{detail}} Fix: gate rendering until loaded (`if (!record) return null; return <Form key={record.id} record={record} />` with `useState(record.field)`), use `useForm({ values: record })` from `@molecule/app-react`, or guard a single scalar field with `if (dirtyRef.current) return` set in `onChange`.',
       unfilled:
         'This multi-field draft uses one dirty flag, which skips filling pristine sibling fields after an edit. Fix: gate rendering until loaded (`if (!record) return null; return <Form key={record.id} record={record} />` with `useState(record.field)`) or use `useForm({ defaultValues, values: record })` from `@molecule/app-react`.',
       earlyMount:
@@ -36,23 +36,26 @@ export default {
         const keyedChildren = []
         // Editability is a state/control fact, independent of how a handler is spelled.
         // A curried helper, useCallback or object method must not hide the field.
-        const mutators = (state) => [
-          ...new Set(
-            state.setter.references
-              .filter(
-                (ref) =>
-                  ref.isRead() &&
-                  !effects.some((effect) => flow.contains(effect.node, ref.identifier)),
-              )
-              .map((ref) => flow.owner(ref.identifier))
-              .filter((fn) => {
-                if (!fn) return false
-                const name =
-                  fn.id ?? (fn.parent?.type === 'VariableDeclarator' ? fn.parent.id : null)
-                return !name || variable(name)?.references.length > 0
-              }),
-          ),
-        ]
+        const mutators = (state) => {
+          const byFn = new Map()
+          for (const ref of state.setter.references) {
+            if (!ref.isRead()) continue
+            if (effects.some((effect) => flow.contains(effect.node, ref.identifier))) continue
+            const fn = flow.owner(ref.identifier)
+            if (!fn) continue
+            const name = fn.id ?? (fn.parent?.type === 'VariableDeclarator' ? fn.parent.id : null)
+            if (name && variable(name)?.references.length === 0) continue
+            const callLine = ref.identifier.loc?.start.line ?? null
+            const existing = byFn.get(fn)
+            if (!existing) byFn.set(fn, { fn, body: fn.body, callLine })
+            else if (
+              callLine !== null &&
+              (existing.callLine === null || callLine < existing.callLine)
+            )
+              existing.callLine = callLine
+          }
+          return [...byFn.values()]
+        }
         // A controlled value is a draft only if its own input handler stores it
         // synchronously. Resolve same-file definitions, including factories, but
         // stop at imports, deferred callbacks and the first await of each function.
@@ -225,62 +228,100 @@ export default {
           const state = stateFor(root)
           const handler = expression(attr(node, 'onChange')) ?? expression(attr(node, 'onInput'))
           if (!state || !handler) return
-          const mutationBodies = mutators(state).map((fn) => fn.body)
+          const mutations = mutators(state)
           if (inputStores(handler, state))
-            fields.push({ node, state, change: callback(handler), mutationBodies, value })
+            fields.push({ node, state, change: callback(handler), mutations, value })
         })
         // A dirty witness must be written by this field's own change handler.
-        const dirtyGuards = (field) => {
-          const bodies = []
+        const mutatorGuards = (body) => {
+          const guards = []
+          walk(
+            body,
+            (part) => {
+              if (
+                part.type === 'AssignmentExpression' &&
+                part.operator === '=' &&
+                member(part.left) === 'current' &&
+                part.right.value === true
+              ) {
+                const ref = variable(part.left.object)
+                const initial = flow.init(part.left.object)
+                if (
+                  ref &&
+                  initial?.type === 'CallExpression' &&
+                  flow.react(initial.callee, 'useRef') &&
+                  initial.arguments[0]?.value === false
+                )
+                  guards.push({
+                    target: (node) => member(node) === 'current' && variable(node.object) === ref,
+                    ref: true,
+                    binding: ref,
+                    label: `${ref.name}.current`,
+                  })
+              }
+              if (part.type === 'CallExpression' && part.arguments[0]?.value === true) {
+                const state = flow.states.find(
+                  (item) => variable(part.callee) === item.setter && item.initial?.value === false,
+                )
+                if (state)
+                  guards.push({
+                    target: (node) => variable(node) === state.value,
+                    ref: false,
+                    binding: state.value,
+                    label: state.value.name,
+                  })
+              }
+            },
+            (part) => !flow.isFunction(part),
+          )
+          return guards
+        }
+        const sameGuard = (left, right) => left.binding === right.binding && left.ref === right.ref
+        const inspectDirtyGuards = (field) => {
           // One logical field may use a local helper without a call graph. Every
           // mutator of that state must set the same dirty witness. Multiple-field
           // drafts cannot use one witness to skip their initial fill.
-          for (const body of field.mutationBodies) {
-            const guards = []
-            walk(
-              body,
-              (part) => {
-                if (
-                  part.type === 'AssignmentExpression' &&
-                  part.operator === '=' &&
-                  member(part.left) === 'current' &&
-                  part.right.value === true
-                ) {
-                  const ref = variable(part.left.object)
-                  const initial = flow.init(part.left.object)
-                  if (
-                    initial?.type === 'CallExpression' &&
-                    flow.react(initial.callee, 'useRef') &&
-                    initial.arguments[0]?.value === false
-                  )
-                    guards.push({
-                      target: (node) => member(node) === 'current' && variable(node.object) === ref,
-                      ref: true,
-                      binding: ref,
-                    })
-                }
-                if (part.type === 'CallExpression' && part.arguments[0]?.value === true) {
-                  const state = flow.states.find(
-                    (item) =>
-                      variable(part.callee) === item.setter && item.initial?.value === false,
-                  )
-                  if (state)
-                    guards.push({
-                      target: (node) => variable(node) === state.value,
-                      ref: false,
-                      binding: state.value,
-                    })
-                }
-              },
-              (part) => !flow.isFunction(part),
-            )
-            bodies.push(guards)
+          const entries = field.mutations.map((mutation) => ({
+            mutation,
+            guards: mutatorGuards(mutation.body),
+          }))
+          const candidates = []
+          for (const entry of entries)
+            for (const guard of entry.guards)
+              if (!candidates.some((other) => sameGuard(other, guard))) candidates.push(guard)
+          const complete = []
+          const partial = []
+          for (const guard of candidates) {
+            const missing = entries
+              .filter((entry) => !entry.guards.some((other) => sameGuard(other, guard)))
+              .map((entry) => entry.mutation)
+            if (missing.length === 0 && entries.length > 0) complete.push(guard)
+            else if (missing.length > 0) partial.push({ guard, missing })
           }
-          return (bodies[0] ?? []).filter((guard) =>
-            bodies.every((body) =>
-              body.some((other) => other.binding === guard.binding && other.ref === guard.ref),
-            ),
+          return { complete, partial }
+        }
+        const describeMutation = (mutation, ownerFn, setterName) => {
+          const { fn, callLine } = mutation
+          if (fn === ownerFn) {
+            return callLine ? `\`${setterName}\` (line ${callLine})` : `\`${setterName}\``
+          }
+          const cbLine = fn.loc?.start.line ?? callLine
+          let label = 'callback'
+          if (fn.id?.name) label = `\`${fn.id.name}\``
+          else if (fn.parent?.type === 'VariableDeclarator' && fn.parent.id.type === 'Identifier')
+            label = `\`${fn.parent.id.name}\``
+          else if (fn.parent?.type === 'Property' && !fn.parent.computed)
+            label = `\`${fn.parent.key.name ?? fn.parent.key.value}\``
+          else if (
+            fn.parent?.type === 'JSXExpressionContainer' &&
+            fn.parent.parent?.type === 'JSXAttribute'
           )
+            label = `\`${fn.parent.parent.name.name}\` callback`
+          const setterPart =
+            callLine && cbLine && callLine !== cbLine
+              ? `\`${setterName}\` (line ${callLine})`
+              : `\`${setterName}\``
+          return cbLine ? `${setterPart} in ${label} (line ${cbLine})` : `${setterPart} in ${label}`
         }
         const constantSeed = (node, seen = new Set()) => {
           node = unwrap(node)
@@ -556,37 +597,297 @@ export default {
             return matched
           })
         }
-        const routeMirror = (write, field) => {
-          if (write.async) return false
-          const initial = flow.isFunction(field.state.initial)
-            ? unwrap(field.state.initial.body)
-            : field.state.initial
-          if (!initial || flow.source.getText(initial) !== flow.source.getText(write.argument))
-            return false
-          let route = false
-          walk(write.argument, (part) => {
-            const declaration = variable(part)?.defs[0]?.node
+        const ROUTE_MODULES = new Set([
+          'react-router',
+          'react-router-dom',
+          '@molecule/app-routing-react-router',
+          '@molecule/app-react',
+        ])
+        const TUPLE_ROUTE_HOOKS = new Set(['useSearchParams', 'useConsumedSearchParam'])
+        const OBJECT_ROUTE_HOOKS = new Set([
+          'useParams',
+          'useLocation',
+          'useListRoute',
+          'useQuery',
+          'useRouter',
+          'useMoleculeQuery',
+          'useNativeRouteParams',
+          'useMoleculeRouter',
+        ])
+        const ROUTE_READ_METHODS = new Set(['get', 'getAll', 'has', 'toString'])
+        const MUTATING_SEARCH_PARAM_METHODS = new Set(['set', 'append', 'delete', 'sort'])
+        const bindingIds = new WeakMap()
+        let nextBindingId = 1
+        const bindingId = (binding) => {
+          if (!bindingIds.has(binding)) bindingIds.set(binding, nextBindingId++)
+          return bindingIds.get(binding)
+        }
+        const routeHookKind = (callee) => {
+          callee = unwrap(callee)
+          let source = null
+          let name = null
+          if (callee?.type === 'MemberExpression' && !callee.computed) {
+            const ns = variable(callee.object)?.defs[0]
             if (
-              declaration?.type !== 'VariableDeclarator' ||
-              declaration.init?.type !== 'CallExpression'
-            )
-              return
-            const imported = variable(declaration.init.callee)?.defs[0]
+              ns?.type === 'ImportBinding' &&
+              ns.node.type === 'ImportNamespaceSpecifier' &&
+              ROUTE_MODULES.has(ns.parent.source.value)
+            ) {
+              source = ns.parent.source.value
+              name = callee.property.name
+            }
+          } else {
+            const imported = variable(callee)?.defs[0]
             if (
               imported?.type === 'ImportBinding' &&
-              [
-                'react-router',
-                'react-router-dom',
-                '@molecule/app-routing-react-router',
-                '@molecule/app-react',
-              ].includes(imported.parent.source.value) &&
-              ['useSearchParams', 'useParams', 'useLocation', 'useListRoute'].includes(
-                imported.node.imported?.name,
+              ROUTE_MODULES.has(imported.parent.source.value)
+            ) {
+              source = imported.parent.source.value
+              name = imported.node.imported?.name ?? null
+            }
+          }
+          if (!source || !name) return null
+          if (TUPLE_ROUTE_HOOKS.has(name)) return 'tuple'
+          if (OBJECT_ROUTE_HOOKS.has(name)) return 'object'
+          return null
+        }
+        const hasMutatingUse = (binding, forbidSearchParamMutations, visited = new Set()) => {
+          if (!binding || visited.has(binding)) return false
+          visited.add(binding)
+          for (const ref of binding.references) {
+            const id = ref.identifier
+            const parent = id.parent
+            if (
+              parent?.type === 'VariableDeclarator' &&
+              parent.init === id &&
+              parent.id.type === 'Identifier'
+            ) {
+              const alias = variable(parent.id)
+              if (alias && hasMutatingUse(alias, forbidSearchParamMutations, visited)) return true
+            }
+            let access = id
+            while (
+              (access.parent?.type === 'MemberExpression' && access.parent.object === access) ||
+              access.parent?.type === 'ChainExpression'
+            ) {
+              access = access.parent
+              if (access.type === 'ChainExpression') continue
+              const container = access.parent?.type === 'ChainExpression' ? access.parent : access
+              const use = container.parent
+              if (
+                (use?.type === 'AssignmentExpression' && use.left === container) ||
+                (use?.type === 'UpdateExpression' && use.argument === container) ||
+                (use?.type === 'UnaryExpression' && use.operator === 'delete')
               )
-            )
-              route = true
-          })
-          return route
+                return true
+              if (
+                forbidSearchParamMutations &&
+                use?.type === 'CallExpression' &&
+                use.callee === container &&
+                MUTATING_SEARCH_PARAM_METHODS.has(member(access))
+              )
+                return true
+            }
+          }
+          return false
+        }
+        const isImmutableRouteBinding = (binding, forbidSearchParamMutations) => {
+          if (!binding || binding.defs.length !== 1) return false
+          const def = binding.defs[0]
+          if (def.type !== 'Variable' || def.parent.kind !== 'const') return false
+          if (binding.references.some((ref) => ref.isWrite() && !ref.init)) return false
+          return !hasMutatingUse(binding, forbidSearchParamMutations)
+        }
+        const patternPathToBinding = (pattern, targetBinding) => {
+          if (!pattern) return null
+          if (pattern.type === 'Identifier') return variable(pattern) === targetBinding ? [] : null
+          if (pattern.type === 'AssignmentPattern') {
+            const sub = patternPathToBinding(pattern.left, targetBinding)
+            return sub ? [{ kind: 'default', defaultNode: pattern.right }, ...sub] : null
+          }
+          if (pattern.type === 'ObjectPattern') {
+            for (const prop of pattern.properties) {
+              if (prop.type === 'Property') {
+                if (prop.computed && prop.key.type !== 'Literal') continue
+                const sub = patternPathToBinding(prop.value, targetBinding)
+                if (sub)
+                  return [{ kind: 'prop', key: String(prop.key.name ?? prop.key.value) }, ...sub]
+              } else if (prop.type === 'RestElement') {
+                const sub = patternPathToBinding(prop.argument, targetBinding)
+                if (sub) return [{ kind: 'rest' }, ...sub]
+              }
+            }
+            return null
+          }
+          if (pattern.type === 'ArrayPattern') {
+            for (const [index, el] of pattern.elements.entries()) {
+              if (!el || el.type === 'RestElement') continue
+              const sub = patternPathToBinding(el, targetBinding)
+              if (sub) return [{ kind: 'index', key: index }, ...sub]
+            }
+            return null
+          }
+          return null
+        }
+        const initialExpr = (node) => {
+          node = unwrap(node)
+          if (!node) return null
+          if (!flow.isFunction(node)) return node
+          if (node.body.type !== 'BlockStatement') return unwrap(node.body)
+          if (node.body.body.length === 1 && node.body.body[0].type === 'ReturnStatement')
+            return unwrap(node.body.body[0].argument)
+          return null
+        }
+        const analyzeRouteExpr = (node, ownerFn, seen = new Set()) => {
+          node = unwrap(node)
+          if (!node) return null
+          if (node.type === 'Literal')
+            return { kind: 'literal', key: JSON.stringify(['lit', typeof node.value, node.value]) }
+          if (node.type === 'TemplateLiteral' && node.expressions.length === 0)
+            return {
+              kind: 'literal',
+              key: JSON.stringify(['lit', 'string', node.quasis[0]?.value?.cooked ?? '']),
+            }
+          if (node.type === 'Identifier' && node.name === 'undefined' && !variable(node))
+            return { kind: 'literal', key: '["lit","undefined",null]' }
+          if (node.type === 'Identifier') {
+            const binding = variable(node)
+            if (!binding || seen.has(binding)) return null
+            const def = binding.defs[0]
+            if (!def || def.type !== 'Variable' || def.parent.kind !== 'const') return null
+            if (flow.owner(def.node) !== ownerFn) return null
+            const initNode = unwrap(def.node.init)
+            if (!initNode) return null
+            const path = patternPathToBinding(def.node.id, binding)
+            if (!path) return null
+            const nextSeen = new Set(seen).add(binding)
+            const resolvedDefaults = new Map()
+            for (const step of path) {
+              if (step.kind !== 'default') continue
+              const defaultAnalysis = analyzeRouteExpr(step.defaultNode, ownerFn, nextSeen)
+              if (defaultAnalysis?.kind !== 'literal') return null
+              resolvedDefaults.set(step, defaultAnalysis.key)
+            }
+            const hookKind =
+              initNode.type === 'CallExpression' ? routeHookKind(initNode.callee) : null
+            if (hookKind) {
+              if (hookKind === 'tuple' && !(path[0]?.kind === 'index' && path[0].key === 0))
+                return null
+              if (
+                hookKind === 'object' &&
+                path.length > 0 &&
+                path[0].kind !== 'prop' &&
+                path[0].kind !== 'rest'
+              )
+                return null
+              if (!isImmutableRouteBinding(binding, hookKind === 'tuple')) return null
+              return { kind: 'route', key: JSON.stringify(['root', bindingId(binding)]) }
+            }
+            if (!isImmutableRouteBinding(binding, true)) return null
+            const initAnalysis = analyzeRouteExpr(initNode, ownerFn, nextSeen)
+            if (!initAnalysis) return null
+            if (initAnalysis.kind === 'literal') return path.length === 0 ? initAnalysis : null
+            let key = initAnalysis.key
+            for (const step of path) {
+              if (step.kind === 'prop')
+                key = JSON.stringify(['mem', key, JSON.stringify(['lit', 'string', step.key])])
+              else if (step.kind === 'index')
+                key = JSON.stringify(['mem', key, JSON.stringify(['lit', 'number', step.key])])
+              else if (step.kind === 'rest') key = JSON.stringify(['rest', bindingId(binding)])
+              else if (step.kind === 'default')
+                key = JSON.stringify(['def', key, resolvedDefaults.get(step)])
+            }
+            return { kind: 'route', key }
+          }
+          if (node.type === 'MemberExpression') {
+            const obj = analyzeRouteExpr(node.object, ownerFn, seen)
+            if (obj?.kind !== 'route') return null
+            if (node.computed) {
+              const prop = analyzeRouteExpr(node.property, ownerFn, seen)
+              if (prop?.kind !== 'literal') return null
+              return { kind: 'route', key: JSON.stringify(['mem', obj.key, prop.key]) }
+            }
+            return {
+              kind: 'route',
+              key: JSON.stringify([
+                'mem',
+                obj.key,
+                JSON.stringify(['lit', 'string', node.property.name]),
+              ]),
+            }
+          }
+          if (node.type === 'LogicalExpression' && ['??', '||'].includes(node.operator)) {
+            const left = analyzeRouteExpr(node.left, ownerFn, seen)
+            const right = analyzeRouteExpr(node.right, ownerFn, seen)
+            if (!left || !right) return null
+            return {
+              kind: left.kind === 'route' || right.kind === 'route' ? 'route' : 'literal',
+              key: JSON.stringify(['log', node.operator, left.key, right.key]),
+            }
+          }
+          if (node.type === 'CallExpression') {
+            const callee = unwrap(node.callee)
+            if (callee?.type !== 'MemberExpression') return null
+            const name = member(callee)
+            if (name === 'trim') {
+              if (node.arguments.length !== 0) return null
+              const obj = analyzeRouteExpr(callee.object, ownerFn, seen)
+              if (obj?.kind !== 'route') return null
+              return { kind: 'route', key: JSON.stringify(['call', obj.key, 'trim', []]) }
+            }
+            if (ROUTE_READ_METHODS.has(name)) {
+              const obj = analyzeRouteExpr(callee.object, ownerFn, seen)
+              if (obj?.kind !== 'route') return null
+              const argKeys = []
+              for (const arg of node.arguments) {
+                if (arg.type === 'SpreadElement') return null
+                const argAnalysis = analyzeRouteExpr(arg, ownerFn, seen)
+                if (argAnalysis?.kind !== 'literal') return null
+                argKeys.push(argAnalysis.key)
+              }
+              return { kind: 'route', key: JSON.stringify(['call', obj.key, name, argKeys]) }
+            }
+            return null
+          }
+          if (node.type === 'NewExpression') {
+            const callee = unwrap(node.callee)
+            if (
+              callee?.type === 'Identifier' &&
+              callee.name === 'URLSearchParams' &&
+              !variable(callee)
+            ) {
+              if (node.arguments.length !== 1 || node.arguments[0].type === 'SpreadElement')
+                return null
+              const arg = analyzeRouteExpr(node.arguments[0], ownerFn, seen)
+              if (arg?.kind !== 'route') return null
+              return { kind: 'route', key: JSON.stringify(['urlSearchParams', arg.key]) }
+            }
+            return null
+          }
+          return null
+        }
+        const routeMirror = (write, field, effect) => {
+          if (write.async || effect.fn.async || flow.owner(write.node) !== effect.fn) return false
+          const deps = unwrap(effect.node.arguments[1])
+          if (!deps || deps.type !== 'ArrayExpression' || deps.elements.length === 0) return false
+          let hasRouteDep = false
+          for (const element of deps.elements) {
+            if (!element || element.type === 'SpreadElement') return false
+            if (variable(element) === field.state.setter) continue
+            const dep = analyzeRouteExpr(element, field.state.owner)
+            if (dep?.kind !== 'route') return false
+            hasRouteDep = true
+          }
+          if (!hasRouteDep) return false
+          const initial = initialExpr(field.state.initial)
+          if (!initial) return false
+          const initialRoute = analyzeRouteExpr(initial, field.state.owner)
+          const writeRoute = analyzeRouteExpr(write.argument, field.state.owner)
+          return (
+            initialRoute?.kind === 'route' &&
+            writeRoute?.kind === 'route' &&
+            initialRoute.key === writeRoute.key
+          )
         }
         const guardedUpdater = (argument, target) => {
           const fn = callback(argument)
@@ -708,6 +1009,7 @@ export default {
             const replaced = replacedKeys(write.argument)
             const aggregate = defaultedAggregate(write.state, editable)
             let skippedInitialFill = false
+            let partialConflict = null
             const safe = editable.every((field) => {
               if (replaced && fieldKey(field) !== null && !replaced.has(fieldKey(field)))
                 return true
@@ -721,13 +1023,13 @@ export default {
               )
                 return true
               if (livePreference(write, field)) return true
-              if (routeMirror(write, field)) return true
-              const dirty = dirtyGuards(field).some(
-                (guard) =>
-                  (guard.ref || !write.async) &&
-                  (guardedFill(write, effect, guard.target) ||
-                    guardedUpdater(write.argument, guard.target)),
-              )
+              if (routeMirror(write, field, effect)) return true
+              const { complete, partial } = inspectDirtyGuards(field)
+              const guardApplies = (guard) =>
+                (guard.ref || !write.async) &&
+                (guardedFill(write, effect, guard.target) ||
+                  guardedUpdater(write.argument, guard.target))
+              const dirty = complete.some(guardApplies)
               if (dirty && !aggregate) return true
               if (dirty && aggregate) skippedInitialFill = true
               // An explicit request cycle owns its unavailable UI through completion.
@@ -745,7 +1047,7 @@ export default {
                 return true
               // Filling once is safe only if that same completion state controls editability
               // AND prevents later fills. Query readiness alone is before, not after, the fill.
-              return (
+              const settledOnce =
                 !write.async &&
                 effect.writes.some(
                   (mark) =>
@@ -759,13 +1061,38 @@ export default {
                     ) &&
                     unavailable(field, (node) => variable(node) === mark.state.value, true),
                 )
-              )
+              if (settledOnce) return true
+              if (!aggregate && !partialConflict) {
+                const candidate = partial.find((entry) => guardApplies(entry.guard))
+                if (candidate) {
+                  partialConflict = {
+                    guard: candidate.guard,
+                    missing: candidate.missing,
+                    owner: field.state.owner,
+                    setterName: field.state.setter.name,
+                  }
+                }
+              }
+              return false
             })
-            if (!safe)
+            if (!safe) {
+              const detail = partialConflict
+                ? ` Dirty guard \`${partialConflict.guard.label}\` is missing from ${partialConflict.missing
+                    .map((mutation) =>
+                      describeMutation(mutation, partialConflict.owner, partialConflict.setterName),
+                    )
+                    .join(', ')}; ${
+                    partialConflict.missing.length === 1
+                      ? 'update that callback'
+                      : 'update those callbacks'
+                  } instead of deleting a reset.`
+                : ''
               context.report({
                 node: write.node,
                 messageId: skippedInitialFill ? 'unfilled' : 'overwrite',
+                ...(skippedInitialFill ? {} : { data: { detail } }),
               })
+            }
           }
       },
     }

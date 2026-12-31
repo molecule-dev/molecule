@@ -543,6 +543,54 @@ describe('authorization', () => {
       mockGetConfig.mockImplementation((key: string) => (key === 'NODE_ENV' ? 'development' : ''))
       expect(getAuthCookieOptions()).toEqual({ secure: false, sameSite: 'lax', path: '/' })
     })
+
+    it('set() writes mol_auth with the exact getAuthCookieOptions() across cross-site, prod, and dev', () => {
+      mockSign.mockReturnValue('jwt-token-xyz')
+      const cases = [
+        {
+          env: { MOL_CROSS_SITE_COOKIES: '1', NODE_ENV: 'development' },
+          expected: {
+            secure: true,
+            sameSite: 'none',
+            partitioned: true,
+            path: '/',
+            httpOnly: false,
+          },
+        },
+        {
+          env: { MOL_CROSS_SITE_COOKIES: '1', NODE_ENV: 'production' },
+          expected: {
+            secure: true,
+            sameSite: 'none',
+            partitioned: true,
+            path: '/',
+            httpOnly: false,
+          },
+        },
+        {
+          env: { MOL_CROSS_SITE_COOKIES: '', NODE_ENV: 'production' },
+          expected: { secure: true, sameSite: 'lax', path: '/', httpOnly: false },
+        },
+        {
+          env: { MOL_CROSS_SITE_COOKIES: '', NODE_ENV: 'development' },
+          expected: { secure: false, sameSite: 'lax', path: '/', httpOnly: false },
+        },
+      ] as const
+
+      for (const { env, expected } of cases) {
+        mockGetConfig.mockImplementation((key: string) =>
+          key in env ? env[key as keyof typeof env] : '',
+        )
+        const res = makeRes()
+        set(makeReq() as never, res as never, { userId: 'u1', deviceId: 'd1', id: 'sid' } as never)
+        const hintCall = res.cookie.mock.calls.find((call) => call[0] === 'mol_auth')
+        expect(hintCall?.[1]).toBe('1')
+        expect(hintCall?.[2]).toMatchObject(expected)
+        if (!('partitioned' in expected)) {
+          expect((hintCall?.[2] as Record<string, unknown>).partitioned).toBeUndefined()
+        }
+      }
+    })
   })
 
   // ---------------------------------------------------------------
