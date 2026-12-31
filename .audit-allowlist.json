@@ -9,15 +9,16 @@
   ],
   "accepted": [
     {
-      "package": "glob <=14.0.5 (via mjml -> js-beautify/mjml-cli, vite-plugin-pwa -> workbox-build, @vue/test-utils -> js-beautify, expo/react-native/rimraf/test-exclude)",
+      "package": "glob <=15.0.4 (via e2b -> 14.0.9, mjml -> js-beautify/mjml-cli, vite-plugin-pwa -> workbox-build, @vue/test-utils -> js-beautify, expo/react-native/rimraf/test-exclude)",
       "advisories": [
         "GHSA-3g3m-2fjr-6pw4",
         "GHSA-qxr8-q827-836c",
-        "GHSA-c6wh-w8c3-cv3g"
+        "GHSA-c6wh-w8c3-cv3g",
+        "GHSA-ph72-6qx5-m2gq"
       ],
       "severity": "moderate",
       "expires": "2027-01-12",
-      "reason": "Three moderate glob advisories in transitive glob <=14.0.5 consumers: GHSA-3g3m-2fjr-6pw4 (AbortSignal cancellation bypass, fixed in 13.0.7/14.0.2+), GHSA-qxr8-q827-836c (ignore patterns lack braceExpandMax, range >=13.0.5 <=14.0.5, fixed in 14.0.6+), and GHSA-c6wh-w8c3-cv3g (absolute ignore pattern bypassed when root/cwd contains braces, range <=14.0.5, fixed in 14.0.6+). Direct pin @molecule/api-database-postgresql is bumped to glob 14.0.7 and e2b resolves glob 14.0.6 (both patched). Checked 2026-12-05 and re-checked 2026-12-15 and 2026-12-29: remaining transitive consumers still have no npm release accepting glob 14.0.6+ (js-beautify 2.0.3 ^13.0.6, mjml-cli 5.4.1 ^13.0.6, and workbox-build 7.4.1 ^11.0.1 are all still latest on npm). UNREACHABLE AS USED: none of these dev/build/CLI tools passes untrusted user input into glob signal, ignore, or brace-containing cwd paths. Residual risk: a consumer release passing untrusted user input into glob options. Re-check at expiry for consumer releases on glob 14.0.6+, bump, and drop this entry."
+      "reason": "Four moderate glob advisories in transitive glob <=15.0.4 consumers: GHSA-3g3m-2fjr-6pw4 (AbortSignal cancellation bypass, fixed in 13.0.7/14.0.2+), GHSA-qxr8-q827-836c (ignore patterns lack braceExpandMax, range >=13.0.5 <=14.0.5, fixed in 14.0.6+), GHSA-c6wh-w8c3-cv3g (absolute ignore pattern bypassed when root/cwd contains braces, range <=14.0.5, fixed in 14.0.6+), and GHSA-ph72-6qx5-m2gq (includeChildMatches:false ignore pattern built from unescaped directory name, range >=10.4.0 <=15.0.4, fixed in 15.0.5+). Direct pin @molecule/api-database-postgresql is bumped to glob 15.0.20 (fixing all glob advisories including GHSA-c2rc-mfgr-7g6v, GHSA-hp5p-9wvv-f553, and GHSA-ph72-6qx5-m2gq) and e2b resolves glob 14.0.9 (patching c2rc/hp5p). Checked 2026-12-31: remaining transitive consumers still have no npm release accepting glob 15.0.5+ (e2b 2.68.0 latest still pins ^14.0.8, js-beautify 2.0.3 ^13.0.6, mjml-cli 5.4.1 ^13.0.6, and workbox-build 7.4.1 ^11.0.1). UNREACHABLE AS USED: none of these dev/build/CLI tools passes untrusted user input into glob signal, ignore, includeChildMatches:false, or brace-containing cwd paths. Residual risk: a consumer release passing untrusted user input into glob options. Re-check at expiry for consumer releases on glob 15.0.5+, bump, and drop this entry."
     },
     {
       "package": "minimatch <11.0.1 (via casbin, mjml-cli, js-beautify -> editorconfig, glob 11/13; dev: typescript-eslint, ts-morph, workbox-build -> ejs -> jake -> filelist, @expo/*)",
