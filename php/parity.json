@@ -253,7 +253,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
       "version": "1.3.12",
-      "digest": "b2fe0dbf3a8a0fd9ebf4c02c85bfd37b857eeafa8b945355d39f997168545893",
+      "digest": "d4065252caff7a334bbe15300753dc655c4326729f5ea4e0526e666f3e349f15",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -285,7 +285,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/claude-code",
       "version": "1.0.5",
-      "digest": "d4071fb9ae3b925c1342cdb7d6edcd87bc4400b30a231aa5339e188201913b05",
+      "digest": "34e0d9d3c7af3ba4dd5fed8974fdf522f0a48c5ec08013ec5f9fd6f87b4ce263",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -432,7 +432,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/molecule-ide",
       "version": "1.1.3",
-      "digest": "4446aad047ce3c786bc3c00d9585f3eec7bd6a22569273a4041a92fa5e918c53",
+      "digest": "16efbcc462a02bf9e94fee53e839237eb1b901dd6d10fdf6de6f6a1cf64cee9d",
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
@@ -13111,7 +13111,7 @@
       "group": "core",
       "source": "packages/api/core/text-provenance",
       "version": "1.1.1",
-      "digest": "fbd877c4639130553f6eda1f5445aec0957b34d621417d4152e2d31d4f64266f",
+      "digest": "0ae42461525ba505aa877ae4824ab34f6df592e00944ca3219f5f54f8331fbf7",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-bond",
