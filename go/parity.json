@@ -392,7 +392,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/agent-transcript/autodetect",
       "sourceSha256": "0e7fc09c70f5c06d3a573a1aad935e8d20404441be74f5547032b2aac485ace3",
-      "version": "1.3.11",
+      "version": "1.3.12",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-agent-transcript-aider",
@@ -3685,7 +3685,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/llm",
       "sourceSha256": "2785aa7d8d7d46e12452181914b89f97aeee63dd32e34a46746846c3201ffcc3",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-summarization",
@@ -3788,7 +3788,7 @@
       "group": "core",
       "source": "packages/api/core/ai-tools",
       "sourceSha256": "2c337d38ca97745bdee00846bec69a84e61b486f6830ee48e49a14447de1c1a8",
-      "version": "2.3.0",
+      "version": "2.3.1",
       "dependencies": [
         "@molecule/api-ai"
       ],
@@ -8965,7 +8965,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/content/markdown",
       "sourceSha256": "a3a781673da97192084b1464960a653548af87aa4bef30ec770f4dc14546348e",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-content"
       ],
@@ -35643,7 +35643,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/static-site",
       "sourceSha256": "12d915c326c9e1b2f0cbe7563bbd67ccec3c7c464a9a0c96b830d477df235b8c",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "dependencies": [
         "@molecule/api-sitemap",
         "@molecule/api-sitemap-xml",
@@ -35657,7 +35657,7 @@
       "group": "utilities",
       "source": "packages/api/utilities/static-verify",
       "sourceSha256": "3ab3ee9cc0d4bad98af042c83ce276e34d810e1458f763b3ecb80ac7ab502fcb",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [],
       "status": "unported",
       "evidence": [],
@@ -36066,7 +36066,7 @@
       "group": "core",
       "source": "packages/api/core/text-provenance",
       "sourceSha256": "547de616103247f80a295436f030282564b1d037dddb41995b7dd75eb9f6d1f8",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-bond",
@@ -36088,7 +36088,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/text-provenance/overlap",
       "sourceSha256": "39f27ed9b91de540d2ceb1f40ef88402f219cc84c90dd910e9d32efb4b184288",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "dependencies": [
         "@molecule/api-agent-transcript",
         "@molecule/api-text-provenance"

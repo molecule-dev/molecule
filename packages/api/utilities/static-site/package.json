@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-static-site",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Static site build orchestration, config and URL normalization, feed/sitemap/manifest emission, and live-reload preview server for Node static generators.",
   "homepage": "https://www.molecule.dev/packages/api-static-site",
   "type": "module",
@@ -49,7 +49,7 @@
   },
   "dependencies": {
     "@molecule/api-sitemap-xml": "1.1.1",
-    "@molecule/api-static-verify": "1.1.1"
+    "@molecule/api-static-verify": "1.1.2"
   },
   "peerDependencies": {
     "@molecule/api-sitemap": "^1.1.0"

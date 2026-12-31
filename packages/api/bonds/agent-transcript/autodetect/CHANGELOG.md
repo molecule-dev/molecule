@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-autodetect
 
+## 1.3.12
+
+### Patch Changes
+
+- Add strict calendar date validation, bounded batch summarization with in-flight deduplication, explicit transcript publication artifacts, strict-CSP margin-notes rendering, and HTML-parsed local deployment URL verification.
+
 ## 1.3.11
 
 ### Patch Changes

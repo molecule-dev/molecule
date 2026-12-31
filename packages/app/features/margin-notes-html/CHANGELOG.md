@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.7.1
+
+### Patch Changes
+
+- Add strict calendar date validation, bounded batch summarization with in-flight deduplication, explicit transcript publication artifacts, strict-CSP margin-notes rendering, and HTML-parsed local deployment URL verification.
+
 ## 1.7.0
 
 ### Minor Changes

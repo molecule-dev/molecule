@@ -1,5 +1,11 @@
 # @molecule/app-query-svelte
 
+## 1.6.1
+
+### Patch Changes
+
+- Add boolean `isLoading` across query clients and framework hooks, unify `VITE_API_URL` and `VITE_API_PROXY_TARGET` API-base/proxy resolution, and keep targeted narrow `read_file` windows bounded.
+
 ## 1.6.0
 
 ### Minor Changes

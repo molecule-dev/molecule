@@ -1,5 +1,11 @@
 # @molecule/app-ide-angular
 
+## 1.7.4
+
+### Patch Changes
+
+- Render markdown formatting in automatic platform chat messages while keeping user-typed text literal.
+
 ## 1.7.3
 
 ### Patch Changes

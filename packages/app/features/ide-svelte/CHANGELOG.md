@@ -1,5 +1,11 @@
 # @molecule/app-ide-svelte
 
+## 2.6.4
+
+### Patch Changes
+
+- Render markdown formatting in automatic platform chat messages while keeping user-typed text literal.
+
 ## 2.6.3
 
 ### Patch Changes

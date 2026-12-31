@@ -1,5 +1,13 @@
 # @molecule/api-static-site
 
+## 1.0.3
+
+### Patch Changes
+
+- Add strict calendar date validation, bounded batch summarization with in-flight deduplication, explicit transcript publication artifacts, strict-CSP margin-notes rendering, and HTML-parsed local deployment URL verification.
+- Updated dependencies
+  - @molecule/api-static-verify@1.1.2
+
 ## 1.0.2
 
 ### Patch Changes
