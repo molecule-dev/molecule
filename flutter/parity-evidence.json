@@ -10460,7 +10460,7 @@
         "case": "forms, i18n rich/error, logger, router link/list/consumedParam, storage value/preference, native push/capacitor/version, chat/aiModels and IDE workspace/preview/editor bindings"
       }
     ],
-    "sourceSha256": "3f0c8bf07b990d4698db58ffe11c2b0c343bceb52c4e559f44c2a2f65d263856"
+    "sourceSha256": "0b1530d30a9d33b026dde540b5f2a1d734d6e428d2b334f61885423980b0b051"
   },
   "@molecule/app-gallery": {
     "status": "verified",
