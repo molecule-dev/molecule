@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import ts from 'typescript'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -685,7 +685,9 @@ describe('@molecule/api-static-site/annotated', () => {
 
     // Verify package.json still has zero hard dependencies on AI, transcript, provenance, or margin-notes packages,
     // while declaring all five lazy collaborators as optional peers in peerDependencies + peerDependenciesMeta.
-    const pkgJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+    const pkgJson = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../../package.json', import.meta.url)), 'utf8'),
+    ) as {
       dependencies?: Record<string, string>
       peerDependencies?: Record<string, string>
       peerDependenciesMeta?: Record<string, { optional?: boolean }>
