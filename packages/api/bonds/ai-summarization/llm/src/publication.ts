@@ -134,7 +134,13 @@ export interface PublishedSummaryAvailable {
   readonly cached: boolean
   /** Actual responding model id reported by the provider or stored in cache, when known. */
   readonly model?: string
-  /** Safe reusable prompt text or prompt identifier behind this summary, when known. */
+  /**
+   * Safe reusable prompt text or prompt identifier that produced this summary,
+   * when known. Newly generated summaries record `options.prompt`; warm and
+   * keyless cache hits preserve the historical `prompt` stored with the cached
+   * row. Use `input.focus` for active steering instructions that participate
+   * in cache identity.
+   */
   readonly prompt?: string
   /** Provider- and model-scoped cache key (`summaryKey(...)`), when known. */
   readonly cacheKey?: string
@@ -473,7 +479,13 @@ function resolveTerminalFailureHandling(options: CreatePublishedSummariesOptions
  * verified cache hits are reused offline with their stored `model`, `prompt`,
  * and `contentKey`, while only uncached or conflicting items resolve to
  * `{ available: false, reason: 'provider-missing' }` (or `'offline-cache-miss'`
- * when `offline: true`). Accepted summaries have already passed strict cap
+ * when `offline: true`). `input.focus` controls the active steering
+ * instruction and participates in cache identity (changing `focus` causes a
+ * cache miss), whereas `options.prompt` records provenance metadata for newly
+ * generated summaries while cached hits retain their original `prompt` and
+ * `model`. The LLM provider already enforces bounded cap retries
+ * (`attempts` / `maxAttempts`), so callers should not wrap this function in a
+ * nested retry loop. Accepted summaries have already passed strict cap
  * enforcement and should be published unchanged without a regex sentence
  * splitter, second local validator, or extractive prose-copying fallback.
  *

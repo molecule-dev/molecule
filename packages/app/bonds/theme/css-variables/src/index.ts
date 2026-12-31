@@ -35,31 +35,48 @@
  * ```
  *
  * @remarks
- * Recoloring a scaffolded app — where the palette actually lives:
+ * Recoloring a scaffolded app (where the palette actually lives):
  *
  * This bond writes `--mol-color-*` variables and toggles light/dark via a
  * `data-mol-mode` attribute. In `@molecule/app-ui-tailwind`'s `base.css` the
  * Tailwind `@theme` reads each core token as
- * `--color-primary: var(--mol-color-primary, <default>)`, so for a CUSTOM build
- * (no per-app `theme.css`) this bond's `Theme` objects ARE the palette — edit
+ * `--color-primary: var(--mol-color-primary, <default>)`, so for a custom build
+ * (no per-app `theme.css`) this bond's `Theme` objects are the palette: edit
  * `colors` here to recolor.
  *
- * BUT template-based apps ship `app/src/theme.css` that hardcodes `--color-*` on
+ * Template-based apps ship `app/src/theme.css` that defines `--color-*` on
  * `:root` / `[data-mol-mode='dark']`. Those have the same `:root` specificity and
- * load last, so they SHADOW the `var(--mol-color-*)` reference — the visible
- * colors come only from `theme.css`. When `theme.css` defines colors, editing
- * this bond has NO visible effect; recolor by editing `app/src/theme.css`. This
- * bond still drives light/dark mode. Precedence: `theme.css` > this bond > base
+ * load last, so they override the `var(--mol-color-*)` reference and visible
+ * colors come from `theme.css`. When `theme.css` defines colors, editing this
+ * bond has no visible effect; recolor by editing `app/src/theme.css`. This bond
+ * still drives light/dark mode. Precedence: `theme.css` > this bond > base
  * defaults.
+ *
+ * Production Content-Security-Policy (CSP) safety:
+ *
+ * Importing `@molecule/app-theme-css-variables` is side-effect-free: the default
+ * `provider` initializes lazily on first consumption (`getTheme`, `setTheme`,
+ * `toggleMode`, or `subscribe`), while `getServerTheme()` and `getThemes()`
+ * never touch the DOM, storage, or `matchMedia`. For apps enforcing strict
+ * `style-src 'self'` without `'unsafe-inline'`, either:
+ * - Pass `strategy: 'external'` (or `applyStyleSheet: false`) to update
+ *   `data-{prefix}-theme`, `data-{prefix}-mode`, and `applyMode()` with zero
+ *   inline `<style>` tags, and emit compiled CSS at build time with
+ *   `generateThemesCSS(themes, prefix)`.
+ * - Or pass `strategy: 'nonce'` (with `nonce`, `<meta name="csp-nonce">`, or an
+ *   existing `style[nonce]` element) so `style.nonce` and `style.textContent`
+ *   are populated strictly before `<head>` insertion.
+ * - Pass `applyToDocument: false` to keep all theme state in memory/storage with
+ *   zero DOM mutations.
  *
  * A React Native (NativeWind) app has no `<html>` to set variables on: it uses
  * `@molecule/app-theme-nativewind`, which takes the same themes and repaints the
  * ClassMap's colours on a device.
  *
- * The provider also toggles a `.dark` class on `<html>` (alongside the
- * `data-mol-mode` attribute) so Tailwind `dark:` variants react to theme
- * toggles — if `dark:` utilities aren't switching, check that this bond is
- * wired and applying to the document.
+ * The provider also announces mode changes via `applyMode()` from
+ * `@molecule/app-styling` (which toggles `.dark` on `<html>` when a Tailwind
+ * bond is wired) alongside `data-mol-mode` so Tailwind `dark:` variants react
+ * to theme toggles.
  *
  * @module
  */

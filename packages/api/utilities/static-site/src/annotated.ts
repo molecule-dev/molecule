@@ -6,7 +6,64 @@
  * Keeps `@molecule/api-static-site` free of hard AI, transcript, provenance, or
  * margin-notes dependencies by defining self-contained structural interfaces
  * and lazily loading installed optional `@molecule/*` packages on demand (or
- * using caller-supplied adapters).
+ * using caller-supplied adapters). Real `AISummarizationProvider` and
+ * `SummaryCache` instances from `@molecule/api-ai-summarization` and
+ * `@molecule/api-ai-summarization-llm` are directly assignable with zero casts.
+ *
+ * **Summary cache identity vs provenance:** `sectionPolicy.focus` controls the
+ * active steering instruction and participates in summary cache and content
+ * keys (changing `focus` causes a cache miss consistently online and offline).
+ * `summaryPrompt` records safe provenance metadata for newly generated
+ * summaries; warm and keyless cache hits retain the historical `prompt` and
+ * `model` that originally produced the cached row.
+ *
+ * @example
+ * ```typescript
+ * import { createProvider as createOpenai } from '@molecule/api-ai-openai'
+ * import {
+ *   createFileSummaryCache,
+ *   createProvider as createSummarizer,
+ * } from '@molecule/api-ai-summarization-llm'
+ * import { buildSite, resolveSiteConfig } from '@molecule/api-static-site'
+ * import {
+ *   createAnnotatedAssetTags,
+ *   createAnnotatedSiteHooks,
+ *   prepareAnnotatedDocument,
+ * } from '@molecule/api-static-site/annotated'
+ *
+ * const apiKey = process.env.OPENAI_API_KEY?.trim()
+ * const summarizers = apiKey ? [createSummarizer({ aiProvider: createOpenai({ apiKey }) })] : []
+ * const cache = createFileSummaryCache('.cache/summaries.json')
+ *
+ * const doc = await prepareAnnotatedDocument({
+ *   markdown: '## Architecture\n\nLong section prose describing replication across availability zones.',
+ *   cache,
+ *   summarizers,
+ *   sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, focus: 'architecture tradeoffs' },
+ *   summaryPrompt: 'section-tldr-v1',
+ * })
+ * console.log(doc.sectionSummary.eligibleSections, doc.summaries.length)
+ *
+ * const hooks = createAnnotatedSiteHooks({
+ *   cache,
+ *   summarizers,
+ *   sectionPolicy: { minWords: 40, focus: 'architecture tradeoffs' },
+ *   summaryPrompt: 'section-tldr-v1',
+ * })
+ * const site = resolveSiteConfig({ rootDir: process.cwd(), title: 'Docs' })
+ * await buildSite({
+ *   site,
+ *   hooks,
+ *   loadPosts: () => [{ slug: 'intro', title: 'Intro', description: 'Overview.', tags: [], body: '## Intro\n\nBody.' }],
+ *   render: {
+ *     homePage: () => '<!doctype html><html><body><h1>Docs</h1></body></html>',
+ *     postPage: (s, post) => {
+ *       const tags = createAnnotatedAssetTags(s, Boolean(post.annotated?.layout.hasNotes))
+ *       return `<!doctype html><html><head>${tags.headStyles}</head><body>${post.html}${tags.bodyEndExtra}</body></html>`
+ *     },
+ *   },
+ * })
+ * ```
  *
  * @module
  */
@@ -43,7 +100,7 @@ export const DEFAULT_MARGIN_NOTE_KINDS: readonly AnnotatedMarginNoteKind[] = [
 ]
 
 /** Summary format supported by `@molecule/api-ai-summarization`. */
-export type AnnotatedSummaryFormat = 'paragraph' | 'bullets' | 'tldr' | 'headline'
+export type AnnotatedSummaryFormat = 'paragraph' | 'bullets' | 'tldr'
 
 /** Nested annotatable unit structurally matching `@molecule/app-markdown-marked`'s `MarkdownBlockPiece`. */
 export interface AnnotatedMarkdownBlockPiece {
@@ -134,6 +191,27 @@ export interface AnnotatedPublishedTranscriptArtifact {
   readonly session: AnnotatedTranscriptSession
 }
 
+/** Summarization constraints structurally matching `@molecule/api-ai-summarization`'s `SummarizeConstraints`. */
+export interface AnnotatedSummarizeConstraints {
+  readonly maxLength?: number
+  readonly maxWords?: number
+  readonly maxCharacters?: number
+  readonly sentences?: number
+  readonly maxAttempts?: number
+}
+
+/** Token usage structurally matching `@molecule/api-ai`'s `TokenUsage`. */
+export interface AnnotatedSummarizeUsage {
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly reasoningOutputTokens?: number
+  readonly meteredOutputTokens?: number
+  readonly cacheCreationInputTokens?: number
+  readonly cacheReadInputTokens?: number
+  readonly webSearchRequests?: number
+  readonly speed?: 'standard' | 'fast'
+}
+
 /** Summarization input structurally matching `@molecule/api-ai-summarization`'s `SummarizeInput`. */
 export interface AnnotatedSummarizeInput {
   readonly text: string
@@ -146,7 +224,7 @@ export interface AnnotatedSummarizeInput {
   readonly focus?: string
   readonly model?: string
   readonly provider?: string
-  readonly onCapFailure?: 'empty' | 'closest' | 'throw'
+  readonly onCapFailure?: 'empty' | 'throw'
   readonly signal?: AbortSignal
 }
 
@@ -158,8 +236,8 @@ export interface AnnotatedSummarizeResult {
   readonly prompt?: string
   readonly withinCap?: boolean
   readonly attempts?: number
-  readonly constraints?: Record<string, unknown>
-  readonly usage?: Record<string, unknown>
+  readonly constraints?: AnnotatedSummarizeConstraints
+  readonly usage?: AnnotatedSummarizeUsage
 }
 
 /** Summarizer provider structurally matching `@molecule/api-ai-summarization`'s `AISummarizationProvider`. */
@@ -167,6 +245,11 @@ export interface AnnotatedSummaryProvider {
   readonly name?: string
   readonly model?: string
   summarize(input: AnnotatedSummarizeInput): Promise<AnnotatedSummarizeResult>
+}
+
+/** Named summarizer provider strictly matching `@molecule/api-ai-summarization`'s `AISummarizationProvider`. */
+export interface AnnotatedNamedSummaryProvider extends AnnotatedSummaryProvider {
+  readonly name: string
 }
 
 /** Cached summary entry structurally matching `@molecule/api-ai-summarization-llm`'s `CachedSummary`. */
@@ -387,7 +470,7 @@ export interface AnnotatedMarginNotesRenderer {
       piece: AnnotatedMarkdownBlockPiece,
       block: AnnotatedMarkdownBlock,
     ) => { readonly noteIds: readonly string[]; readonly marked?: boolean } | null | undefined,
-    options?: { readonly markLabel?: string },
+    options?: { readonly markLabel?: string; readonly includeLeafBlocks?: boolean },
   ): (
     piece: AnnotatedMarkdownBlockPiece,
     block: AnnotatedMarkdownBlock,
@@ -415,8 +498,8 @@ export interface AnnotatedPipelineAdapters {
     items: readonly { readonly id: string; readonly input: AnnotatedSummarizeInput }[],
     options: {
       readonly cache: AnnotatedSummaryCache
-      readonly summarizer?: AnnotatedSummaryProvider
-      readonly summarizers?: readonly AnnotatedSummaryProvider[]
+      readonly summarizer?: AnnotatedNamedSummaryProvider
+      readonly summarizers?: readonly AnnotatedNamedSummaryProvider[]
       readonly offline?: boolean
       readonly concurrency?: number
       readonly prompt?: string
@@ -462,7 +545,12 @@ export interface DocumentSectionPolicy {
   readonly sentences?: number
   /** Summary format forwarded to summary publication. Defaults to `'tldr'`. */
   readonly format?: AnnotatedSummaryFormat
-  /** Optional steering focus hashed into both summary cache and content keys. */
+  /**
+   * Optional active steering instruction forwarded to the summarizer AND hashed
+   * into both summary cache and content keys. Changing `focus` causes a cache
+   * miss consistently online and offline (unlike `summaryPrompt`, which is
+   * non-key provenance metadata for newly generated summaries).
+   */
   readonly focus?: string
 }
 
@@ -519,13 +607,46 @@ export interface MarginNotesPresentationOptions {
 
 /** One logical reading section grouped from parsed Markdown blocks. */
 export interface DocumentSection {
+  /** Authoritative section identifier (heading DOM id for headed sections, or `leadSectionId` for leading prose). */
   readonly id: string
+  /** Visible heading text for headed sections (`undefined` for the lead section). */
   readonly heading?: string
+  /** Heading block DOM id for headed sections (`undefined` for the lead section). */
+  readonly headingId?: string
+  /** Heading depth (`1..6`) for headed sections (`undefined` for the lead section). */
   readonly depth?: number
+  /** `true` when this section holds leading blocks before the first matching section heading. */
   readonly isLead: boolean
+  /** Parsed Markdown blocks belonging to this section in document order. */
   readonly blocks: readonly AnnotatedMarkdownBlock[]
+  /** Number of parsed Markdown blocks belonging to this section (`blocks.length`). */
+  readonly blockCount: number
+  /** Concatenated non-heading prose text for this section. */
   readonly proseText: string
+  /** Whitespace-delimited prose word count (alias of {@link wordCount}). */
   readonly proseWords: number
+  /** Authoritative whitespace-delimited prose word count for this section. */
+  readonly wordCount: number
+  /** Whether this section satisfies the active `includeLead` and `minWords` summary eligibility policy. */
+  readonly eligible: boolean
+}
+
+/** Authoritative aggregate section counts, heading IDs, and summary eligibility metadata. */
+export interface DocumentSectionSummary {
+  /** Total number of logical sections (including lead when present). */
+  readonly totalSections: number
+  /** Number of headed sections (excluding the lead section). */
+  readonly headedSections: number
+  /** Whether a leading section exists before the first matching heading. */
+  readonly hasLead: boolean
+  /** Number of sections eligible for summarization under the active policy. */
+  readonly eligibleSections: number
+  /** Ordered IDs of sections eligible for summarization under the active policy. */
+  readonly eligibleSectionIds: readonly string[]
+  /** Ordered heading DOM IDs for all headed sections. */
+  readonly headingIds: readonly string[]
+  /** Sum of prose word counts across all sections. */
+  readonly totalWordCount: number
 }
 
 /** Options for {@link prepareAnnotatedDocument}. */
@@ -554,7 +675,13 @@ export interface PrepareAnnotatedDocumentOptions {
   readonly offline?: boolean
   /** Maximum concurrent uncached summary calls. */
   readonly concurrency?: number
-  /** Safe reusable prompt id/instruction recorded as summary provenance metadata. */
+  /**
+   * Safe reusable prompt id or instruction recorded as provenance metadata for
+   * newly generated summaries. Cached rows retain the historical `prompt` and
+   * `model` that originally produced them; use `sectionPolicy.focus` when a
+   * changed instruction must participate in cache identity and invalidate prior
+   * cached summaries.
+   */
   readonly summaryPrompt?: string
   /** Require non-empty non-placeholder `model` and `prompt` on published summaries (defaults to `true`). */
   readonly requireSummaryMetadata?: boolean
@@ -585,6 +712,7 @@ export interface PreparedAnnotatedDocument {
   readonly transcriptArtifacts: readonly AnnotatedPublishedTranscriptArtifact[]
   readonly layout: AnnotatedRenderedMarginNotes
   readonly sections: readonly DocumentSection[]
+  readonly sectionSummary: DocumentSectionSummary
   readonly assets: Readonly<Record<string, string>>
 }
 
@@ -631,7 +759,12 @@ export interface AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = Annot
     boolean | ((site: SiteConfig, env: Readonly<Record<string, string | undefined>>) => boolean)
   /** Configurable heading level and word/character thresholds. */
   readonly sectionPolicy?: DocumentSectionPolicy
-  /** Safe reusable prompt id or instruction recorded as summary provenance metadata. */
+  /**
+   * Safe reusable prompt id or instruction recorded as provenance metadata for
+   * newly generated summaries. Cached rows retain the historical `prompt` and
+   * `model` that originally produced them; use `sectionPolicy.focus` when a
+   * changed instruction must participate in cache identity.
+   */
   readonly summaryPrompt?: string
   /** Require non-empty non-placeholder `model` and `prompt` on published summaries (defaults to `true`). */
   readonly requireSummaryMetadata?: boolean
@@ -1111,19 +1244,30 @@ export async function resolveDeclaredTranscripts(input: DeclaredTranscriptsInput
  * configured heading level(s), with an optional leading section before the
  * first matching heading.
  *
+ * Computes authoritative section IDs, heading IDs, block counts, prose word
+ * counts (`wordCount` and `proseWords`), and summary eligibility (`eligible`)
+ * from the active policy so consumers never recreate heading, slug, or word
+ * counting locally.
+ *
  * @param blocks - Parsed Markdown blocks in document order.
- * @param policy - Optional heading level(s) and lead section id.
- * @returns Grouped document sections with prose text and word counts.
+ * @param policy - Optional heading level(s), lead section id, `includeLead`, and `minWords` thresholds.
+ * @returns Grouped document sections with prose text, word counts, heading IDs, and summary eligibility.
  */
 export function groupBlocksIntoSections(
   blocks: readonly AnnotatedMarkdownBlock[],
-  policy?: Pick<DocumentSectionPolicy, 'headingLevel' | 'leadSectionId'>,
+  policy?: Pick<
+    DocumentSectionPolicy,
+    'headingLevel' | 'leadSectionId' | 'includeLead' | 'minWords'
+  >,
 ): DocumentSection[] {
   const headingLevels = normalizeHeadingLevels(policy?.headingLevel)
   const leadSectionId = policy?.leadSectionId ?? DEFAULT_SECTION_POLICY.leadSectionId
+  const includeLead = policy?.includeLead ?? DEFAULT_SECTION_POLICY.includeLead
+  const minWords = policy?.minWords ?? DEFAULT_SECTION_POLICY.minWords
   const sections: Array<{
     id: string
     heading?: string
+    headingId?: string
     depth?: number
     isLead: boolean
     blocks: AnnotatedMarkdownBlock[]
@@ -1131,6 +1275,7 @@ export function groupBlocksIntoSections(
   let current: {
     id: string
     heading?: string
+    headingId?: string
     depth?: number
     isLead: boolean
     blocks: AnnotatedMarkdownBlock[]
@@ -1141,6 +1286,7 @@ export function groupBlocksIntoSections(
       current = {
         id: block.id,
         heading: block.text,
+        headingId: block.id,
         depth: block.depth,
         isLead: false,
         blocks: [block],
@@ -1160,16 +1306,55 @@ export function groupBlocksIntoSections(
       .filter((b) => b.kind !== 'heading' && b.proseText.trim().length > 0)
       .map((b) => b.proseText.trim())
       .join('\n\n')
+    const wordCount = countWhitespaceWords(proseText)
+    const eligible = (includeLead || !section.isLead) && wordCount >= minWords
     return {
       id: section.id,
       ...(section.heading !== undefined ? { heading: section.heading } : {}),
+      ...(section.headingId !== undefined ? { headingId: section.headingId } : {}),
       ...(section.depth !== undefined ? { depth: section.depth } : {}),
       isLead: section.isLead,
       blocks: section.blocks,
+      blockCount: section.blocks.length,
       proseText,
-      proseWords: countWhitespaceWords(proseText),
+      proseWords: wordCount,
+      wordCount,
+      eligible,
     }
   })
+}
+
+/**
+ * Computes authoritative section counts, heading IDs, eligible section IDs,
+ * and total prose word count from grouped {@link DocumentSection} records.
+ *
+ * @param sections - Grouped sections returned by {@link groupBlocksIntoSections}.
+ * @returns Aggregate {@link DocumentSectionSummary} metadata.
+ */
+export function summarizeDocumentSections(
+  sections: readonly DocumentSection[],
+): DocumentSectionSummary {
+  const headingIds: string[] = []
+  const eligibleSectionIds: string[] = []
+  let totalWordCount = 0
+  let hasLead = false
+
+  for (const section of sections) {
+    if (section.isLead) hasLead = true
+    if (section.headingId !== undefined) headingIds.push(section.headingId)
+    if (section.eligible) eligibleSectionIds.push(section.id)
+    totalWordCount += section.wordCount
+  }
+
+  return {
+    totalSections: sections.length,
+    headedSections: headingIds.length,
+    hasLead,
+    eligibleSections: eligibleSectionIds.length,
+    eligibleSectionIds,
+    headingIds,
+    totalWordCount,
+  }
 }
 
 /**
@@ -1502,20 +1687,47 @@ async function resolveMarginNotesAdapter(
   )
 }
 
+/** Ensures a summarizer carries a `name` while preserving object identity for named providers. */
+function ensureNamedSummaryProvider(
+  provider: AnnotatedSummaryProvider,
+): AnnotatedNamedSummaryProvider {
+  if (typeof provider.name === 'string') {
+    return provider as AnnotatedNamedSummaryProvider
+  }
+  return {
+    name: 'custom',
+    ...(provider.model !== undefined ? { model: provider.model } : {}),
+    summarize: (input) => provider.summarize(input),
+  }
+}
+
+/** Returns `true` when a block contains nested inner pieces distinct from the outer block wrapper. */
+function isCompositeInnerBlock(block: AnnotatedMarkdownBlock): boolean {
+  return block.pieces.length > 1 || block.pieces.some((piece) => piece.id !== block.id)
+}
+
 /**
  * Composes cached strict summaries, chronology-preserving strict text
  * provenance over explicitly declared transcripts, and render-time AST margin
  * notes with strict-CSP external assets for one static Markdown document.
  *
  * Reuses pre-parsed `blocks` directly with zero redundant parsing when no
- * multi-piece composite block requires inner piece attributes, validates
+ * composite block requires inner piece attributes, deduplicates provenance
+ * margin notes across the entire document by exact `(model, prompt)` tuple
+ * while preserving every individual span in `provenance.spans`, validates
  * prompts structurally from turn role (never rejecting legitimate prompts
  * starting with words like `"AI"` or `"User"`), preserves chronology when later
  * human prompts quote earlier assistant paragraphs, and passes `summarizers`
  * straight through (including `[]`) for keyless offline cache reuse.
  *
+ * Note on summary configuration: `sectionPolicy.focus` controls the active
+ * steering instruction and participates in cache identity, whereas
+ * `summaryPrompt` records provenance metadata for newly generated summaries
+ * (warm and keyless cache hits retain the historical `prompt` and `model` that
+ * originally produced the cached row).
+ *
  * @param options - Markdown/blocks, section policy, transcripts/sessions, cache/summarizers, and presentation options.
- * @returns Prepared provenance, summaries, transcript artifacts, margin-notes layout, sections, and assets.
+ * @returns Prepared provenance, summaries, transcript artifacts, margin-notes layout, sections, section summary, and assets.
  */
 export async function prepareAnnotatedDocument(
   options: PrepareAnnotatedDocumentOptions,
@@ -1544,7 +1756,28 @@ export async function prepareAnnotatedDocument(
   const sourceBlocks =
     options.blocks ?? (await getMdParser())(options.markdown!, { gfm: true }, mdCfg).blocks
   const sectionPolicy = options.sectionPolicy
-  const sections = groupBlocksIntoSections(sourceBlocks, sectionPolicy)
+  const minWords =
+    sectionPolicy?.minWords ?? options.minSummaryWords ?? DEFAULT_SECTION_POLICY.minWords
+  const maxWords =
+    sectionPolicy?.maxWords ?? options.maxSummaryWords ?? DEFAULT_SECTION_POLICY.maxWords
+  const maxCharacters =
+    sectionPolicy?.maxCharacters ??
+    options.maxSummaryCharacters ??
+    DEFAULT_SECTION_POLICY.maxCharacters
+  const format = sectionPolicy?.format ?? DEFAULT_SECTION_POLICY.format
+  const includeLead = sectionPolicy?.includeLead ?? DEFAULT_SECTION_POLICY.includeLead
+
+  const sections = groupBlocksIntoSections(sourceBlocks, {
+    ...(sectionPolicy?.headingLevel !== undefined
+      ? { headingLevel: sectionPolicy.headingLevel }
+      : {}),
+    ...(sectionPolicy?.leadSectionId !== undefined
+      ? { leadSectionId: sectionPolicy.leadSectionId }
+      : {}),
+    includeLead,
+    minWords,
+  })
+  const sectionSummary = summarizeDocumentSections(sections)
 
   const pieceEntries: Array<{ id: string; text: string }> = []
   for (const block of sourceBlocks) {
@@ -1568,19 +1801,8 @@ export async function prepareAnnotatedDocument(
   ]
 
   // Cache-first strict summaries (passes summarizers straight through including []).
-  const minWords =
-    sectionPolicy?.minWords ?? options.minSummaryWords ?? DEFAULT_SECTION_POLICY.minWords
-  const maxWords =
-    sectionPolicy?.maxWords ?? options.maxSummaryWords ?? DEFAULT_SECTION_POLICY.maxWords
-  const maxCharacters =
-    sectionPolicy?.maxCharacters ??
-    options.maxSummaryCharacters ??
-    DEFAULT_SECTION_POLICY.maxCharacters
-  const format = sectionPolicy?.format ?? DEFAULT_SECTION_POLICY.format
-  const includeLead = sectionPolicy?.includeLead ?? DEFAULT_SECTION_POLICY.includeLead
-
   const summaryCandidates = sections
-    .filter((section) => (includeLead || !section.isLead) && section.proseWords >= minWords)
+    .filter((section) => section.eligible)
     .map((section) => ({
       id: section.id,
       input: {
@@ -1614,12 +1836,14 @@ export async function prepareAnnotatedDocument(
       options.cache ??
       (options.cacheFilePath ? openFileCache!(options.cacheFilePath) : createMemorySummaryCache())
     const summaryPrompt = options.summaryPrompt ?? DEFAULT_SUMMARY_PROMPT
-    const summarizers = options.summarizers ?? []
+    const namedSummarizers = (options.summarizers ?? []).map(ensureNamedSummaryProvider)
+    const namedSummarizer =
+      options.summarizer !== undefined ? ensureNamedSummaryProvider(options.summarizer) : undefined
 
     const bundle = await publishSummaries(summaryCandidates, {
       cache,
-      ...(options.summarizer !== undefined ? { summarizer: options.summarizer } : {}),
-      summarizers,
+      ...(namedSummarizer !== undefined ? { summarizer: namedSummarizer } : {}),
+      summarizers: namedSummarizers,
       ...(options.offline !== undefined ? { offline: options.offline } : {}),
       ...(options.concurrency !== undefined ? { concurrency: options.concurrency } : {}),
       prompt: summaryPrompt,
@@ -1682,33 +1906,49 @@ export async function prepareAnnotatedDocument(
     })
   }
 
+  // Document-level provenance note deduplication by exact (model, prompt) tuple.
+  // Raw prompts never appear in DOM IDs: each tuple reuses `prov-${firstPiece.id}`.
+  const provenanceNoteByTuple = new Map<string, Map<string, string>>()
   const promptNoteByPiece = new Map<string, { noteId: string; marked: boolean }>()
   for (let i = 0; i < provenance.spans.length; i += 1) {
     const span = provenance.spans[i]
     const piece = pieceEntries[i]
     if (!span || !piece || span.origin !== 'ai') continue
-    const noteId = `prov-${piece.id}`
+    let byPrompt = provenanceNoteByTuple.get(span.model)
+    if (!byPrompt) {
+      byPrompt = new Map<string, string>()
+      provenanceNoteByTuple.set(span.model, byPrompt)
+    }
+    let noteId = byPrompt.get(span.prompt)
+    if (noteId === undefined) {
+      noteId = `prov-${piece.id}`
+      byPrompt.set(span.prompt, noteId)
+      notes.push({
+        id: noteId,
+        kind: provenanceKindId,
+        label: formatProvenanceLabel(span.model),
+        html: `<p>${escapeHtml(span.prompt)}</p>`,
+        groupKey: `prompt:${JSON.stringify([span.model, span.prompt])}`,
+      })
+    }
     promptNoteByPiece.set(piece.id, { noteId, marked: true })
-    notes.push({
-      id: noteId,
-      kind: provenanceKindId,
-      label: formatProvenanceLabel(span.model),
-      html: `<p>${escapeHtml(span.prompt)}</p>`,
-      groupKey: `prompt:${span.model}:${span.prompt}`,
-    })
   }
 
   const marginNotes = await resolveMarginNotesAdapter(adapters)
 
-  // Re-parse Markdown ONLY when a multi-piece composite block actually needs inner piece attributes.
+  // Re-parse Markdown ONLY when a composite block actually needs inner piece attributes.
+  // Pass `includeLeafBlocks: true` so inner leaf pieces inside both single-piece and
+  // multi-piece composite blocks receive matching `data-mn-target` attributes cleanly,
+  // while keeping plain leaf blocks on their outer `[data-mn-block]` wrapper.
   const needsCompositeAnnotation = sourceBlocks.some(
-    (block) => block.pieces.length > 1 && block.pieces.some((p) => promptNoteByPiece.has(p.id)),
+    (block) =>
+      isCompositeInnerBlock(block) && block.pieces.some((p) => promptNoteByPiece.has(p.id)),
   )
   let renderBlocks: readonly AnnotatedMarkdownBlock[] = sourceBlocks
   if (needsCompositeAnnotation) {
     if (options.markdown === undefined) {
       throw new Error(
-        'prepareAnnotatedDocument requires markdown source to attach inner piece attributes to multi-piece composite blocks without HTML surgery',
+        'prepareAnnotatedDocument requires markdown source to attach inner piece attributes to composite blocks without HTML surgery',
       )
     }
     const pieceAttributesFactory =
@@ -1718,10 +1958,10 @@ export async function prepareAnnotatedDocument(
           piece: AnnotatedMarkdownBlockPiece,
           block: AnnotatedMarkdownBlock,
         ) => { readonly noteIds: readonly string[]; readonly marked?: boolean } | null | undefined,
-        opts?: { readonly markLabel?: string },
+        opts?: { readonly markLabel?: string; readonly includeLeafBlocks?: boolean },
       ) => {
         return (piece: AnnotatedMarkdownBlockPiece, block: AnnotatedMarkdownBlock) => {
-          if (block.pieces.length <= 1) return undefined
+          if (!opts?.includeLeafBlocks && block.pieces.length <= 1) return undefined
           const hit = resolvePiece(piece, block)
           if (!hit || hit.noteIds.length === 0) return undefined
           return {
@@ -1738,11 +1978,12 @@ export async function prepareAnnotatedDocument(
       {
         gfm: true,
         pieceAttributes: pieceAttributesFactory(
-          (piece) => {
+          (piece, block) => {
+            if (!isCompositeInnerBlock(block)) return undefined
             const hit = promptNoteByPiece.get(piece.id)
             return hit ? { noteIds: [hit.noteId], marked: hit.marked } : undefined
           },
-          { markLabel },
+          { markLabel, includeLeafBlocks: true },
         ),
       },
       mdCfg,
@@ -1760,11 +2001,28 @@ export async function prepareAnnotatedDocument(
   const marginBlocks: AnnotatedMarginNotesBlock[] = renderBlocks.map((block) => {
     const sectionId = sectionByBlockId.get(block.id) ?? leadSectionId
     const sectionSummaryId = summaryNoteBySection.get(sectionId)
-    const pieceNotes = block.pieces
-      .map((piece) => promptNoteByPiece.get(piece.id)?.noteId)
-      .filter((id): id is string => Boolean(id))
-    const noteIds = [...(sectionSummaryId ? [sectionSummaryId] : []), ...pieceNotes]
-    const hasInnerTargets = block.pieces.length > 1 && pieceNotes.length > 0
+    const pieceNotes: string[] = []
+    const seenPieceNotes = new Set<string>()
+    for (const piece of block.pieces) {
+      const id = promptNoteByPiece.get(piece.id)?.noteId
+      if (id && !seenPieceNotes.has(id)) {
+        seenPieceNotes.add(id)
+        pieceNotes.push(id)
+      }
+    }
+    const noteIds: string[] = []
+    const seenNoteIds = new Set<string>()
+    if (sectionSummaryId && !seenNoteIds.has(sectionSummaryId)) {
+      seenNoteIds.add(sectionSummaryId)
+      noteIds.push(sectionSummaryId)
+    }
+    for (const id of pieceNotes) {
+      if (!seenNoteIds.has(id)) {
+        seenNoteIds.add(id)
+        noteIds.push(id)
+      }
+    }
+    const hasInnerTargets = isCompositeInnerBlock(block) && pieceNotes.length > 0
     return {
       id: block.id,
       section: sectionId,
@@ -1799,6 +2057,7 @@ export async function prepareAnnotatedDocument(
     transcriptArtifacts: resolvedTranscripts.artifacts,
     layout,
     sections,
+    sectionSummary,
     assets,
   }
 }

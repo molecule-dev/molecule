@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { setModeMarker } from '@molecule/app-styling'
 
-import { createCSSVariablesThemeProvider, darkTheme, lightTheme } from '../index.js'
+import {
+  applyThemeModeToDocument,
+  createCSSVariablesThemeProvider,
+  darkTheme,
+  generateThemesCSS,
+  lightTheme,
+} from '../index.js'
 import type { ThemeStorageAdapter } from '../types.js'
 
 interface StubElement {
@@ -13,6 +19,7 @@ interface StubElement {
 
 interface StubStyle {
   id: string
+  nonce?: string
   textContent: string
   remove: ReturnType<typeof vi.fn>
 }
@@ -20,16 +27,23 @@ interface StubStyle {
 interface StubDocument {
   documentElement: StubElement
   head: {
-    firstChild: unknown
+    children: StubStyle[]
+    firstChild: StubStyle | null
     insertBefore: ReturnType<typeof vi.fn>
   }
   createElement: ReturnType<typeof vi.fn>
   getElementById: ReturnType<typeof vi.fn>
+  querySelector?: ReturnType<typeof vi.fn>
   /** Last `<style>` element handed back from createElement (or the existing one). */
   styleEl: StubStyle | null
 }
 
-function makeDocumentStub(): StubDocument {
+function makeDocumentStub(options?: {
+  metaNonce?: string
+  existingStyleNonce?: string
+  onInsertBefore?: (el: StubStyle) => void
+}): StubDocument {
+  const children: StubStyle[] = []
   const doc: StubDocument = {
     documentElement: {
       style: { setProperty: vi.fn() },
@@ -37,8 +51,15 @@ function makeDocumentStub(): StubDocument {
       classList: { toggle: vi.fn() },
     },
     head: {
-      firstChild: null,
-      insertBefore: vi.fn(),
+      children,
+      get firstChild() {
+        return children[0] ?? null
+      },
+      insertBefore: vi.fn((el: StubStyle) => {
+        options?.onInsertBefore?.(el)
+        children.unshift(el)
+        return el
+      }),
     },
     createElement: vi.fn((_tag: string) => {
       const el: StubStyle = { id: '', textContent: '', remove: vi.fn() }
@@ -46,6 +67,18 @@ function makeDocumentStub(): StubDocument {
       return el
     }),
     getElementById: vi.fn((id: string) => (doc.styleEl?.id === id ? doc.styleEl : null)),
+    querySelector: vi.fn((selector: string) => {
+      if (selector === 'meta[name="csp-nonce"]' && options?.metaNonce !== undefined) {
+        return { getAttribute: (name: string) => (name === 'content' ? options.metaNonce : null) }
+      }
+      if (selector === 'style[nonce]' && options?.existingStyleNonce !== undefined) {
+        return {
+          nonce: options.existingStyleNonce,
+          getAttribute: (name: string) => (name === 'nonce' ? options.existingStyleNonce : null),
+        }
+      }
+      return null
+    }),
     styleEl: null,
   }
   return doc
@@ -618,5 +651,236 @@ describe('systemDefault + getServerTheme', () => {
     expect(setItem).toHaveBeenCalledWith('k', 'light')
     onChange?.({ matches: true })
     expect(provider.getTheme().name).toBe('light')
+  })
+})
+
+describe('strict CSP safety and lazy default provider', () => {
+  it('dynamic import of the module causes zero DOM mutations, storage reads, or matchMedia subscriptions', async () => {
+    const docStub = makeDocumentStub()
+    const storageStub = { getItem: vi.fn().mockReturnValue(null), setItem: vi.fn() }
+    const matchMediaStub = vi.fn(() => ({ matches: true, addEventListener: vi.fn() }))
+    vi.stubGlobal('document', docStub)
+    vi.stubGlobal('localStorage', storageStub)
+    vi.stubGlobal('matchMedia', matchMediaStub)
+
+    vi.resetModules()
+    const mod = await import('../index.js')
+
+    expect(docStub.head.children.length).toBe(0)
+    expect(docStub.createElement).not.toHaveBeenCalled()
+    expect(docStub.head.insertBefore).not.toHaveBeenCalled()
+    expect(docStub.documentElement.setAttribute).not.toHaveBeenCalled()
+    expect(storageStub.getItem).not.toHaveBeenCalled()
+    expect(matchMediaStub).not.toHaveBeenCalled()
+
+    // Reading getServerTheme() and getThemes() stays completely side-effect-free.
+    expect(mod.provider.getServerTheme?.().name).toBe('light')
+    expect(mod.provider.getThemes?.().map((t) => t.name)).toEqual(['light', 'dark'])
+    expect(docStub.head.children.length).toBe(0)
+    expect(docStub.createElement).not.toHaveBeenCalled()
+    expect(docStub.documentElement.setAttribute).not.toHaveBeenCalled()
+
+    // First active consumption initializes the default provider once.
+    expect(mod.provider.getTheme().name).toBe('light')
+    expect(docStub.head.children.length).toBe(1)
+    mod.provider.toggleMode()
+    expect(mod.provider.getTheme().name).toBe('dark')
+    expect(docStub.head.children.length).toBe(1)
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-mol-mode', 'dark')
+  })
+
+  it('applyToDocument=false performs zero DOM mutations across init, setTheme, toggleMode, and OS changes', () => {
+    const docStub = makeDocumentStub()
+    let onChange: ((event: { matches: boolean }) => void) | undefined
+    vi.stubGlobal('document', docStub)
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn((event: string, cb: (e: { matches: boolean }) => void) => {
+          if (event === 'change') onChange = cb
+        }),
+      })),
+    )
+    const marker = vi.fn()
+    setModeMarker(marker)
+
+    const p = createCSSVariablesThemeProvider({
+      themes: [lightTheme, darkTheme],
+      defaultTheme: 'light',
+      applyToDocument: false,
+      systemDefault: true,
+    })
+
+    onChange?.({ matches: true })
+    expect(p.getTheme().name).toBe('dark')
+    p.toggleMode()
+    expect(p.getTheme().name).toBe('light')
+    p.setTheme('dark')
+    expect(p.getTheme().name).toBe('dark')
+
+    expect(docStub.head.children.length).toBe(0)
+    expect(docStub.createElement).not.toHaveBeenCalled()
+    expect(docStub.head.insertBefore).not.toHaveBeenCalled()
+    expect(docStub.documentElement.setAttribute).not.toHaveBeenCalled()
+    expect(docStub.documentElement.classList.toggle).not.toHaveBeenCalled()
+    expect(marker).not.toHaveBeenCalled()
+  })
+
+  it('strategy="external" toggles data-mol-theme, data-mol-mode, and .dark class with zero <style> tags injected', () => {
+    const docStub = makeDocumentStub()
+    vi.stubGlobal('document', docStub)
+    // Simulates the Tailwind styling bond mode marker toggling `.dark` on <html>.
+    setModeMarker((el, mode) => {
+      el.classList.toggle('dark', mode === 'dark')
+    })
+
+    const p = createCSSVariablesThemeProvider({
+      themes: [lightTheme, darkTheme],
+      defaultTheme: 'light',
+      strategy: 'external',
+    })
+
+    expect(docStub.head.children.length).toBe(0)
+    expect(docStub.createElement).not.toHaveBeenCalled()
+    expect(docStub.head.insertBefore).not.toHaveBeenCalled()
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-mol-theme', 'light')
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-mol-mode', 'light')
+    expect(docStub.documentElement.classList.toggle).toHaveBeenCalledWith('dark', false)
+
+    p.toggleMode()
+    expect(docStub.head.children.length).toBe(0)
+    expect(docStub.createElement).not.toHaveBeenCalled()
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-mol-theme', 'dark')
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-mol-mode', 'dark')
+    expect(docStub.documentElement.classList.toggle).toHaveBeenCalledWith('dark', true)
+
+    p.setTheme('light')
+    expect(docStub.head.children.length).toBe(0)
+    expect(docStub.documentElement.setAttribute).toHaveBeenLastCalledWith('data-mol-mode', 'light')
+    expect(docStub.documentElement.classList.toggle).toHaveBeenLastCalledWith('dark', false)
+  })
+
+  it('applyStyleSheet=false selects external mode with zero <style> tags injected', () => {
+    const docStub = makeDocumentStub()
+    vi.stubGlobal('document', docStub)
+
+    const p = createCSSVariablesThemeProvider({
+      themes: [lightTheme, darkTheme],
+      defaultTheme: 'light',
+      applyStyleSheet: false,
+    })
+
+    p.toggleMode()
+    expect(docStub.head.children.length).toBe(0)
+    expect(docStub.createElement).not.toHaveBeenCalled()
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-mol-mode', 'dark')
+  })
+
+  it('strategy="nonce" assigns style.nonce and CSS text strictly before inserting into <head>', () => {
+    let nonceAtInsert: string | undefined
+    let cssAtInsert = ''
+    const docStub = makeDocumentStub({
+      onInsertBefore: (el) => {
+        nonceAtInsert = el.nonce
+        cssAtInsert = el.textContent
+      },
+    })
+    vi.stubGlobal('document', docStub)
+
+    createCSSVariablesThemeProvider({
+      themes: [lightTheme, darkTheme],
+      defaultTheme: 'light',
+      strategy: 'nonce',
+      nonce: 'server-nonce-abc123',
+    })
+
+    expect(docStub.head.insertBefore).toHaveBeenCalledTimes(1)
+    expect(docStub.head.children.length).toBe(1)
+    expect(nonceAtInsert).toBe('server-nonce-abc123')
+    expect(cssAtInsert).toMatch(/:where\(:root\)/)
+    expect(cssAtInsert).toMatch(/:where\(\[data-mol-mode="dark"\]\)/)
+  })
+
+  it('strategy="nonce" resolves nonce from <meta name="csp-nonce"> and existing style[nonce]', () => {
+    let metaNonceAtInsert: string | undefined
+    const metaDoc = makeDocumentStub({
+      metaNonce: 'meta-nonce-xyz',
+      onInsertBefore: (el) => {
+        metaNonceAtInsert = el.nonce
+      },
+    })
+    vi.stubGlobal('document', metaDoc)
+
+    createCSSVariablesThemeProvider({
+      themes: [lightTheme, darkTheme],
+      defaultTheme: 'light',
+      strategy: 'nonce',
+    })
+    expect(metaNonceAtInsert).toBe('meta-nonce-xyz')
+    expect(metaDoc.head.children.length).toBe(1)
+
+    let styleNonceAtInsert: string | undefined
+    const styleDoc = makeDocumentStub({
+      existingStyleNonce: 'existing-style-nonce-789',
+      onInsertBefore: (el) => {
+        styleNonceAtInsert = el.nonce
+      },
+    })
+    vi.stubGlobal('document', styleDoc)
+
+    createCSSVariablesThemeProvider({
+      themes: [lightTheme, darkTheme],
+      defaultTheme: 'light',
+      strategy: 'nonce',
+    })
+    expect(styleNonceAtInsert).toBe('existing-style-nonce-789')
+    expect(styleDoc.head.children.length).toBe(1)
+  })
+
+  it('strategy="nonce" injects zero <style> tags when no nonce is configured or present in DOM', () => {
+    const docStub = makeDocumentStub()
+    vi.stubGlobal('document', docStub)
+
+    const p = createCSSVariablesThemeProvider({
+      themes: [lightTheme, darkTheme],
+      defaultTheme: 'light',
+      strategy: 'nonce',
+    })
+
+    p.toggleMode()
+    expect(docStub.head.children.length).toBe(0)
+    expect(docStub.createElement).not.toHaveBeenCalled()
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-mol-mode', 'dark')
+  })
+
+  it('generateThemesCSS produces zero-specificity :where() CSS without touching the DOM', () => {
+    const customLight = {
+      ...lightTheme,
+      colors: { ...lightTheme.colors, primary: '#123456' },
+    }
+    const css = generateThemesCSS([customLight, darkTheme], 'brand')
+
+    expect(css).toMatch(/:where\(:root\)/)
+    expect(css).toMatch(/:where\(\[data-brand-mode="light"\]\)/)
+    expect(css).toMatch(/:where\(\[data-brand-mode="dark"\]\)/)
+    expect(css).toContain('--brand-color-primary: #123456;')
+    const stripped = css.replace(/:where\([^)]+\)/g, '')
+    expect(stripped).not.toMatch(/\[data-brand-mode/)
+    expect(stripped).not.toMatch(/:root/)
+  })
+
+  it('applyThemeModeToDocument updates attributes and mode marker without creating a <style> tag', () => {
+    const docStub = makeDocumentStub()
+    vi.stubGlobal('document', docStub)
+    const marker = vi.fn()
+    setModeMarker(marker)
+
+    applyThemeModeToDocument(darkTheme, 'app')
+
+    expect(docStub.createElement).not.toHaveBeenCalled()
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-app-theme', 'dark')
+    expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-app-mode', 'dark')
+    expect(marker).toHaveBeenCalledWith(docStub.documentElement, 'dark')
   })
 })

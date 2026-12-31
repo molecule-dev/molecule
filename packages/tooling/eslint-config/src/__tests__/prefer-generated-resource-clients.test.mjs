@@ -84,3 +84,136 @@ export function Nav({ slug }: { slug: string }) {
   )
   assert.deepEqual(rows, [])
 })
+
+test('prefer-generated-client allows React Router route tables, JSX Route path, Link to, nav items, and navigation-only helpers', () => {
+  const rows = lintGeneratedClient(
+    `import { Link, Route, createBrowserRouter, useNavigate, useRoutes } from 'react-router'
+import { getRouter } from '@molecule/app-routing'
+
+interface AppRoute {
+  path: string
+  access?: 'public' | 'private'
+  element?: unknown
+  children?: AppRoute[]
+}
+
+export const routes: AppRoute[] = [
+  { path: '/articles', access: 'public', element: <div /> },
+  { path: '/articles/:slug', access: 'public', element: <div /> },
+]
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    children: [{ path: '/articles/:slug', Component: () => <div /> }],
+  },
+])
+
+export function postHref(slug: string): string {
+  return \`/articles/\${encodeURIComponent(slug)}\`
+}
+
+function localArticlePath(slug: string): string {
+  return \`/articles/\${slug}\`
+}
+
+export function App({ slug }: { slug: string }) {
+  const navigate = useNavigate()
+  const molRouter = getRouter()
+  const breadcrumbs = [
+    { label: 'Articles', href: '/articles' },
+    { label: 'Detail', to: \`/articles/\${slug}\` },
+  ]
+  const href = localArticlePath(slug)
+  const routeEl = <Route path="/articles/:slug" element={<div />} />
+  return (
+    <div>
+      {useRoutes(routes)}
+      {routeEl}
+      <Link to={postHref(slug)}>Post</Link>
+      <Link to={{ pathname: \`/articles/\${slug}\` }}>Object To</Link>
+      <a href={href}>Local Helper</a>
+      <button onClick={() => navigate({ pathname: \`/articles/\${slug}\` })}>Go</button>
+      <button onClick={() => molRouter.createHref(\`/articles/\${slug}\`)}>Href</button>
+      {breadcrumbs.map((b) => (
+        <Link key={b.label} to={b.to ?? b.href ?? '/'}>
+          {b.label}
+        </Link>
+      ))}
+    </div>
+  )
+}
+`,
+  )
+  assert.deepEqual(rows, [])
+})
+
+test('prefer-generated-client still flags raw HTTP sinks across fetch, http, api, client, axios, and verb helpers', () => {
+  const rows = lintGeneratedClient(
+    `declare const http: { get(u: string): unknown; post(u: string, b?: unknown): unknown; put(u: string, b?: unknown): unknown; patch(u: string, b?: unknown): unknown; delete(u: string): unknown }
+declare const api: { get(u: string): unknown }
+declare const client: { delete(u: string): unknown }
+declare const axios: ((cfg: unknown) => unknown) & { get(u: string): unknown }
+declare function get(u: string): unknown
+declare function post(u: string, b?: unknown): unknown
+
+export async function run(slug: string) {
+  await fetch('/articles')
+  await http.get(\`/articles/\${slug}\`)
+  await http.post('/articles', {})
+  await http.put(\`/articles/\${slug}\`, {})
+  await http.patch(\`/articles/\${slug}\`, {})
+  await http.delete(\`/articles/\${slug}\`)
+  await api.get('/articles')
+  await client.delete(\`/articles/\${slug}\`)
+  await axios.get('/articles')
+  await axios({ path: \`/articles/\${slug}\`, method: 'GET' })
+  await get('/articles')
+  await post('/articles', {})
+}
+`,
+  )
+  assert.equal(rows.length, 12)
+  assert.ok(rows.every((r) => r.ruleId === 'molecule-resources/prefer-generated-client'))
+})
+
+test('prefer-generated-client flags mixed-use variables, helpers, nav objects, and API-prefixed paths', () => {
+  const rows = lintGeneratedClient(
+    `import { Link, useNavigate } from 'react-router'
+
+function mixedHelper(slug: string): string {
+  return \`/articles/\${slug}\`
+}
+
+export function apiHelper(slug: string): string {
+  return \`/api/articles/\${slug}\`
+}
+
+export function Mixed({ slug }: { slug: string }) {
+  const navigate = useNavigate()
+  const shared = \`/articles/\${slug}\`
+  const item = { href: \`/articles/\${slug}\`, label: 'Post' }
+  const routeObj = { path: \`/articles/\${slug}\`, element: <div /> }
+  const navItems = [{ to: '/articles', label: 'List' }]
+  navItems.forEach((entry) => fetch(entry.to))
+
+  return (
+    <div>
+      <Link to={mixedHelper(slug)}>A</Link>
+      <a href={apiHelper(slug)}>B</a>
+      <a href={item.href}>C</a>
+      <button onClick={() => {
+        navigate(shared)
+        void fetch(shared)
+        void fetch(mixedHelper(slug))
+        void fetch(item.href)
+        void fetch(routeObj.path)
+      }}>Run</button>
+    </div>
+  )
+}
+`,
+  )
+  assert.equal(rows.length, 6)
+  assert.ok(rows.every((r) => r.ruleId === 'molecule-resources/prefer-generated-client'))
+})

@@ -3189,14 +3189,40 @@ describe('margin-notes-html real browser computed geometry', () => {
         const geom = await assertMarginNotesDesktopGeometry(desktop)
         expect(geom.proseWidthPx).toBeGreaterThanOrEqual(240)
         expect(geom.gutterWidthPx).toBeGreaterThanOrEqual(120)
+        expect(geom.rowCount).toBe(2)
+        expect(geom.alignMode).toBe('first-target')
+        expect(geom.collisionMode).toBe('space-targets')
         expect(geom.checkedNoteCount).toBe(2)
+        expect(geom.noteOverlapCount).toBe(0)
+        expect(geom.proseOverlapCount).toBe(0)
+        expect(geom.clippedNoteCount).toBe(0)
+        expect(geom.alignmentDrifts).toHaveLength(2)
+
+        // Negative control: clipping sticky ancestor causes assertMarginNotesDesktopGeometry to fail loudly.
+        await desktop.addStyleTag({ content: '[data-mn-root] { overflow-y: hidden; }' })
+        await expect(assertMarginNotesDesktopGeometry(desktop)).rejects.toThrow(
+          /overflow-y ancestor/,
+        )
+        await desktop.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
 
         const toggle = await assertMarginNotesSwitchToggle(desktop, 'prompt')
-        expect(toggle).toEqual({ kindId: 'prompt', initialChecked: false, noteCount: 2 })
+        expect(toggle).toEqual({
+          kindId: 'prompt',
+          placement: 'side',
+          initialChecked: false,
+          toggledChecked: true,
+          finalChecked: false,
+          synchronizedSwitchCount: 2,
+          noteCount: 2,
+          visibleNotesBefore: 0,
+          visibleNotesAfterToggle: 2,
+          visibleNotesFinal: 0,
+        })
 
         const targets = await assertMarginNotesTapTargets(desktop)
         expect(targets.checkedCount).toBe(2)
         expect(targets.minHeightPx).toBeGreaterThanOrEqual(44)
+        expect(targets.controls).toHaveLength(2)
 
         // Negative control: shrinking a switch below 44px makes assertMarginNotesTapTargets fail loudly.
         await desktop.addStyleTag({
@@ -3213,6 +3239,10 @@ describe('margin-notes-html real browser computed geometry', () => {
         await desktop.setContent(buildPageHtml(plainOptions, false), { waitUntil: 'load' })
         const plain = await assertMarginNotesPlainDocument(desktop)
         expect(plain.measure).toBeTruthy()
+        expect(plain.gutterCount).toBe(0)
+        expect(plain.switchCount).toBe(0)
+        expect(plain.barCount).toBe(0)
+        expect(plain.noteCount).toBe(0)
         expect(plain.horizontalOverflowPx).toBeLessThanOrEqual(1)
 
         await desktop.evaluate(() => {
@@ -3236,14 +3266,26 @@ describe('margin-notes-html real browser computed geometry', () => {
         await phone.setContent(buildPageHtml(annotatedOptions), { waitUntil: 'load' })
         const phoneRes = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
         expect(phoneRes.viewportWidth).toBe(390)
+        expect(phoneRes.canonicalNoteCount).toBe(4)
         expect(phoneRes.verifiedTapKindId).toBe('prompt')
         expect(phoneRes.verifiedNoteId).toBe('p1')
+        expect(phoneRes.onStateVisiblePx).toBeGreaterThan(0)
+        expect(phoneRes.tapRevealVisiblePx).toBeGreaterThan(0)
+        expect(phoneRes.dismissVerified).toEqual({
+          secondTap: true,
+          escape: true,
+          dismissButton: true,
+        })
 
         const phoneTargets = await assertMarginNotesTapTargets(phone)
         expect(phoneTargets.minHeightPx).toBeGreaterThanOrEqual(44)
+        expect(phoneTargets.controls.length).toBeGreaterThanOrEqual(2)
 
         const phoneToggle = await assertMarginNotesSwitchToggle(phone, 'prompt')
+        expect(phoneToggle.placement).toBe('bar')
         expect(phoneToggle.initialChecked).toBe(false)
+        expect(phoneToggle.toggledChecked).toBe(true)
+        expect(phoneToggle.finalChecked).toBe(false)
       } finally {
         await phone.close()
         await phoneCtx.close()

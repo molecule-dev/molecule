@@ -202,6 +202,24 @@
  * ```
  *
  * @remarks
+ * ### Operation Map
+ *
+ * Use these exact server-side exports (there are no `getArticle`, `initializeSearch`,
+ * or `ArticleRouterOptions` exports in this package):
+ *
+ * | Layer / Task | Import Path | Exact Exports & Key Types |
+ * | --- | --- | --- |
+ * | Express HTTP router (server) | `@molecule/api-resource-article/express` | `createArticleRouter` (`CreateArticleRouterOptions`, `ArticleRouterFactory`), `createArticleFollowsRouter` (`createArticleRouter.follows`), `createArticleReactionsRouter` (`createArticleRouter.reactions`) |
+ * | Portable HTTP handlers & route table (server) | `@molecule/api-resource-article` | `createArticleHandlers` (`ArticleHandlerOptions`, `ArticleRequestHandlerMap`), `requestHandlerMap`, `routes` |
+ * | Direct backend service CRUD & queries (trusted server) | `@molecule/api-resource-article` | `createArticle` (`CreateArticleInput` -> `Article`), `getArticleBySlug`, `getArticleById`, `findArticleRow` (`ArticleRow`), `listArticles` (`ListArticlesOptions`, `ArticleListQuery` -> `PaginatedArticles`), `getFeed`, `updateArticle` (`UpdateArticleInput` -> `AuthorChange<Article>`), `deleteArticle` (`AuthorChange<true>`), `setFavorite`, `allTags`, `popularTags` (`TagCount`), `uniqueArticleSlug`, `hydrateArticles` |
+ * | Validation schemas & limits (server) | `@molecule/api-resource-article` | `ARTICLE_LIMITS`, `MAX_ARTICLES_PAGE`, `RESERVED_ARTICLE_SLUGS`, `createArticleSchema`, `updateArticleSchema`, `articleMetadataSchema`, `articleStatusSchema`, `articleStatusFilterSchema` |
+ * | Resource access policy & feature verification (server) | `@molecule/api-resource-article` | `registerArticleResourceAccess`, `checkArticleResourceAccess`, `resolveArticleResourceId`, `verifyArticleFeatureAvailability`, `ArticleFeatureUnavailableError` |
+ * | Browser / frontend HTTP calls | App-local generated client (`app/src/resources/articles.ts`) | Generated hooks/functions (`useArticles`, `useArticle`, `createArticle`, `updateArticle`, `deleteArticle`) created by `mlcl resources`; never import this `@molecule/api-*` package in browser code |
+ *
+ * Search indexing (`?q=` in `listArticles`) uses any bonded `@molecule/api-search`
+ * provider automatically (with database `ilike` fallback when unbonded); there is
+ * no separate `initializeSearch` function to call.
+ *
  * ### Behavioral Guarantees
  *
  * - **Express router import and mounting (`@molecule/api-resource-article/express`):**

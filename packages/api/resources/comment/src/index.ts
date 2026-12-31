@@ -77,6 +77,20 @@
  * ```
  *
  * @remarks
+ * ### Operation Map
+ *
+ * Use these exact server-side exports (there are no `CommentRouterOptions`,
+ * `setResourceAccessPolicy`, or `ResourceAccessContext` exports in this package):
+ *
+ * | Layer / Task | Import Path | Exact Exports & Key Types |
+ * | --- | --- | --- |
+ * | Express HTTP router (server) | `@molecule/api-resource-comment/express` | `createCommentRouter` (`CreateCommentRouterOptions`) |
+ * | Portable HTTP handlers & route table (server) | `@molecule/api-resource-comment` | `requestHandlerMap`, `routes` |
+ * | Direct backend service CRUD & replies (trusted server) | `@molecule/api-resource-comment` | `createComment` (`CreateCommentInput` -> `NumberedComment`), `createNumberedComment`, `getCommentsByResource` (`PaginationOptions` -> `PaginatedResult<Comment>`), `getCommentById`, `getCommentByNumber`, `updateComment` (`UpdateCommentInput`), `deleteComment`, `getReplies`, `getCommentCount`, `numberComment`, `commentNumbers` |
+ * | Parent-resource access policy & authorization hooks (server) | `@molecule/api-resource-comment` | `registerResourceAccessPolicy` (`CommentResourceAccessCheck`, `CommentResourceAccessContext`, `RegisterResourceAccessPolicyOptions`), `unregisterResourceAccessPolicy`, `registerResourceIdResolver`, `registerResourceTypeAlias`, `authorizeCommentResource`, `canAccessCommentResource`, `CommentResourceAccessError`, `CommentParentError` |
+ * | Validation schemas & limits (server) | `@molecule/api-resource-comment` | `COMMENT_LIMITS`, `createCommentSchema`, `updateCommentSchema` |
+ * | Browser / frontend HTTP calls | App-local generated client (`app/src/resources/comments.ts`) | Generated hooks/functions (`useComments`, `createComment`, `updateComment`, `deleteComment`) created by `mlcl resources`; never import this `@molecule/api-*` package in browser code |
+ *
  * ### Behavioral Guarantees
  *
  * - **Express router import and mounting (`@molecule/api-resource-comment/express`):**

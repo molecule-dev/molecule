@@ -525,16 +525,21 @@ function renderNote(
 }
 
 /**
- * Renders single-node HTML with `data-mn-root`/`row`/`block`/`target`/`note`/`switch`/`panel` attrs, `align` (`'row'|'first-target'`), and no-JS fallback.
+ * Renders single-node HTML with `data-mn-root`/`row`/`block`/`target`/`note`/`switch`/`panel`
+ * attrs, `align` (`'row'` default or `'first-target'`), `collision`
+ * (`'space-targets'` default when `align: 'first-target'`, or `'stack'`), and
+ * no-JS fallback.
  *
  * Every canonical referenced note renders once in the HTML (no duplicate panel
- * copy). Desktop: the prose column and, beside it, a narrower notes column;
- * each note lines up with the block(s) it belongs to and stays in view while
- * its section scrolls past. Phone without JS: each section's default-on notes
- * read cleanly inline beneath its prose. Phone with {@link marginNotesScript}:
- * a fixed bottom bar holds the switches and moves the active section's single
- * note element(s) into the panel, restoring them to their gutter homes on
- * resize or dismissal.
+ * copy). Desktop: the prose column (`--mn-measure`) and, beside it, a narrower
+ * notes column (`--mn-gutter`, separated by `--mn-gap`); each note lines up
+ * with its row or first target (using `'space-targets'` by default so dense
+ * notes keep tight alignment with zero overlap, or `'stack'` to leave prose
+ * spacing untouched) and stays sticky at `--mn-sticky-top`. Phone without JS:
+ * each section's default-on notes read cleanly inline beneath its prose. Phone
+ * with {@link marginNotesScript}: a fixed bottom bar holds the switches and
+ * moves the active section's single note element(s) into the panel, restoring
+ * them to their gutter homes on resize or dismissal.
  *
  * @param options - See {@link RenderMarginNotesOptions}.
  * @returns The layout, the desktop switches to place, and whether it has notes.

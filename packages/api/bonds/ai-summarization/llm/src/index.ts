@@ -109,12 +109,15 @@
  *   whitespace-separated words; `maxCharacters` counts trimmed Unicode code
  *   points; `sentences: N` permits `1..N` complete sentences with terminal
  *   punctuation, a non-function final word, and zero trailing fragments (any
- *   hard cap or `format: 'tldr'` defaults `sentences` to `1`). Capped calls
- *   retry up to `attempts` (default `3`, minimum `1`), targeting ~70% of
- *   `maxWords` and ~75% of `maxCharacters`, omitting `temperature`, requesting
+ *   hard cap or `format: 'tldr'` defaults `sentences` to `1`). `provider.ts`
+ *   already implements bounded cap retries up to `attempts` (`maxAttempts`,
+ *   default `3`, minimum `1`), targeting ~70% of `maxWords` and ~75% of
+ *   `maxCharacters`, omitting `temperature`, requesting
  *   `maxTokens: Math.max(2048, (maxWords ?? 60) * 16)`, and stripping
  *   `<think>`/`<thinking>` blocks, `TL;DR:`/`Summary:` prefixes, outer quotes,
- *   and inline markdown via `cleanSummary()`.
+ *   and inline markdown via `cleanSummary()`. Callers do NOT need nested retry
+ *   wrappers around `provider.summarize()`, `summarizeCachedStrict()`, or
+ *   `createPublishedSummaries()`.
  * - **In-flight deduplication, ordered fallback, and cancellation:** identical
  *   concurrent calls sharing one `SummaryCache` and provider chain share a
  *   single upstream request with ref-counted `AbortSignal` isolation (aborting
@@ -141,12 +144,18 @@
  *   `{ version: 1, entries }` atomically (`0o600`, no-op when unchanged,
  *   cleaning up temp files and rethrowing on failed writes) and recovers cleanly
  *   from corrupted JSON or malformed entry rows as a cold cache.
- * - **`input.focus` vs `options.prompt` provenance:** `input.focus` steers the
- *   model prompt AND is hashed into both `summaryKey()` and
- *   `summaryContentKey()`. `options.prompt` is non-key provenance metadata
- *   recording reusable instruction text or a prompt ID on `CachedSummary` and
- *   the `available: true` branch (never raw source text, credentials, retry
- *   transcripts, or error payloads).
+ * - **`input.focus` vs `options.prompt` provenance:** `input.focus` controls
+ *   the active steering instruction sent to the model AND participates in both
+ *   `summaryKey()` and `summaryContentKey()` cache identity, so changing
+ *   `focus` always causes a cache miss consistently online and offline.
+ *   `options.prompt` is non-key provenance metadata recorded for newly
+ *   generated summaries on `CachedSummary` and the `available: true` branch
+ *   (never raw source text, credentials, retry transcripts, or error
+ *   payloads); warm and keyless cache hits preserve and return the historical
+ *   `prompt` and `model` that originally produced the cached row. If an
+ *   application needs a changed instruction to invalidate cached summaries,
+ *   put that steering instruction in `input.focus` consistently online and
+ *   offline.
  * - **Best-effort API and server-only runtime:** `summarizeCached()` and
  *   `provider.summarize()` remain available when callers explicitly want
  *   closest complete-sentence fallback (`withinCap: false`). Uses Node

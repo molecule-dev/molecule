@@ -65,6 +65,45 @@
  *   promise-aware `defaultRender()`. The dev server retries atomic-swap reads
  *   (`503` with `Retry-After: 1`), coalesces edits in `createRebuildQueue()`,
  *   and drains in-flight builds on `SIGTERM`/`SIGINT`.
+ * - **Annotated publishing (`@molecule/api-static-site/annotated`):**
+ *   `prepareAnnotatedDocument()` and `createAnnotatedSiteHooks()` accept real
+ *   `AISummarizationProvider` and `SummaryCache` instances with zero casts
+ *   while keeping `@molecule/api-static-site` free of hard AI dependencies.
+ *   `groupBlocksIntoSections()` and `summarizeDocumentSections()` expose
+ *   authoritative section counts, `headingId`, `wordCount`, and `eligible`
+ *   summary status; provenance margin notes deduplicate across the whole
+ *   document by exact `(model, prompt)` tuple without putting raw prompts in
+ *   DOM IDs. Use `sectionPolicy.focus` for active summary steering that
+ *   participates in cache keys; `summaryPrompt` records provenance metadata
+ *   for newly generated summaries while cached rows retain the original
+ *   `prompt` and `model` that produced them.
+ *
+ * @example
+ * ```typescript
+ * // Zero-cast annotated static site with cached strict summaries and margin notes:
+ * import { createProvider as createOpenai } from '@molecule/api-ai-openai'
+ * import {
+ *   createFileSummaryCache,
+ *   createProvider as createSummarizer,
+ * } from '@molecule/api-ai-summarization-llm'
+ * import {
+ *   createAnnotatedSiteHooks,
+ *   prepareAnnotatedDocument,
+ * } from '@molecule/api-static-site/annotated'
+ *
+ * const apiKey = process.env.OPENAI_API_KEY?.trim()
+ * const summarizers = apiKey ? [createSummarizer({ aiProvider: createOpenai({ apiKey }) })] : []
+ * const cache = createFileSummaryCache('.cache/summaries.json')
+ * const prepared = await prepareAnnotatedDocument({
+ *   markdown: '## Overview\n\nDetailed prose covering architecture and consistency guarantees.',
+ *   cache,
+ *   summarizers,
+ *   sectionPolicy: { minWords: 10, focus: 'architecture guarantees' },
+ *   summaryPrompt: 'section-tldr-v1',
+ * })
+ * const hooks = createAnnotatedSiteHooks({ cache, summarizers, summaryPrompt: 'section-tldr-v1' })
+ * console.log(prepared.sectionSummary, Boolean(hooks.enrichPosts))
+ * ```
  *
  * @module
  */

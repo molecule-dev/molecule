@@ -6,6 +6,11 @@
 import { stripVTControlCharacters } from 'node:util'
 
 import type { PlaywrightFeedbackFailure } from './playwright-feedback-types.js'
+import {
+  MAX_REPORTED_CHECK_OBSERVATIONS,
+  parsePlaywrightCheckAnnotations,
+  type PlaywrightCheckObservation,
+} from './playwright-report.js'
 import { redactSecrets } from './utilities.js'
 
 /**
@@ -34,15 +39,32 @@ module.exports = class FeedbackReporter {
   onTestEnd(test, result) {
     if (!process.env.MOL_TEST_FEEDBACK_EVENTS) return;
     const timing = this.starts.has(test.id) ? {startedAfterMs: this.starts.get(test.id)} : {};
+    const rawAnnotations = Array.isArray(result.annotations) && result.annotations.length > 0
+      ? result.annotations
+      : (Array.isArray(test.annotations) ? test.annotations : []);
+    const checkAnnotations = [];
+    for (const a of rawAnnotations) {
+      if (!a || (a.type !== 'mol-check' && a.type !== 'check-observation') || typeof a.description !== 'string' || !a.description) continue;
+      checkAnnotations.push({type: a.type, description: a.description.slice(0, 4000)});
+      if (checkAnnotations.length >= 64) break;
+    }
+    const obsMeta = checkAnnotations.length > 0
+      ? {resultStatus: result.status, expectedStatus: test.expectedStatus, checkAnnotations}
+      : {};
     if (result.status !== 'skipped' && result.status === test.expectedStatus) {
-      fs.appendFileSync(process.env.MOL_TEST_FEEDBACK_EVENTS, JSON.stringify({id: test.id, passed: true, ...timing}) + '\n');
+      fs.appendFileSync(process.env.MOL_TEST_FEEDBACK_EVENTS, JSON.stringify({id: test.id, passed: true, ...timing, ...obsMeta}) + '\n');
       return;
     }
     if (result.status === 'skipped') {
-      fs.appendFileSync(process.env.MOL_TEST_FEEDBACK_EVENTS, JSON.stringify({id: test.id, skipped: true, ...timing}) + '\n');
+      fs.appendFileSync(process.env.MOL_TEST_FEEDBACK_EVENTS, JSON.stringify({id: test.id, skipped: true, ...timing, ...obsMeta}) + '\n');
       return;
     }
-    if (result.status === test.expectedStatus || !['failed','timedOut'].includes(result.status)) return;
+    if (result.status === test.expectedStatus || !['failed','timedOut'].includes(result.status)) {
+      if (checkAnnotations.length > 0) {
+        fs.appendFileSync(process.env.MOL_TEST_FEEDBACK_EVENTS, JSON.stringify({id: test.id, ...timing, ...obsMeta}) + '\n');
+      }
+      return;
+    }
     const errors = result.errors || [];
     const error = errors.map(e => e.message || '').join('\n');
     const location = [...errors].reverse().find(e => e.location)?.location || test.location;
@@ -59,7 +81,7 @@ module.exports = class FeedbackReporter {
       }
     } catch {}
     fs.appendFileSync(process.env.MOL_TEST_FEEDBACK_EVENTS,
-      JSON.stringify({id: test.id, ...timing, spec: location.file, line: location.line, error: error.slice(0, 6000), rendered}) + '\n');
+      JSON.stringify({id: test.id, ...timing, ...obsMeta, spec: location.file, line: location.line, error: error.slice(0, 6000), rendered}) + '\n');
   }
 };`
 }
@@ -150,6 +172,76 @@ export function nativeTestOutcomes(text: string): NativeTestOutcomes {
     serial,
     tests,
   }
+}
+
+/**
+ * Read structured check observation annotations (`'mol-check'` or
+ * `'check-observation'`) emitted by the native feedback reporter.
+ *
+ * Strictly derives `outcome` from the real Playwright `TestResult.status`
+ * captured by `onTestEnd` (`'passed'` only when `resultStatus === 'passed'`
+ * and `expectedStatus === 'passed'`; failed, timed-out, interrupted, and
+ * skipped tests are never reported as `'passed'`). Retried tests keep the
+ * observations from their latest completed attempt.
+ *
+ * @param text - Reporter JSONL; an incomplete final line waits for the next read.
+ * @param options - Optional redactor applied to string `measured` and `assertion` fields (defaults to {@link redactSecrets}).
+ * @returns Structured check observations in test completion order, bounded by {@link MAX_REPORTED_CHECK_OBSERVATIONS}.
+ */
+export function nativeCheckObservations(
+  text: string,
+  options?: { sanitize?: (text: string) => string },
+): PlaywrightCheckObservation[] {
+  if (text.length > 1_000_000) return []
+  const sanitize = options?.sanitize ?? redactSecrets
+  const byTest = new Map<string, PlaywrightCheckObservation[]>()
+  for (const line of text.split('\n').slice(0, -1)) {
+    try {
+      const event = JSON.parse(line) as {
+        id?: unknown
+        passed?: unknown
+        skipped?: unknown
+        error?: unknown
+        resultStatus?: unknown
+        expectedStatus?: unknown
+        checkAnnotations?: unknown
+      }
+      if (!testId(event.id)) continue
+      const annotations = Array.isArray(event.checkAnnotations) ? event.checkAnnotations : []
+      if (annotations.length === 0) {
+        if (event.passed === true || event.skipped === true || typeof event.error === 'string') {
+          byTest.delete(event.id)
+        }
+        continue
+      }
+      const resultStatus =
+        typeof event.resultStatus === 'string'
+          ? event.resultStatus
+          : event.skipped === true
+            ? 'skipped'
+            : typeof event.error === 'string'
+              ? 'failed'
+              : null
+      const expectedStatus = typeof event.expectedStatus === 'string' ? event.expectedStatus : null
+      const parsed = parsePlaywrightCheckAnnotations(annotations, {
+        testId: event.id,
+        resultStatus,
+        expectedStatus,
+        sanitize,
+      })
+      byTest.set(event.id, parsed)
+    } catch (_error) {
+      /* not a completed native event */
+    }
+  }
+  const out: PlaywrightCheckObservation[] = []
+  for (const entries of byTest.values()) {
+    for (const obs of entries) {
+      if (out.length >= MAX_REPORTED_CHECK_OBSERVATIONS) return out
+      out.push(obs)
+    }
+  }
+  return out
 }
 
 /**

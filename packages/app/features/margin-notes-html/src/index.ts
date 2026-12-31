@@ -11,39 +11,29 @@
  * - **Responsive (`768px`), switches, and single-node DOM:** each note renders
  *   once. At `>= 768px`, desktop `switchesHtml` (`[data-mn-switches="side"]`)
  *   shows, `[data-mn-bar]` hides, annotated roots center `--mn-measure + --mn-gap + --mn-gutter`,
- *   plain roots center `--mn-measure`, and `align: 'first-target'` aligns beside
- *   the first target (`collision`: `'space-targets'` default or `'stack'`). At
- *   `< 768px` (`[data-mn-attached]`), `[data-mn-bar]` replaces side switches
- *   with synchronized `aria-checked`/`data-mn-kind` switches. Both `'follow'`
- *   and `'tap'` kinds follow the active section while ON; `'tap'` also reveals
- *   a linked note while OFF and dismisses on second tap, `[data-mn-dismiss]`,
- *   or `Escape`. Notes move into the `30vh` scrollable `[data-mn-panel]` (auto-scrolling
- *   the visible attributed target's note into view) and return on dismiss or
- *   resize `>= 768px`; `--mn-bar-space` clears `body::after`.
- * - **Target & hover/focus contract:** `[data-mn-block][data-mn-notes]` and
- *   inner `[data-mn-target][data-mn-notes]` carry space-separated note IDs;
- *   `[data-mn-mark]` / `[data-mn-marked]` mark annotated prose; hovering or
- *   focusing prose sets `[data-mn-emphasis]` on notes and hovering or focusing
- *   notes sets `[data-mn-tint]` on prose independently.
- * - **Reading-line geometry:** tracks the row covering `--mn-sticky-top`
- *   (`getMarginNotesReadingLineTop(root)`, clamped `<= 45%`, supports `calc()`/`clamp()`/`vh`),
- *   keeping headed sections active past their heading until their prose clears
- *   above the reading line; call `scrollMarginNotesSectionIntoView(rowOrHeading)`
- *   to scroll past a previous section cleanly.
+ *   plain roots center `--mn-measure`. At `< 768px` (`[data-mn-attached]`),
+ *   `[data-mn-bar]` replaces side switches with synchronized `aria-checked`
+ *   switches. Both `'follow'` and `'tap'` kinds follow the active section while
+ *   ON; `'tap'` also reveals a linked note while OFF and dismisses on second
+ *   tap, `[data-mn-dismiss]`, or `Escape`. Notes move into the `30vh`
+ *   scrollable `[data-mn-panel]` and return on dismiss or resize `>= 768px`;
+ *   `--mn-bar-space` clears `body::after`. Hover/focus sets `[data-mn-emphasis]`
+ *   on notes and `[data-mn-tint]` on `[data-mn-block]`/`[data-mn-target]` prose.
  *
- * | CSS var | default |
- * |---|---|
- * | `--mn-measure` / `--mn-gutter` / `--mn-gap` | `36rem` / `18rem` / `2.5rem` |
- * | `--mn-prose-size` / `--mn-prose-size-phone` / `--mn-line-height` | `1.25rem` / `1.125rem` / `1.6` |
- * | `--mn-note-scale` / `--mn-panel-scale` / `--mn-sticky-top` / `--mn-surface` | `0.75` / `0.8` / `1rem` / `Canvas` |
- * | `--mn-accent-1`..`3` | `#2563eb`, `#b45309`, `#047857` (dark OS except `[data-theme="light"]`/`.light`, or `[data-theme="dark"]`/`.dark`) |
+ * | Contract / CSS var | Default | Behavior |
+ * |---|---|---|
+ * | `--mn-measure` / `--mn-gutter` / `--mn-gap` | `36rem` / `18rem` / `2.5rem` | Centered prose and desktop gutter geometry |
+ * | `--mn-prose-size` / `--mn-prose-size-phone` / `--mn-line-height` | `1.25rem` / `1.125rem` / `1.6` | Shared prose typography across annotated and plain pages |
+ * | `--mn-note-scale` / `--mn-panel-scale` / `--mn-sticky-top` / `--mn-surface` | `0.75` / `0.8` / `1rem` / `Canvas` | Gutter/panel sizing, sticky top offset, and panel surface |
+ * | `--mn-accent-1`..`3` | `#2563eb`, `#b45309`, `#047857` | Dark OS (except `[data-theme="light"]`/`.light`) or `[data-theme="dark"]`/`.dark` |
+ * | `align` / `collision` | `'row'` / `'space-targets'` | `align: 'first-target'` aligns beside first target; `'space-targets'` spaces distinct colliding targets (zero overlap, tight alignment); `'stack'` pushes notes down without spacing prose |
+ * | Reading line | `--mn-sticky-top` (`<= 45%`) | `getMarginNotesReadingLineTop(root)` resolves `px`/`rem`/`calc()`/`clamp()`/`vh`; headed rows stay active until prose clears above it; `scrollMarginNotesSectionIntoView(row)` scrolls past previous sections |
+ * | `includeLeafBlocks` | `false` | `createMarginNotesPieceAttributes` skips single-piece blocks by default (outer `[data-mn-block]` wrapper); set `true` to also emit `data-mn-target` on single-piece/inner leaf blocks with `targetsInHtml: true` |
  *
  * | Element | `data-mol-id` / selectors |
  * |---|---|
- * | root | `margin-notes`, `[data-mn-root][data-mn-has-notes][data-mn-align="first-target"]` |
- * | switches | `margin-notes-switches-<side\|bar>`, `margin-notes-switch-<side\|bar>-<kind>`, `[aria-checked]` |
- * | row / target | `margin-notes-row-<id>`, `margin-notes-block-<id>`, `[data-mn-target][data-mn-notes][data-mn-marked]` |
- * | note / bar | `margin-note-<gutter\|panel>-<id>`, `margin-notes-{bar,panel,dismiss}`, `[data-mn-open]` |
+ * | root / switches | `margin-notes`, `[data-mn-root][data-mn-has-notes][data-mn-align="first-target"]`, `margin-notes-switch-<side\|bar>-<kind>` |
+ * | row / target / note | `margin-notes-row-<id>`, `[data-mn-target][data-mn-notes][data-mn-marked]`, `margin-note-<gutter\|panel>-<id>`, `margin-notes-{bar,panel,dismiss}` |
  *
  * @example
  * ```typescript
@@ -63,18 +53,23 @@
  *
  * @example
  * ```typescript
- * // Playwright: desktop hover/focus + phone touch (hasTouch: true) assertions
- * import { getMarginNotesReadingLineTop, scrollMarginNotesSectionIntoView } from '@molecule/app-margin-notes-html'
- * import { assertMarginNotesDesktopGeometry, assertMarginNotesPhonePanel } from '@molecule/app-margin-notes-html/testing'
+ * // Playwright: desktop + phone touch (hasTouch: true) assertions returning structured measurements
+ * import {
+ *   assertMarginNotesDesktopGeometry,
+ *   assertMarginNotesPhonePanel,
+ *   assertMarginNotesPlainDocument,
+ *   assertMarginNotesSwitchToggle,
+ *   assertMarginNotesTapTargets,
+ * } from '@molecule/app-margin-notes-html/testing'
  *
- * await assertMarginNotesDesktopGeometry(desktop)
+ * const geom = await assertMarginNotesDesktopGeometry(desktop)
+ * const toggle = await assertMarginNotesSwitchToggle(desktop, 'note')
+ * const targets = await assertMarginNotesTapTargets(desktop)
+ * const plain = await assertMarginNotesPlainDocument(plainPage)
  * const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
  * const phone = await ctx.newPage()
- * await phone.evaluate(() => {
- *   scrollMarginNotesSectionIntoView(document.querySelectorAll<HTMLElement>('[data-mn-row]')[1]!)
- *   return getMarginNotesReadingLineTop(document.querySelector<HTMLElement>('[data-mn-root]')!)
- * })
- * await assertMarginNotesPhonePanel(phone)
+ * const panel = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
+ * console.log(geom.maxAlignmentDriftPx, toggle.finalChecked, targets.minHeightPx, plain.gutterCount, panel.canonicalNoteCount)
  * ```
  *
  * @remarks

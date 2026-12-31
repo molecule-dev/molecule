@@ -88,7 +88,10 @@ export interface SummarizeBatchStrictOptions extends Omit<
   /**
    * Optional default summarization controls (`format`, `maxWords`,
    * `maxCharacters`, `sentences`, `attempts`, `focus`, `model`, `provider`)
-   * merged beneath each item's `input`.
+   * merged beneath each item's `input`. `focus` controls the active steering
+   * instruction and participates in cache identity; `attempts` configures the
+   * provider's built-in bounded cap retry loop (`maxAttempts`), so callers do
+   * not need nested retry wrappers.
    */
   defaults?: Omit<SummarizeInput, 'text' | 'signal'>
   /** Optional batch-level `AbortSignal` cancelling queued and in-flight items. */
@@ -322,10 +325,13 @@ export interface SummarizeCachedOptions {
    */
   summarizers?: readonly AISummarizationProvider[]
   /**
-   * Optional safe provenance metadata recording the reusable instruction/prompt
-   * text or prompt identifier (never raw source text, credentials, retry
-   * transcripts, or error payloads). Not hashed into cache keys (use
-   * `input.focus` when prompt steering should produce a distinct cache entry).
+   * Optional safe provenance metadata recorded for newly generated summaries
+   * (reusable instruction/prompt text or prompt identifier; never raw source
+   * text, credentials, retry transcripts, or error payloads). Warm and keyless
+   * cache hits retain the historical `prompt` and `model` that originally
+   * produced the cached row. Not hashed into cache keys: use `input.focus` for
+   * active steering instructions that participate in cache identity and must
+   * cause a cache miss when changed.
    */
   prompt?: string
   /**
@@ -923,10 +929,13 @@ export interface SummarizeCachedStrictOptions {
    */
   summarizers?: readonly AISummarizationProvider[]
   /**
-   * Optional safe provenance metadata recording the reusable instruction/prompt
-   * text or prompt identifier (never raw source text, credentials, retry
-   * transcripts, or error payloads). Not hashed into cache keys (use
-   * `input.focus` when prompt steering should produce a distinct cache entry).
+   * Optional safe provenance metadata recorded for newly generated summaries
+   * (reusable instruction/prompt text or prompt identifier; never raw source
+   * text, credentials, retry transcripts, or error payloads). Warm and keyless
+   * cache hits retain the historical `prompt` and `model` that originally
+   * produced the cached row. Not hashed into cache keys: use `input.focus` for
+   * active steering instructions that participate in cache identity and must
+   * cause a cache miss when changed.
    */
   prompt?: string
   /**

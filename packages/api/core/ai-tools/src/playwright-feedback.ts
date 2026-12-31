@@ -14,6 +14,7 @@ import { feedbackProcessSource } from './playwright-feedback-process.js'
 import { joinSerialGroups, withSerialGroups } from './playwright-feedback-records.js'
 import {
   feedbackReporterSource,
+  nativeCheckObservations,
   nativeFeedbackFailures,
   nativeTestOutcomes,
 } from './playwright-feedback-reporter.js'
@@ -28,7 +29,7 @@ import type {
   PlaywrightFeedbackOptions,
   PlaywrightFeedbackResult,
 } from './playwright-feedback-types.js'
-import { summarizePlaywrightReport } from './playwright-report.js'
+import { type PlaywrightCheckObservation, summarizePlaywrightReport } from './playwright-report.js'
 import type { ExecutionBackend } from './types.js'
 import { redactSecrets, shellQuote } from './utilities.js'
 
@@ -473,9 +474,11 @@ export async function runPlaywrightFeedback(
   let dispatchedAt = 0
   const testResults = new Map<string, NonNullable<PlaywrightFeedbackResult['tests']>[number]>()
   let serial: string[][] = []
+  let observedChecks: PlaywrightCheckObservation[] = []
   const readEvents = async (): Promise<void> => {
     try {
       const text = await backend.readFile(eventsPath)
+      observedChecks = nativeCheckObservations(text)
       const ended = nativeTestOutcomes(text)
       const freshTests: NonNullable<PlaywrightFeedbackResult['tests']> = []
       for (const test of ended.tests) {
@@ -517,6 +520,7 @@ export async function runPlaywrightFeedback(
     ...(serial.length ? { serialGroups: serial.map((group) => [...group]) } : {}),
     tests: [...testResults.values()],
     ...(selectedIds ? { selectedTests: selectedIds } : {}),
+    ...(observedChecks.length ? { checkObservations: observedChecks } : {}),
   })
   const grouped = (ids: readonly string[]): string | undefined =>
     failedTestsRecord(withSerialGroups(ids, serial))
@@ -634,6 +638,12 @@ export async function runPlaywrightFeedback(
       path: reportPath,
       sanitize: redactSecrets,
     })
+    const finalChecks = report.checkObservations?.length
+      ? report.checkObservations
+      : observedChecks.length
+        ? observedChecks
+        : undefined
+    const withChecks = finalChecks ? { checkObservations: finalChecks } : {}
     // Native failures remain actionable when fail-fast leaves later tests unrun,
     // or the suite intentionally skips tests. Neither case erases a real failure.
     base.failures = [...nativeFailures.values()]
@@ -641,6 +651,7 @@ export async function runPlaywrightFeedback(
       return {
         ...base,
         ...record,
+        ...withChecks,
         ...(report.stats ? { nativeStats: report.stats } : {}),
         status: 'failed',
         durationMs: Date.now() - started,
@@ -658,6 +669,7 @@ export async function runPlaywrightFeedback(
       return {
         ...base,
         ...record,
+        ...withChecks,
         nativeStats: stats,
         status: 'skipped',
         durationMs: Date.now() - started,
@@ -685,14 +697,19 @@ export async function runPlaywrightFeedback(
         ...unavailable(
           `the native runner did not complete every selected test: ${redactSecrets(detail.slice(0, 2000))}`,
         ),
+        ...withChecks,
         ...(stats ? { nativeStats: stats } : {}),
       }
     }
     if (result.exitCode !== 0 || stats.unexpected || stats.flaky)
-      return unavailable('the native run failed outside a locator assertion')
+      return {
+        ...unavailable('the native run failed outside a locator assertion'),
+        ...withChecks,
+      }
     return {
       ...base,
       ...record,
+      ...withChecks,
       nativeStats: stats,
       status: 'passed',
       durationMs: Date.now() - started,

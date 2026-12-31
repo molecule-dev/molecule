@@ -63,6 +63,20 @@ export const MAX_REPORTED_ATTACHMENTS = 4
 /** How much of one failure's own error text the record keeps. */
 export const MAX_REPORTED_ERROR_CHARS = 400
 
+/** How many check observations one report keeps in the bounded summary record. */
+export const MAX_REPORTED_CHECK_OBSERVATIONS = 200
+
+/** Annotation types recognized as structured Playwright check observations. */
+export const PLAYWRIGHT_CHECK_ANNOTATION_TYPES = ['mol-check', 'check-observation'] as const
+
+const CHECK_ANNOTATION_TYPE_SET: ReadonlySet<string> = new Set(PLAYWRIGHT_CHECK_ANNOTATION_TYPES)
+
+/** How much of one check observation's `checkId` the record keeps. */
+const MAX_REPORTED_CHECK_ID_CHARS = 120
+
+/** How much of one check observation's string `measured` or `assertion` the record keeps. */
+const MAX_REPORTED_OBSERVATION_TEXT_CHARS = 500
+
 /** How much of one printed path the record keeps. */
 const MAX_REPORTED_PATH_CHARS = 300
 
@@ -150,6 +164,33 @@ export interface PlaywrightReportStats {
 }
 
 /**
+ * Outcome of one structured check observation, strictly derived from
+ * Playwright's real `TestResult.status`.
+ */
+export type PlaywrightCheckObservationOutcome = 'passed' | 'failed' | 'skipped'
+
+/**
+ * One structured check observation captured from a Playwright test annotation
+ * (`type: 'mol-check'` or `'check-observation'`).
+ *
+ * `outcome` is strictly derived from Playwright's real `TestResult.status`
+ * (`'passed'` only when the test actually passed); a failed or skipped test's
+ * annotation is never trusted as `'passed'`.
+ */
+export interface PlaywrightCheckObservation {
+  /** Caller-supplied check identifier (for example `'1'` or `'desktop-geometry'`). */
+  checkId: string
+  /** Playwright `TestCase.id` (or fallback spec location id) that emitted this observation. */
+  testId: string
+  /** Concrete measured value recorded by the test assertion or helper. */
+  measured: string | number | boolean
+  /** Description of the assertion verified against `measured`. */
+  assertion: string
+  /** Runner-derived outcome (`'passed'` only when `TestResult.status === 'passed'` and the test passed). */
+  outcome: PlaywrightCheckObservationOutcome
+}
+
+/**
  * What one run's standard machine report says, bounded for a tool result.
  *
  * A reader that needs evidence this record does not carry reads {@link path} in the sandbox.
@@ -163,7 +204,7 @@ export interface PlaywrightRunReport {
     /** The per-call snapshot root for readers of the retained trace tree. */
     directory?: string
   }
-  /** How much of the report was read — see {@link PlaywrightReportStatus}. */
+  /** How much of the report was read: see {@link PlaywrightReportStatus}. */
   status: PlaywrightReportStatus
   /** Where the report file is, for the full evidence. Always the runner's own file. */
   path: string
@@ -177,6 +218,11 @@ export interface PlaywrightRunReport {
   omittedFailures: number
   /** Every identity past the detailed-record cap, never silently omitted from the model's copy. */
   omittedFailureNames?: string[]
+  /**
+   * Structured check observations captured from Playwright test annotations
+   * (`'mol-check'` or `'check-observation'`), bounded by {@link MAX_REPORTED_CHECK_OBSERVATIONS}.
+   */
+  checkObservations?: PlaywrightCheckObservation[]
 }
 
 /** One plain record out of unknown JSON, or null when the value is not an object. */
@@ -383,6 +429,165 @@ function specsIn(
   }
 }
 
+/** Bounds a text value to `limit` characters after stripping ANSI escape sequences. */
+function boundedObservationText(
+  value: string,
+  limit: number,
+  sanitize: (text: string) => string,
+): string {
+  const cleaned = sanitize(value.replace(ANSI_SEQUENCE, '')).trim()
+  return cleaned.length > limit ? `${cleaned.slice(0, limit)}…` : cleaned
+}
+
+/**
+ * Builds a Playwright test annotation object (`{ type: 'mol-check', description }`)
+ * carrying a JSON check observation payload for `testInfo.annotations.push(...)`.
+ *
+ * @param observation - Structured check observation payload.
+ * @returns Playwright-compatible annotation object.
+ */
+export function createPlaywrightCheckAnnotation(observation: {
+  checkId: string | number
+  measured: string | number | boolean
+  assertion: string
+  outcome?: PlaywrightCheckObservationOutcome
+}): { type: 'mol-check'; description: string } {
+  return {
+    type: 'mol-check',
+    description: JSON.stringify({
+      checkId: String(observation.checkId),
+      measured: observation.measured,
+      assertion: observation.assertion,
+      ...(observation.outcome !== undefined ? { outcome: observation.outcome } : {}),
+    }),
+  }
+}
+
+/**
+ * Strictly derives a check observation's outcome from Playwright's real
+ * `TestResult.status` (never trusting an annotation's `'passed'` claim on a
+ * failed, timed-out, interrupted, skipped, or expected-fail test).
+ *
+ * @param input - Runner result status, expected status, test status, and optional payload outcome hint.
+ * @returns Authoritative `'passed' | 'failed' | 'skipped'` outcome.
+ */
+export function deriveCheckObservationOutcome(input: {
+  resultStatus: string | null
+  expectedStatus?: string | null
+  testStatus?: string | null
+  reportedOutcome?: unknown
+}): PlaywrightCheckObservationOutcome {
+  if (input.resultStatus === 'skipped' || input.testStatus === 'skipped') {
+    return 'skipped'
+  }
+  const runnerPassed =
+    input.resultStatus === 'passed' &&
+    (input.expectedStatus === undefined ||
+      input.expectedStatus === null ||
+      input.expectedStatus === 'passed') &&
+    input.testStatus !== 'unexpected'
+  if (!runnerPassed) {
+    return 'failed'
+  }
+  if (input.reportedOutcome === 'failed') return 'failed'
+  if (input.reportedOutcome === 'skipped') return 'skipped'
+  return 'passed'
+}
+
+/**
+ * Parses structured check observation annotations (`'mol-check'` or
+ * `'check-observation'`) from a Playwright test or test result, strictly
+ * deriving each observation's `outcome` from Playwright's real `TestResult.status`.
+ *
+ * Malformed JSON, missing `checkId`/`assertion`/`measured`, or non-check
+ * annotations are ignored safely without throwing.
+ *
+ * @param annotations - Raw Playwright `annotations` array.
+ * @param context - Runner test identity, real result status, and optional sanitizer.
+ * @returns Parsed, sanitized check observations in annotation order.
+ */
+export function parsePlaywrightCheckAnnotations(
+  annotations: readonly unknown[],
+  context: {
+    testId: string
+    resultStatus: string | null
+    expectedStatus?: string | null
+    testStatus?: string | null
+    sanitize?: (text: string) => string
+  },
+): PlaywrightCheckObservation[] {
+  const sanitize = context.sanitize ?? ((value: string) => value)
+  const out: PlaywrightCheckObservation[] = []
+  for (const rawEntry of annotations) {
+    const entry = asRecord(rawEntry)
+    if (entry === null) continue
+    const type = asString(entry.type)
+    if (type === null || !CHECK_ANNOTATION_TYPE_SET.has(type)) continue
+    const description = asString(entry.description)
+    if (description === null) continue
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(description)
+    } catch (_error) {
+      continue
+    }
+    const payload = asRecord(parsed)
+    if (payload === null) continue
+
+    const rawCheckId =
+      typeof payload.checkId === 'string'
+        ? payload.checkId.trim()
+        : typeof payload.checkId === 'number' && Number.isFinite(payload.checkId)
+          ? String(payload.checkId)
+          : ''
+    if (!rawCheckId) continue
+    const checkId = boundedObservationText(rawCheckId, MAX_REPORTED_CHECK_ID_CHARS, sanitize)
+    if (!checkId) continue
+
+    let measured: string | number | boolean
+    if (typeof payload.measured === 'boolean') {
+      measured = payload.measured
+    } else if (typeof payload.measured === 'number' && Number.isFinite(payload.measured)) {
+      measured = payload.measured
+    } else if (typeof payload.measured === 'string' && payload.measured.trim() !== '') {
+      const cleanedMeasured = boundedObservationText(
+        payload.measured,
+        MAX_REPORTED_OBSERVATION_TEXT_CHARS,
+        sanitize,
+      )
+      if (!cleanedMeasured) continue
+      measured = cleanedMeasured
+    } else {
+      continue
+    }
+
+    const rawAssertion = asString(payload.assertion)
+    if (rawAssertion === null || rawAssertion.trim() === '') continue
+    const assertion = boundedObservationText(
+      rawAssertion,
+      MAX_REPORTED_OBSERVATION_TEXT_CHARS,
+      sanitize,
+    )
+    if (!assertion) continue
+
+    const outcome = deriveCheckObservationOutcome({
+      resultStatus: context.resultStatus,
+      expectedStatus: context.expectedStatus,
+      testStatus: context.testStatus,
+      reportedOutcome: payload.outcome,
+    })
+
+    out.push({
+      checkId,
+      testId: context.testId,
+      measured,
+      assertion,
+      outcome,
+    })
+  }
+  return out
+}
+
 /** One record for a report this module could not parse, with the reason. */
 function unusable(
   status: 'partial' | 'malformed' | 'missing',
@@ -457,6 +662,7 @@ export function summarizePlaywrightReport(
   }
 
   const failures: PlaywrightReportTest[] = []
+  const checkObservations: PlaywrightCheckObservation[] = []
   for (const { spec, titlePath } of specs) {
     const specTitle = asString(spec.title) ?? ''
     const file = asString(spec.file) ?? ''
@@ -468,13 +674,42 @@ export function summarizePlaywrightReport(
       const test = asRecord(entry)
       if (test === null) continue
       const status = asString(test.status) ?? ''
+      const expectedStatus = asString(test.expectedStatus)
+      const project = asString(test.projectName)
       const results = Array.isArray(test.results) ? test.results : []
+
+      if (checkObservations.length < MAX_REPORTED_CHECK_OBSERVATIONS) {
+        const finalResult = results.length > 0 ? asRecord(results[results.length - 1]) : null
+        const rawAnnotations =
+          finalResult !== null &&
+          Array.isArray(finalResult.annotations) &&
+          finalResult.annotations.length > 0
+            ? finalResult.annotations
+            : Array.isArray(test.annotations)
+              ? test.annotations
+              : []
+        if (rawAnnotations.length > 0) {
+          const fallbackTestId = `${project ? `[${project}] ` : ''}${boundedPath(file)}:${line}:${column}`
+          const parsed = parsePlaywrightCheckAnnotations(rawAnnotations, {
+            testId: specId ?? fallbackTestId,
+            resultStatus: finalResult === null ? null : asString(finalResult.status),
+            expectedStatus,
+            testStatus: status,
+            sanitize,
+          })
+          for (const obs of parsed) {
+            if (checkObservations.length >= MAX_REPORTED_CHECK_OBSERVATIONS) break
+            checkObservations.push(obs)
+          }
+        }
+      }
+
       if (!isFailingTest(status, results)) continue
       const evidence = evidenceAttempt(results)
       const titles = [...titlePath, specTitle].filter((part) => part !== '')
       failures.push({
         id: specId,
-        project: asString(test.projectName),
+        project,
         file: boundedPath(file),
         line,
         column,
@@ -526,6 +761,7 @@ export function summarizePlaywrightReport(
                 `${test.project ? `[${test.project}] › ` : ''}${test.file}:${test.line}:${test.column} › ${test.titlePath.join(' › ')}`,
             ),
         }),
+    ...(checkObservations.length === 0 ? {} : { checkObservations }),
   }
 }
 

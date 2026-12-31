@@ -608,7 +608,6 @@
   "packages/app/bonds/storage/async-storage": 4,
   "packages/app/bonds/storage/localstorage": 4,
   "packages/app/bonds/styling/tailwind": 5,
-  "packages/app/bonds/theme/css-variables": 4,
   "packages/app/bonds/theme/css-variables-liquid-glass": 1,
   "packages/app/bonds/tour/shepherd": 6,
   "packages/app/bonds/tree-view/default": 4,

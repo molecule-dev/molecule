@@ -126,6 +126,11 @@ export interface LlmSummarizationConfig {
  * `config.aiProvider` supplies one directly (how a hosted handler injects its
  * own provider). The module-level `provider` is this factory with no config.
  *
+ * When hard caps (`maxWords`, `maxCharacters`, or `sentences`) are active, the
+ * provider already runs a bounded cap-retry loop up to `input.attempts`
+ * (`constraints.maxAttempts`, default `3`) with length-calibrated feedback and
+ * whole-sentence prefix checks, so callers do not need nested retry wrappers.
+ *
  * @param config - Optional `ai` provider and default model.
  * @returns An `AISummarizationProvider` composed over the `ai` bond.
  */
@@ -287,12 +292,14 @@ function capOverflowScore(text: string, maxWords?: number, maxCharacters?: numbe
 }
 
 /**
- * Summarize under hard caps: ask, keep whole sentences, re-ask when it runs
- * long, and never slice a sentence to fit.
+ * Summarize under hard caps: ask, keep whole sentences, re-ask up to
+ * `constraints.maxAttempts` (default `3`) when it runs long, and never slice a
+ * sentence to fit. Because bounded cap retries are implemented directly here,
+ * callers do not need an outer retry wrapper around the provider.
  *
  * @param ai - The resolved AI provider.
- * @param input - The request.
- * @param constraints - Effective normalized constraints for the request.
+ * @param input - The request (`input.focus` steers the model prompt directly).
+ * @param constraints - Effective normalized constraints (`maxWords`, `maxCharacters`, `sentences`, `maxAttempts`).
  * @returns The summary, whether it met the caps, effective constraints, calls made, and summed usage.
  */
 async function summarizeCapped(

@@ -12,6 +12,15 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { AIProvider } from '@molecule/api-ai'
+import type { AISummarizationProvider } from '@molecule/api-ai-summarization'
+import {
+  createFileSummaryCache,
+  createProvider as createSummarizer,
+  createPublishedSummaries,
+  type SummaryCache,
+} from '@molecule/api-ai-summarization-llm'
+
 import {
   type AnnotatablePost,
   type AnnotatedMarkdownBlock,
@@ -26,6 +35,7 @@ import {
   groupBlocksIntoSections,
   prepareAnnotatedDocument,
   resolveDeclaredTranscripts,
+  summarizeDocumentSections,
   summaryToAuxiliaryProvenance,
 } from '../annotated.js'
 import { buildSite } from '../build.js'
@@ -679,5 +689,376 @@ describe('@molecule/api-static-site/annotated', () => {
       '@molecule/api-sitemap-xml',
       '@molecule/api-static-verify',
     ])
+  })
+
+  it('accepts real AISummarizationProvider, createPublishedSummaries, and SummaryCache with zero casts and distinguishes focus vs summaryPrompt', async () => {
+    const dir = makeTempDir()
+    const cacheFile = join(dir, 'summaries.json')
+    let aiCalls = 0
+    const mockAiProvider: AIProvider = {
+      name: 'mock-openai',
+      async *chat() {
+        aiCalls += 1
+        yield {
+          type: 'text',
+          content: 'Storage nodes replicate write-ahead logs across three availability zones.',
+        }
+        yield {
+          type: 'done',
+          usage: { inputTokens: 120, outputTokens: 14 },
+          provider: { model: 'real-llm-v1' },
+        }
+      },
+    }
+
+    // Direct zero-cast assignability of real @molecule/api-ai-summarization and @molecule/api-ai-summarization-llm exports.
+    const realSummarizer: AISummarizationProvider = createSummarizer({
+      aiProvider: mockAiProvider,
+      model: 'real-llm-v1',
+    })
+    const realCache: SummaryCache = createFileSummaryCache(cacheFile)
+
+    const warm = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: realCache,
+      summarizer: realSummarizer,
+      summarizers: [realSummarizer],
+      sectionPolicy: {
+        minWords: 20,
+        maxWords: 20,
+        maxCharacters: 140,
+        focus: 'quorum reliability',
+      },
+      summaryPrompt: 'prompt-provenance-v1',
+      saveCache: true,
+      adapters: {
+        createPublishedSummaries,
+        createFileSummaryCache,
+      },
+    })
+
+    expect(aiCalls).toBe(1)
+    expect(warm.summaries).toHaveLength(1)
+    expect(warm.summaries[0]).toMatchObject({
+      id: 'storage-architecture',
+      available: true,
+      cached: false,
+      model: 'real-llm-v1',
+      prompt: 'prompt-provenance-v1',
+    })
+
+    // Keyless warm cache hit with a different summaryPrompt retains the cached prompt & model.
+    const reopenedCache: SummaryCache = createFileSummaryCache(cacheFile)
+    const keylessHit = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: reopenedCache,
+      summarizers: [],
+      sectionPolicy: {
+        minWords: 20,
+        maxWords: 20,
+        maxCharacters: 140,
+        focus: 'quorum reliability',
+      },
+      summaryPrompt: 'different-prompt-label-v2',
+    })
+    expect(keylessHit.summaries[0]).toMatchObject({
+      id: 'storage-architecture',
+      available: true,
+      cached: true,
+      model: 'real-llm-v1',
+      prompt: 'prompt-provenance-v1',
+    })
+
+    // Changing sectionPolicy.focus changes the cache key and misses cleanly offline/keyless.
+    const focusMiss = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: reopenedCache,
+      summarizers: [],
+      sectionPolicy: {
+        minWords: 20,
+        maxWords: 20,
+        maxCharacters: 140,
+        focus: 'maintenance windows',
+      },
+      summaryPrompt: 'prompt-provenance-v1',
+    })
+    expect(focusMiss.summaries[0]).toMatchObject({
+      id: 'storage-architecture',
+      available: false,
+      reason: 'provider-missing',
+    })
+
+    // Direct zero-cast assignability into createAnnotatedSiteHooks as well.
+    const hooks = createAnnotatedSiteHooks({
+      cache: reopenedCache,
+      summarizers: [realSummarizer],
+      sectionPolicy: { minWords: 20, focus: 'quorum reliability' },
+      summaryPrompt: 'prompt-provenance-v1',
+      adapters: {
+        createPublishedSummaries,
+        createFileSummaryCache,
+      },
+    })
+    expect(typeof hooks.enrichPosts).toBe('function')
+  })
+
+  it('deduplicates provenance notes across the entire document by exact (model, prompt) tuple across adjacent, non-adjacent, cross-section, multi-model, composite, and escaped-prompt cases', async () => {
+    const promptSpecial = 'Draft <section>: "quorum" & \'failover\' notes\nwith: colons'
+    const promptOther = 'Draft the independent replication paragraph.'
+
+    const p1 =
+      'Alpha cluster nodes replicate write-ahead logs across three availability zones with deterministic quorum epochs.'
+    const pHuman =
+      'Human bridge paragraph written without any model assistance between attributed blocks.'
+    const p2 =
+      'Beta followers apply committed log entries sequentially so regional failovers preserve strict read ordering.'
+    const p3 =
+      'Gamma coordinators checkpoint snapshot manifests after quorum verification completes cleanly across every zone.'
+    const p4 =
+      'Delta observers verify checksum integrity before promoting standby replicas into active traffic rotation.'
+    const q1 =
+      'Epsilon quoted failover guidance replicated from the same prompt across composite list items.'
+    const q2 =
+      'Zeta quoted recovery guidance also generated by the same prompt inside the same composite block.'
+
+    const md = [
+      '## First Section',
+      '',
+      p1,
+      '',
+      pHuman,
+      '',
+      p2,
+      '',
+      '## Second Section',
+      '',
+      p3,
+      '',
+      p4,
+      '',
+      `> ${q1}`,
+      '>',
+      `> ${q2}`,
+    ].join('\n')
+
+    const sessions: AnnotatedTranscriptSession[] = [
+      {
+        format: 'codex',
+        model: 'model-alpha',
+        turns: [
+          { role: 'user', text: promptSpecial, files: [] },
+          { role: 'assistant', text: `${p1}\n\n${p2}\n\n${p3}\n\n${q1}\n\n${q2}`, files: [] },
+        ],
+      },
+      {
+        format: 'codex',
+        model: 'model-beta',
+        turns: [
+          { role: 'user', text: promptSpecial, files: [] },
+          { role: 'assistant', text: p4, files: [] },
+          { role: 'user', text: promptOther, files: [] },
+          { role: 'assistant', text: 'Unused turn.', files: [] },
+        ],
+      },
+    ]
+
+    const summarizer = createFixtureSummarizer(
+      {
+        Alpha: 'First section covers quorum log replication.',
+        Gamma: 'Second section covers snapshots and failover checks.',
+      },
+      { model: 'summary-model-v1' },
+    )
+
+    const prepared = await prepareAnnotatedDocument({
+      markdown: md,
+      sessions,
+      cache: createMemorySummaryCache(),
+      summarizers: [summarizer],
+      sectionPolicy: { minWords: 10, maxWords: 15, maxCharacters: 120 },
+    })
+
+    // All 6 AI pieces remain preserved individually in provenance.spans.
+    const aiSpans = prepared.provenance.spans.filter((span) => span.origin === 'ai')
+    expect(aiSpans).toHaveLength(6)
+
+    // Summary notes stay independent (2 sections -> 2 summary notes).
+    const summaryNoteMatches = prepared.layout.html.match(/data-mn-note="sum-[^"]+"/g) ?? []
+    expect(summaryNoteMatches).toHaveLength(2)
+
+    // Provenance notes deduplicate across the ENTIRE document by exact (model, prompt):
+    // 5 pieces share (model-alpha, promptSpecial) -> 1 note; 1 piece has (model-beta, promptSpecial) -> 1 note.
+    const provNoteMatches = prepared.layout.html.match(/data-mn-note="prov-[^"]+"/g) ?? []
+    expect(provNoteMatches).toHaveLength(2)
+
+    // DOM note IDs NEVER contain raw prompt text or unescaped HTML.
+    expect(provNoteMatches[0]).toMatch(/^data-mn-note="prov-[a-z0-9-]+"$/i)
+    expect(provNoteMatches[1]).toMatch(/^data-mn-note="prov-[a-z0-9-]+"$/i)
+    expect(prepared.layout.html).not.toContain('<script>')
+    expect(prepared.layout.html).toContain('&lt;section&gt;')
+
+    const firstAlphaId = provNoteMatches[0]!.slice('data-mn-note="'.length, -1)
+    const betaId = provNoteMatches[1]!.slice('data-mn-note="'.length, -1)
+    expect(firstAlphaId).not.toBe(betaId)
+
+    // Both sections' rows reference firstAlphaId in data-mn-row-notes (cross-section reuse).
+    const rowNotesMatches = [...prepared.layout.html.matchAll(/data-mn-row-notes="([^"]*)"/g)].map(
+      (m) => m[1]!,
+    )
+    expect(rowNotesMatches.filter((notes) => notes.split(' ').includes(firstAlphaId))).toHaveLength(
+      2,
+    )
+
+    // No block or target ever repeats the same noteId twice on one attribute.
+    for (const match of prepared.layout.html.matchAll(/data-mn-notes="([^"]*)"/g)) {
+      const tokens = match[1]!.split(/\s+/).filter(Boolean)
+      expect(tokens).toEqual([...new Set(tokens)])
+    }
+  })
+
+  it('exposes authoritative section metadata (wordCount, headingId, blockCount, eligible, sectionSummary) and passes includeLeafBlocks: true for composite inner blocks', async () => {
+    const md = [
+      'Short lead sentence.',
+      '',
+      '## First Heading',
+      '',
+      'One two three four five six seven eight nine ten eleven twelve.',
+      '',
+      '### Nested Subheading',
+      '',
+      'Alpha beta gamma delta.',
+      '',
+      '## Quoted Block Section',
+      '',
+      '> Single quoted AI paragraph with deterministic quorum guarantees across all zones.',
+      '',
+      'Leaf AI paragraph outside the blockquote with quorum guarantees across all zones.',
+    ].join('\n')
+
+    const { parseMarkdownBlocks } = await import('@molecule/app-markdown-marked')
+    const parsed = parseMarkdownBlocks(md, { gfm: true })
+
+    // 1. Default headingLevel=2, includeLead=true, minWords=10.
+    const defaultSections = groupBlocksIntoSections(parsed.blocks, { minWords: 10 })
+    expect(
+      defaultSections.map((s) => ({
+        id: s.id,
+        headingId: s.headingId,
+        isLead: s.isLead,
+        wordCount: s.wordCount,
+        proseWords: s.proseWords,
+        blockCount: s.blockCount,
+        eligible: s.eligible,
+      })),
+    ).toEqual([
+      {
+        id: 'lead',
+        headingId: undefined,
+        isLead: true,
+        wordCount: 3,
+        proseWords: 3,
+        blockCount: 1,
+        eligible: false,
+      },
+      {
+        id: 'first-heading',
+        headingId: 'first-heading',
+        isLead: false,
+        wordCount: 16,
+        proseWords: 16,
+        blockCount: 4,
+        eligible: true,
+      },
+      {
+        id: 'quoted-block-section',
+        headingId: 'quoted-block-section',
+        isLead: false,
+        wordCount: 23,
+        proseWords: 23,
+        blockCount: 3,
+        eligible: true,
+      },
+    ])
+
+    expect(summarizeDocumentSections(defaultSections)).toEqual({
+      totalSections: 3,
+      headedSections: 2,
+      hasLead: true,
+      eligibleSections: 2,
+      eligibleSectionIds: ['first-heading', 'quoted-block-section'],
+      headingIds: ['first-heading', 'quoted-block-section'],
+      totalWordCount: 42,
+    })
+
+    // 2. includeLead: false marks even a long lead ineligible.
+    const noLeadSections = groupBlocksIntoSections(parsed.blocks, {
+      includeLead: false,
+      minWords: 1,
+      headingLevel: [2, 3],
+    })
+    expect(noLeadSections[0]?.eligible).toBe(false)
+    expect(summarizeDocumentSections(noLeadSections).headingIds).toEqual([
+      'first-heading',
+      'nested-subheading',
+      'quoted-block-section',
+    ])
+
+    // 3. Single-piece composite blockquote gets inner data-mn-target via includeLeafBlocks: true
+    //    while plain leaf <p> keeps its outer [data-mn-block] wrapper without nested targets.
+    const mnMod = await import('@molecule/app-margin-notes-html')
+    const pieceAttrCalls: Array<Parameters<typeof mnMod.createMarginNotesPieceAttributes>[1]> = []
+
+    const session: AnnotatedTranscriptSession = {
+      format: 'codex',
+      model: 'composite-model-v1',
+      turns: [
+        { role: 'user', text: 'Draft the quoted and leaf paragraphs.', files: [] },
+        {
+          role: 'assistant',
+          text: [
+            'Single quoted AI paragraph with deterministic quorum guarantees across all zones.',
+            'Leaf AI paragraph outside the blockquote with quorum guarantees across all zones.',
+          ].join('\n\n'),
+          files: [],
+        },
+      ],
+    }
+
+    const prepared = await prepareAnnotatedDocument({
+      markdown: md,
+      sessions: [session],
+      summarizers: [],
+      sectionPolicy: { minWords: 10 },
+      adapters: {
+        marginNotes: {
+          marginNotesCss: mnMod.marginNotesCss,
+          marginNotesScript: mnMod.marginNotesScript,
+          renderMarginNotes: mnMod.renderMarginNotes,
+          createMarginNotesPieceAttributes: (resolve, opts) => {
+            pieceAttrCalls.push(opts)
+            return mnMod.createMarginNotesPieceAttributes(resolve, opts)
+          },
+        },
+      },
+    })
+
+    expect(pieceAttrCalls).toHaveLength(1)
+    expect(pieceAttrCalls[0]).toMatchObject({ includeLeafBlocks: true })
+    expect(prepared.sectionSummary).toEqual({
+      totalSections: 3,
+      headedSections: 2,
+      hasLead: true,
+      eligibleSections: 2,
+      eligibleSectionIds: ['first-heading', 'quoted-block-section'],
+      headingIds: ['first-heading', 'quoted-block-section'],
+      totalWordCount: 42,
+    })
+
+    // Inner blockquote paragraph received data-mn-target + data-mn-marked cleanly.
+    expect(prepared.layout.html).toMatch(/<blockquote>\s*<p[^>]*data-mn-target[^>]*data-mn-marked/)
+    // Plain leaf paragraph uses outer [data-mn-block] with data-mn-marked (no nested data-mn-target inside <p>).
+    expect(prepared.layout.html).toMatch(
+      /<div data-mn-block[^>]*data-mn-marked[^>]*>.*?<p>Leaf AI paragraph/,
+    )
   })
 })

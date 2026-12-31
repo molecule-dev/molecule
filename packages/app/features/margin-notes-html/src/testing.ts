@@ -4,7 +4,59 @@
  *
  * Uses structural `MarginNotesPageLike` / `MarginNotesLocatorLike` interfaces
  * directly assignable from Playwright `Page` and `Locator` without adding a
- * runtime dependency on Playwright.
+ * runtime dependency on Playwright. Every assertion returns a structured
+ * measurement object so Playwright tests and reporters can inspect or record
+ * actual measured values directly without custom DOM probe scripts.
+ *
+ * @example
+ * ```typescript
+ * import { expect, test } from '@playwright/test'
+ * import {
+ *   assertMarginNotesDesktopGeometry,
+ *   assertMarginNotesPhonePanel,
+ *   assertMarginNotesPlainDocument,
+ *   assertMarginNotesSwitchToggle,
+ *   assertMarginNotesTapTargets,
+ * } from '@molecule/app-margin-notes-html/testing'
+ *
+ * test('verifies desktop, phone, and plain margin-notes layouts', async ({ browser }, testInfo) => {
+ *   const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+ *   await desktop.goto('/posts/annotated/')
+ *
+ *   const geom = await assertMarginNotesDesktopGeometry(desktop)
+ *   const toggle = await assertMarginNotesSwitchToggle(desktop, 'provenance')
+ *   const desktopTargets = await assertMarginNotesTapTargets(desktop)
+ *
+ *   testInfo.annotations.push({
+ *     type: 'mol-check',
+ *     description: JSON.stringify({
+ *       checkId: 'desktop-geometry',
+ *       measured: `${geom.proseWidthPx}px/${geom.gutterWidthPx}px drift=${geom.maxAlignmentDriftPx}px`,
+ *       assertion: 'desktop prose >= 240px, gutter >= 120px, zero overlap, drift <= 4px',
+ *     }),
+ *   })
+ *   expect(toggle.synchronizedSwitchCount).toBeGreaterThan(0)
+ *   expect(desktopTargets.minHeightPx).toBeGreaterThanOrEqual(44)
+ *
+ *   await desktop.goto('/posts/plain/')
+ *   const plain = await assertMarginNotesPlainDocument(desktop)
+ *   expect(plain.gutterCount).toBe(0)
+ *   await desktop.close()
+ *
+ *   const phoneCtx = await browser.newContext({
+ *     viewport: { width: 390, height: 844 },
+ *     hasTouch: true,
+ *     isMobile: true,
+ *   })
+ *   const phone = await phoneCtx.newPage()
+ *   await phone.goto('/posts/annotated/')
+ *   const panel = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
+ *   const phoneTargets = await assertMarginNotesTapTargets(phone)
+ *   expect(panel.canonicalNoteCount).toBeGreaterThan(0)
+ *   expect(phoneTargets.minHeightPx).toBeGreaterThanOrEqual(44)
+ *   await phoneCtx.close()
+ * })
+ * ```
  *
  * @module
  */
@@ -60,13 +112,26 @@ export interface MarginNotesDesktopGeometryOptions {
   readonly maxHorizontalOverflowPx?: number
 }
 
+/** Per-note alignment drift measurement recorded by {@link assertMarginNotesDesktopGeometry}. */
+export interface MarginNotesAlignmentDriftMeasurement {
+  readonly noteId: string
+  readonly driftPx: number
+}
+
 /** Measurements returned by {@link assertMarginNotesDesktopGeometry}. */
 export interface MarginNotesDesktopGeometryResult {
   readonly viewportWidth: number
   readonly proseWidthPx: number
   readonly gutterWidthPx: number
+  readonly rowCount: number
+  readonly alignMode: string
+  readonly collisionMode: string
   readonly checkedNoteCount: number
   readonly maxAlignmentDriftPx: number
+  readonly alignmentDrifts: readonly MarginNotesAlignmentDriftMeasurement[]
+  readonly noteOverlapCount: number
+  readonly proseOverlapCount: number
+  readonly clippedNoteCount: number
   readonly horizontalOverflowPx: number
 }
 
@@ -81,8 +146,15 @@ export interface MarginNotesSwitchToggleOptions {
 /** Result returned by {@link assertMarginNotesSwitchToggle}. */
 export interface MarginNotesSwitchToggleResult {
   readonly kindId: string
+  readonly placement: 'side' | 'bar'
   readonly initialChecked: boolean
+  readonly toggledChecked: boolean
+  readonly finalChecked: boolean
+  readonly synchronizedSwitchCount: number
   readonly noteCount: number
+  readonly visibleNotesBefore: number
+  readonly visibleNotesAfterToggle: number
+  readonly visibleNotesFinal: number
 }
 
 /** Options for {@link assertMarginNotesPhonePanel}. */
@@ -99,12 +171,23 @@ export interface MarginNotesPhonePanelOptions {
   readonly maxHorizontalOverflowPx?: number
 }
 
+/** Dismissal paths verified during {@link assertMarginNotesPhonePanel}. */
+export interface MarginNotesPhoneDismissVerification {
+  readonly secondTap: boolean
+  readonly escape: boolean
+  readonly dismissButton: boolean
+}
+
 /** Result returned by {@link assertMarginNotesPhonePanel}. */
 export interface MarginNotesPhonePanelResult {
   readonly viewportWidth: number
   readonly horizontalOverflowPx: number
+  readonly canonicalNoteCount: number
   readonly verifiedTapKindId: string | null
   readonly verifiedNoteId: string | null
+  readonly onStateVisiblePx: number | null
+  readonly tapRevealVisiblePx: number | null
+  readonly dismissVerified: MarginNotesPhoneDismissVerification
 }
 
 /** Options for {@link assertMarginNotesTapTargets}. */
@@ -115,11 +198,19 @@ export interface MarginNotesTapTargetsOptions {
   readonly minSizePx?: number
 }
 
+/** Measured touch target dimensions for one visible control. */
+export interface MarginNotesTapTargetMeasurement {
+  readonly label: string
+  readonly widthPx: number
+  readonly heightPx: number
+}
+
 /** Measurements returned by {@link assertMarginNotesTapTargets}. */
 export interface MarginNotesTapTargetsResult {
   readonly checkedCount: number
   readonly minWidthPx: number
   readonly minHeightPx: number
+  readonly controls: readonly MarginNotesTapTargetMeasurement[]
 }
 
 /** Options for {@link assertMarginNotesPlainDocument}. */
@@ -134,6 +225,10 @@ export interface MarginNotesPlainDocumentOptions {
 export interface MarginNotesPlainDocumentResult {
   readonly rootWidthPx: number
   readonly measure: string
+  readonly gutterCount: number
+  readonly switchCount: number
+  readonly barCount: number
+  readonly noteCount: number
   readonly horizontalOverflowPx: number
 }
 
@@ -335,6 +430,9 @@ export async function assertMarginNotesDesktopGeometry(
       return {
         found: true as const,
         viewportWidth: window.innerWidth,
+        alignMode,
+        collisionMode,
+        rowCount: rows.length,
         hasNotes: root.hasAttribute('data-mn-has-notes'),
         attached: root.hasAttribute('data-mn-attached'),
         barHidden: !bar || getComputedStyle(bar).display === 'none',
@@ -415,8 +513,18 @@ export async function assertMarginNotesDesktopGeometry(
     viewportWidth: data.viewportWidth,
     proseWidthPx: data.proseWidthPx,
     gutterWidthPx: data.gutterWidthPx,
+    rowCount: data.rowCount,
+    alignMode: data.alignMode,
+    collisionMode: data.collisionMode,
     checkedNoteCount: data.checkedNoteCount,
     maxAlignmentDriftPx: Math.round(worstDrift),
+    alignmentDrifts: data.alignmentDrifts.map((item) => ({
+      noteId: item.noteId,
+      driftPx: Math.round(item.drift * 10) / 10,
+    })),
+    noteOverlapCount: data.noteOverlaps.length,
+    proseOverlapCount: data.proseOverlaps.length,
+    clippedNoteCount: data.clippedNotes.length,
     horizontalOverflowPx: data.horizontalOverflowPx,
   }
 }
@@ -573,18 +681,29 @@ export async function assertMarginNotesSwitchToggle(
   assertCondition(toggled.found, `Margin-notes root "${rootSelector}" disappeared after toggle`)
   verifyNotesForState(toggled, !initialChecked, 'after toggle')
 
+  let finalSnap = toggled
+  let finalChecked = !initialChecked
   if (restore) {
     await activateControl(activeSwitch, before.isPhone)
     await waitForSettle(page, before.isPhone ? 240 : 40)
     const restored = await inspect()
     assertCondition(restored.found, `Margin-notes root "${rootSelector}" disappeared after restore`)
     verifyNotesForState(restored, initialChecked, 'after restore')
+    finalSnap = restored
+    finalChecked = initialChecked
   }
 
   return {
     kindId,
+    placement: activePlacement,
     initialChecked,
+    toggledChecked: !initialChecked,
+    finalChecked,
+    synchronizedSwitchCount: finalSnap.switchStates.length,
     noteCount: before.noteCount,
+    visibleNotesBefore: before.isPhone ? before.panelNotes : before.visibleNotes,
+    visibleNotesAfterToggle: toggled.isPhone ? toggled.panelNotes : toggled.visibleNotes,
+    visibleNotesFinal: finalSnap.isPhone ? finalSnap.panelNotes : finalSnap.visibleNotes,
   }
 }
 
@@ -668,6 +787,7 @@ export async function assertMarginNotesPhonePanel(
         attached: root.hasAttribute('data-mn-attached'),
         barVisible: Boolean(bar && getComputedStyle(bar).display !== 'none'),
         sideHidden: !side || getComputedStyle(side).display === 'none',
+        canonicalNoteCount: allNotes.length,
         duplicateIds,
         horizontalOverflowPx: Math.round(document.documentElement.scrollWidth - window.innerWidth),
         chosenTapKind,
@@ -712,8 +832,16 @@ export async function assertMarginNotesPhonePanel(
     return {
       viewportWidth: initial.viewportWidth,
       horizontalOverflowPx: initial.horizontalOverflowPx,
+      canonicalNoteCount: initial.canonicalNoteCount,
       verifiedTapKindId: null,
       verifiedNoteId: null,
+      onStateVisiblePx: null,
+      tapRevealVisiblePx: null,
+      dismissVerified: {
+        secondTap: false,
+        escape: false,
+        dismissButton: false,
+      },
     }
   }
 
@@ -796,6 +924,12 @@ export async function assertMarginNotesPhonePanel(
     currentlyChecked = on
   }
 
+  let onStateVisiblePx!: number
+  let tapRevealVisiblePx!: number
+  let secondTapDismissed!: boolean
+  let escapeDismissed = false
+  let dismissButtonDismissed!: boolean
+
   try {
     // 1. Tap kind switched ON: scrolling target into view makes its note visible inside panel without tapping.
     await setTapSwitch(true)
@@ -809,6 +943,7 @@ export async function assertMarginNotesPhonePanel(
       whileOn.visiblePx >= Math.min(32, Math.max(8, whileOn.noteHeight - 2)),
       `Tap note "${targetNoteId}" is scrolled out of view inside the phone panel (${Math.round(whileOn.visiblePx)}px visible)`,
     )
+    onStateVisiblePx = Math.round(whileOn.visiblePx)
 
     // 2. Tap kind switched OFF: tap reveals note visibly; second tap, Escape, and Hide notes dismiss.
     await setTapSwitch(false)
@@ -830,6 +965,7 @@ export async function assertMarginNotesPhonePanel(
       afterTap.visiblePx >= Math.min(32, Math.max(8, afterTap.noteHeight - 2)),
       `Tapped note "${targetNoteId}" is scrolled out of view inside the phone panel (${Math.round(afterTap.visiblePx)}px visible)`,
     )
+    tapRevealVisiblePx = Math.round(afterTap.visiblePx)
 
     // Second tap dismisses.
     await activateControl(target, true)
@@ -839,6 +975,7 @@ export async function assertMarginNotesPhonePanel(
       !afterSecondTap.inPanel && afterSecondTap.where === 'gutter' && afterSecondTap.dismissHidden,
       `Second tap did not dismiss revealed note "${targetNoteId}"`,
     )
+    secondTapDismissed = true
 
     // Escape dismisses (when keyboard API is present).
     if (page.keyboard) {
@@ -851,6 +988,7 @@ export async function assertMarginNotesPhonePanel(
         !afterEscape.inPanel && afterEscape.where === 'gutter',
         `Escape did not dismiss revealed note "${targetNoteId}"`,
       )
+      escapeDismissed = true
     }
 
     // Hide notes button dismisses.
@@ -863,6 +1001,7 @@ export async function assertMarginNotesPhonePanel(
       !afterDismissBtn.inPanel && afterDismissBtn.where === 'gutter',
       `Clicking [data-mn-dismiss] did not dismiss revealed note "${targetNoteId}"`,
     )
+    dismissButtonDismissed = true
   } finally {
     await setTapSwitch(initial.barSwitchChecked)
   }
@@ -870,8 +1009,16 @@ export async function assertMarginNotesPhonePanel(
   return {
     viewportWidth: initial.viewportWidth,
     horizontalOverflowPx: initial.horizontalOverflowPx,
+    canonicalNoteCount: initial.canonicalNoteCount,
     verifiedTapKindId: tapKindId,
     verifiedNoteId: targetNoteId,
+    onStateVisiblePx,
+    tapRevealVisiblePx,
+    dismissVerified: {
+      secondTap: secondTapDismissed,
+      escape: escapeDismissed,
+      dismissButton: dismissButtonDismissed,
+    },
   }
 }
 
@@ -960,6 +1107,11 @@ export async function assertMarginNotesTapTargets(
     checkedCount: data.visible.length,
     minWidthPx,
     minHeightPx,
+    controls: data.visible.map((item) => ({
+      label: item.label,
+      widthPx: item.width,
+      heightPx: item.height,
+    })),
   }
 }
 
@@ -1033,6 +1185,10 @@ export async function assertMarginNotesPlainDocument(
   return {
     rootWidthPx: data.rootWidthPx,
     measure: data.measure,
+    gutterCount: data.gutterCount,
+    switchCount: data.switchCount,
+    barCount: data.barCount,
+    noteCount: data.noteCount,
     horizontalOverflowPx: data.horizontalOverflowPx,
   }
 }

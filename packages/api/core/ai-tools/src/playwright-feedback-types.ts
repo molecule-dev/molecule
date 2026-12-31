@@ -3,7 +3,7 @@
  *
  * @module
  */
-import type { PlaywrightReportStats } from './playwright-report.js'
+import type { PlaywrightCheckObservation, PlaywrightReportStats } from './playwright-report.js'
 
 /** A source file already read by the caller. Paths are absolute. */
 export interface FeedbackSource {
@@ -74,6 +74,8 @@ export interface PlaywrightFeedbackResult {
   failures: PlaywrightFeedbackFailure[]
   /** Native counts for this one diagnostic selection, never whole-suite proof. */
   nativeStats?: PlaywrightReportStats
+  /** Structured check observations captured from Playwright test annotations (`'mol-check'` / `'check-observation'`). */
+  checkObservations?: PlaywrightCheckObservation[]
   reason?: string
   /** Native completed tests, including tests from a stopped file. */
   tests?: FeedbackTestOutcome[]

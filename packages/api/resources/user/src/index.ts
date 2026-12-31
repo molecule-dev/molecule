@@ -1,46 +1,34 @@
 /**
  * The `user` resource types, schema, and definition.
  *
- * **Operation map** (use these exact exports; there are no `createUser` or `findUserByEmail` functions):
+ * **Operation map** (no `createUser`/`findUserByEmail`): `createAccount`, `provisionUser`
+ * (`ProvisionUserProps`), `signIn`, `getPublicProfiles` (full list in `Operation Map`).
  *
- * | Task | Export |
- * | --- | --- |
- * | Public registration with a session | `createAccount` |
- * | Trusted backend provisioning/seeding without a session | `provisionUser` (`ProvisionUserInput`, `ProvisionUserResult`) |
- * | Existing account authentication | `signIn` |
- * | Public-profile lookup for lists | `getPublicProfiles` |
- *
- * **This package owns TWO tables, and the key that joins them is the user's own id.**
+ * **This package owns TWO tables, joined by the user's own id:**
  * - `users` ({@link Props}): `id`, `username`, `name`, `email`, `emailVerified`, `avatar`,
- *   `bio`, `twoFactorEnabled`, the `oauth*` and `plan*` columns. **There is no password column
- *   here.**
- * - `usersSecrets` ({@link SecretProps}): `passwordHash`, `passwordResetToken` (and
- *   `passwordResetTokenAt`), `twoFactorSecret` / `pendingTwoFactorSecret`, `lastTwoFactorTimeStep`.
+ *   `bio`, `twoFactorEnabled`, `oauth*`, `plan*`. **There is no password column here.**
+ * - `usersSecrets` ({@link SecretProps}): `passwordHash`, `passwordResetToken`,
+ *   `passwordResetTokenAt`, `twoFactorSecret`, `pendingTwoFactorSecret`, `lastTwoFactorTimeStep`.
  *
- * **Table setup:** `src/__setup__/users.sql` + `src/__setup__/usersSecrets.sql`; an mlcl-scaffolded API replays `__setup__/*.sql` on migrate.
+ * **`usersSecrets.id` IS the user's id (the value of `users.id`, never a fresh uuid).** No FK
+ * enforces it: a row under another id is never found, so login fails while `GET /api/users/me`
+ * answers 200.
  *
- * **`usersSecrets.id` IS the user's id (the value of `users.id`, never a fresh uuid).** The DDL
- * declares it `PRIMARY KEY` with no foreign key, so nothing enforces the join: a row written
- * under another id is never found again, so login answers "invalid credentials" while
- * `GET /api/users/me` still answers 200.
- *
- * **Server code that creates accounts (seeds, migrations, content authors, service accounts)
- * uses `provisionUser`, never hand-written rows.** `provisionUser({ name, tableName },
- * { props, password?, completeId? })` validates `props` once with the resource schema (optional
- * `schema?`, defaults to `propsSchema`) before lookup (requiring `username` or `email`), writes `users` and same-id `usersSecrets` atomically
- * where supported, and returns one of five states with NO device, JWT or session:
+ * **Server provisioning/seeding uses `provisionUser`, never hand-written rows.**
+ * `provisionUser({ name, tableName }, { props, password?, completeId? })` validates `props` once
+ * (default `propsSchema`, requiring `username` or `email`), writes `users` and same-id
+ * `usersSecrets` atomically where supported, and returns one of five states (no device/JWT/session):
  * `{ status: 'created' | 'completed' | 'existing', id, props, hasPassword }`,
  * `{ status: 'partial', reason: 'credentialsFailed', errorKey, error, id, recovery: { id, passwordRequired } }`
  * (on non-transactional stores like D1; finish with `completeId: id`, because
  * a retry without `completeId` answers `existing` and repairs nothing), or
- * `{ status: 'failed', reason, errorKey, error, id? }`. Omit `password` for a content-only
- * author that cannot log in (no `passwordHash` written). Idempotent by `username`/`email`; never
- * overwrites an existing account's credentials. **TRUSTED SERVER CALLERS ONLY:** takes props
- * directly, so mounting it on a public endpoint is a mass-assignment hole.
+ * `{ status: 'failed', reason, errorKey, error, id? }`. Omit `password` for a login-disabled author.
+ * Idempotent by `username`/`email`; never overwrites existing credentials. **TRUSTED SERVER CALLERS ONLY:**
+ * never mount on a public endpoint.
  *
  * **Your own sign-up and sign-in routes call
  * `createAccount({ username, email, password }, { req, res })` and {@link signIn}:** each
- * resolves to `{ ok, user, token }`, and `token` is the session.
+ * resolves to `{ ok, user, token }` (`token` is the session).
  * Never call `sign()`, `hash()` or `compare()` for accounts yourself.
  *
  * HTTP path: `handlers.create`, `handlers.logIn`, `handlers.updatePassword`. One secret:
@@ -50,13 +38,11 @@
  * never a credentials table of your own** (`usersSecrets.passwordHash` is the store): set
  * `AUTH_SCHEME=Token` (or `verifyMiddleware({ scheme: 'Token' })`): every route accepts it,
  * `logIn`/`create` return `accessToken`, `GET /users/me` echoes it, and a password change
- * revokes every OTHER device but keeps the
- * caller's own session.
+ * revokes every OTHER device but keeps the caller's own session.
  *
- * **`handlers.*` return `{ statusCode, headers?, body }` and never write to `res`** (not through
- * `res.json`, not through `res.send`, not through `res.end`). The mounted routes apply that object
- * for you (`createRequestHandler` does `res.set(headers)`, `res.status(statusCode)`,
- * `res.send(body)`); calling a handler directly is only correct if you apply the result yourself:
+ * **`handlers.*` return `{ statusCode, headers?, body }` and never write to `res`** (not
+ * `res.json`/`res.send`/`res.end`). Mounted routes apply it (`createRequestHandler`); calling a
+ * handler directly requires applying it yourself:
  *
  * ```typescript
  * const { statusCode, headers, body } = await handlers.logIn(resource)(req, res)
@@ -64,8 +50,9 @@
  * res.status(statusCode).send(body)
  * ```
  *
- * Monkey-patching `res.json` to re-shape a handler's answer intercepts nothing the handler
- * produces, so the request it was meant to answer is left unanswered and hangs.
+ * Monkey-patching `res.json` intercepts nothing and leaves the request unanswered (it hangs).
+ *
+ * **Table setup:** `src/__setup__/users.sql` + `src/__setup__/usersSecrets.sql`; an mlcl-scaffolded API replays `__setup__/*.sql` on migrate.
  *
  * ## HTTP Routes & Query Parameters
  *
@@ -228,6 +215,22 @@
  * changes through the auth pages (`useAuth()`). There is no supported bypass to add.
  *
  * @remarks
+ * ### Operation Map
+ *
+ * Use these exact server-side exports (there are no `createUser`, `findUserByEmail`,
+ * or `createUserRouter` exports in this package):
+ *
+ * | Layer / Task | Import Path | Exact Exports & Key Types |
+ * | --- | --- | --- |
+ * | Public signup, login & session helpers (server routes) | `@molecule/api-resource-user` | `createAccount` (`CreateAccountInput`, `SessionContext` -> `AccountResult`), `signIn` (`SignInInput` -> `AccountResult`), `checkPassword`, `issueSession` |
+ * | Trusted backend seeding / provisioning without a session (server-only, never public) | `@molecule/api-resource-user` | `provisionUser` (`HandlerResource`, `ProvisionUserInput`, `ProvisionUserProps`, `ProvisionUserResult`, `ProvisionUserFailureReason`) |
+ * | Safe public profile hydration (server) | `@molecule/api-resource-user` | `getPublicProfiles` (`PublicProfile`: `{ id, username, name, bio, avatar }`) |
+ * | Session middleware, token issuance & route authorizers (server) | `@molecule/api-resource-user` | `authorization` (`verifyMiddleware`, `VerifyMiddlewareOptions`, `set`, `setAsync`, `invalidateDeviceExistsCache`, `invalidateAllDeviceExistsCache`, `getAuthCookieName`, `getAuthCookieOptions`), `authorizers` (`auth`, `authSelf`, `rateLimitAuth`, `rateLimitTwoFactor`, `requireWebhookAuthenticity`) |
+ * | Declarative HTTP handlers, resource definition & hooks (server) | `@molecule/api-resource-user` | `handlers` (`create`, `logIn`, `logout`, `readSelf`, `read`, `update`, `del`, `updatePassword`, `forgotPassword`, `resetPassword`, `oauthAuthorize`, `logInOAuth`, `verifyTwoFactor`, `updatePlan`, `verifyPayment`, `billingPortal`, `handlePaymentNotification`), `createResource`, `resource`, `createRequestHandlerMap`, `routes`, `configureUserResource` (`UserResourceHooks`) |
+ * | Express route mounting helpers (server) | `@molecule/api-resource-user/mount.js` | `mountDefaultUserAuthRoutes`, `mountDefaultUserCrudRoutes`, `mountDefaultUserSecurityRoutes`, `mountDefaultUserBillingRoutes`, `mountDefaultUserOAuthLoginRoute`, `mountDefaultUserResetPasswordRoute`, `mountDefaultUserVerifyPaymentRoutes` |
+ * | Schemas, types & limits (server) | `@molecule/api-resource-user` | `propsSchema` (`Props`), `secretPropsSchema` (`SecretProps`), `updatePropsSchema`, `sessionSchema` (`Session`), `MIN_PASSWORD_LENGTH`, `MAX_PASSWORD_LENGTH`, `MAX_BIO_LENGTH`, `MAX_AVATAR_LENGTH` |
+ * | Browser / frontend auth calls | `@molecule/app-auth` / `@molecule/app-react` (`useAuth()`) | Bonded client auth hooks (`login`, `register`, `logout`, `refresh`); never import this `@molecule/api-*` package in browser code |
+ *
  * ### Behavioral Guarantees
  *
  * - **Mounting and router wiring:** mount `verifyMiddleware(options?)` once ahead of

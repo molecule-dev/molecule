@@ -10,13 +10,19 @@
  * Without the module these tests exist for, none of this is available: the tool would carry only
  * the runner's printed log, and a reader would go on reconstructing identities from it.
  */
-import { existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
+import { feedbackReporterSource, nativeCheckObservations } from '../playwright-feedback-reporter.js'
 import {
   commandWritesReportTo,
+  createPlaywrightCheckAnnotation,
+  deriveCheckObservationOutcome,
   MAX_REPORTED_FAILURES,
+  parsePlaywrightCheckAnnotations,
   PLAYWRIGHT_REPORT_ENV,
   playwrightReportPathFor,
   type PlaywrightReportTest,
@@ -381,4 +387,526 @@ describe('the report path the tool wires', () => {
       false,
     )
   })
+})
+
+describe('structured check observations from Playwright annotations', () => {
+  it('derives outcomes strictly from TestResult.status and never trusts passed on failed or skipped tests', () => {
+    expect(
+      deriveCheckObservationOutcome({
+        resultStatus: 'passed',
+        expectedStatus: 'passed',
+        testStatus: 'expected',
+      }),
+    ).toBe('passed')
+    expect(
+      deriveCheckObservationOutcome({
+        resultStatus: 'passed',
+        expectedStatus: 'passed',
+        testStatus: 'expected',
+        reportedOutcome: 'failed',
+      }),
+    ).toBe('failed')
+    expect(
+      deriveCheckObservationOutcome({
+        resultStatus: 'failed',
+        expectedStatus: 'passed',
+        testStatus: 'unexpected',
+        reportedOutcome: 'passed',
+      }),
+    ).toBe('failed')
+    expect(
+      deriveCheckObservationOutcome({
+        resultStatus: 'timedOut',
+        expectedStatus: 'passed',
+        testStatus: 'unexpected',
+        reportedOutcome: 'passed',
+      }),
+    ).toBe('failed')
+    expect(
+      deriveCheckObservationOutcome({
+        resultStatus: 'interrupted',
+        expectedStatus: 'passed',
+        reportedOutcome: 'passed',
+      }),
+    ).toBe('failed')
+    expect(
+      deriveCheckObservationOutcome({
+        resultStatus: 'failed',
+        expectedStatus: 'failed',
+        testStatus: 'expected',
+        reportedOutcome: 'passed',
+      }),
+    ).toBe('failed')
+    expect(
+      deriveCheckObservationOutcome({
+        resultStatus: 'passed',
+        expectedStatus: 'failed',
+        testStatus: 'unexpected',
+        reportedOutcome: 'passed',
+      }),
+    ).toBe('failed')
+    expect(
+      deriveCheckObservationOutcome({
+        resultStatus: 'skipped',
+        expectedStatus: 'skipped',
+        testStatus: 'skipped',
+        reportedOutcome: 'passed',
+      }),
+    ).toBe('skipped')
+  })
+
+  it('parses mol-check and check-observation annotations, redacts secrets, and ignores malformed entries', () => {
+    const observations = parsePlaywrightCheckAnnotations(
+      [
+        createPlaywrightCheckAnnotation({
+          checkId: 1,
+          measured: 0,
+          assertion: 'horizontalOverflowPx <= 1',
+          outcome: 'passed',
+        }),
+        {
+          type: 'check-observation',
+          description: JSON.stringify({
+            checkId: 'CHECK 2',
+            measured: false,
+            assertion: 'hasInlineStyle === false',
+          }),
+        },
+        {
+          type: 'mol-check',
+          description: JSON.stringify({
+            checkId: 'secret-check',
+            measured: 'token sk-live-secret999',
+            assertion: 'redacts \u001b[31msecret\u001b[39m',
+          }),
+        },
+        { type: 'skip', description: 'ignored non-check annotation' },
+        { type: 'mol-check', description: '{not-json' },
+        {
+          type: 'mol-check',
+          description: JSON.stringify({ checkId: '', measured: 1, assertion: 'x' }),
+        },
+        {
+          type: 'mol-check',
+          description: JSON.stringify({ checkId: '3', measured: '', assertion: 'x' }),
+        },
+        {
+          type: 'mol-check',
+          description: JSON.stringify({ checkId: '4', measured: {}, assertion: 'x' }),
+        },
+        {
+          type: 'mol-check',
+          description: JSON.stringify({ checkId: '5', measured: 1, assertion: '   ' }),
+        },
+      ],
+      {
+        testId: 'spec-1',
+        resultStatus: 'passed',
+        expectedStatus: 'passed',
+        sanitize: (text) => text.replace(/sk-live-[a-z0-9]+/g, '[redacted]'),
+      },
+    )
+
+    expect(observations).toEqual([
+      {
+        checkId: '1',
+        testId: 'spec-1',
+        measured: 0,
+        assertion: 'horizontalOverflowPx <= 1',
+        outcome: 'passed',
+      },
+      {
+        checkId: 'CHECK 2',
+        testId: 'spec-1',
+        measured: false,
+        assertion: 'hasInlineStyle === false',
+        outcome: 'passed',
+      },
+      {
+        checkId: 'secret-check',
+        testId: 'spec-1',
+        measured: 'token [redacted]',
+        assertion: 'redacts secret',
+        outcome: 'passed',
+      },
+    ])
+  })
+
+  it('captures passed observations and prevents failed or skipped tests from passing in summarizePlaywrightReport and nativeCheckObservations', () => {
+    const jsonReport = JSON.stringify({
+      stats: { expected: 2, skipped: 1, unexpected: 1, flaky: 1, duration: 40 },
+      suites: [
+        {
+          title: 'e2e/checks.spec.ts',
+          specs: [
+            {
+              id: 'test-pass',
+              title: 'passes with two checks',
+              file: 'e2e/checks.spec.ts',
+              line: 5,
+              column: 1,
+              tests: [
+                {
+                  projectName: 'chromium',
+                  expectedStatus: 'passed',
+                  status: 'expected',
+                  results: [
+                    {
+                      status: 'passed',
+                      retry: 0,
+                      duration: 10,
+                      attachments: [],
+                      annotations: [
+                        createPlaywrightCheckAnnotation({
+                          checkId: '1',
+                          measured: 576,
+                          assertion: 'proseWidthPx >= 240',
+                          outcome: 'passed',
+                        }),
+                        {
+                          type: 'check-observation',
+                          description: JSON.stringify({
+                            checkId: '2',
+                            measured: '0px',
+                            assertion: 'overflow <= 1px',
+                          }),
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'test-fail',
+              title: 'claims passed before failing',
+              file: 'e2e/checks.spec.ts',
+              line: 20,
+              column: 1,
+              tests: [
+                {
+                  projectName: 'chromium',
+                  expectedStatus: 'passed',
+                  status: 'unexpected',
+                  results: [
+                    {
+                      status: 'failed',
+                      retry: 0,
+                      duration: 10,
+                      error: { message: 'expect failed' },
+                      errors: [{ message: 'expect failed' }],
+                      attachments: [],
+                      annotations: [
+                        createPlaywrightCheckAnnotation({
+                          checkId: '3',
+                          measured: 90,
+                          assertion: 'proseWidthPx >= 240',
+                          outcome: 'passed',
+                        }),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'test-skip',
+              title: 'skipped test with static annotation',
+              file: 'e2e/checks.spec.ts',
+              line: 35,
+              column: 1,
+              tests: [
+                {
+                  projectName: 'chromium',
+                  expectedStatus: 'skipped',
+                  status: 'skipped',
+                  annotations: [
+                    createPlaywrightCheckAnnotation({
+                      checkId: '4',
+                      measured: true,
+                      assertion: 'should not pass when skipped',
+                      outcome: 'passed',
+                    }),
+                  ],
+                  results: [
+                    {
+                      status: 'skipped',
+                      retry: 0,
+                      duration: 0,
+                      attachments: [],
+                      annotations: [
+                        createPlaywrightCheckAnnotation({
+                          checkId: '4',
+                          measured: true,
+                          assertion: 'should not pass when skipped',
+                          outcome: 'passed',
+                        }),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              id: 'test-flaky',
+              title: 'fails attempt 0 then passes attempt 1',
+              file: 'e2e/checks.spec.ts',
+              line: 50,
+              column: 1,
+              tests: [
+                {
+                  projectName: 'chromium',
+                  expectedStatus: 'passed',
+                  status: 'flaky',
+                  results: [
+                    {
+                      status: 'failed',
+                      retry: 0,
+                      duration: 5,
+                      error: { message: 'transient fail' },
+                      attachments: [],
+                      annotations: [
+                        createPlaywrightCheckAnnotation({
+                          checkId: '5',
+                          measured: 'attempt-0-bad',
+                          assertion: 'check 5',
+                          outcome: 'passed',
+                        }),
+                      ],
+                    },
+                    {
+                      status: 'passed',
+                      retry: 1,
+                      duration: 5,
+                      attachments: [],
+                      annotations: [
+                        createPlaywrightCheckAnnotation({
+                          checkId: '5',
+                          measured: 'attempt-1-ok',
+                          assertion: 'check 5',
+                          outcome: 'passed',
+                        }),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      errors: [],
+    })
+
+    const summary = summarizePlaywrightReport(jsonReport, { path: '/tmp/checks.json' })
+    expect(summary.status).toBe('complete')
+    expect(summary.checkObservations).toEqual([
+      {
+        checkId: '1',
+        testId: 'test-pass',
+        measured: 576,
+        assertion: 'proseWidthPx >= 240',
+        outcome: 'passed',
+      },
+      {
+        checkId: '2',
+        testId: 'test-pass',
+        measured: '0px',
+        assertion: 'overflow <= 1px',
+        outcome: 'passed',
+      },
+      {
+        checkId: '3',
+        testId: 'test-fail',
+        measured: 90,
+        assertion: 'proseWidthPx >= 240',
+        outcome: 'failed',
+      },
+      {
+        checkId: '4',
+        testId: 'test-skip',
+        measured: true,
+        assertion: 'should not pass when skipped',
+        outcome: 'skipped',
+      },
+      {
+        checkId: '5',
+        testId: 'test-flaky',
+        measured: 'attempt-1-ok',
+        assertion: 'check 5',
+        outcome: 'passed',
+      },
+    ])
+
+    // Verify nativeCheckObservations enforces identical honesty on feedback reporter JSONL.
+    const eventsJsonl =
+      [
+        JSON.stringify({
+          id: 'test-pass',
+          passed: true,
+          resultStatus: 'passed',
+          expectedStatus: 'passed',
+          checkAnnotations: [
+            createPlaywrightCheckAnnotation({
+              checkId: '1',
+              measured: 576,
+              assertion: 'proseWidthPx >= 240',
+              outcome: 'passed',
+            }),
+          ],
+        }),
+        JSON.stringify({
+          id: 'test-fail',
+          resultStatus: 'failed',
+          expectedStatus: 'passed',
+          error: 'boom',
+          checkAnnotations: [
+            createPlaywrightCheckAnnotation({
+              checkId: '3',
+              measured: 90,
+              assertion: 'proseWidthPx >= 240',
+              outcome: 'passed',
+            }),
+          ],
+        }),
+        JSON.stringify({
+          id: 'test-expected-fail',
+          passed: true,
+          resultStatus: 'failed',
+          expectedStatus: 'failed',
+          checkAnnotations: [
+            createPlaywrightCheckAnnotation({
+              checkId: '3b',
+              measured: 'xfail',
+              assertion: 'test.fail() must never be reported passed',
+              outcome: 'passed',
+            }),
+          ],
+        }),
+        JSON.stringify({
+          id: 'test-skip',
+          skipped: true,
+          resultStatus: 'skipped',
+          expectedStatus: 'skipped',
+          checkAnnotations: [
+            createPlaywrightCheckAnnotation({
+              checkId: '4',
+              measured: true,
+              assertion: 'skipped test',
+              outcome: 'passed',
+            }),
+          ],
+        }),
+      ].join('\n') + '\n'
+
+    expect(nativeCheckObservations(eventsJsonl)).toEqual([
+      {
+        checkId: '1',
+        testId: 'test-pass',
+        measured: 576,
+        assertion: 'proseWidthPx >= 240',
+        outcome: 'passed',
+      },
+      {
+        checkId: '3',
+        testId: 'test-fail',
+        measured: 90,
+        assertion: 'proseWidthPx >= 240',
+        outcome: 'failed',
+      },
+      {
+        checkId: '3b',
+        testId: 'test-expected-fail',
+        measured: 'xfail',
+        assertion: 'test.fail() must never be reported passed',
+        outcome: 'failed',
+      },
+      {
+        checkId: '4',
+        testId: 'test-skip',
+        measured: true,
+        assertion: 'skipped test',
+        outcome: 'skipped',
+      },
+    ])
+  })
+
+  it.skipIf(playwright === null)(
+    'captures genuine Playwright mol-check and check-observation annotations via feedbackReporterSource and JSON report while preserving CHECK N: stdout',
+    () => {
+      const dir = mkdtempSync('/tmp/mol-pw-obs-')
+      try {
+        const reporterPath = join(dir, 'feedback-reporter.cjs')
+        const eventsPath = join(dir, 'events.jsonl')
+        const reportPath = join(dir, 'report.json')
+        writeFileSync(reporterPath, feedbackReporterSource(), 'utf8')
+        writeFileSync(
+          join(dir, 'obs.spec.js'),
+          [
+            `const { test, expect } = require(${JSON.stringify(playwright!.testPackage)})`,
+            `test('passes with annotation and CHECK stdout', async ({}, testInfo) => {`,
+            `  console.log('CHECK 1: proseWidthPx=576')`,
+            `  testInfo.annotations.push({ type: 'mol-check', description: JSON.stringify({ checkId: '1', measured: 576, assertion: 'proseWidthPx >= 240', outcome: 'passed' }) })`,
+            `  testInfo.annotations.push({ type: 'check-observation', description: JSON.stringify({ checkId: '2', measured: '0px', assertion: 'overflow <= 1px' }) })`,
+            `  expect(576).toBeGreaterThanOrEqual(240)`,
+            `})`,
+            `test('fails after pushing passed annotation', async ({}, testInfo) => {`,
+            `  testInfo.annotations.push({ type: 'mol-check', description: JSON.stringify({ checkId: '3', measured: 100, assertion: 'proseWidthPx >= 240', outcome: 'passed' }) })`,
+            `  expect(100).toBeGreaterThanOrEqual(240)`,
+            `})`,
+            `test('skipped test with static annotation', { annotation: { type: 'mol-check', description: JSON.stringify({ checkId: '4', measured: true, assertion: 'must stay skipped', outcome: 'passed' }) } }, async () => {`,
+            `  test.skip(true, 'skipped intentionally')`,
+            `})`,
+          ].join('\n'),
+          'utf8',
+        )
+
+        let stdout = ''
+        try {
+          stdout = execFileSync(
+            playwright!.cli,
+            ['test', 'obs.spec.js', `--reporter=${reporterPath},list,json`, '--workers=1'],
+            {
+              cwd: dir,
+              env: {
+                ...process.env,
+                PLAYWRIGHT_JSON_OUTPUT_FILE: reportPath,
+                MOL_TEST_FEEDBACK_EVENTS: eventsPath,
+              },
+              encoding: 'utf8',
+              timeout: 120_000,
+              stdio: 'pipe',
+            },
+          )
+        } catch (error) {
+          const err = error as { stdout?: string; stderr?: string }
+          stdout = `${err.stdout ?? ''}${err.stderr ?? ''}`
+        }
+
+        // Legacy CHECK N: stdout remains completely intact.
+        expect(stdout).toContain('CHECK 1: proseWidthPx=576')
+
+        const report = summarizePlaywrightReport(readFileSync(reportPath, 'utf8'), {
+          path: reportPath,
+        })
+        const nativeObs = nativeCheckObservations(readFileSync(eventsPath, 'utf8'))
+
+        for (const observations of [report.checkObservations ?? [], nativeObs]) {
+          expect(observations).toHaveLength(4)
+          expect(
+            observations.map(({ checkId, measured, outcome }) => ({ checkId, measured, outcome })),
+          ).toEqual([
+            { checkId: '1', measured: 576, outcome: 'passed' },
+            { checkId: '2', measured: '0px', outcome: 'passed' },
+            { checkId: '3', measured: 100, outcome: 'failed' },
+            { checkId: '4', measured: true, outcome: 'skipped' },
+          ])
+          expect(observations.every((obs) => obs.testId.length > 0)).toBe(true)
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true })
+      }
+    },
+    60_000,
+  )
 })
