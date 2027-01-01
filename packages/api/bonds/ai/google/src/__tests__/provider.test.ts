@@ -855,6 +855,25 @@ describe('GoogleAIProvider — errors, retries, abort', () => {
     expect(events[0].message).not.toBe('AI service error. Please try again.')
   })
 
+  it.each([404, 422])(
+    'HTTP %i (retired/unknown model or invalid entity) yields non-retryable invalid-request message',
+    async (status) => {
+      mockFetch.mockResolvedValue(
+        errorResponse(status, JSON.stringify({ error: { message: 'model not found' } })),
+      )
+
+      const events = await collectEvents(provider.chat(minimalParams))
+
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({
+        type: 'error',
+        message: 'AI request was invalid — check the model and request parameters.',
+        errorKey: 'ai.error.apiError',
+      })
+      expect(events[0].message).not.toBe('AI service error. Please try again.')
+    },
+  )
+
   it('500 with no matching detail still falls through to the generic overloaded/service-error branches', async () => {
     mockFetch.mockResolvedValue(
       errorResponse(418, JSON.stringify({ error: { message: 'teapot' } })),

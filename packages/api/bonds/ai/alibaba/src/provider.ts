@@ -540,7 +540,7 @@ class AlibabaAIProvider implements AIProvider {
                     detail,
                   )
                 ? 'Input too long for model context window.'
-                : response!.status === 400
+                : response!.status === 400 || response!.status === 404 || response!.status === 422
                   ? 'AI request was invalid — check the model and request parameters.'
                   : response!.status === 503
                     ? 'AI service is temporarily overloaded. Please try again in a moment.'

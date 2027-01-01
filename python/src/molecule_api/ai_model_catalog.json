@@ -2066,7 +2066,9 @@
       "cn"
     ],
     "knowledgeCutoff": "2025-10-01",
-    "deprecatedAt": "2026-07-28"
+    "deprecatedAt": "2026-07-28",
+    "disabled": true,
+    "supersededBy": "kimi-k3.2-flash"
   },
   {
     "id": "kimi-k2.6",
@@ -2087,8 +2089,7 @@
     "cacheReadPricePerMTok": 0.16,
     "cacheWritePricePerMTok": 0.95,
     "regions": [
-      "us",
-      "cn"
+      "us"
     ],
     "regionPricing": {
       "us": {

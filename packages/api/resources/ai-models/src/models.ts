@@ -116,9 +116,9 @@ const CHINA_PUBLIC_HOLIDAYS = [
  * entry is NEVER deleted: `getModel()` still resolves it so saved selections and
  * historical usage stay priceable, and a persisted id resolves forward to the
  * successor. Supersede only within the same TIER: a cheaper or specialist model
- * with no newer equivalent (`gemini-3.1-pro-preview`, `qwen3-coder-plus`,
- * `kimi-k2.7-code`) keeps at most `deprecatedAt`, so every
- * provider keeps a real choice. `__tests__/lookup.test.ts` fails on any two
+ * with no newer equivalent (`gemini-3.1-pro-preview`, `qwen3-coder-plus`)
+ * keeps at most `deprecatedAt`, so every provider keeps a real choice.
+ * `__tests__/lookup.test.ts` fails on any two
  * selectable models of one family at different versions that aren't a
  * documented exception.
  *
@@ -765,6 +765,16 @@ const CHINA_PUBLIC_HOLIDAYS = [
  *   effort high ended with no answer (measured on the kimi-k3.1-pro entry).
  *   DeepInfra now lists a Kimi-K3.1-Pro deployment and still no K3.2 Flash
  *   re-host.)
+ *   (re-verified 2027-01-01 via live GET https://api.moonshot.ai/v1/models
+ *   and live dispatch probes: Moonshot retired the K2 series at end of
+ *   December 2026 as announced. `/v1/models` now lists only `kimi-k3`,
+ *   `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed` and `kimi-k3.2-flash`; native
+ *   dispatch to `kimi-k2.7-code` and `kimi-k2.6` returns HTTP 404 ("Not
+ *   found the model ... or Permission denied"). `kimi-k2.7-code` is now
+ *   `disabled: true` and `supersededBy: 'kimi-k3.2-flash'` (DeepInfra
+ *   already dropped it on 2026-09-29, so no host serves it). `kimi-k2.6`
+ *   dropped its native `cn` region (`regions: ['us']` only; DeepInfra's
+ *   `moonshotai/Kimi-K2.6` still serves all three Synthase shapes live).)
  * - MiniMax: https://platform.minimax.io/docs/guides/pricing-paygo
  *   (unchanged; minimax-m3 $0.30/$1.20 is a "permanent 50% off" list rate)
  *   (re-verified 2026-10-19 across platform.minimax.io — pricing-paygo,
@@ -4018,11 +4028,16 @@ export const MODELS: readonly ModelDefinition[] = [
     regions: ['cn'],
     // Not published — best-effort estimate.
     knowledgeCutoff: '2025-10-01',
-    // kimi-k3 is the Moonshot pick, but this is NOT superseded: the coding
-    // specialist is a distinct, much cheaper tier ($0.95/$4 vs $3/$15) with no
-    // K3 equivalent, so it stays selectable under "Older models" — superseding
-    // it would leave Moonshot with only the flagship.
+    // DISABLED 2027-01-01: Moonshot retired the K2 series at end of December
+    // 2026 as announced — live GET https://api.moonshot.ai/v1/models lists
+    // only K3 / K3.1 / K3.2 ids, and native dispatch 404s ("Not found the
+    // model kimi-k2.7-code or Permission denied"). DeepInfra already dropped
+    // its US deployment on 2026-09-29, so no host serves it. Disabled, never
+    // deleted: historical usage stays priceable and saved selections resolve
+    // forward to Kimi's current cheaper tier (kimi-k3.2-flash).
     deprecatedAt: '2026-07-28',
+    disabled: true,
+    supersededBy: 'kimi-k3.2-flash',
   },
   {
     id: 'kimi-k2.6',
@@ -4052,8 +4067,12 @@ export const MODELS: readonly ModelDefinition[] = [
     outputPricePerMTok: 4,
     cacheReadPricePerMTok: 0.16,
     cacheWritePricePerMTok: 0.95,
-    // US default (DeepInfra bills below native here). Verified 2026-08-01.
-    regions: ['us', 'cn'],
+    // US-only since 2027-01-01: Moonshot retired K2 natively at end of
+    // December 2026 (live GET /v1/models omits kimi-k2.6 and cn dispatch 404s
+    // "Not found the model kimi-k2.6 or Permission denied"), while DeepInfra
+    // US (moonshotai/Kimi-K2.6) still serves all three Synthase shapes live
+    // (verified 2027-01-01).
+    regions: ['us'],
     regionPricing: {
       us: { inputPricePerMTok: 0.75, outputPricePerMTok: 3.5, cacheReadPricePerMTok: 0.15 },
     },

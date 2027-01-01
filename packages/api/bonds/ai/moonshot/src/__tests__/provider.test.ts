@@ -785,6 +785,34 @@ describe('chat() — response handling', () => {
     expect(err.message).toBe('AI request was invalid — check the model and request parameters.')
   })
 
+  it.each([404, 422])(
+    'HTTP %i (retired/unknown model or invalid entity) → non-retryable invalid-request message',
+    async (status) => {
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockResolvedValue(
+        jsonResponse(status, {
+          error: {
+            message: 'Not found the model kimi-k2.7-code or Permission denied',
+            type: 'resource_not_found_error',
+          },
+        }),
+      )
+      const provider = createProvider({ apiKey: 'k' })
+      const events: unknown[] = []
+      for await (const e of provider.chat({
+        messages: [{ role: 'user', content: 'h' }],
+        stream: false,
+      })) {
+        events.push(e)
+      }
+      const err = events.find((e) => (e as { type: string }).type === 'error') as {
+        message: string
+      }
+      expect(err.message).toBe('AI request was invalid — check the model and request parameters.')
+      expect(err.message).not.toBe('AI service error. Please try again.')
+    },
+  )
+
   it('an HTTP-date Retry-After falls back to exponential backoff instead of a ~0ms retry', async () => {
     vi.useFakeTimers()
     try {

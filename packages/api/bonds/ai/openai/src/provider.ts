@@ -477,7 +477,7 @@ export class OpenaiAIProvider implements AIProvider {
               : response!.status === 400 &&
                   /context.*length|maximum context|too many tokens|prompt is too long/i.test(detail)
                 ? "Conversation too long for the model's context window."
-                : response!.status === 400
+                : response!.status === 400 || response!.status === 404 || response!.status === 422
                   ? 'AI request was invalid — check the model and request parameters.'
                   : response!.status === 503 || response!.status === 502
                     ? 'AI service is temporarily overloaded. Please try again in a moment.'

@@ -193,6 +193,19 @@ describe('chat() — rejected requests', () => {
     ])
   })
 
+  it('reports a 404 (retired/unknown model) as an invalid request, not a retryable service error', async () => {
+    mockFetch.mockResolvedValue(
+      jsonResponse(404, {
+        object: 'error',
+        message: 'Model not found: retired-model',
+        type: 'not_found',
+      }),
+    )
+    expect(await collect(createProvider().chat(ASK))).toEqual([
+      errorEvent('AI request was invalid — check the model and request parameters.'),
+    ])
+  })
+
   it('reports a 403 as the key not being allowed', async () => {
     mockFetch.mockResolvedValue(jsonResponse(403, { message: 'Forbidden' }))
     expect(await collect(createProvider().chat(ASK))).toEqual([

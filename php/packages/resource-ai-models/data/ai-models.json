@@ -1747,7 +1747,9 @@
     "cacheWritePricePerMTok": 0.95,
     "regions": ["cn"],
     "knowledgeCutoff": "2025-10-01",
-    "deprecatedAt": "2026-07-28"
+    "deprecatedAt": "2026-07-28",
+    "disabled": true,
+    "supersededBy": "kimi-k3.2-flash"
   },
   {
     "id": "kimi-k2.6",
@@ -1767,7 +1769,7 @@
     "outputPricePerMTok": 4,
     "cacheReadPricePerMTok": 0.16,
     "cacheWritePricePerMTok": 0.95,
-    "regions": ["us", "cn"],
+    "regions": ["us"],
     "regionPricing": {
       "us": {
         "inputPricePerMTok": 0.75,

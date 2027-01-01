@@ -116,8 +116,9 @@ function clientMessageFor(status: number, detail: string): string {
   if (status === 403) {
     return 'AI service configuration error (HTTP 403) — the API key is not allowed to make this request.'
   }
-  if (status === 400 || status === 422) {
-    return /too large for model|context.*length|too many tokens|prompt is too long/i.test(detail)
+  if (status === 400 || status === 404 || status === 422) {
+    return (status === 400 || status === 422) &&
+      /too large for model|context.*length|too many tokens|prompt is too long/i.test(detail)
       ? "Conversation too long for the model's context window."
       : 'AI request was invalid — check the model and request parameters.'
   }

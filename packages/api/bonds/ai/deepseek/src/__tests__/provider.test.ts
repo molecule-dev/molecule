@@ -582,6 +582,28 @@ describe('chat() — errors', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
+  it.each([404, 422])(
+    'HTTP %i (retired/unknown model or invalid entity) → non-retryable invalid-request message',
+    async (status) => {
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockResolvedValue(jsonResponse(status, { error: { message: 'model not found' } }))
+      const events = await drain(
+        createProvider({ apiKey: 'k' }).chat({
+          messages: [{ role: 'user', content: 'hi' }],
+          stream: false,
+        }),
+      )
+      expect(events).toEqual([
+        {
+          type: 'error',
+          message: 'AI request was invalid — check the model and request parameters.',
+          errorKey: 'ai.error.apiError',
+        },
+      ])
+      expect(fetch).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('a 402 (exhausted provider account) → the balance message, never the generic "try again"', async () => {
     // The exact body a zero-balance DeepSeek account returns (2026-10-20): a
     // fast 402 whose `code` says "invalid_request_error" but is a billing state,

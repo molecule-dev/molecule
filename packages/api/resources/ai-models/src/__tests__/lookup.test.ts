@@ -1247,16 +1247,6 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
       '(between helium and carbon), not a pro successor — hiding pro would leave ' +
       'no mid-price Google option.',
   },
-  {
-    older: 'kimi-k2.7-code',
-    newer: 'kimi-k3.1-pro-highspeed',
-    why: 'Coding specialist and the only cheap Moonshot tier ($0.95/$4 vs $4/$20).',
-  },
-  {
-    older: 'kimi-k2.7-code',
-    newer: 'kimi-k3.1-pro',
-    why: 'Coding specialist and the only cheap Moonshot tier ($0.95/$4 vs $2/$10).',
-  },
   // kimi-k3.2-flash is Kimi's FIRST Flash tier, a new line beside the flagship
   // rather than a newer generation of it: the quickstart says it "complements
   // rather than replaces K3.1 Pro" (K3.1 Pro stays stronger for planning and
@@ -1275,13 +1265,6 @@ const INTENTIONAL_FAMILY_OVERLAPS: { older: string; newer: string; why: string }
     why:
       "Moonshot's flagship speed tier ($4/$20); K3.2 Flash is the new cheap Flash " +
       'tier ($0.30/$1.20), not a highspeed successor.',
-  },
-  {
-    older: 'kimi-k2.7-code',
-    newer: 'kimi-k3.2-flash',
-    why:
-      'Coding specialist ($0.95/$4) with no newer coder id; K3.2 Flash is a ' +
-      'general-purpose Flash tier, not a coding successor.',
   },
   {
     older: 'qwen3-coder-plus',
@@ -1515,6 +1498,7 @@ describe('supersededBy', () => {
       'grok-4.5': 'grok-4.7',
       'grok-4.3': 'grok-4.7',
       'kimi-k3': 'kimi-k3.1-pro',
+      'kimi-k2.7-code': 'kimi-k3.2-flash',
       'kimi-k2.6': 'kimi-k3.1-pro',
       'kimi-k2.5': 'kimi-k3.1-pro',
       'minimax-m3': 'minimax-m4',
@@ -1776,6 +1760,19 @@ describe('resolveSelectableModelId', () => {
       if (resolved === undefined) continue
       expect(MODEL_IDS.has(resolved), `${model.id} → ${resolved}`).toBe(true)
     }
+  })
+
+  it('disables retired kimi-k2.7-code while keeping it priceable, and drops native cn from kimi-k2.6', () => {
+    const k27 = getModel('kimi-k2.7-code')
+    expect(k27).toBeDefined()
+    expect(k27!.disabled).toBe(true)
+    expect(k27!.inputPricePerMTok).toBeGreaterThan(0)
+    expect(MODEL_IDS.has('kimi-k2.7-code')).toBe(false)
+    expect(resolveSelectableModelId('kimi-k2.7-code')).toBe('kimi-k3.2-flash')
+
+    const k26 = getModel('kimi-k2.6')
+    expect(k26).toBeDefined()
+    expect(k26!.regions).toEqual(['us'])
   })
 })
 

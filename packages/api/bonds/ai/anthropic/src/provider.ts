@@ -533,12 +533,11 @@ class AnthropicAIProvider implements AIProvider {
                   // (2026-10-10: an out-of-credit key made the dispatch gate
                   // report every Anthropic model as a bad request).
                   'AI service is unavailable — provider credit balance too low.'
-                : response!.status === 400
-                  ? // A permanently-invalid request (bad param, e.g. temperature on a
-                    // model that rejects sampling params, a malformed tool schema)
-                    // is NOT retryable — distinguish it from the generic fallback so
-                    // a caller (or an executor retrying blindly) doesn't loop on a
-                    // request that can never succeed.
+                : response!.status === 400 || response!.status === 404 || response!.status === 422
+                  ? // A permanently-invalid request (bad param, retired/unknown model,
+                    // malformed tool schema) is NOT retryable — distinguish it from the
+                    // generic fallback so a caller (or an executor retrying blindly)
+                    // doesn't loop on a request that can never succeed.
                     'AI request was invalid — check the model and request parameters.'
                   : response!.status === 529 || response!.status === 503
                     ? 'AI service is temporarily overloaded. Please try again in a moment.'

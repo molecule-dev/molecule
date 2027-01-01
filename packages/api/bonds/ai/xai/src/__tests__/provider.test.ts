@@ -769,6 +769,28 @@ describe('chat() — HTTP error handling', () => {
     expect(err.message).toBe('AI request was invalid — check the model and request parameters.')
   })
 
+  it.each([404, 422])(
+    'HTTP %i (retired/unknown model or invalid entity) → distinct non-retryable invalid-request message',
+    async (status) => {
+      const fetch = globalThis.fetch as ReturnType<typeof vi.fn>
+      fetch.mockResolvedValue(jsonResponse(status, { error: { message: 'model not found' } }))
+
+      const provider = createProvider({ apiKey: 'k' })
+      const events: unknown[] = []
+      for await (const e of provider.chat({
+        messages: [{ role: 'user', content: 'x' }],
+        stream: false,
+      })) {
+        events.push(e)
+      }
+      const err = events.find((e) => (e as { type: string }).type === 'error') as {
+        message: string
+      }
+      expect(err.message).toBe('AI request was invalid — check the model and request parameters.')
+      expect(err.message).not.toBe('AI service error. Please try again.')
+    },
+  )
+
   it('reports the upstream reason on an ordinary 429 that is still retried', async () => {
     vi.useFakeTimers()
     try {

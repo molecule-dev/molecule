@@ -163,6 +163,24 @@ describe('AnthropicAIProvider — error sanitization and timeout', () => {
       expect(events[0].message).not.toBe('AI service error. Please try again.')
     })
 
+    it.each([404, 422])(
+      'HTTP %i (retired/unknown model or invalid entity) yields non-retryable invalid-request message',
+      async (status) => {
+        mockFetch.mockResolvedValue(
+          mockErrorResponse(status, JSON.stringify({ error: { message: 'model not found' } })),
+        )
+
+        const events = await collectEvents(provider.chat(minimalParams))
+
+        expect(events).toHaveLength(1)
+        expect(events[0].type).toBe('error')
+        expect(events[0].message).toBe(
+          'AI request was invalid — check the model and request parameters.',
+        )
+        expect(events[0].message).not.toBe('AI service error. Please try again.')
+      },
+    )
+
     it('a credit-balance 400 yields a billing message, not "invalid request"', async () => {
       // Regression (2026-10-10): an out-of-credit platform key returned this
       // Anthropic body on every request and the generic 400 branch reported it

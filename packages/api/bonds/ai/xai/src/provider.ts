@@ -452,7 +452,7 @@ class XaiAIProvider implements AIProvider {
                 ? // xAI rejects images below 8px/side or 512 total pixels; the
                   // generic 400 text hid that the ATTACHMENT was the cause.
                   'An attached image was rejected by the AI provider (too small or invalid). Remove or replace the attachment and try again.'
-                : response!.status === 400
+                : response!.status === 400 || response!.status === 404 || response!.status === 422
                   ? 'AI request was invalid — check the model and request parameters.'
                   : response!.status === 503
                     ? 'AI service is temporarily overloaded. Please try again in a moment.'
