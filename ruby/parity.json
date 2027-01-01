@@ -63,8 +63,8 @@
   "@molecule/api-ai-rag-qa": {
     "group": "ai",
     "source": "packages/api/ai/rag-qa",
-    "version": "1.0.4",
-    "sha256": "01e38668a19a6850c1789474e7a0aeac41606e8ab3929f6e1c713250ea5a953a",
+    "version": "1.0.5",
+    "sha256": "e3ed54a8158ec2da5cdcd06b2718bb03799807fc74e9799c5308199dc393fdd4",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-embeddings",
@@ -78,8 +78,8 @@
   "@molecule/api-ai-workflow-engine": {
     "group": "ai",
     "source": "packages/api/ai/workflow-engine",
-    "version": "1.0.4",
-    "sha256": "523743629ad376b1d52a6d4539e542e0adfbb67ff62d8296d6934f573db44f6a",
+    "version": "1.0.5",
+    "sha256": "a36d0d322a84ce27d5c41f2249d3d6e64d4bcf612ef927f89592e7361eef09ef",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-database",
@@ -135,7 +135,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/agent-runtime/claude-code",
     "version": "1.1.6",
-    "sha256": "96282e9a9353d6702e44fdf02e8521268be67a0c1668e0065d6421e7d63c8c4e",
+    "sha256": "e36352d24f37e53799253ced6f6a2d3abb00ed75bcf59f9044828b6b7f8d03c9",
     "dependencies": [
       "@molecule/api-agent-run",
       "@molecule/api-ai-tools",
@@ -147,7 +147,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/agent-runtime/pi",
     "version": "1.0.17",
-    "sha256": "5cdcbdef7e8d8977616cf7741a8744e9ba13fed4844ddc65230d7a18ab9701d3",
+    "sha256": "330871c24d4957ef97a79b095e2f6e9a162070fa6c057bc757fd8a3e9a59d763",
     "dependencies": [
       "@molecule/api-agent-run",
       "@molecule/api-ai-tools",
@@ -166,8 +166,8 @@
   "@molecule/api-agent-transcript-autodetect": {
     "group": "bonds",
     "source": "packages/api/bonds/agent-transcript/autodetect",
-    "version": "1.4.0",
-    "sha256": "4389f51c76d61eb03a0acfc8473924285daed7d0174b136e21e7de2b61115f1c",
+    "version": "1.4.1",
+    "sha256": "89b0f598e38231a7a99b91666b24445bfcfb35cd310bdbee28407fb2645f11c3",
     "dependencies": [
       "@molecule/api-agent-transcript",
       "@molecule/api-agent-transcript-aider",
@@ -268,7 +268,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-agents/llm",
     "version": "1.1.2",
-    "sha256": "323a20f42bc5078d44c3ae12714cd364ff9e5a1aba6a8e0c9554342ff4324b37",
+    "sha256": "afeabe9616479ef4af47d4e09f72e6f7465767574d79ed7259407064d62dedf1",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-agents", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -276,7 +276,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-classification/llm",
     "version": "1.0.5",
-    "sha256": "a8f81e7cca2e0cd886bfa06f830ddfacbb5bdcf06d77e19cb523e775d07af57a",
+    "sha256": "fa008b29e61e4a015868a73259ea1546631afa9364165a547071647a4c7e4180",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-classification", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -332,7 +332,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-decisions/llm",
     "version": "1.2.4",
-    "sha256": "64b8b1dfcfc7591c69c408b8ff85fa3eea2a52983285fe87431b6d01f81dcb44",
+    "sha256": "0aeed506fec9ea52a84fe0ea6b89d2884772bcac0c06b7bf49038fb46daaf701",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-decisions"],
     "status": "verified"
   },
@@ -458,7 +458,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-rag/llm",
     "version": "1.0.5",
-    "sha256": "6da67edeb0527d194076498faf49965c52adb91effc4e25a7592f581628f68a1",
+    "sha256": "5303239ce03924dddf30d4cbf7c8aff620b59881383980f6dc33442625cc3a50",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-rag",
@@ -521,7 +521,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-speech/llm",
     "version": "1.0.2",
-    "sha256": "525805110cb864dab812141cc500f1d319db3b4a35e84a4477d346958bc81c5a",
+    "sha256": "eff5736d8fac9b4135b3d4ed0842030aef571075477ed22b6279c4cab6ace242",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-speech"],
     "status": "verified"
   },
@@ -560,8 +560,8 @@
   "@molecule/api-ai-summarization-llm": {
     "group": "bonds",
     "source": "packages/api/bonds/ai-summarization/llm",
-    "version": "1.8.0",
-    "sha256": "c408cdb1641578470c1dc098908b71dfb3244f8ab5b2750b5e06e01a5234898d",
+    "version": "1.8.1",
+    "sha256": "9814a9dce747e6e205f67002532747647a9895fbc78a26d094aaa816170f82c1",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-summarization", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -577,7 +577,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-translation/amazon",
     "version": "1.1.1",
-    "sha256": "fc12046f358718be722e930723221b2264805f665ea81b3404b235eb9bb0c664",
+    "sha256": "ab8370e875fab9b1d8c8c65f5d51031c0f2d313551cd5f1a87775cecb4d91304",
     "dependencies": [
       "@molecule/api-ai-translation",
       "@molecule/api-analytics",
@@ -591,7 +591,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-translation/bergamot",
     "version": "1.1.3",
-    "sha256": "d2bab68174bb3f706902bd9434d261097831e28ee6426a798568164504fd20f9",
+    "sha256": "9f45f2382eab9d3cc692971f3f7e1ea36bffbadc3a06c61007e8d8b0da8eb375",
     "dependencies": ["@molecule/api-ai-translation"],
     "status": "verified"
   },
@@ -599,7 +599,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-translation/deepl",
     "version": "1.1.2",
-    "sha256": "91d297a8c80aaba12d526587b942964ccf9cf3188bb979ebd42db35193ac2940",
+    "sha256": "83fc50c867bd899f4b7f8f07811fa8111cc149761fc893459e5b2ad0af7a0922",
     "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -607,7 +607,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-translation/google",
     "version": "1.0.3",
-    "sha256": "06aebf8f55584036380e8a162e3d19fd9622409d16045958f49914aef86a295b",
+    "sha256": "c53e5bf723e30b5152a04d8675e96bfc6167592ca099353c173f8f578022c86d",
     "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -615,7 +615,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-translation/llm",
     "version": "1.1.3",
-    "sha256": "b73f38befab4e0277a2dc9f15a5e0e135625f206918ced7b9fb595b59721f68c",
+    "sha256": "9a81ccbf4081f6d1965cfdbf2d5363229b75a956cc15dea853be27a50e90c818",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ai-translation"],
     "status": "verified"
   },
@@ -623,7 +623,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-translation/madlad",
     "version": "1.1.2",
-    "sha256": "e4be9e1766a31cf43da3db10e829a8b1820d72e63ca75b43bb8d4956c0d177f4",
+    "sha256": "cc04a2fcd463e549db591d29730c0a0193da2e76dc4d6cb9071453b46b3ffac1",
     "dependencies": ["@molecule/api-ai-translation"],
     "status": "verified"
   },
@@ -631,7 +631,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai-translation/molecule",
     "version": "1.1.3",
-    "sha256": "04329632de1440ffedbe7036452aa885369be9ec0eb0a24596a4e5f2e3e9e33e",
+    "sha256": "e6c29d16b24de0259e6c47b06f811739672fa7aa8036e1d887f85d1f4194260a",
     "dependencies": ["@molecule/api-ai-translation", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -732,7 +732,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/alibaba",
     "version": "1.3.3",
-    "sha256": "d4548eb4b83871954dca46f19243f257874469dd79e541136432441da55c4d89",
+    "sha256": "e5bc8fc202e1ff3bae15f84eb46aac343f201e604bde58475bdbb69e05c42635",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -745,7 +745,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/anthropic",
     "version": "1.3.13",
-    "sha256": "aa22bfd6b3593033d18fc78db17283facf26a98070594b616b4c604946af13c3",
+    "sha256": "a87c5470069a446718247aa9d4081dedebfedb33af4771db3c0580efef8db3ac",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -758,7 +758,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/bedrock",
     "version": "1.0.0",
-    "sha256": "37fdfd211e1b35477edd091bd534b578cb4c5ed40341488894bb82a7b8c7a865",
+    "sha256": "649fcc5c77d005365c8890040bbc0322a672e4e8bc34d34ecc4ac677ff4f85f0",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-analytics",
@@ -771,7 +771,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/deepseek",
     "version": "1.2.9",
-    "sha256": "427b86d3183fe29b27f446c221ea731be70a2138dee8137ee5decd00ddce400a",
+    "sha256": "371725445e6551872c0cbf5122909615877fe07f76603f4c7f6c1ce9fac56ac3",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -784,7 +784,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/google",
     "version": "1.3.12",
-    "sha256": "eee6e0b4acfc8f35f13847376a29e18c385d9a3fdf1f27909415d552f1594773",
+    "sha256": "71e3df9394f554fc89e1919a5c22d78846838df3ae5cfe09e0b3291ec381304d",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -797,7 +797,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/groq",
     "version": "1.0.0",
-    "sha256": "3f21f6b9669339e8a46454fecffc0bb76d5c8c0c82dca01525694492346d4b21",
+    "sha256": "44b1c43a21cba826d17ef697cb392d20d51cb3ba904cd7614178a2c691f99af2",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-analytics",
@@ -810,7 +810,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/local",
     "version": "1.0.11",
-    "sha256": "192366d69f002319c6531f1776edc323e821b5e58b697631e3041cdf6675cc7d",
+    "sha256": "e8cfb083d9566a77c90946b221fb462dfd5fb16a19058c74bc3da1bb50abdf50",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -823,7 +823,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/minimax",
     "version": "1.4.1",
-    "sha256": "7d7d76a30646dabe6fef7a35b75c035cdeab4eb815c42e99485bd8ad2e6799a8",
+    "sha256": "25df8f7d6014abb3be12444a26fee0b0dba338771bf9b0e2496397e03a3a4cde",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -836,7 +836,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/mistral",
     "version": "1.1.1",
-    "sha256": "2aa736f4dea0d61669449e16be69ed2b40346742a664f66b1c53b815e4bb3ebd",
+    "sha256": "d7e70ba16b26d0aeef02337ffbdbc2023f756c77fa213f496201819c9ae7b014",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-analytics",
@@ -849,7 +849,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/moonshot",
     "version": "1.4.2",
-    "sha256": "c29caae45327c9bea7e81304e547abaab8223501ae29709f6eff3bbd30b37c0e",
+    "sha256": "71b5b39dc96c7fa22200dd962e452dd73a6843c0d157a8cac5f83b6285e16569",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -862,7 +862,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/openai",
     "version": "1.5.9",
-    "sha256": "e633b826ab6f7abb4fe0010ee25c6e15ee052c2dfd086264730576167ba6d6db",
+    "sha256": "353fbd7c7a1a0af9baf44ed70bb06fa047ca6c68a1d776ef156a3c4a51b5ff15",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -870,7 +870,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/openrouter",
     "version": "1.0.0",
-    "sha256": "6d4e59cf2eb652a23badc01254d5aca6715b5451f1054bd6b4cd2cad96afba52",
+    "sha256": "59bf134d4fa6133253e75c98922b743a2e9dfcdb3c9f6c3f649540293c8c1dec",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-analytics",
@@ -883,7 +883,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/xai",
     "version": "1.1.1",
-    "sha256": "74268e2abd18ee7db1df9267e549e4dc077820c077d7554a069a5a95bfc3d52d",
+    "sha256": "dcad4849bbec17737e0f9aa67269b2b10169711807718a252565a7649ee0fb2b",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -891,7 +891,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ai/zhipu",
     "version": "1.3.5",
-    "sha256": "ed3d390f771a09d0e49227a2a750e6887223376e3766dc4a4fb45006e1bfc140",
+    "sha256": "e0bd41ef90921b60b6771a0e906f44b080349faecdf03b978dbff366dcbfa57a",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-bond",
@@ -975,8 +975,8 @@
   "@molecule/api-audit-database": {
     "group": "bonds",
     "source": "packages/api/bonds/audit/database",
-    "version": "1.0.5",
-    "sha256": "24ea52c792ab009bae97a0afa3d1c53f0b68eda0ae5785c3e257ee934eeec241",
+    "version": "1.0.6",
+    "sha256": "60e573a714093b55ca87767746535978f74782ba08230aaa9611c36ababac693",
     "dependencies": ["@molecule/api-audit", "@molecule/api-database"],
     "status": "verified"
   },
@@ -1029,7 +1029,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/calendar/google",
     "version": "1.0.5",
-    "sha256": "f31f070a043ef94582a46e7cbd83b4e2fb99e419e51fb2c8f8b2a0401118760b",
+    "sha256": "8df6d6eb6b2f3c711e5fb273f59eff383265ff1acb39bb205ffd2bc3b1a89699",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-calendar",
@@ -1042,7 +1042,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/calendar/microsoft",
     "version": "1.0.5",
-    "sha256": "4dad7bbc50199589191773077aada78688f24bf367fa7a309ec8d722143617b5",
+    "sha256": "f14991cfbfe1f6dfde6f42228952440e4c6787385e2dbb1557fc19b305d2c54f",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-calendar",
@@ -1094,7 +1094,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/channel/capture",
     "version": "1.0.4",
-    "sha256": "edd7b073940a7e1a874c4600c9c866a87d300fc3ad63728eff214be70c6df16c",
+    "sha256": "7720691eb165cfeabce84c20a66ef61c9ed78f62443d86fad228a324bcca770e",
     "dependencies": ["@molecule/api-activity", "@molecule/api-channel"],
     "status": "verified"
   },
@@ -1102,7 +1102,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/channel/discord",
     "version": "1.0.5",
-    "sha256": "166b13c868cea2bef4fb33b36383efc1aafdf026b3d74eecb0748e761d3eafce",
+    "sha256": "68cd7ce09977a77d2a18dba21473e4fa27cec1d013504c9875b315d6c66e3b93",
     "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -1110,7 +1110,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/channel/messenger",
     "version": "1.0.4",
-    "sha256": "bfb74b6b292ca00fdc3a614828002b73438ca333a6626de42ace34a139dc0ad2",
+    "sha256": "31433d77637c8562ecaa976bcc18c89372e4b0556a96ceff0acb7b42f9ea5fb8",
     "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -1118,7 +1118,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/channel/slack",
     "version": "1.0.5",
-    "sha256": "474af67a29305ddb5f70f57a04637176d2b441031a08ab57593cf5fc0036d7bb",
+    "sha256": "2be88edbc9bf98cc96ff738e910a3e1830277a784e39de7a08aadfa6f7dc8dba",
     "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -1126,7 +1126,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/channel/teams",
     "version": "1.0.0",
-    "sha256": "f937d5bbc1478d7d6576f014300a74598601f4c9ad3393f733685aeb1bc5bcf7",
+    "sha256": "ff447ae20d6d7b67aaf719e2a7dd282aab61ddf4060cf6036ed48905b3e9352b",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -1139,7 +1139,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/channel/telegram",
     "version": "1.0.5",
-    "sha256": "c572177710cbaa7848c450ee607b5a718fd2d83519128093552280d11d9d422c",
+    "sha256": "a14526856c9f912147f981fefe1b6cbeff093b664bad8b8580b3eaee1992fb00",
     "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -1147,7 +1147,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/channel/whatsapp",
     "version": "1.0.6",
-    "sha256": "495ba875b5bdacd8acf811c132d61823f88f43022223e819ec249a312d00e5f3",
+    "sha256": "07991a74b4a898587f55412577d4f851dcab25d2d9ef29990dff27606b41bf78",
     "dependencies": ["@molecule/api-channel", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -1269,8 +1269,8 @@
   "@molecule/api-compliance-gdpr": {
     "group": "bonds",
     "source": "packages/api/bonds/compliance/gdpr",
-    "version": "1.0.4",
-    "sha256": "bb8cbcbadee95652f421b8657daee9b7f549db093639f2304aa55e57f5858589",
+    "version": "1.0.5",
+    "sha256": "b955c84d538d9faf4c12cea0e1e072466b90d4bd8189b28703c548386d3de2d2",
     "dependencies": ["@molecule/api-compliance"],
     "status": "verified"
   },
@@ -1320,7 +1320,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/cron/bullmq",
     "version": "1.0.5",
-    "sha256": "9fcdadf1c11ebf081a8a63e37b423663ef6ba58830f47fc612a6ef8fcb18785b",
+    "sha256": "8f7fa0a24fb15f26ca7a4153627bd4af9ca5c7e70580b5a981845f7b612a5097",
     "dependencies": ["@molecule/api-bond", "@molecule/api-cron"],
     "status": "verified"
   },
@@ -1328,7 +1328,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/cron/node-cron",
     "version": "1.0.5",
-    "sha256": "7d30a0015f5630c3fdb77abdf9e03afa3a36aa503d407b2b13c5d853e95ba0ec",
+    "sha256": "06667de92862dcce138e4990be4ef42a8ce7e2bc3ee033d1340fabf3d93ca1eb",
     "dependencies": ["@molecule/api-cron", "@molecule/api-logger"],
     "status": "verified"
   },
@@ -1608,8 +1608,8 @@
   "@molecule/api-emails-inbound-agentmail": {
     "group": "bonds",
     "source": "packages/api/bonds/emails-inbound/agentmail",
-    "version": "1.0.4",
-    "sha256": "0d1b143195b676150aa5bbdcc1df41e3a09b03d71e8c677a0cda278ef7b31451",
+    "version": "1.0.5",
+    "sha256": "d7691f26fca0ea24937a3f89bb46af82345fe2955f0875d9f2c279fd181e0681",
     "dependencies": ["@molecule/api-emails-inbound", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -1617,7 +1617,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/emails-inbound/mailgun",
     "version": "1.1.0",
-    "sha256": "0b4a7e2fd1688eee7086a96298880968e7df457e4689b655514611f0e0bac76b",
+    "sha256": "a61fe5c8ca45ae15784d4f9fc5787eafdcc7b647076fece16ffc71d0b866de40",
     "dependencies": [
       "@molecule/api-emails",
       "@molecule/api-emails-inbound",
@@ -1629,7 +1629,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/emails-inbound/ses",
     "version": "1.1.6",
-    "sha256": "273abd8c249d9e7c38f2e97730fadad92ab038ab49b5aa418a75d341d403332f",
+    "sha256": "6816494eee21658255b2fe04135051e80cc8570fb75405d52691adf0e777901d",
     "dependencies": [
       "@molecule/api-emails",
       "@molecule/api-emails-inbound",
@@ -2095,8 +2095,8 @@
   "@molecule/api-import-export-csv": {
     "group": "bonds",
     "source": "packages/api/bonds/import-export/csv",
-    "version": "1.0.5",
-    "sha256": "b7e3ac666249e7f1a71b778f5e654b8d7edf34ae026ad9a96209d4853fa5107d",
+    "version": "1.0.6",
+    "sha256": "da65a4525cb91c31ef27c0b6c9a447e1f627e3629b7fab38132e1cb69705025c",
     "dependencies": ["@molecule/api-database", "@molecule/api-import-export"],
     "status": "verified"
   },
@@ -2228,7 +2228,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/magic-link/default",
     "version": "1.0.0",
-    "sha256": "6185bcd14c780209525f643a347685ab55b474f769f4023b34770f6175e301eb",
+    "sha256": "736c93d12145fa48c571f2f6a594e12d57c5cc48f4e78205b6de522832175ca8",
     "dependencies": ["@molecule/api-database", "@molecule/api-magic-link"],
     "status": "unported"
   },
@@ -2538,8 +2538,8 @@
   "@molecule/api-multi-tenancy-schema": {
     "group": "bonds",
     "source": "packages/api/bonds/multi-tenancy/schema",
-    "version": "1.0.5",
-    "sha256": "f9fb0138519baf30384dd53f20ac96005c1944e6474bd61502d426c58b03bf2e",
+    "version": "1.0.6",
+    "sha256": "a48f86666c72cb034d20c63e109b42e599bd3704df4c72c3accb4bec27a1b832",
     "dependencies": ["@molecule/api-multi-tenancy"],
     "status": "verified"
   },
@@ -2547,7 +2547,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/notifications/database",
     "version": "1.0.4",
-    "sha256": "5214e48b8d2bdec71e39d965876486549e82bcf82fec84236eafe18a77db33b1",
+    "sha256": "9b76e757b4dec0cf27de42b0cf48f2d6dcaf63bc695f26bb6d4680282b1567e2",
     "dependencies": ["@molecule/api-database", "@molecule/api-notification-center"],
     "status": "verified"
   },
@@ -2592,7 +2592,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/oauth-client/generic",
     "version": "1.0.4",
-    "sha256": "6fee3a36000bd7e1b7f20420481959944be49128dbc8e687541ff43c68605bd6",
+    "sha256": "aa7dd643f8e33209f89e2d2bc253566f671e3117b020126bef32f37edbfc6dd3",
     "dependencies": ["@molecule/api-oauth-client"],
     "status": "verified"
   },
@@ -2740,7 +2740,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ocr/llm",
     "version": "1.1.2",
-    "sha256": "f7564a947bde85df9e837e24121649d0dffc7ca34aed708b1ae77e13bd3d7e1f",
+    "sha256": "371744c61a41335d608529efd1b08ab8890c54946f74f8f655f460d29e5cfcb0",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
     "status": "verified"
   },
@@ -2756,7 +2756,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/ocr/teleocr",
     "version": "1.0.2",
-    "sha256": "7289b5af5b8a5ee4ab4e5dae59ad133794b3fa03e43b61eee6320d223dc19289",
+    "sha256": "11b1eae86c12ee31755e63953d8520366f1235f7205376b8ea638767a6c3646e",
     "dependencies": ["@molecule/api-ai", "@molecule/api-ocr"],
     "status": "verified"
   },
@@ -2904,8 +2904,8 @@
   "@molecule/api-payments-stripe": {
     "group": "bonds",
     "source": "packages/api/bonds/payments/stripe",
-    "version": "1.3.0",
-    "sha256": "78304cce7e5682a3e658114a37ddce73515a8ef2a7de20bae00eb72ebeaa5769",
+    "version": "1.3.1",
+    "sha256": "d0bf61e760059fac1006936dcf9cd7358cf54c43e99cc5c049cb42cb96165e3a",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -2960,8 +2960,8 @@
   "@molecule/api-phone-verification-sms": {
     "group": "bonds",
     "source": "packages/api/bonds/phone-verification/sms",
-    "version": "1.1.0",
-    "sha256": "8919221a0b779f849eed3daf74ef4713611f0f2e1e90ea248d52a4e824727326",
+    "version": "1.1.1",
+    "sha256": "5e7e0ec3bc1be6cf8d097661c2253cbc400ea2d2ed66aa5aba6c7297f89b7733",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3055,7 +3055,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/project-archive/object-storage",
     "version": "1.0.3",
-    "sha256": "edf54a48fa88ca0c5dc60d49f5fbe1211a8597a51040cde70aa3950a53d8abf4",
+    "sha256": "e6796e2dde02f1df871929ce1269cc55dfb7df165c25c7fd20d309dde9a57094",
     "dependencies": [
       "@molecule/api-logger",
       "@molecule/api-project-archive",
@@ -3093,7 +3093,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/push-notifications/apns",
     "version": "1.0.0",
-    "sha256": "99c789ffec1b338009f83732e42a5d42e3c1dab9d29ccd14073d6beb93d934b3",
+    "sha256": "cb77a12f68e7096fb89d437d7c51ce2bd68f1b34b8a27083bd0ef4e213ee1e0e",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3106,7 +3106,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/push-notifications/capture",
     "version": "1.2.1",
-    "sha256": "97d893ea64372f09d9b4f2a423573fdba2c3736c8edadeef49773d362832c287",
+    "sha256": "4e61645eadf60a9580020fb34c59bed48b8d1fe0496411f764030586c8f74652",
     "dependencies": ["@molecule/api-activity", "@molecule/api-push-notifications"],
     "status": "verified"
   },
@@ -3114,7 +3114,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/push-notifications/fcm",
     "version": "1.0.1",
-    "sha256": "b01eb3e0b720300b7c83180bf2568ecc3629f5df606f75c735a93b8ba9af03ca",
+    "sha256": "40165a0075b7c2f670b0f03e4ed035f2a583d9f26c9f0b6df5d8b8743d26d7d6",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3127,7 +3127,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/push-notifications/molecule",
     "version": "1.2.1",
-    "sha256": "26415fd0bc7c776725f5e22b558be62ac552fba32745dd11e07d2f97efc3a292",
+    "sha256": "5a129c8d9f51a22cebd699aaba25a27e224cac6027bd9300a2d21cf1057cfe7a",
     "dependencies": ["@molecule/api-push-notifications", "@molecule/api-secrets"],
     "status": "verified"
   },
@@ -3135,7 +3135,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/push-notifications/onesignal",
     "version": "1.0.0",
-    "sha256": "0c5ae0a78bc654794dc1a9184f2d459378cef489d72dceba82ff4ce0dc88b31e",
+    "sha256": "27e3fef7958dff6b9814a57a6023e535f2403d26f99bf1fe2ce73da5149b0371",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3148,7 +3148,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/push-notifications/web-push",
     "version": "1.2.1",
-    "sha256": "cac8bf6b4fd9fc433c260e41a557fb31574acbe80219afd97b9ac268e59a4ac0",
+    "sha256": "110f72fe40e5fc327b76df71fe06a46de9567861610b19537eea0014bb2eb0a9",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-push-notifications",
@@ -3231,7 +3231,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/realtime-bus/postgresql",
     "version": "1.1.0",
-    "sha256": "d2fa49840dfb59b353255f10bf28a6436bf07c0c73a0be3163cebf647b571321",
+    "sha256": "9edcb2ccf7027f85584fedf2221eca11c5e6b3208f7d1bf038287e1573aee4d6",
     "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
     "status": "unported"
   },
@@ -3239,7 +3239,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/realtime-bus/redis",
     "version": "1.0.0",
-    "sha256": "58dfeac7c2f9400ce311969f9f91827ae6160dbd432539a8bd6f000dac074fe4",
+    "sha256": "1820f77500eb37b5211ab36f9d4dd365421b5a157129056d992a1e743da807a7",
     "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
     "status": "unported"
   },
@@ -3247,7 +3247,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/realtime/ably",
     "version": "1.0.0",
-    "sha256": "b6c8f4d9a2e69ed28c4f63440a6b97ad9781c4d254f0a96fcdbd14a8855091ac",
+    "sha256": "b452c8057207bec390b874f374479d675ee0ec208d5457231e951327c77953fd",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3260,7 +3260,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/realtime/pusher",
     "version": "1.0.0",
-    "sha256": "eee1001920c0a750b5fcd0b6b8b0ff0d86cfa7a7b4165884ff9a392e62885732",
+    "sha256": "54a07594445825735a9f4c12a86638f5508c76a4792e6f2d7713e8320330fb84",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3273,15 +3273,15 @@
     "group": "bonds",
     "source": "packages/api/bonds/realtime/socketio",
     "version": "1.0.6",
-    "sha256": "da7c51a2938760d70608a5c056718b00faa7212060677b667695c3464df20195",
+    "sha256": "be8397ff50669ea1804a4f2037f2d677fc7bbdf351442ffef3a4672b5a3099ee",
     "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
     "status": "verified"
   },
   "@molecule/api-realtime-sse": {
     "group": "bonds",
     "source": "packages/api/bonds/realtime/sse",
-    "version": "1.1.0",
-    "sha256": "59a12190c8ce1dee030709cdb50201a1edfed5063bb767fb804d377d33b1690b",
+    "version": "1.1.1",
+    "sha256": "30430147176af5518f5b3c836d7d6a145f469659d01de47bb813a51e7de51076",
     "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
     "status": "verified"
   },
@@ -3289,15 +3289,15 @@
     "group": "bonds",
     "source": "packages/api/bonds/realtime/ws",
     "version": "1.0.6",
-    "sha256": "5b513ce5f9e3a6eb71eca96d6cbdcf3dfe9bbd84d01cabc6770a19b7a58372fc",
+    "sha256": "9f6668cb600ee1a27ed5a97b002822ee4f9f5248b6abbc094c7aaf73919af920",
     "dependencies": ["@molecule/api-bond", "@molecule/api-realtime"],
     "status": "verified"
   },
   "@molecule/api-realtime-yjs": {
     "group": "bonds",
     "source": "packages/api/bonds/realtime/yjs",
-    "version": "1.0.3",
-    "sha256": "3c2e8e6cdb9d162df45f7ec4be51bcdbaec6137e53d75f2fd66576c3054f524a",
+    "version": "1.0.4",
+    "sha256": "286a28c959437a4f0697fa91a36fd6d4c0a213aa72116e170e6efde42d11ac74",
     "dependencies": ["@molecule/api-realtime"],
     "status": "verified"
   },
@@ -3498,7 +3498,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/shipping/easypost",
     "version": "1.0.4",
-    "sha256": "db37fedbabdbc292b51e5999712f638cc31c6f052680578f8428af84c12db0da",
+    "sha256": "cb52dc039512f4df46b040bdf1b88853517b23dc187d2be3a28d0dcd9ce479a0",
     "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
     "status": "verified"
   },
@@ -3506,7 +3506,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/shipping/shippo",
     "version": "1.0.4",
-    "sha256": "b9b1801630095fd25d70d72b05a26cc3829dfe610844cbc5281263cfaf4aef53",
+    "sha256": "791359bc8556e04c4069c8fc386e98dd724d973186915fcd5bb6ed08b96b9b79",
     "dependencies": ["@molecule/api-bond", "@molecule/api-secrets", "@molecule/api-shipping"],
     "status": "verified"
   },
@@ -3708,7 +3708,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/text-provenance/overlap",
     "version": "1.2.1",
-    "sha256": "5f88d022b73970c4a5bb2c26bfcc328d6ad90b435067fb5a4824396017760ec2",
+    "sha256": "588d8c2fb833396327543dd020556ab0d4cfb16c9551c57924697bc9cb565aed",
     "dependencies": ["@molecule/api-agent-transcript", "@molecule/api-text-provenance"],
     "status": "verified"
   },
@@ -3732,7 +3732,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/uploads/azure-blob",
     "version": "1.0.0",
-    "sha256": "e3df8dff49ce57a2a2f0bca17fc307a8555ce1548ff4d6f907475401c2b66a4e",
+    "sha256": "645a24e5e398adec53976f5fc3ab2879a866db50246c6494c281b19aa21eb230",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3745,7 +3745,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/uploads/encrypted",
     "version": "1.1.4",
-    "sha256": "db05c355d70c8f055147ee18e03a92e47421e95e42548647874fcde3183e25f3",
+    "sha256": "ea452df3a8a5c4ab007c51cb31063611920e1677f3604ac40077a8b4612fd949",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-encryption",
@@ -3765,7 +3765,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/uploads/gcs",
     "version": "1.0.0",
-    "sha256": "c2520d3d869178b3671bd7717339e79b3b7efcf7768c69d9adcff50a86cc91d3",
+    "sha256": "aff1b7175486875fa46fe8a3992c717931b343a75580346b996f883b05ca3132",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -3846,7 +3846,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/video-rooms/daily-co",
     "version": "1.0.4",
-    "sha256": "440dab79966eb23598d980ec5e60bdc227fb6ad397be3872779a64866e53c991",
+    "sha256": "00e0a6b0647c0fd1a6020bd877a56e29027458636d57de8ce36e007f5cd84ecb",
     "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
     "status": "verified"
   },
@@ -3854,7 +3854,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/video-rooms/livekit",
     "version": "1.0.6",
-    "sha256": "bd90e16f02db02f61524ce2345f31b21dc868f4df82058df09e0b485f46daec5",
+    "sha256": "0f48f658b4f68278e0607fe0ca5b61b6e569c5a09e882b7cceb0a3bcfeb789d5",
     "dependencies": ["@molecule/api-secrets", "@molecule/api-video-rooms"],
     "status": "verified"
   },
@@ -3996,7 +3996,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/workflow/database",
     "version": "1.0.5",
-    "sha256": "e6454c414c5cfab6d3e52da491b0547711777ca258e0ce56e32ee88a4491d68c",
+    "sha256": "64a218b2382bed92622014bc24f6535ea6c094ab8da3f436ddd247fe832d2e75",
     "dependencies": ["@molecule/api-database", "@molecule/api-i18n", "@molecule/api-workflow"],
     "status": "verified"
   },
@@ -4004,7 +4004,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/workflow/inngest",
     "version": "1.0.0",
-    "sha256": "170395567458bd5ff3b1b35034b5624b7308457984139680c12fcf2b934a4c98",
+    "sha256": "a863f2af30b535572de3aa4bb5072a0a458c60398595797d4b169e7dac0ed0e0",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -4017,7 +4017,7 @@
     "group": "bonds",
     "source": "packages/api/bonds/workflow/trigger-dev",
     "version": "1.0.0",
-    "sha256": "85cc5cf1f02a1f67041cd52ac101b98306c871de1e3468c69937a38c203c375c",
+    "sha256": "21a1c2840eeba68d1ff3291b45b9b9f05d575b02cc4551acc636b03decf9c7d0",
     "dependencies": [
       "@molecule/api-analytics",
       "@molecule/api-bond",
@@ -4078,7 +4078,7 @@
     "group": "core",
     "source": "packages/api/core/ai-agents",
     "version": "1.0.4",
-    "sha256": "9dc65755e1e4c531af7c81689918a09b36d7f463e576b4e14ca4a02015f65d4a",
+    "sha256": "2b75deb9f385642eddeccc27d484901968e79c7357474f4777bae022ee4daf04",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4086,7 +4086,7 @@
     "group": "core",
     "source": "packages/api/core/ai-classification",
     "version": "1.0.4",
-    "sha256": "6fc4eb7956e97492c360f0bdd924f9640b94ea360eff84001055a0dafc9f6026",
+    "sha256": "9077892fb9e69993779b01d2cb849c59d7d70eb4c0008d83d9b30c9dda52f9ac",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4118,7 +4118,7 @@
     "group": "core",
     "source": "packages/api/core/ai-rag",
     "version": "1.0.4",
-    "sha256": "e0a3e4bb3199b71303d7d2aafde2230d540da2fe7989b9dc3e618fd5a1057a8c",
+    "sha256": "c493c5329234556fc66218bda491b1de849b9dd1a76f919d7ce738de4f86fcf6",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-vector-store",
@@ -4140,23 +4140,23 @@
     "group": "core",
     "source": "packages/api/core/ai-summarization",
     "version": "1.6.0",
-    "sha256": "ff27d685d204eaa47d23eb4c4e5b692a88cbc60d67885353a0241b473f00e684",
+    "sha256": "0c9d579d0815ca58a95112378779625d2b99e6e82c4801e99987444c4d097877",
     "dependencies": ["@molecule/api-ai", "@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
   "@molecule/api-ai-tools": {
     "group": "core",
     "source": "packages/api/core/ai-tools",
-    "version": "2.4.0",
-    "sha256": "8ce8f0c683082443815ad0ce026b681db83403c98288324e2ad91a9beba094e4",
+    "version": "2.4.1",
+    "sha256": "462012a9a7b86ed8422b9ba18bc1bac1ae77a6a46a9500c796b251d8d31ad9c6",
     "dependencies": ["@molecule/api-ai"],
     "status": "verified"
   },
   "@molecule/api-ai-translation": {
     "group": "core",
     "source": "packages/api/core/ai-translation",
-    "version": "1.1.1",
-    "sha256": "fba35f0c900758183c23d6ec2b14d2929e0c0612f22e0d8a4d77e9dd01c66647",
+    "version": "1.1.2",
+    "sha256": "9412006cec4df4c9ca0b8e6a1c27fe1a2d0328354aa15a6f8ad9f47bb3d3fbe2",
     "dependencies": ["@molecule/api-bond"],
     "status": "verified"
   },
@@ -4179,8 +4179,8 @@
   "@molecule/api-ai": {
     "group": "core",
     "source": "packages/api/core/ai",
-    "version": "1.6.4",
-    "sha256": "09bcac1f9ea7c363f75b7fecf75f7f21101dec51236e5aca84164484a89fa394",
+    "version": "1.6.5",
+    "sha256": "7b10091fb866fb5f6f45574027810aa579f62edfa62ef9e2854dd319e658fd16",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4227,8 +4227,8 @@
   "@molecule/api-calendar": {
     "group": "core",
     "source": "packages/api/core/calendar",
-    "version": "1.0.3",
-    "sha256": "e61c60191e4276374cc259741fad73174af8c04ba97f0b6df93af447c8cff0e9",
+    "version": "1.0.4",
+    "sha256": "f121c1da247c81be10f291e92f0ff9310752c062f26c012d9c92a2c67bb4f9d8",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4243,8 +4243,8 @@
   "@molecule/api-channel": {
     "group": "core",
     "source": "packages/api/core/channel",
-    "version": "1.0.4",
-    "sha256": "b4e0d1b27069b505b462dfadf6b28109c788d0e4de61591fc0d94407dd108d6d",
+    "version": "1.0.5",
+    "sha256": "6dd48b847a5cf9343780186cf2214b8a8f179403ce2c5549f69df1981c408661",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4275,8 +4275,8 @@
   "@molecule/api-compliance": {
     "group": "core",
     "source": "packages/api/core/compliance",
-    "version": "1.0.3",
-    "sha256": "2145a3a8114529ee045fa64c68fe5d3e79cf367ee633d37b823abe37a4f5949a",
+    "version": "1.0.4",
+    "sha256": "aa71c193ab73b5fba1b0c76671df420335a7315fb22c3a296612f99c4f651fbc",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4307,8 +4307,8 @@
   "@molecule/api-cron": {
     "group": "core",
     "source": "packages/api/core/cron",
-    "version": "1.0.4",
-    "sha256": "c858a9bae01e6163ac8ce1685f4b84ec7ecd3fba3e15b1cbe54fc87df40bb5a0",
+    "version": "1.0.5",
+    "sha256": "21e651311f1dbda068012e35013f1e1a8577a02aa978fb4c1a7bc989fc85f605",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4403,8 +4403,8 @@
   "@molecule/api-emails-inbound": {
     "group": "core",
     "source": "packages/api/core/emails-inbound",
-    "version": "1.0.7",
-    "sha256": "223621acefe53823dc527f2a9926f5ae90cc5bc0489343b1974bb8719f7ccd7e",
+    "version": "1.0.8",
+    "sha256": "eea20a13a6d44e053d16a840e95fb990ffa09df49ce1cbdfe283028c25d4190d",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4428,7 +4428,7 @@
     "group": "core",
     "source": "packages/api/core/entitlements",
     "version": "1.2.0",
-    "sha256": "8ed364d2f6c91e74816ce12f669b3b7a7c202cd40acc1e36ec4cbca8739bd843",
+    "sha256": "a4fd8ba3bfa074e8bff77d023c648ea885c8e9e9b0eeeef5e577b2cd9739f852",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-database",
@@ -4560,8 +4560,8 @@
   "@molecule/api-import-export": {
     "group": "core",
     "source": "packages/api/core/import-export",
-    "version": "1.0.5",
-    "sha256": "f12ad8bbae88a072a3142b9d3e0b989d95b60180576b42fafe3c0ac32ee61b9c",
+    "version": "1.0.6",
+    "sha256": "1078a9147d2ba2054da089a2c802ae8172d4c88f17c4c7dc047487fea79eefbd",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4608,8 +4608,8 @@
   "@molecule/api-magic-link": {
     "group": "core",
     "source": "packages/api/core/magic-link",
-    "version": "1.0.0",
-    "sha256": "16a3dda5f6090c3baa4d3797884b86ba8a206ed08f967d094a78e11da36a7503",
+    "version": "1.0.1",
+    "sha256": "a42b3e2d7d92d90c9ec00d84e8758c064c62e75ce7023552c4d1a329dd5c54e2",
     "dependencies": ["@molecule/api-bond"],
     "status": "unported"
   },
@@ -4688,8 +4688,8 @@
   "@molecule/api-notification-center": {
     "group": "core",
     "source": "packages/api/core/notification-center",
-    "version": "1.0.4",
-    "sha256": "a63ebbbbd1030ef3f176e7354b750b0c58bbbcebb1ef1280c2ff0de491e2fab6",
+    "version": "1.0.5",
+    "sha256": "abf4c7cc95ae34befc1f4b2e21d25f1159cf9afce76a72b46657f53071bb91b8",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4712,8 +4712,8 @@
   "@molecule/api-oauth-client": {
     "group": "core",
     "source": "packages/api/core/oauth-client",
-    "version": "1.0.4",
-    "sha256": "aa2a49d94f37102f35a07d26f5193823e330831774e2bad15ad7b5a03dafdb40",
+    "version": "1.0.5",
+    "sha256": "490b5663bc801480f913fe63867c45b7743b2f65e8baf771e187866e054ec8e2",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4824,8 +4824,8 @@
   "@molecule/api-push-notifications": {
     "group": "core",
     "source": "packages/api/core/push-notifications",
-    "version": "1.3.0",
-    "sha256": "1b751c17359bfe36ae9c18b502745778866e8cbbbd6ca0bbbb0031f5d7f438e5",
+    "version": "1.3.1",
+    "sha256": "f0acaeba493b3afc8bfcd183ae796d04a860526bb64fb438f49819677a62890f",
     "dependencies": ["@molecule/api-bond"],
     "status": "verified"
   },
@@ -4848,8 +4848,8 @@
   "@molecule/api-realtime": {
     "group": "core",
     "source": "packages/api/core/realtime",
-    "version": "1.2.0",
-    "sha256": "e668e024bdb700043148a50221490df73a19ac5202c4a8496dccdc02cc76d777",
+    "version": "1.2.1",
+    "sha256": "5cdd29b3a993099b7e11546d08a78e06567ef023eee11920fb57e466148f95c6",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -4912,8 +4912,8 @@
   "@molecule/api-shipping": {
     "group": "core",
     "source": "packages/api/core/shipping",
-    "version": "1.0.4",
-    "sha256": "34c2e563449bb1f52c654bc275010d7d0c95bbf8c21567012624f1c767df84be",
+    "version": "1.0.5",
+    "sha256": "b718ac4d629f5c6850d043199a2a8daf8f753575c7cf8403a3a98dae78242dee",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -5024,8 +5024,8 @@
   "@molecule/api-uploads": {
     "group": "core",
     "source": "packages/api/core/uploads",
-    "version": "1.5.0",
-    "sha256": "faff0e18b5fff7f3c7f64efe447da1a11b091415d012324c8ddd4478a3d2ddd7",
+    "version": "1.5.1",
+    "sha256": "b1de8e9e81ae42d11b198cebd04d9f6abbfe1fcedcceecb08324f6790a03c078",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-i18n",
@@ -5060,8 +5060,8 @@
   "@molecule/api-video-rooms": {
     "group": "core",
     "source": "packages/api/core/video-rooms",
-    "version": "1.0.4",
-    "sha256": "85caef9173ccea454a9484de412ff970aaf7cb0476421bdb7eb2bff50eaab5af",
+    "version": "1.0.5",
+    "sha256": "118cb9d303f2937f7cd7f1a7a957eb291da0e0572fcb6bb9cfa9f7edce9bb7d0",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -5108,8 +5108,8 @@
   "@molecule/api-workflow": {
     "group": "core",
     "source": "packages/api/core/workflow",
-    "version": "1.0.4",
-    "sha256": "207a35844cd6041cad3dadc84ebbdb6be7129b7363dbc8d629f211faf0f40817",
+    "version": "1.0.5",
+    "sha256": "0be1b56c7d86e6f5ffdbdca2f103fbf4dacbf7976b992670549b6cc378463de9",
     "dependencies": ["@molecule/api-bond", "@molecule/api-i18n"],
     "status": "verified"
   },
@@ -5125,7 +5125,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-express",
     "version": "1.3.2",
-    "sha256": "e7ca51b3842382c89b3355f6c8021a2f40f12767a375c83a1f10878abfb06c38",
+    "sha256": "b5db18eda3ee00527b125a620a1fcbfb537bff004c47a4bfefe799907a13bfbc",
     "dependencies": [
       "@molecule/api-ai",
       "@molecule/api-ai-anthropic",
@@ -5232,7 +5232,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-fastify",
     "version": "1.1.0",
-    "sha256": "e9339efbadd70f2a175cf25c6c065d07840926d8a0785bbca1565eb0fe4e7445",
+    "sha256": "cb7f95b61121e4462d2972a1a423514abf84844b85c80d74476580ffe4074cb0",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5264,7 +5264,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-hono",
     "version": "1.0.0",
-    "sha256": "832f69903f1b939a62dfbb47dd976e7ab7cdbf9a2efff6fa8faebc16a21a8de9",
+    "sha256": "b5cd0959a98766dbb624c7f557e8ebe6267af8ed6a714b0dd4b5cbee39114378",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5296,7 +5296,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/bonds-default-nestjs",
     "version": "1.1.0",
-    "sha256": "beac78f9b926d4f71569c0b12c80772e80ee3cf418a29e7e79ae9c289e6b1291",
+    "sha256": "794561487d70788a8dfcd51db75fea43440f2494d897a9a3b5c1ab11150f54b6",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -5359,7 +5359,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/server-default-fastify",
     "version": "1.1.0",
-    "sha256": "c8f68a7fc95091d6597aa54078d531be6508aaeefa08dbef93a33f8c76e02819",
+    "sha256": "c3ec01f8140b0f1ec01969efe20b3cc8e28cbca4ad4c54cc188994c6796f4db1",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-error-tracking",
@@ -5393,7 +5393,7 @@
     "group": "infrastructure",
     "source": "packages/api/infrastructure/server-default-nestjs",
     "version": "1.1.0",
-    "sha256": "a9fa10c2d5c3faa25e08932c8325fdbd9b76e1cc82455763b720304718f24305",
+    "sha256": "d76b0f628bbad6599daf35e39d56aca18953846538f54744003de4ae3dcc925b",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-error-tracking",
@@ -5830,8 +5830,8 @@
   "@molecule/api-resource-article": {
     "group": "resources",
     "source": "packages/api/resources/article",
-    "version": "1.12.6",
-    "sha256": "9e25055c674f4ab59521813cb23790dbd0e40b79795a1ac58273715f0595eb05",
+    "version": "1.12.7",
+    "sha256": "418870b5eb4e74953dbd9e7b93f993728e2b0b6e29f63bfddf69b62285061f2d",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -5873,8 +5873,8 @@
   "@molecule/api-resource-cart": {
     "group": "resources",
     "source": "packages/api/resources/cart",
-    "version": "1.0.7",
-    "sha256": "efbc972a6ef505e2334b8cc67b36e49f46a16f724fa7ab24c34d48ec607bfa76",
+    "version": "1.0.8",
+    "sha256": "b15f0971d7ddcfad2883e372368814cc53e8972ea41f7370c54788af4bd95c2d",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -5886,8 +5886,8 @@
   "@molecule/api-resource-comment": {
     "group": "resources",
     "source": "packages/api/resources/comment",
-    "version": "1.8.5",
-    "sha256": "294d2cf83a45e9a500f9ab1f1d8265f5ea2b37f78a8df66a370f10895fc8a7fd",
+    "version": "1.8.6",
+    "sha256": "5ddc332da19ee1e3a44f749dacc8e2be26334778f96e74038d448c9404cd57f4",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -6100,7 +6100,7 @@
     "group": "resources",
     "source": "packages/api/resources/notification",
     "version": "1.0.10",
-    "sha256": "7f585d4447ad766f2fa1719ab1e8d430ed56ae588269f260e725e558eb67290b",
+    "sha256": "460ee2305d4080a1eb9d76e7c395f260da4abe7c3b5bb02676b3329e3ef2ec1c",
     "dependencies": ["@molecule/api-notification-center"],
     "status": "verified"
   },
@@ -6401,8 +6401,8 @@
   "@molecule/api-resource-user": {
     "group": "resources",
     "source": "packages/api/resources/user",
-    "version": "1.15.8",
-    "sha256": "b8f428fb2e25171f29a72a598731cb9e0361395274f744e72e1606682d1b6dcc",
+    "version": "1.15.9",
+    "sha256": "d86bbfdc3f8e79b0d712a87263d8a9c9fdf611c465cbc81d5ff5e4a0fc6edef7",
     "dependencies": [
       "@molecule/api-bond",
       "@molecule/api-config",
@@ -6456,8 +6456,8 @@
   "@molecule/api-resource-workspace": {
     "group": "resources",
     "source": "packages/api/resources/workspace",
-    "version": "1.0.13",
-    "sha256": "beb52f187c4002231669ba697b0d6efa18506714857890e9392512ff860d5a55",
+    "version": "1.0.14",
+    "sha256": "fb114f32f5bc4e4050bf2d0881aa886788a2406f2b4f69f3818ba8f5f93352a7",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -6486,8 +6486,8 @@
   "@molecule/api-testing": {
     "group": "testing",
     "source": "packages/api/testing",
-    "version": "1.1.0",
-    "sha256": "9305283954150453077ad1b59a00f610a186a8c63a60f4add5cd7299a732d60a",
+    "version": "1.2.0",
+    "sha256": "a3736017c6021b37e63290d43ac72790f8f315c34ccade8f2105005bb097d43f",
     "dependencies": [
       "@molecule/api-cache",
       "@molecule/api-database",
@@ -6628,8 +6628,8 @@
   "@molecule/api-leaderboard": {
     "group": "utilities",
     "source": "packages/api/utilities/leaderboard",
-    "version": "1.0.5",
-    "sha256": "95d0767da23b64de29e63272f17a43456322dd7faa4efc20d389e6c0b2cd3f63",
+    "version": "1.0.6",
+    "sha256": "3810bd7148b3cb186e9194c49ba3d25c81816fcd6a297400a4b14e93382c0da4",
     "dependencies": ["@molecule/api-database"],
     "status": "verified"
   },
@@ -6764,8 +6764,8 @@
   "@molecule/api-static-site": {
     "group": "utilities",
     "source": "packages/api/utilities/static-site",
-    "version": "1.1.0",
-    "sha256": "855117f75681cedb764300a022bd31b1a4b8c52011759ef7c5566c135fafbac8",
+    "version": "1.2.0",
+    "sha256": "8131687ff5e0f4f7d2a39a5efde95bb15d6253b9f826cda8c63a6415d6e01fd2",
     "dependencies": [
       "@molecule/api-agent-transcript-autodetect",
       "@molecule/api-ai-summarization-llm",

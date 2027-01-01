@@ -1,5 +1,11 @@
 # @molecule/api-push-notifications
 
+## 1.3.1
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.3.0
 
 ### Minor Changes

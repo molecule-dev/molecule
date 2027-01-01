@@ -1,5 +1,11 @@
 # @molecule/app-date-range-picker
 
+## 1.0.4
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.0.1
 
 ### Patch Changes

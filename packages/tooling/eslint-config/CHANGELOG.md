@@ -1,5 +1,11 @@
 # @molecule/eslint-config
 
+## 2.0.8
+
+### Patch Changes
+
+- Improve molecule-local/no-dropped-action diagnostics with actionable fieldset and submit control remediation guidance.
+
 ## 2.0.7
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-comment
 
+## 1.8.6
+
+### Patch Changes
+
+- Add first-read import, route, validation limit, and component contract documentation.
+
 ## 1.8.5
 
 ### Patch Changes

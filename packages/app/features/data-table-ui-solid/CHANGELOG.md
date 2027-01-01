@@ -1,5 +1,11 @@
 # @molecule/app-data-table-ui-solid
 
+## 1.2.1
+
+### Patch Changes
+
+- Document sortable header controls and unified server sort, filter, and pagination guarantees.
+
 ## 1.2.0
 
 ### Minor Changes

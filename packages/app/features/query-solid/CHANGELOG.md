@@ -1,5 +1,11 @@
 # @molecule/app-query-solid
 
+## 1.7.0
+
+### Minor Changes
+
+- Export `QueryContentErrorRetry`, support optional retry callbacks in `QueryContent`, and document portable error-retry handling.
+
 ## 1.6.1
 
 ### Patch Changes

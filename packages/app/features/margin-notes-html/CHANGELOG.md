@@ -1,5 +1,11 @@
 # @molecule/app-margin-notes-html
 
+## 1.9.0
+
+### Minor Changes
+
+- Fix scrolled multi-note desktop alignment and nested target spacing, add scroll and painted-style verification helpers in ./testing, and expand browser contract documentation.
+
 ## 1.8.0
 
 ### Minor Changes

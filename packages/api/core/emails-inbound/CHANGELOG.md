@@ -1,5 +1,11 @@
 # @molecule/api-emails-inbound
 
+## 1.0.8
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.0.7
 
 ### Patch Changes

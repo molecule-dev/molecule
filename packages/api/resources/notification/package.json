@@ -43,7 +43,7 @@
     }
   },
   "devDependencies": {
-    "@molecule/api-notification-center": "1.0.4",
+    "@molecule/api-notification-center": "1.0.5",
     "@types/express": "5.0.6",
     "@types/node": "26.6.5",
     "express": "5.3.0",

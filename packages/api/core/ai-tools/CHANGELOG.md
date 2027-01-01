@@ -1,5 +1,11 @@
 # @molecule/api-ai-tools
 
+## 2.4.1
+
+### Patch Changes
+
+- Improve runtime handling, edit excerpts, and first-read documentation contracts.
+
 ## 2.4.0
 
 ### Minor Changes

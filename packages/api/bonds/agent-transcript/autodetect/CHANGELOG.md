@@ -1,5 +1,11 @@
 # @molecule/api-agent-transcript-autodetect
 
+## 1.4.1
+
+### Patch Changes
+
+- Improve runtime handling, edit excerpts, and first-read documentation contracts.
+
 ## 1.4.0
 
 ### Minor Changes

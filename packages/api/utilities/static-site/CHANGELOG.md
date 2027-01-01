@@ -1,5 +1,11 @@
 # @molecule/api-static-site
 
+## 1.2.0
+
+### Minor Changes
+
+- Add the ./testing conformance suite subpath, per-post sectionPolicy callbacks on ./annotated, follow-mode default for provenance mobile notes, and expanded integration documentation.
+
 ## 1.1.0
 
 ### Minor Changes

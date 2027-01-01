@@ -39,9 +39,9 @@
     "@molecule/api-ai-translation": ">=1.1.0"
   },
   "devDependencies": {
-    "@molecule/api-ai": "1.6.4",
+    "@molecule/api-ai": "1.6.5",
     "@molecule/api-ai-deepseek": "1.2.9",
-    "@molecule/api-ai-translation": "1.1.1",
+    "@molecule/api-ai-translation": "1.1.2",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",
     "vitest": "4.1.12"

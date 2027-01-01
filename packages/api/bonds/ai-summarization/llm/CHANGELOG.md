@@ -1,5 +1,11 @@
 # @molecule/api-ai-summarization-llm
 
+## 1.8.1
+
+### Patch Changes
+
+- Improve offline keyless cache matching across policy-tagged and wrapped providers and clarify input.focus versus options.prompt transport behavior.
+
 ## 1.8.0
 
 ### Minor Changes

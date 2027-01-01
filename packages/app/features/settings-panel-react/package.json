@@ -47,7 +47,7 @@
     "@molecule/app-push": "1.3.0",
     "@molecule/app-react": "5.0.5",
     "@molecule/app-ui": "1.26.3",
-    "@molecule/app-ui-react": "4.20.2",
+    "@molecule/app-ui-react": "4.20.3",
     "@molecule/app-utilities": "1.2.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

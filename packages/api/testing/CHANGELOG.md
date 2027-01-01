@@ -1,5 +1,11 @@
 # @molecule/api-testing
 
+## 1.2.0
+
+### Minor Changes
+
+- Add TestResponse.expectJson() and expectJsonResponse() helpers for concise JSON assertions in API tests.
+
 ## 1.1.0
 
 ### Minor Changes

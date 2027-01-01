@@ -1,5 +1,11 @@
 # @molecule/app-fonts
 
+## 1.4.3
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.4.2
 
 ### Patch Changes

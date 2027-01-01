@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-compliance",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "GDPR and data compliance core interface for molecule.dev — user data export, deletion, consent management, and processing logs",
   "type": "module",
   "main": "dist/index.js",

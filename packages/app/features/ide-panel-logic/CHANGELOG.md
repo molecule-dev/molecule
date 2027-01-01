@@ -1,5 +1,11 @@
 # @molecule/app-ide-panel-logic
 
+## 1.12.3
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.12.2
 
 ### Patch Changes

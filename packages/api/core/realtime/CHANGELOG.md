@@ -1,5 +1,11 @@
 # @molecule/api-realtime
 
+## 1.2.1
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.2.0
 
 ### Minor Changes

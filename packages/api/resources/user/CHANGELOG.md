@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.15.9
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.15.8
 
 ### Patch Changes

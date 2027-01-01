@@ -1,5 +1,13 @@
 # @molecule/app-ui-react
 
+## 4.20.3
+
+### Patch Changes
+
+- Add first-read import, route, validation limit, and component contract documentation.
+- Updated dependencies
+  - @molecule/app-react-ui-kit-components@1.3.6
+
 ## 4.20.2
 
 ### Patch Changes

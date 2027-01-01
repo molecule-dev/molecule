@@ -1,5 +1,11 @@
 # @molecule/api-uploads
 
+## 1.5.1
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.5.0
 
 ### Minor Changes

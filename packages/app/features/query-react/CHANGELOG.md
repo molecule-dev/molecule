@@ -1,5 +1,11 @@
 # @molecule/app-query-react
 
+## 1.11.0
+
+### Minor Changes
+
+- Pass an optional retry callback backed by query.refetch as the second argument to QueryContent error renderers and document portable error handling.
+
 ## 1.10.3
 
 ### Patch Changes

@@ -5653,7 +5653,7 @@
       "group": "features",
       "source": "packages/app/features/data-table-ui-angular",
       "sourceSha256": "3f36ae1367c34b3e71192a37c6bff54c4a512e9ec25d03d744041f138c27309d",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/TableCard.kt",
@@ -5674,7 +5674,7 @@
       "group": "features",
       "source": "packages/app/features/data-table-ui-react",
       "sourceSha256": "655afa719e8b10a6ae79cf6691473a9f32b3108ff4fd5ae5991b513777222a40",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/TableCard.kt",
@@ -5695,7 +5695,7 @@
       "group": "features",
       "source": "packages/app/features/data-table-ui-solid",
       "sourceSha256": "344c12afc224e97d2ac2913a722df010e6409b38f993f25572965769949965a2",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/TableCard.kt",
@@ -5716,7 +5716,7 @@
       "group": "features",
       "source": "packages/app/features/data-table-ui-svelte",
       "sourceSha256": "5560a9adfa63b24cdff7628816fd7ef14ba17f19820778fdb4c9f85c5ae09b86",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/TableCard.kt",
@@ -5737,7 +5737,7 @@
       "group": "features",
       "source": "packages/app/features/data-table-ui-vue",
       "sourceSha256": "6636ce60eb244d324a437c5fc54f136dd28dc93ab29ee0dcdad1c13e4c8eb329",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/TableCard.kt",
@@ -5758,7 +5758,7 @@
       "group": "core",
       "source": "packages/app/core/date-range-picker",
       "sourceSha256": "1e2f0086d06a55996182d2765af4d98ae1980d4fb0269369e1165f18e4df2c81",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/Pickers.kt",
@@ -6852,7 +6852,7 @@
       "group": "features",
       "source": "packages/app/features/emoji-reactions-react",
       "sourceSha256": "aace9125db7f9937adcc877ba54883152fd2ee77db0c67944643f0dfd5b83e4a",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/People.kt"
@@ -8269,7 +8269,7 @@
       "group": "features",
       "source": "packages/app/features/thread-tree-react",
       "sourceSha256": "32fb9cf733d89bd7576014daa9b6770ce9c1e8fe90658a1bc4bdb7d6757181cd",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/ScannerGraphThreadViews.kt"
@@ -9460,7 +9460,7 @@
       "group": "core",
       "source": "packages/app/core/fonts",
       "sourceSha256": "7fdbfa13cdac5b79a12eabc3ace26e78e38e36d28a4584a4edafd1825d53528a",
-      "version": "1.4.2",
+      "version": "1.4.3",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/Fonts.kt",
@@ -9754,7 +9754,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/fonts/material-symbols",
       "sourceSha256": "39705a7aa1afbee563582d0157b0b63b19afcbb170cdde9bfd5337c0d5739e52",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/Glyphs.kt"
@@ -11352,7 +11352,7 @@
       "group": "features",
       "source": "packages/app/features/ide-angular",
       "sourceSha256": "a5f314b786cdc8cb797eea26710947f0c1e804cbcb5d78701c42ff814b117a6e",
-      "version": "1.7.4",
+      "version": "1.7.5",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11398,7 +11398,7 @@
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
       "sourceSha256": "1d77982b247e42295dd3157d473e3148641efd1a2190a3bd6967b710a883b0cc",
-      "version": "1.12.2",
+      "version": "1.12.3",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdePanelLogic.kt"
@@ -11422,7 +11422,7 @@
       "group": "features",
       "source": "packages/app/features/ide-react",
       "sourceSha256": "bf8f4fefb5e78518f2855d34874364c1daa92f54e8ef3d6f75684554bb1a920e",
-      "version": "4.11.4",
+      "version": "4.11.5",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11444,7 +11444,7 @@
       "group": "features",
       "source": "packages/app/features/ide-solid",
       "sourceSha256": "679365d7f2b5923bcf3efd32eee4ac25ff2fdd0a6c444c4dadc81ead22a682bb",
-      "version": "1.7.4",
+      "version": "1.7.5",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11466,7 +11466,7 @@
       "group": "features",
       "source": "packages/app/features/ide-svelte",
       "sourceSha256": "ac6f0108c713f07160be2e53af48274bd2c3f398f247737f981ee0e80d45e036",
-      "version": "2.6.4",
+      "version": "2.6.5",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11488,7 +11488,7 @@
       "group": "features",
       "source": "packages/app/features/ide-vue",
       "sourceSha256": "58d62e449335bb269348f1993085132fcc22ed4cf986d8604ffef0ee9c5db08b",
-      "version": "1.7.4",
+      "version": "1.7.5",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -16957,7 +16957,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "04bab7ec41fea29f979c3f99d178cac59ccf7e91470ce7738da275f788324a36",
-      "version": "1.8.0",
+      "version": "1.9.0",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/PlatformWebFeatures.kt"
@@ -17088,7 +17088,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/markdown/marked",
       "sourceSha256": "a352c08e679ad1ae874fa0b3fa0038caa1c60f0cbad610bdeaaea785d5290ea4",
-      "version": "1.5.0",
+      "version": "1.5.1",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/BondsRealtimeDbContent.kt"
@@ -20453,7 +20453,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/native/push/capacitor",
       "sourceSha256": "689d6af380c2d1c7f6523e004d0fab3f2adf567f7a446a4422f78cb4b18d9629",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/NativeBonds.kt"
@@ -20653,7 +20653,7 @@
       "group": "features",
       "source": "packages/app/features/query-angular",
       "sourceSha256": "8b8847275548fef6b88bf0feceb9e03a6b57f560af4effa1693e8a209e6240f9",
-      "version": "1.6.1",
+      "version": "1.7.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -20703,7 +20703,7 @@
       "group": "features",
       "source": "packages/app/features/query-react",
       "sourceSha256": "6ecdb5a9124e2e4ab8466ff96608ef531352489bc1978a14480319a04c8c87c5",
-      "version": "1.10.3",
+      "version": "1.11.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -20719,7 +20719,7 @@
       "group": "features",
       "source": "packages/app/features/query-solid",
       "sourceSha256": "33a6525b1f724956df692d76d651c79c31e94589cfe80346ead3198d49d21f22",
-      "version": "1.6.1",
+      "version": "1.7.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -20735,7 +20735,7 @@
       "group": "features",
       "source": "packages/app/features/query-svelte",
       "sourceSha256": "d061fe14c0fc91264f73c3ff04151c40ee8d97d68d939c1150db27c0e5e37eb3",
-      "version": "1.6.1",
+      "version": "1.7.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -20767,7 +20767,7 @@
       "group": "features",
       "source": "packages/app/features/query-vue",
       "sourceSha256": "27780c9750e5447b633659b9a0627754e4ab5cb96329b2b4bc7f1194db2cc858",
-      "version": "1.6.1",
+      "version": "1.7.0",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -21092,7 +21092,7 @@
       "group": "utilities",
       "source": "packages/app/utilities/react-ui-kit-components",
       "sourceSha256": "7e5f668437e9dca509fd3debd111bc542b4eda535014bc105694370910b87615",
-      "version": "1.3.5",
+      "version": "1.3.6",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/DomUtilities.kt"
@@ -21258,7 +21258,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/realtime/ws",
       "sourceSha256": "31fb4f392756f641e352f686a5dd352e194db4d1f243b36e30c949f0e492f5d9",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "unported"
     },
     "@molecule/app-related-items-card-angular": {
@@ -26070,7 +26070,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/react-ui",
       "sourceSha256": "bcd9548b8120366c1d73affcdbcadecbe051f87c2762982f533d454522401caa",
-      "version": "4.20.2",
+      "version": "4.20.3",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FrameworkBindingsAndUi.kt"
@@ -26090,7 +26090,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/react-native-ui",
       "sourceSha256": "e7fd3deff23a81a041ca810ac8f88beb84c2e11ad669c37695bd655826394684",
-      "version": "2.8.4",
+      "version": "2.8.5",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FrameworkBindingsAndUi.kt"
@@ -26390,7 +26390,7 @@
       "group": "features",
       "source": "packages/app/features/video-call-controls-react",
       "sourceSha256": "365c7187ab596ba34b2d097066e237b44966820a775c7a82914d49bfd31f4bdd",
-      "version": "4.2.0",
+      "version": "4.2.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/CollaborationViews.kt",
@@ -26586,7 +26586,7 @@
       "group": "core",
       "source": "packages/app/core/virtual-scroll",
       "sourceSha256": "9e205a0d27ce37332b2af5219fc5a68862e3ec7721870f2d450cb9258d3dbc3f",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/VirtualScroll.kt",

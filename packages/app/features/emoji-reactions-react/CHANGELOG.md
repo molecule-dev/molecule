@@ -1,5 +1,11 @@
 # @molecule/app-emoji-reactions-react
 
+## 4.2.1
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 4.2.0
 
 ### Minor Changes

@@ -1,5 +1,11 @@
 # @molecule/api-audit-database
 
+## 1.0.6
+
+### Patch Changes
+
+- Improve runtime handling, edit excerpts, and first-read documentation contracts.
+
 ## 1.0.5
 
 ### Patch Changes

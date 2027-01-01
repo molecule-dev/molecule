@@ -1,5 +1,11 @@
 # @molecule/api-ai
 
+## 1.6.5
+
+### Patch Changes
+
+- Promote behavioral guarantees, error handling, and integration handoff contracts into package documentation.
+
 ## 1.6.4
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-query-svelte",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Svelte hooks for @molecule/app-query — read a cached document synchronously, observe it, and prefetch on intent",
   "homepage": "https://www.molecule.dev/packages/app-query-svelte",
   "type": "module",
