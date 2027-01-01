@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { parseMarkdownBlocks } from '@molecule/app-markdown-marked'
+
 import {
   buildMarginNotesTargetAttrs,
   createMarginNotesPieceAttributes,
@@ -153,11 +155,13 @@ describe('renderMarginNotes', () => {
       blocks: [...post.blocks, { id: 'b4', html: '<p>x</p>', noteIds: ['x'] }],
     })
     const doc = parse(html)
-    expect(doc.querySelector('#b2 [data-mn-mark]')?.getAttribute('aria-label')).toBe(
-      'Written with AI',
+    expect(
+      doc.querySelector('[data-mn-block="b2"] [data-mn-mark]')?.getAttribute('aria-label'),
+    ).toBe('Written with AI')
+    expect(doc.querySelector('[data-mn-block="b2"] [data-mn-mark]')?.getAttribute('role')).toBe(
+      'img',
     )
-    expect(doc.querySelector('#b2 [data-mn-mark]')?.getAttribute('role')).toBe('img')
-    expect(doc.querySelector('#b3 [data-mn-mark]')).toBeNull()
+    expect(doc.querySelector('[data-mn-block="b3"] [data-mn-mark]')).toBeNull()
     const accent = (id: string) =>
       doc
         .querySelector(`[data-mn-where="gutter"][data-mn-note="${id}"]`)
@@ -193,7 +197,8 @@ describe('renderMarginNotes', () => {
     })
     expect(hasNotes).toBe(true)
     const doc = parse(html)
-    const wrapper = doc.querySelector('#quote-1')
+    const wrapper = doc.querySelector('[data-mn-block="quote-1"]')
+    expect(wrapper?.hasAttribute('id')).toBe(false)
     expect(wrapper?.hasAttribute('data-mn-notes')).toBe(false)
     expect(wrapper?.hasAttribute('tabindex')).toBe(false)
     expect(wrapper?.hasAttribute('data-mn-marked')).toBe(false)
@@ -597,7 +602,7 @@ describe('the margin mark without a name', () => {
     ['with a blank markLabel', '  '],
   ])('is hidden from assistive technology %s', (_case, markLabel) => {
     const { html } = renderMarginNotes({ ...post, markLabel })
-    const mark = parse(html).querySelector('#b2 [data-mn-mark]')
+    const mark = parse(html).querySelector('[data-mn-block="b2"] [data-mn-mark]')
     expect(mark?.getAttribute('aria-hidden')).toBe('true')
     expect(mark?.hasAttribute('role')).toBe(false)
     expect(mark?.hasAttribute('aria-label')).toBe(false)
@@ -669,13 +674,19 @@ describe('repeated paragraphs, lists, headings, empty notes, switch states, and 
     expect(rows.map((r) => r.getAttribute('data-mn-section'))).toEqual(['lead', 'sec-1', 'sec-2'])
 
     // Only the second repeated lead paragraph is marked and carries p-lead-2.
-    expect(doc.querySelector('#lead-1')?.getAttribute('data-mn-notes')).toBe('s-lead')
-    expect(doc.querySelector('#lead-1')?.hasAttribute('data-mn-marked')).toBe(false)
-    expect(doc.querySelector('#lead-2')?.getAttribute('data-mn-notes')).toBe('s-lead p-lead-2')
-    expect(doc.querySelector('#lead-2')?.hasAttribute('data-mn-marked')).toBe(true)
+    expect(doc.querySelector('[data-mn-block="lead-1"]')?.getAttribute('data-mn-notes')).toBe(
+      's-lead',
+    )
+    expect(doc.querySelector('[data-mn-block="lead-1"]')?.hasAttribute('data-mn-marked')).toBe(
+      false,
+    )
+    expect(doc.querySelector('[data-mn-block="lead-2"]')?.getAttribute('data-mn-notes')).toBe(
+      's-lead p-lead-2',
+    )
+    expect(doc.querySelector('[data-mn-block="lead-2"]')?.hasAttribute('data-mn-marked')).toBe(true)
 
     // Only the second identical <li> carries data-mn-target / data-mn-notes / data-mn-marked.
-    const listItems = [...doc.querySelectorAll('#list-1 li')]
+    const listItems = [...doc.querySelectorAll('[data-mn-block="list-1"] li')]
     expect(listItems).toHaveLength(2)
     expect(listItems[0]?.hasAttribute('data-mn-target')).toBe(false)
     expect(listItems[1]?.getAttribute('data-mn-notes')).toBe('n-list-2')
@@ -731,8 +742,80 @@ describe('repeated paragraphs, lists, headings, empty notes, switch states, and 
     expect(doc.querySelector('[data-mn-gutter]')).toBeNull()
     expect(doc.querySelector('[data-mn-bar]')).toBeNull()
     expect(doc.querySelector('[data-mn-switch]')).toBeNull()
-    expect(doc.querySelector('#p0')?.hasAttribute('data-mn-notes')).toBe(false)
-    expect(doc.querySelector('#p0')?.hasAttribute('tabindex')).toBe(false)
+    expect(doc.querySelector('[data-mn-block="p0"]')?.hasAttribute('data-mn-notes')).toBe(false)
+    expect(doc.querySelector('[data-mn-block="p0"]')?.hasAttribute('tabindex')).toBe(false)
+  })
+
+  it('keeps headings as sole owners of public #id anchors end-to-end with parseMarkdownBlocks and direct callers', () => {
+    // 1. Direct caller passing a block id identical to the inner heading id produces zero duplicate HTML ids.
+    const direct = renderMarginNotes({
+      blocks: [
+        { id: 'intro', section: 'intro', html: '<h2 id="intro">Intro</h2>', noteIds: ['s0'] },
+        { id: 'body-1', section: 'intro', html: '<p>Body.</p>', noteIds: ['s0'] },
+      ],
+      notes: [{ id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Summary.</p>' }],
+      kinds,
+    })
+    const directDoc = parse(direct.html)
+    const directWrapper = directDoc.querySelector('[data-mn-block="intro"]')
+    expect(directWrapper).not.toBeNull()
+    expect(directWrapper?.hasAttribute('id')).toBe(false)
+    expect(directWrapper?.getAttribute('data-mol-id')).toBe('margin-notes-block-intro')
+    const introMatches = [...directDoc.querySelectorAll('[id="intro"]')]
+    expect(introMatches).toHaveLength(1)
+    expect(introMatches[0]?.tagName).toBe('H2')
+
+    // 2. End-to-end parseMarkdownBlocks + renderMarginNotes with repeated headings and # Block 0 / # Block 1.
+    const md = [
+      '# Block 0',
+      '',
+      'Lead prose.',
+      '',
+      '## Repeat',
+      '',
+      'First repeated section prose.',
+      '',
+      '## Repeat',
+      '',
+      'Second repeated section prose.',
+      '',
+      '# Block 1',
+      '',
+      'Final section prose.',
+    ].join('\n')
+    const parsed = parseMarkdownBlocks(md)
+    const tocHtml =
+      '<nav aria-label="Contents">' +
+      parsed.toc.map((t) => `<a href="#${escapeHtml(t.id)}">${escapeHtml(t.text)}</a>`).join('') +
+      '</nav>'
+    const rendered = renderMarginNotes({
+      blocks: parsed.blocks.map((block, index) => ({
+        id: block.id,
+        section: `sec-${Math.floor(index / 2)}`,
+        html: block.html,
+        noteIds: index % 2 === 0 ? ['s0'] : ['s0', 'p0'],
+        marked: index === 5,
+      })),
+      notes: [
+        { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Summary.</p>' },
+        { id: 'p0', kind: 'prompt', label: 'Prompt', html: '<p>Prompt.</p>' },
+      ],
+      kinds,
+    })
+    const fullDoc = parse(tocHtml + rendered.switchesHtml + rendered.html)
+    const allIds = [...fullDoc.querySelectorAll('[id]')].map((el) => el.getAttribute('id') ?? '')
+    expect(new Set(allIds).size).toBe(allIds.length)
+    // Every [data-mn-block] wrapper carries data-mn-block="<id>" and NEVER an HTML id attribute.
+    for (const wrapper of fullDoc.querySelectorAll('[data-mn-block]')) {
+      expect(wrapper.hasAttribute('id')).toBe(false)
+      expect(wrapper.getAttribute('data-mn-block')).toBeTruthy()
+    }
+    // Every TOC link resolves uniquely to its semantic heading element.
+    for (const entry of parsed.toc) {
+      const matches = [...fullDoc.querySelectorAll(`[id="${entry.id}"]`)]
+      expect(matches).toHaveLength(1)
+      expect(matches[0]?.tagName).toMatch(/^H[1-6]$/)
+    }
   })
 
   it('guards dark-OS accent overrides against explicit light theme and supports explicit dark theme with zero specificity', async () => {

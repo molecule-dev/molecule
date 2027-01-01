@@ -655,7 +655,12 @@ export async function assertMarginNotesDesktopGeometry(
   const requireDistinctNoteFontFamily = options.requireDistinctNoteFontFamily ?? false
 
   const data = await page.evaluate(
-    (arg: { rootSelector: string }) => {
+    async (arg: { rootSelector: string }) => {
+      if (typeof requestAnimationFrame === 'function') {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+      }
       const root = document.querySelector<HTMLElement>(arg.rootSelector)
       if (!root) return { found: false as const }
 
@@ -1298,9 +1303,12 @@ export async function assertMarginNotesHoverFocus(
         matchedNoteId = id
         matchedKindId = note.getAttribute('data-mn-kind') ?? ''
         if (!resolvedTargetSelector) {
-          resolvedTargetSelector = target.id
-            ? `[id=${JSON.stringify(target.id)}]`
-            : `[data-mn-target][data-mn-notes~=${JSON.stringify(id)}], [data-mn-block][data-mn-notes~=${JSON.stringify(id)}]`
+          const blockId = target.getAttribute('data-mn-block')
+          resolvedTargetSelector = blockId
+            ? `[data-mn-block=${JSON.stringify(blockId)}]`
+            : target.id
+              ? `[id=${JSON.stringify(target.id)}]`
+              : `[data-mn-target][data-mn-notes~=${JSON.stringify(id)}], [data-mn-block][data-mn-notes~=${JSON.stringify(id)}]`
         }
         const tRect = target.getBoundingClientRect()
         const nRect = note.getBoundingClientRect()
@@ -2109,7 +2117,12 @@ export async function assertMarginNotesPhonePanel(
           if (noteId) {
             targetNoteId = noteId
             if (!resolvedTargetSelector) {
-              resolvedTargetSelector = `[data-mn-block][data-mn-notes~=${JSON.stringify(noteId)}], [data-mn-target][data-mn-notes~=${JSON.stringify(noteId)}]`
+              const blockId = el.getAttribute('data-mn-block')
+              resolvedTargetSelector = blockId
+                ? `[data-mn-block=${JSON.stringify(blockId)}]`
+                : el.id
+                  ? `[id=${JSON.stringify(el.id)}]`
+                  : `[data-mn-block][data-mn-notes~=${JSON.stringify(noteId)}], [data-mn-target][data-mn-notes~=${JSON.stringify(noteId)}]`
             }
             break
           }
@@ -2299,6 +2312,8 @@ export async function assertMarginNotesPhonePanel(
     readonly noteFontSizePx?: number | null
     readonly noteFontFamily?: string | null
     readonly pinnedTargetAboveBar?: boolean | null
+    readonly targetPinned?: boolean
+    readonly expectPanelOpenAfterDismiss?: boolean
     readonly dismissHidden: boolean
     readonly panelTransitioning?: boolean
     readonly barSwitchChecked?: boolean
@@ -2342,6 +2357,8 @@ export async function assertMarginNotesPhonePanel(
             noteFontSizePx: null,
             noteFontFamily: null,
             pinnedTargetAboveBar: null,
+            targetPinned: false,
+            expectPanelOpenAfterDismiss: false,
             dismissHidden: true,
             panelTransitioning: false,
             ...(barSwitchChecked !== undefined ? { barSwitchChecked } : {}),
@@ -2362,10 +2379,38 @@ export async function assertMarginNotesPhonePanel(
         const noteStyle = inPanel ? getComputedStyle(note) : null
         const barRect = bar?.getBoundingClientRect()
         const targetRect = targetEl?.getBoundingClientRect()
+        const targetPinned = Boolean(targetEl && targetEl.hasAttribute('data-mn-pinned'))
         const pinnedTargetAboveBar =
-          targetEl && targetEl.hasAttribute('data-mn-pinned') && barRect && targetRect
-            ? targetRect.top < barRect.top - 2
-            : null
+          targetPinned && barRect && targetRect ? targetRect.top < barRect.top - 2 : null
+        const allKinds = new Set(
+          (r?.getAttribute('data-mn-kinds') ?? '').trim().split(/\s+/).filter(Boolean),
+        )
+        const tapKindSet = new Set(
+          (r?.getAttribute('data-mn-tap-kinds') ?? '').trim().split(/\s+/).filter(Boolean),
+        )
+        const shownKinds = new Set(
+          Array.from(
+            r?.querySelectorAll<HTMLElement>('[data-mn-switches="bar"] [data-mn-switch]') ?? [],
+          )
+            .filter((sw) => sw.getAttribute('aria-checked') === 'true')
+            .map((sw) => sw.getAttribute('data-mn-kind') ?? '')
+            .filter(Boolean),
+        )
+        const row = targetEl?.closest<HTMLElement>('[data-mn-row]')
+        const rowNoteIds = (row?.getAttribute('data-mn-row-notes') ?? '')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+        let remainingEnabledCount = 0
+        for (const rid of rowNoteIds) {
+          const rn = r?.querySelector<HTMLElement>(`[data-mn-note=${JSON.stringify(rid)}]`)
+          if (!rn) continue
+          const rk = rn.getAttribute('data-mn-kind') ?? ''
+          const isShown = !allKinds.has(rk) || shownKinds.has(rk)
+          if ((!tapKindSet.has(rk) || shownKinds.has(rk)) && isShown) {
+            remainingEnabledCount += 1
+          }
+        }
         return {
           open: panel.hasAttribute('data-mn-open'),
           inPanel,
@@ -2378,6 +2423,8 @@ export async function assertMarginNotesPhonePanel(
             : null,
           noteFontFamily: noteStyle ? noteStyle.fontFamily || '' : null,
           pinnedTargetAboveBar,
+          targetPinned,
+          expectPanelOpenAfterDismiss: remainingEnabledCount > 0,
           dismissHidden: dismiss ? Boolean(dismiss.hidden) : true,
           panelTransitioning: hasRunningTransition(panel),
           ...(barSwitchChecked !== undefined ? { barSwitchChecked } : {}),
@@ -2531,18 +2578,43 @@ export async function assertMarginNotesPhonePanel(
     }
     tapRevealVisiblePx = Math.round(afterTap.visiblePx)
 
+    const isDismissSettled = (m: PanelNoteMeasure): boolean => {
+      const expectedOpen = m.expectPanelOpenAfterDismiss ?? false
+      return (
+        !m.inPanel &&
+        m.where === 'gutter' &&
+        m.dismissHidden &&
+        !m.targetPinned &&
+        m.open === expectedOpen &&
+        !m.panelTransitioning
+      )
+    }
+
+    const assertDismissOutcome = (m: PanelNoteMeasure, triggerLabel: string): void => {
+      assertCondition(
+        !m.inPanel && m.where === 'gutter' && m.dismissHidden && !m.targetPinned,
+        `${triggerLabel} did not dismiss revealed note "${targetNoteId}" (inPanel=${String(m.inPanel)}, where=${JSON.stringify(m.where)}, dismissHidden=${String(m.dismissHidden)}, targetPinned=${String(Boolean(m.targetPinned))})`,
+      )
+      const expectedOpen = m.expectPanelOpenAfterDismiss ?? false
+      assertCondition(
+        m.open === expectedOpen,
+        expectedOpen
+          ? `${triggerLabel} closed phone panel even though an enabled follow note remains in the active row`
+          : `${triggerLabel} left phone panel open even though no enabled follow notes remain in the active row`,
+      )
+    }
+
     // Second tap dismisses.
     await activateControl(target, true)
     await waitForAnimationFrames(page)
     const afterSecondTap = await pollUntil(
       () => measureNoteInPanel(targetNoteId),
-      (m) => !m.inPanel && m.where === 'gutter' && m.dismissHidden && !m.panelTransitioning,
-      { timeoutMs: transitionTimeoutMs },
+      isDismissSettled,
+      {
+        timeoutMs: transitionTimeoutMs,
+      },
     )
-    assertCondition(
-      !afterSecondTap.inPanel && afterSecondTap.where === 'gutter' && afterSecondTap.dismissHidden,
-      `Second tap did not dismiss revealed note "${targetNoteId}"`,
-    )
+    assertDismissOutcome(afterSecondTap, 'Second tap')
     secondTapDismissed = true
 
     // Escape dismisses (when keyboard API is present).
@@ -2558,13 +2630,12 @@ export async function assertMarginNotesPhonePanel(
       await waitForAnimationFrames(page)
       const afterEscape = await pollUntil(
         () => measureNoteInPanel(targetNoteId),
-        (m) => !m.inPanel && m.where === 'gutter' && !m.panelTransitioning,
-        { timeoutMs: transitionTimeoutMs },
+        isDismissSettled,
+        {
+          timeoutMs: transitionTimeoutMs,
+        },
       )
-      assertCondition(
-        !afterEscape.inPanel && afterEscape.where === 'gutter',
-        `Escape did not dismiss revealed note "${targetNoteId}"`,
-      )
+      assertDismissOutcome(afterEscape, 'Escape')
       escapeDismissed = true
     }
 
@@ -2580,13 +2651,12 @@ export async function assertMarginNotesPhonePanel(
     await waitForAnimationFrames(page)
     const afterDismissBtn = await pollUntil(
       () => measureNoteInPanel(targetNoteId),
-      (m) => !m.inPanel && m.where === 'gutter' && !m.panelTransitioning,
-      { timeoutMs: transitionTimeoutMs },
+      isDismissSettled,
+      {
+        timeoutMs: transitionTimeoutMs,
+      },
     )
-    assertCondition(
-      !afterDismissBtn.inPanel && afterDismissBtn.where === 'gutter',
-      `Clicking [data-mn-dismiss] did not dismiss revealed note "${targetNoteId}"`,
-    )
+    assertDismissOutcome(afterDismissBtn, 'Clicking [data-mn-dismiss]')
     dismissButtonDismissed = true
   } finally {
     await setTapSwitch(initial.barSwitchChecked, false)
@@ -2746,7 +2816,12 @@ export async function assertMarginNotesPlainDocument(
   const maxHorizontalOverflowPx = options.maxHorizontalOverflowPx ?? 1
 
   const data = await page.evaluate(
-    (arg: { rootSelector: string }) => {
+    async (arg: { rootSelector: string }) => {
+      if (typeof requestAnimationFrame === 'function') {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+      }
       const root = document.querySelector<HTMLElement>(arg.rootSelector)
       if (!root) return { found: false as const }
       const rootId = root.id || 'margin-notes'

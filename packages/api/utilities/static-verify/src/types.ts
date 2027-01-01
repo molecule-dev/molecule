@@ -75,6 +75,11 @@ export interface ParsedHtmlInfo {
   deploymentUrls: HtmlDeploymentUrl[]
   /** Active `id` and `<a name>` fragment targets outside inert `<template>` trees. */
   anchors: Set<string>
+  /**
+   * Duplicate active HTML element `id` values outside inert `<template>` trees, comments,
+   * and rawtext elements, in deterministic first-duplicate order.
+   */
+  duplicateIds: string[]
   /** First non-empty `<base href>` appearing before `<body>`, if present. */
   baseHref?: string
 }
@@ -94,6 +99,8 @@ export interface VerifyStagedOutputOptions {
    * inside HTML deployment attributes (`href`, `src`, `action`, `canonical`, `og:url`). Defaults to `false`.
    */
   allowLocalDeploymentUrls?: boolean
+  /** Permit duplicate active element `id` attributes inside an HTML document (defaults to `false`). */
+  allowDuplicateIds?: boolean
 }
 
 /** Options for {@link copyPublicDirSafely}. */
@@ -159,6 +166,8 @@ export interface PublishStagedBuildOptions {
   swapRenamer?: (from: string, to: string) => Promise<void>
   /** Permit local/loopback URLs in HTML deployment attributes (defaults to `false`). */
   allowLocalDeploymentUrls?: boolean
+  /** Permit duplicate active element `id` attributes inside an HTML document (defaults to `false`). */
+  allowDuplicateIds?: boolean
 }
 
 /** Result returned by {@link publishStagedBuild}. */
@@ -183,6 +192,8 @@ export interface AssertPublishedLinksOptions {
   env?: SecretEnvMap
   /** Permit local/loopback URLs in HTML deployment attributes (defaults to `false`). */
   allowLocalDeploymentUrls?: boolean
+  /** Permit duplicate active element `id` attributes inside an HTML document (defaults to `false`). */
+  allowDuplicateIds?: boolean
 }
 
 /** Options for {@link assertNoLocalDeploymentUrls}. */
@@ -238,6 +249,8 @@ export interface AssertOutputOwnershipOptions {
   env?: SecretEnvMap
   /** Permit local/loopback URLs in HTML deployment attributes (defaults to `false`). */
   allowLocalDeploymentUrls?: boolean
+  /** Permit duplicate active element `id` attributes inside an HTML document (defaults to `false`). */
+  allowDuplicateIds?: boolean
 }
 
 /** Options for {@link assertDraftsExcluded}. */
@@ -275,6 +288,56 @@ export interface SourceSnapshot {
   files: ReadonlyMap<string, string>
 }
 
+/** Context passed to each custom {@link PublishedSitePolicyCheck}. */
+export interface PublishedSitePolicyCheckContext {
+  /** Canonical published output directory. */
+  readonly outDir: string
+  /** Canonical emit directory inside `outDir`. */
+  readonly emitRoot: string
+  /** Normalized deployment base path. */
+  readonly basePath: string
+  /** Whether output is mounted under `<outDir>/<subpath>/`. */
+  readonly mountBasePath: boolean
+}
+
+/** Custom policy check executed by {@link verifyPublishedSite}. */
+export interface PublishedSitePolicyCheck {
+  /** Policy name reported in results and failures. */
+  readonly name: string
+  /** Policy assertion; throw an `Error` on violation. */
+  readonly run: (ctx: PublishedSitePolicyCheckContext) => Promise<void> | void
+}
+
+/** Status of one check in {@link PublishedSiteVerificationResult}. */
+export interface PublishedSiteCheckResult {
+  /** Outcome (`'pass'`, `'fail'`, or `'skipped'`). */
+  readonly status: 'pass' | 'fail' | 'skipped'
+  /** Redacted error message when `status === 'fail'`. */
+  readonly error?: string
+}
+
+/** Single recorded failure from {@link verifyPublishedSite}. */
+export interface PublishedSiteVerificationFailure {
+  /** Check identifier (`'sources'`, `'assets'`, `'ownership'`, `'links'`, `'deploymentUrls'`, `'uniqueIds'`, `'drafts'`, or `'policy'`). */
+  readonly check: string
+  /** Redacted failure message. */
+  readonly message: string
+  /** Policy name when `check === 'policy'`. */
+  readonly policy?: string
+}
+
+/** Per-check results reported by {@link verifyPublishedSite}. */
+export interface PublishedSiteVerificationChecks {
+  readonly sources: PublishedSiteCheckResult
+  readonly assets: PublishedSiteCheckResult
+  readonly ownership: PublishedSiteCheckResult
+  readonly links: PublishedSiteCheckResult
+  readonly deploymentUrls: PublishedSiteCheckResult
+  readonly uniqueIds: PublishedSiteCheckResult
+  readonly drafts: PublishedSiteCheckResult
+  readonly policies: ReadonlyArray<PublishedSiteCheckResult & { readonly name: string }>
+}
+
 /** Options for {@link assertPublishedSite}. */
 export interface AssertPublishedSiteOptions {
   /** Configured base path (defaults to `'/'`). */
@@ -307,14 +370,54 @@ export interface AssertPublishedSiteOptions {
   env?: SecretEnvMap
   /** Permit local/loopback URLs in HTML deployment attributes (defaults to `false`). */
   allowLocalDeploymentUrls?: boolean
+  /** Permit duplicate active element `id` attributes inside an HTML document (defaults to `false`). */
+  allowDuplicateIds?: boolean
+  /** Optional custom site-specific policy checks executed after built-in checks. */
+  policies?: readonly PublishedSitePolicyCheck[]
+}
+
+/** Options for {@link verifyPublishedSite}. */
+export interface VerifyPublishedSiteOptions extends AssertPublishedSiteOptions {
+  /** When true, throw a redacted aggregated error if any check fails (defaults to `false`). */
+  throwOnFailure?: boolean
+}
+
+/** Inspectable verification result returned by {@link verifyPublishedSite}. */
+export interface PublishedSiteVerificationResult {
+  /** `true` when every executed check passed. */
+  readonly ok: boolean
+  /** Resolved published output directory. */
+  readonly outDir: string
+  /** Resolved emit directory inside `outDir`. */
+  readonly emitRoot: string
+  /** Normalized deployment base path. */
+  readonly basePath: string
+  /** Whether output is mounted under `<outDir>/<subpath>/`. */
+  readonly mountBasePath: boolean
+  /** Total regular files scanned under `outDir`. */
+  readonly fileCount: number
+  /** Total HTML files inspected under `emitRoot`. */
+  readonly htmlFileCount: number
+  /** Normalized relative paths confirmed by `requiredFiles`. */
+  readonly verifiedRequiredFiles: string[]
+  /** Per-check status map across built-in assertions and optional policies. */
+  readonly checks: PublishedSiteVerificationChecks
+  /** All collected failures in execution order. */
+  readonly failures: readonly PublishedSiteVerificationFailure[]
 }
 
 /** Summary returned by {@link assertPublishedSite}. */
 export interface PublishedSiteAssertionSummary {
+  /** Always `true` when {@link assertPublishedSite} resolves. */
+  readonly ok: true
   /** Total regular files verified across the published output directory. */
   fileCount: number
+  /** Total HTML files inspected under `emitRoot`. */
+  htmlFileCount: number
   /** Canonical emit directory inside `outDir`. */
   emitRoot: string
   /** Normalized relative paths confirmed by `requiredFiles`. */
   verifiedRequiredFiles: string[]
+  /** Per-check status map from {@link verifyPublishedSite}. */
+  readonly checks: PublishedSiteVerificationChecks
 }

@@ -548,6 +548,16 @@ async function summarizeCapped(
     )
   }
   const shortestModel = shortest.model ?? lastModel
+  if (input.onCapFailure === 'empty') {
+    return {
+      summary: '',
+      withinCap: false,
+      attempts,
+      constraints,
+      ...(shortestModel ? { model: shortestModel } : {}),
+      usage,
+    }
+  }
   return {
     summary: shortest.text,
     withinCap: false,

@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
@@ -20,7 +20,10 @@ import {
   createFileSummaryCache,
   createProvider as createSummarizer,
   createPublishedSummaries,
+  decorateSummarizer,
+  SUMMARIZER_IDENTITY,
   type SummaryCache,
+  withSummaryPolicy,
 } from '@molecule/api-ai-summarization-llm'
 
 import {
@@ -1882,10 +1885,17 @@ describe('@molecule/api-static-site/annotated', () => {
     //    and extraFiles via baseHooks + hooks, matching scaffold build.test.ts):
     //    ZERO missing margin-notes.css / provenance.json / summaries.json links!
     const completelyReplacedOutDir = join(root, 'dist-completely-replaced')
+    const seededOfflineTags = new Map<string, string>()
     const isolatedHooks = defineSiteHooks<AnnotatablePost>({
-      enrichPosts: (posts) => posts.map((p) => ({ ...p, offlineTag: 'seeded' })),
+      enrichPosts: (posts) => {
+        seededOfflineTags.clear()
+        for (const post of posts) {
+          seededOfflineTags.set(post.slug, 'seeded')
+        }
+        return posts
+      },
       extraFiles: ({ posts }) => ({
-        'seeded-offline-report.json': `${JSON.stringify(posts.map((p) => ({ slug: p.slug, tag: p.offlineTag })))}\n`,
+        'seeded-offline-report.json': `${JSON.stringify(posts.map((p) => ({ slug: p.slug, tag: seededOfflineTags.get(p.slug) })))}\n`,
       }),
       validateDist: (distDir) => {
         if (!existsSync(join(distDir, 'seeded-offline-report.json'))) {
@@ -2418,5 +2428,631 @@ describe('@molecule/api-static-site/annotated', () => {
       available: false,
       reason: 'cap-exceeded',
     })
+  })
+
+  it('W37-05 & W37-06: derives headingId cleanly with zero duplicate DOM IDs, handles Setext headings and nested fences, enforces strict StaticSitePost typing, and validates nested/duplicate/escaping/missing transcripts', async () => {
+    const { parseMarkdownBlocks } = await import('@molecule/app-markdown-marked')
+
+    // 1. Disjoint block.id + block.headingId, legacy <h2 id="..."> fallback, and headingIds: false.
+    const syntheticBlocks: AnnotatedMarkdownBlock[] = [
+      {
+        id: 'block-0',
+        headingId: 'storage-architecture',
+        kind: 'heading',
+        depth: 2,
+        html: '<h2 id="storage-architecture">Storage Architecture</h2>',
+        text: 'Storage Architecture',
+        proseText: 'Storage Architecture',
+        pieces: [
+          {
+            id: 'block-0',
+            kind: 'heading',
+            html: '<h2 id="storage-architecture">Storage Architecture</h2>',
+            text: 'Storage Architecture',
+            proseText: 'Storage Architecture',
+          },
+        ],
+      },
+      {
+        id: 'block-1',
+        kind: 'paragraph',
+        html: '<p>Storage nodes replicate write-ahead logs across three availability zones with deterministic failover epochs.</p>',
+        text: 'Storage nodes replicate write-ahead logs across three availability zones with deterministic failover epochs.',
+        proseText:
+          'Storage nodes replicate write-ahead logs across three availability zones with deterministic failover epochs.',
+        pieces: [
+          {
+            id: 'block-1',
+            kind: 'paragraph',
+            html: '<p>Storage nodes replicate write-ahead logs across three availability zones with deterministic failover epochs.</p>',
+            text: 'Storage nodes replicate write-ahead logs across three availability zones with deterministic failover epochs.',
+            proseText:
+              'Storage nodes replicate write-ahead logs across three availability zones with deterministic failover epochs.',
+          },
+        ],
+      },
+      {
+        id: 'block-2',
+        kind: 'heading',
+        depth: 2,
+        html: '<h2 data-custom-id="ignore-me" id="legacy-html-slug">Legacy Heading</h2>',
+        text: 'Legacy Heading',
+        proseText: 'Legacy Heading',
+        pieces: [
+          {
+            id: 'block-2',
+            kind: 'heading',
+            html: '<h2 data-custom-id="ignore-me" id="legacy-html-slug">Legacy Heading</h2>',
+            text: 'Legacy Heading',
+            proseText: 'Legacy Heading',
+          },
+        ],
+      },
+      {
+        id: 'block-3',
+        kind: 'paragraph',
+        html: '<p>Legacy hand-constructed blocks without headingId still extract the opening heading id cleanly.</p>',
+        text: 'Legacy hand-constructed blocks without headingId still extract the opening heading id cleanly.',
+        proseText:
+          'Legacy hand-constructed blocks without headingId still extract the opening heading id cleanly.',
+        pieces: [
+          {
+            id: 'block-3',
+            kind: 'paragraph',
+            html: '<p>Legacy hand-constructed blocks without headingId still extract the opening heading id cleanly.</p>',
+            text: 'Legacy hand-constructed blocks without headingId still extract the opening heading id cleanly.',
+            proseText:
+              'Legacy hand-constructed blocks without headingId still extract the opening heading id cleanly.',
+          },
+        ],
+      },
+      {
+        id: 'block-4',
+        kind: 'heading',
+        depth: 2,
+        html: '<h2>Unanchored Heading</h2>',
+        text: 'Unanchored Heading',
+        proseText: 'Unanchored Heading',
+        pieces: [
+          {
+            id: 'block-4',
+            kind: 'heading',
+            html: '<h2>Unanchored Heading</h2>',
+            text: 'Unanchored Heading',
+            proseText: 'Unanchored Heading',
+          },
+        ],
+      },
+      {
+        id: 'block-5',
+        kind: 'paragraph',
+        html: '<p>Body under an unanchored heading falls back to block id for section id without forging headingId.</p>',
+        text: 'Body under an unanchored heading falls back to block id for section id without forging headingId.',
+        proseText:
+          'Body under an unanchored heading falls back to block id for section id without forging headingId.',
+        pieces: [
+          {
+            id: 'block-5',
+            kind: 'paragraph',
+            html: '<p>Body under an unanchored heading falls back to block id for section id without forging headingId.</p>',
+            text: 'Body under an unanchored heading falls back to block id for section id without forging headingId.',
+            proseText:
+              'Body under an unanchored heading falls back to block id for section id without forging headingId.',
+          },
+        ],
+      },
+    ]
+
+    const grouped = groupBlocksIntoSections(syntheticBlocks, { minWords: 5 })
+    expect(grouped.map((s) => ({ id: s.id, headingId: s.headingId }))).toEqual([
+      { id: 'storage-architecture', headingId: 'storage-architecture' },
+      { id: 'legacy-html-slug', headingId: 'legacy-html-slug' },
+      { id: 'block-4', headingId: undefined },
+    ])
+    expect(summarizeDocumentSections(grouped).headingIds).toEqual([
+      'storage-architecture',
+      'legacy-html-slug',
+    ])
+
+    // Render via prepareAnnotatedDocument and verify ZERO duplicate id="..." attributes in emitted HTML.
+    const doc = await prepareAnnotatedDocument({
+      blocks: syntheticBlocks,
+      cache: createMemorySummaryCache(),
+      summarizers: [
+        createFixtureSummarizer(
+          {
+            'Storage nodes': 'Replicates write-ahead logs across zones cleanly.',
+            'Legacy hand-constructed': 'Extracts opening heading ids on legacy blocks.',
+            'Body under': 'Unanchored headings fall back to block ids.',
+          },
+          { model: 'id-check-v1' },
+        ),
+      ],
+      sectionPolicy: { minWords: 5, maxWords: 16, maxCharacters: 120 },
+    })
+    expect(doc.summaries.map((s) => s.id)).toEqual([
+      'storage-architecture',
+      'legacy-html-slug',
+      'block-4',
+    ])
+    const allDomIds = [...doc.layout.html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]!)
+    expect(allDomIds).toContain('storage-architecture')
+    expect(allDomIds).toContain('legacy-html-slug')
+    expect(new Set(allDomIds).size).toBe(allDomIds.length)
+
+    // 2. Setext headings and nested code fences parse & group cleanly on parseMarkdownBlocks() output.
+    const setextAndFencesMd = [
+      'Document Title',
+      '==============',
+      '',
+      'Opening lead paragraph before Setext H2.',
+      '',
+      'Setext Architecture',
+      '-------------------',
+      '',
+      'Setext prose explains nested Markdown fences cleanly.',
+      '',
+      '````markdown',
+      '```ts',
+      '## Fake Heading Inside Nested Fence',
+      '```',
+      '````',
+      '',
+      '## Second Real Section',
+      '',
+      'Real second section body text.',
+    ].join('\n')
+    const parsedComplex = parseMarkdownBlocks(setextAndFencesMd, { gfm: true })
+    const complexSections = groupBlocksIntoSections(parsedComplex.blocks, { minWords: 3 })
+    expect(
+      complexSections.map((s) => ({ id: s.id, heading: s.heading, isLead: s.isLead })),
+    ).toEqual([
+      { id: 'lead', heading: undefined, isLead: true },
+      { id: 'setext-architecture', heading: 'Setext Architecture', isLead: false },
+      { id: 'second-real-section', heading: 'Second Real Section', isLead: false },
+    ])
+    expect(complexSections.some((s) => s.heading?.includes('Fake Heading'))).toBe(false)
+
+    // 3. Nested transcript directories, duplicate transcript basenames, escaping paths, and missing declarations.
+    const dir = makeTempDir()
+    const transcriptsDir = join(dir, 'transcripts')
+    mkdirSync(join(transcriptsDir, 'alpha'), { recursive: true })
+    mkdirSync(join(transcriptsDir, 'beta'), { recursive: true })
+    const transcriptBody = (label: string) =>
+      `# Codex conversation\nModel: gpt-test-1\n\n## User\nWrite ${label}.\n\n## Assistant\n${label} paragraph body.\n`
+    writeFileSync(join(transcriptsDir, 'alpha', 'session.md'), transcriptBody('Alpha'), 'utf8')
+    writeFileSync(join(transcriptsDir, 'beta', 'session.md'), transcriptBody('Beta'), 'utf8')
+    writeFileSync(join(dir, 'outside-secret.md'), transcriptBody('Secret'), 'utf8')
+
+    // 3a. Nested transcript dirs with duplicate basenames preserve distinct output names by default.
+    const nestedResolved = await resolveDeclaredTranscripts({
+      rootDir: dir,
+      dir: transcriptsDir,
+      files: ['alpha/session.md', 'beta/session.md'],
+    })
+    expect(nestedResolved.sessions).toHaveLength(2)
+    expect(nestedResolved.artifacts).toHaveLength(2)
+    expect(new Set(nestedResolved.artifacts.map((a) => a.outputName)).size).toBe(2)
+
+    // 3b. Flattening duplicate basenames to basename(file.fileName) fails loudly.
+    await expect(
+      resolveDeclaredTranscripts({
+        rootDir: dir,
+        dir: transcriptsDir,
+        files: ['alpha/session.md', 'beta/session.md'],
+        outputName: (file) => basename(file.fileName),
+      }),
+    ).rejects.toThrow(/Duplicate transcript output name/i)
+
+    // 3c. Escaping relative path and symlink escape are rejected.
+    await expect(
+      resolveDeclaredTranscripts({
+        rootDir: dir,
+        dir: transcriptsDir,
+        files: ['../outside-secret.md'],
+      }),
+    ).rejects.toThrow()
+    symlinkSync(join(dir, 'outside-secret.md'), join(transcriptsDir, 'escape-link.md'))
+    await expect(
+      resolveDeclaredTranscripts({
+        rootDir: dir,
+        dir: transcriptsDir,
+        files: ['escape-link.md'],
+      }),
+    ).rejects.toThrow()
+
+    // 3d. Nonexistent declared transcript file fails loudly; omitted/empty declaration returns empty.
+    await expect(
+      resolveDeclaredTranscripts({
+        rootDir: dir,
+        dir: transcriptsDir,
+        files: ['missing/session.md'],
+      }),
+    ).rejects.toThrow()
+    const emptyDecl = await resolveDeclaredTranscripts({
+      rootDir: dir,
+      dir: transcriptsDir,
+      files: [],
+    })
+    expect(emptyDecl).toEqual({ sessions: [], artifacts: [] })
+
+    // 4. TypeScript compile-time proof: StaticSitePost has NO index signature; StaticSitePostWith adds typed fields.
+    const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+    const typeCheckDir = makeTempDir()
+    const probeFile = join(typeCheckDir, 'probe.ts')
+    writeFileSync(
+      probeFile,
+      [
+        `import type { StaticSitePost, StaticSitePostWith } from ${JSON.stringify(join(pkgRoot, 'src', 'types.ts'))}`,
+        `import type { AnnotatablePost } from ${JSON.stringify(join(pkgRoot, 'src', 'annotated.ts'))}`,
+        'const valid: StaticSitePost = { slug: "a", title: "A", description: "D", tags: [] }',
+        'const badProp: StaticSitePost = { slug: "a", title: "A", description: "D", tags: [], titel: "typo" }',
+        'const badAccess = valid.nonExistentField',
+        'const badAnnotated = ({} as AnnotatablePost).anotated',
+        'const extended: StaticSitePostWith<{ badge: string }> = { slug: "a", title: "A", description: "D", tags: [], badge: "new" }',
+        'export { badProp, badAccess, badAnnotated, extended }',
+      ].join('\n'),
+      'utf8',
+    )
+    const program = ts.createProgram([probeFile], {
+      noEmit: true,
+      strict: true,
+      skipLibCheck: true,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+    })
+    const probeDiags = program
+      .getSemanticDiagnostics(program.getSourceFile(probeFile))
+      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
+    expect(probeDiags.some((m) => m.includes('titel'))).toBe(true)
+    expect(probeDiags.some((m) => m.includes('nonExistentField'))).toBe(true)
+    expect(probeDiags.some((m) => m.includes('anotated'))).toBe(true)
+    expect(probeDiags.some((m) => m.includes('badge'))).toBe(false)
+  })
+
+  it('W37-08: preserves provider identity on unnamed wrappers and enforces full failure/warm/cold/offline/mixed summary matrix through prepareAnnotatedDocument and createAnnotatedSiteHooks', async () => {
+    const dir = makeTempDir()
+    const publicDir = join(dir, 'public')
+    mkdirSync(publicDir, { recursive: true })
+    writeFileSync(join(publicDir, 'site.css'), 'body { margin: 0; }\n', 'utf8')
+
+    // 1. Unnamed wrapper carrying SUMMARIZER_IDENTITY preserves underlying LLM cache key through ensureNamedSummaryProvider!
+    const identityCache = createMemorySummaryCache()
+    let aiCalls = 0
+    const fakeAi: AIProvider = {
+      name: 'openai',
+      async *chat() {
+        aiCalls += 1
+        yield { type: 'text' as const, content: 'Replicates WAL logs across three zones cleanly.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 12, outputTokens: 6 },
+          provider: { model: 'gpt-5-mini' },
+        }
+      },
+    }
+    const baseLlm = createSummarizer({ aiProvider: fakeAi, model: 'gpt-5-mini' })
+    const decorated = withSummaryPolicy(decorateSummarizer(baseLlm, { maxAttempts: 3 }), {
+      validate: (s) => !s.includes('TBD'),
+    })
+    // Strip `.name` to force ensureNamedSummaryProvider() to wrap it while preserving SUMMARIZER_IDENTITY.
+    const unnamedWithIdentity: {
+      model?: string
+      summarize: typeof decorated.summarize
+      [key: symbol]: unknown
+    } = {
+      model: 'gpt-5-mini',
+      summarize: (input) => decorated.summarize(input),
+    }
+    Object.defineProperty(unnamedWithIdentity, SUMMARIZER_IDENTITY, {
+      value: Reflect.get(decorated, SUMMARIZER_IDENTITY),
+      configurable: true,
+      enumerable: false,
+      writable: false,
+    })
+
+    const firstIdDoc = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: identityCache,
+      summarizers: [baseLlm],
+      sectionPolicy: { minWords: 20, maxWords: 16, maxCharacters: 120 },
+    })
+    expect(aiCalls).toBe(1)
+    expect(firstIdDoc.summaries[0]).toMatchObject({ available: true, cached: false })
+
+    // Second run passes the unnamed wrapper: MUST hit the exact same cache key with ZERO extra AI calls and ONE cache entry!
+    const secondIdDoc = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: identityCache,
+      summarizers: [unnamedWithIdentity],
+      sectionPolicy: { minWords: 20, maxWords: 16, maxCharacters: 120 },
+    })
+    expect(aiCalls).toBe(1)
+    expect(secondIdDoc.summaries[0]).toMatchObject({
+      available: true,
+      cached: true,
+      model: 'gpt-5-mini',
+    })
+    expect(identityCache.size).toBe(1)
+
+    // 2. Full failure matrix through prepareAnnotatedDocument + createAnnotatedSiteHooks + buildSite:
+    //    valid, empty, thrown, over-cap, fragmentary, missing-model, placeholder-model, missing-prompt.
+    const sectionProse = (tag: string) =>
+      `${tag} describes how distributed storage nodes coordinate write-ahead log replication across zones with deterministic checksums and failover verification.`
+    const mixedMd = [
+      '## Valid Section',
+      '',
+      sectionProse('CASE_VALID'),
+      '',
+      '## Empty Section',
+      '',
+      sectionProse('CASE_EMPTY'),
+      '',
+      '## Thrown Section',
+      '',
+      sectionProse('CASE_THROWN'),
+      '',
+      '## Overcap Section',
+      '',
+      sectionProse('CASE_OVERCAP'),
+      '',
+      '## Fragment Section',
+      '',
+      sectionProse('CASE_FRAGMENT'),
+      '',
+      '## Missing Model Section',
+      '',
+      sectionProse('CASE_NO_MODEL'),
+      '',
+      '## Placeholder Model Section',
+      '',
+      sectionProse('CASE_PLACEHOLDER_MODEL'),
+    ].join('\n')
+
+    const transcriptsDir = join(dir, 'transcripts')
+    mkdirSync(transcriptsDir, { recursive: true })
+    writeFileSync(
+      join(transcriptsDir, 'session.md'),
+      `# Codex conversation\nModel: author-gpt-1\n\n## User\nDraft CASE_VALID.\n\n## Assistant\n${sectionProse('CASE_VALID')}\n`,
+      'utf8',
+    )
+
+    const matrixProvider: AISummarizationProvider = {
+      name: 'matrix-provider',
+      summarize: async (inp) => {
+        if (inp.text.includes('CASE_VALID')) {
+          return {
+            summary: 'Replicates WAL logs with checksums cleanly.',
+            withinCap: true,
+            model: 'summary-real-v1',
+            prompt: 'section-tldr-v1',
+          }
+        }
+        if (inp.text.includes('CASE_EMPTY')) {
+          return { summary: '   ', withinCap: true, model: 'summary-real-v1', prompt: 'p1' }
+        }
+        if (inp.text.includes('CASE_THROWN')) {
+          throw new Error('upstream 503')
+        }
+        if (inp.text.includes('CASE_OVERCAP')) {
+          return {
+            summary:
+              'This intentionally overlong summary has far more than ten words to fail the strict word cap.',
+            withinCap: true,
+            model: 'summary-real-v1',
+            prompt: 'p1',
+          }
+        }
+        if (inp.text.includes('CASE_FRAGMENT')) {
+          return {
+            summary: 'Trailing fragment with no stop',
+            withinCap: true,
+            model: 'summary-real-v1',
+            prompt: 'p1',
+          }
+        }
+        if (inp.text.includes('CASE_NO_MODEL')) {
+          return { summary: 'No model metadata here.', withinCap: true, prompt: 'p1' }
+        }
+        return {
+          summary: 'Placeholder model metadata here.',
+          withinCap: true,
+          model: 'unknown',
+          prompt: 'p1',
+        }
+      },
+    }
+
+    const cachePath = join(dir, '.cache', 'summaries.json')
+    const outDir = join(dir, 'dist-matrix')
+    const hooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cacheFilePath: cachePath,
+      summarizers: [matrixProvider],
+      sectionPolicy: { minWords: 10, maxWords: 10, maxCharacters: 90, maxAttempts: 1 },
+      requireSummaryMetadata: true,
+      failurePolicy: 'omit',
+      saveCache: true,
+    })
+
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: dir,
+        publicDir,
+        outDir,
+        siteUrl: 'https://matrix.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks,
+      loadPosts: () => [
+        {
+          slug: 'matrix-post',
+          title: 'Matrix Post',
+          description: 'Exercises all summary failure modes.',
+          tags: ['matrix'],
+          frontMatter: { transcripts: ['session.md'] },
+          body: mixedMd,
+        },
+      ],
+      render: {
+        homePage: (s, _ps, _p, _t, _r, pub) => {
+          const page = resolveAnnotatedPageRender({ site: s, published: pub })
+          return `<!doctype html><html><head>${page.headStyles}</head><body><h1>Home</h1></body></html>`
+        },
+        postPage: (s, post, _n, routes, pub) => {
+          const page = resolveAnnotatedPageRender({ site: s, post, routes, published: pub })
+          return `<!doctype html><html><head>${page.headStyles}</head><body>${page.switchesHtml}${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+        },
+      },
+    })
+
+    // Verify emitted summaries.json records exact reasons for every failure mode.
+    const summariesJson = JSON.parse(
+      readFileSync(join(outDir, 'posts', 'matrix-post', 'summaries.json'), 'utf8'),
+    ) as Array<{
+      id: string
+      available: boolean
+      reason?: string
+      summary?: string
+      model?: string
+    }>
+    const byId = Object.fromEntries(summariesJson.map((r) => [r.id, r]))
+    expect(byId['valid-section']).toMatchObject({
+      available: true,
+      summary: 'Replicates WAL logs with checksums cleanly.',
+      model: 'summary-real-v1',
+    })
+    expect(byId['empty-section']).toMatchObject({ available: false, reason: 'invalid-output' })
+    expect(byId['thrown-section']).toMatchObject({ available: false, reason: 'provider-error' })
+    expect(byId['overcap-section']).toMatchObject({ available: false, reason: 'cap-exceeded' })
+    expect(byId['fragment-section']).toMatchObject({ available: false, reason: 'invalid-output' })
+    expect(byId['missing-model-section']).toMatchObject({
+      available: false,
+      reason: 'missing-metadata',
+    })
+    expect(byId['placeholder-model-section']).toMatchObject({
+      available: false,
+      reason: 'missing-metadata',
+    })
+
+    // Verify ONLY the 1 valid summary was persisted into .cache/summaries.json (zero ineligible rows!).
+    const diskCache = createFileSummaryCache(cachePath).entries()
+    expect(Object.keys(diskCache)).toHaveLength(1)
+    expect(Object.values(diskCache)[0]).toMatchObject({
+      summary: 'Replicates WAL logs with checksums cleanly.',
+      model: 'summary-real-v1',
+    })
+
+    // Verify provenance.json isolates summaries in auxiliary and keeps authorship totals & models untouched!
+    const provJson = JSON.parse(
+      readFileSync(join(outDir, 'posts', 'matrix-post', 'provenance.json'), 'utf8'),
+    ) as {
+      words: number
+      aiWords: number
+      models: string[]
+      auxiliary: Array<{ sectionId: string; available: boolean; model?: string }>
+    }
+    expect(provJson.models).toEqual(['author-gpt-1'])
+    expect(provJson.models).not.toContain('summary-real-v1')
+    expect(provJson.aiWords).toBeGreaterThan(0)
+    expect(provJson.auxiliary).toHaveLength(7)
+
+    // Verify rendered HTML shows only the valid summary margin note (never unavailable prose or error payloads).
+    const renderedPostHtml = readFileSync(
+      join(outDir, 'posts', 'matrix-post', 'index.html'),
+      'utf8',
+    )
+    expect(renderedPostHtml).toContain('Replicates WAL logs with checksums cleanly.')
+    expect(renderedPostHtml).not.toContain('No model metadata here.')
+    expect(renderedPostHtml).not.toContain('Placeholder model metadata here.')
+    expect(renderedPostHtml).not.toContain('upstream 503')
+
+    // 3. Keyless warm rebuild (summarizers: []) reuses ONLY the 1 cached valid summary,
+    //    marks all 6 uncached sections provider-missing, and keeps authorship totals identical.
+    const warmOutDir = join(dir, 'dist-matrix-warm-keyless')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: dir,
+        publicDir,
+        outDir: warmOutDir,
+        siteUrl: 'https://matrix.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        cacheFilePath: cachePath,
+        summarizers: [],
+        sectionPolicy: { minWords: 10, maxWords: 10, maxCharacters: 90, maxAttempts: 1 },
+        requireSummaryMetadata: true,
+        failurePolicy: 'throw-on-provider-error',
+      }),
+      loadPosts: () => [
+        {
+          slug: 'matrix-post',
+          title: 'Matrix Post',
+          description: 'Exercises warm keyless replay.',
+          tags: ['matrix'],
+          frontMatter: { transcripts: ['session.md'] },
+          body: mixedMd,
+        },
+      ],
+      render: {
+        homePage: (s, _ps, _p, _t, _r, pub) => {
+          const page = resolveAnnotatedPageRender({ site: s, published: pub })
+          return `<!doctype html><html><head>${page.headStyles}</head><body><h1>Home</h1></body></html>`
+        },
+        postPage: (s, post, _n, routes, pub) => {
+          const page = resolveAnnotatedPageRender({ site: s, post, routes, published: pub })
+          return `<!doctype html><html><head>${page.headStyles}</head><body>${page.switchesHtml}${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+        },
+      },
+    })
+    const warmSummaries = JSON.parse(
+      readFileSync(join(warmOutDir, 'posts', 'matrix-post', 'summaries.json'), 'utf8'),
+    ) as Array<{ id: string; available: boolean; cached?: boolean; reason?: string }>
+    expect(warmSummaries.filter((r) => r.available)).toHaveLength(1)
+    expect(warmSummaries.find((r) => r.id === 'valid-section')).toMatchObject({
+      available: true,
+      cached: true,
+    })
+    expect(
+      warmSummaries.filter((r) => !r.available).every((r) => r.reason === 'provider-missing'),
+    ).toBe(true)
+    const warmProv = JSON.parse(
+      readFileSync(join(warmOutDir, 'posts', 'matrix-post', 'provenance.json'), 'utf8'),
+    ) as { words: number; aiWords: number; models: string[] }
+    expect(warmProv.words).toBe(provJson.words)
+    expect(warmProv.aiWords).toBe(provJson.aiWords)
+    expect(warmProv.models).toEqual(provJson.models)
+
+    // 4. Missing-prompt rejection via prepareAnnotatedDocument with empty summaryPrompt fails with missing-metadata
+    //    and writes nothing to cache.
+    const emptyPromptCache = createMemorySummaryCache()
+    const missingPromptDoc = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: emptyPromptCache,
+      summarizers: [
+        {
+          name: 'no-prompt-sum',
+          summarize: async () => ({
+            summary: 'Concise summary without prompt.',
+            withinCap: true,
+            model: 'real-v1',
+          }),
+        },
+      ],
+      summaryPrompt: '',
+      requireSummaryMetadata: true,
+      sectionPolicy: { minWords: 20, maxWords: 12, maxCharacters: 90 },
+      failurePolicy: 'omit',
+    })
+    expect(missingPromptDoc.summaries[0]).toMatchObject({
+      available: false,
+      reason: 'missing-metadata',
+    })
+    expect(emptyPromptCache.size).toBe(0)
   })
 })

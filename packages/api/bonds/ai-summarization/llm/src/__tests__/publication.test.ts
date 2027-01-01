@@ -1301,4 +1301,219 @@ describe('published summaries helper (M1)', () => {
     expect(changed.byId.edge!.contentKey).not.toBe(cold.byId.edge!.contentKey)
     expect(changed.byId.edge!.cacheKey).not.toBe(cold.byId.edge!.cacheKey)
   })
+
+  it('W37-08: blocks ineligible cache admission before cache.set, falls back across missing-metadata candidates, validates polluted caches, preserves source-quoting and extractive tagging, and handles AbortSignal', async () => {
+    const defaults = { format: 'tldr' as const, maxWords: 12, maxCharacters: 100, sentences: 1 }
+
+    // 1. Missing/placeholder metadata candidate MUST NOT pollute cache AND falls back to valid candidate #2.
+    const fallbackFile = tempCacheFile()
+    const missingModelFirst: AISummarizationProvider = {
+      name: 'first-no-model',
+      summarize: async () => ({
+        summary: 'Summary missing model.',
+        withinCap: true,
+        model: 'unknown',
+        prompt: 'p1',
+      }),
+    }
+    const validSecond: AISummarizationProvider = {
+      name: 'second-valid',
+      summarize: async () => ({
+        summary: 'Backup summary with valid metadata.',
+        withinCap: true,
+        model: 'backup-v2',
+        prompt: 'p1',
+      }),
+    }
+    const fallbackRes = await createPublishedSummaries(
+      [{ id: 'sec-1', input: { text: 'Section needing valid metadata.' } }],
+      {
+        cache: createFileSummaryCache(fallbackFile),
+        summarizers: [missingModelFirst, validSecond],
+        defaults,
+        requireMetadata: true,
+        saveCache: true,
+      },
+    )
+    expect(fallbackRes.byId['sec-1']).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Backup summary with valid metadata.',
+      model: 'backup-v2',
+      prompt: 'p1',
+    })
+    // Cache file contains ONLY the valid candidate #2 entry (never candidate #1's placeholder row!).
+    const persistedEntries = Object.values(createFileSummaryCache(fallbackFile).entries())
+    expect(persistedEntries).toHaveLength(1)
+    expect(persistedEntries[0]?.model).toBe('backup-v2')
+
+    // 2. When ALL candidates fail metadata (missing model, 'unknown', 'n/a', missing prompt), ZERO cache entries are written!
+    const badMetaCacheFile = tempCacheFile()
+    const badMetaCache = createFileSummaryCache(badMetaCacheFile)
+    const badMetaRes = await createPublishedSummaries(
+      [
+        { id: 'no-model', input: { text: 'Text A.' } },
+        { id: 'na-model', input: { text: 'Text B.' } },
+        { id: 'no-prompt', input: { text: 'Text C.' } },
+      ],
+      {
+        cache: badMetaCache,
+        summarizers: [
+          {
+            name: 'bad-meta-provider',
+            summarize: async (inp) => {
+              if (inp.text === 'Text A.') return { summary: 'Ok.', withinCap: true, prompt: 'p1' }
+              if (inp.text === 'Text B.') {
+                return { summary: 'Ok.', withinCap: true, model: 'n/a', prompt: 'p1' }
+              }
+              return { summary: 'Ok.', withinCap: true, model: 'real-v1' }
+            },
+          },
+        ],
+        defaults,
+        requireMetadata: true,
+        saveCache: true,
+      },
+    )
+    expect(badMetaRes.stats).toEqual({ total: 3, available: 0, unavailable: 3, cached: 0 })
+    for (const row of badMetaRes.items) {
+      expect(row.available).toBe(false)
+      if (!row.available) expect(row.reason).toBe('missing-metadata')
+    }
+    expect(badMetaCache.entries()).toEqual({})
+    expect(createFileSummaryCache(badMetaCacheFile).entries()).toEqual({})
+
+    // 3. Valid summary quoting exact source phrasing PASSES without false positive;
+    //    explicit extractive summary keeps method: 'extractive' while unavailable rows omit method.
+    const exactPhrase = 'Nodes checkpoint WAL segments before acknowledging writes.'
+    const quoteAndMethodCache = createFileSummaryCache(tempCacheFile())
+    const quoteAndMethod = await createPublishedSummaries(
+      [
+        { id: 'quoted', input: { text: `${exactPhrase} Snapshots rotate daily.` } },
+        { id: 'extractive', input: { text: 'Explicitly extractive summary source.' } },
+      ],
+      {
+        cache: quoteAndMethodCache,
+        summarizers: [
+          {
+            name: 'mixed-method',
+            summarize: async (inp) =>
+              inp.text.startsWith('Explicitly')
+                ? {
+                    summary: 'Explicitly extractive summary source.',
+                    withinCap: true,
+                    model: 'ext-ranker-v1',
+                    prompt: 'ext-v1',
+                    method: 'extractive',
+                  }
+                : {
+                    summary: exactPhrase,
+                    withinCap: true,
+                    model: 'llm-v1',
+                    prompt: 'tldr-v1',
+                  },
+          },
+        ],
+        defaults,
+        requireMetadata: true,
+      },
+    )
+    expect(quoteAndMethod.byId.quoted).toMatchObject({
+      available: true,
+      summary: exactPhrase,
+      model: 'llm-v1',
+    })
+    if (quoteAndMethod.byId.quoted?.available) {
+      expect(quoteAndMethod.byId.quoted.method).toBeUndefined()
+    }
+    expect(quoteAndMethod.byId.extractive).toMatchObject({
+      available: true,
+      summary: 'Explicitly extractive summary source.',
+      model: 'ext-ranker-v1',
+      method: 'extractive',
+    })
+
+    // Unavailable record from toPublishedSummaryRecord never exposes method.
+    const unavail = toPublishedSummaryRecord(
+      { id: 'unavail', input: { text: 'Prose.', ...defaults } },
+      { available: false, reason: 'provider-error', error: '502' },
+    )
+    expect('method' in unavail).toBe(false)
+
+    // 4. Polluted cache entry on disk (missing prompt or placeholder model) is rejected offline and regenerated online.
+    const pollutedFile = tempCacheFile()
+    const pollutedText = 'Polluted publication cache text.'
+    const pollutedKey = summaryKey({
+      text: pollutedText,
+      ...defaults,
+      model: 'clean-v1',
+      provider: 'clean-ai',
+    })
+    writeFileSync(
+      pollutedFile,
+      JSON.stringify({
+        version: 1,
+        entries: {
+          [pollutedKey]: {
+            summary: 'Stale polluted summary.',
+            withinCap: true,
+            model: 'unknown',
+            provider: 'clean-ai',
+            contentKey: summaryContentKey({ text: pollutedText, ...defaults }),
+          },
+        },
+      }),
+      'utf8',
+    )
+    const offlinePolluted = await createPublishedSummaries(
+      [{ id: 'polluted', input: { text: pollutedText } }],
+      {
+        cache: createFileSummaryCache(pollutedFile),
+        offline: true,
+        defaults,
+        requireMetadata: true,
+      },
+    )
+    expect(offlinePolluted.byId.polluted).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+    })
+
+    const regenAi = makeAiProvider(['Regenerated clean summary.'], 'clean-v1', 'clean-ai')
+    const onlineRegen = await createPublishedSummaries(
+      [{ id: 'polluted', input: { text: pollutedText } }],
+      {
+        cache: createFileSummaryCache(pollutedFile),
+        summarizers: [createProvider({ aiProvider: regenAi.ai, model: 'clean-v1' })],
+        defaults,
+        prompt: 'clean-p1',
+        requireMetadata: true,
+        saveCache: true,
+      },
+    )
+    expect(regenAi.calls).toBe(1)
+    expect(onlineRegen.byId.polluted).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Regenerated clean summary.',
+      model: 'clean-v1',
+      prompt: 'clean-p1',
+    })
+
+    // 5. AbortSignal cancellation rejects cleanly without writing partial cache entries.
+    const cancelFile = tempCacheFile()
+    const ac = new AbortController()
+    ac.abort(new Error('batch canceled'))
+    await expect(
+      createPublishedSummaries([{ id: 'c1', input: { text: 'Cancel prose.' } }], {
+        cache: createFileSummaryCache(cancelFile),
+        summarizers: [validSecond],
+        defaults,
+        requireMetadata: true,
+        signal: ac.signal,
+        saveCache: true,
+      }),
+    ).rejects.toThrow()
+    expect(createFileSummaryCache(cancelFile).entries()).toEqual({})
+  })
 })

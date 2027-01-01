@@ -27,7 +27,12 @@ import {
   type StaticSiteConformanceLoadOptions,
   type StaticSiteConformanceTarget,
 } from '../testing.js'
-import type { BuildSiteHooks, SiteConfigOverrides, StaticSitePost } from '../types.js'
+import type {
+  BuildSiteHooks,
+  SiteConfigOverrides,
+  StaticSitePost,
+  StaticSitePostWith,
+} from '../types.js'
 
 interface TestPost extends StaticSitePost {
   body: string
@@ -726,5 +731,63 @@ describe('@molecule/api-static-site/testing', () => {
     // 7. testing.ts source stays completely em-dash free.
     const testingSrc = readFileSync(join(import.meta.dirname, '..', 'testing.ts'), 'utf8')
     expect(testingSrc).not.toContain('\u2014')
+  })
+
+  it('W37-06: supports optional disabled Atom output (outputs: { atom: false }) and typed StaticSitePostWith extensions', async () => {
+    const manager = createStaticSiteFixtureManager({ prefix: 'static-site-no-atom-' })
+    managers.push(manager)
+    const fx = manager.create({
+      'hello.md':
+        '---\ntitle: Hello\ndate: 2026-07-01\ndescription: First post.\ntags: [news]\n---\n\nBody text.\n',
+    })
+
+    type FeaturedPost = StaticSitePostWith<{ featured: boolean }>
+    let seenAtomHref: string | undefined = 'unset'
+    let seenRssHref: string | undefined
+    const summary = await engineBuildSite<FeaturedPost>({
+      site: {
+        rootDir: fx.root,
+        postsDir: fx.postsDir,
+        publicDir: fx.publicDir,
+        outDir: fx.outDir,
+        siteUrl: 'https://example.org',
+        basePath: '/',
+        loadDotEnv: false,
+      },
+      outputs: { atom: false },
+      loadPosts: () => [
+        {
+          slug: 'hello',
+          title: 'Hello',
+          date: '2026-07-01',
+          description: 'First post.',
+          tags: ['news'],
+          html: '<p>Body text.</p>',
+          rawMarkdown: 'Body text.\n',
+          featured: true,
+        },
+      ],
+      render: {
+        homePage: (_site, posts, _p, _t, _routes, published) => {
+          seenAtomHref = published?.href('atom.xml')
+          seenRssHref = published?.href('rss.xml')
+          const list = posts
+            .map((p) => `<li data-featured="${String(p.featured)}">${p.title}</li>`)
+            .join('')
+          return `<!doctype html><html><body><ul>${list}</ul></body></html>`
+        },
+        postPage: (_site, post) =>
+          `<!doctype html><html><body><h1>${post.title}</h1>${post.html ?? ''}</body></html>`,
+      },
+    })
+
+    expect(summary.postCount).toBe(1)
+    expect(seenAtomHref).toBeUndefined()
+    expect(seenRssHref).toBe('/rss.xml')
+    expect(existsSync(join(summary.emitRoot, 'atom.xml'))).toBe(false)
+    expect(existsSync(join(summary.emitRoot, 'rss.xml'))).toBe(true)
+    expect(existsSync(join(summary.emitRoot, 'sitemap.xml'))).toBe(true)
+    expect(existsSync(join(summary.emitRoot, 'llms.txt'))).toBe(true)
+    expect(existsSync(join(summary.emitRoot, 'posts.json'))).toBe(true)
   })
 })

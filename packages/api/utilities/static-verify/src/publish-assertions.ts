@@ -21,11 +21,16 @@ import type {
   AssertPublishedSiteOptions,
   ConfiguredSecret,
   MountedAssetsAssertionResult,
+  ParsedHtmlInfo,
   PublishedSiteAssertionSummary,
+  PublishedSiteCheckResult,
+  PublishedSiteVerificationFailure,
+  PublishedSiteVerificationResult,
   SnapshotSourcesOptions,
   SourceSnapshot,
+  VerifyPublishedSiteOptions,
 } from './types.js'
-import { verifyHtmlDeploymentUrls, verifyStagedOutput } from './verify.js'
+import { verifyHtmlDeploymentUrls, verifyHtmlUniqueIds, verifyStagedOutput } from './verify.js'
 
 const HTML_FILE_RE = /\.html?$/i
 
@@ -128,6 +133,7 @@ export async function assertPublishedLinks(
     publishRoot,
     env: options.env,
     allowLocalDeploymentUrls: options.allowLocalDeploymentUrls,
+    allowDuplicateIds: options.allowDuplicateIds,
   })
 }
 
@@ -315,35 +321,25 @@ export async function assertMountedAssets(
   return { emitRoot: canonicalEmitRoot, verifiedFiles }
 }
 
-/**
- * Assert both filesystem and URL ownership for a published static site:
- *
- * - When `mountBasePath` is true with a non-root `basePath`, every intermediate directory along
- *   the mount prefix must contain only the next mount segment (plus `allowedRootEntries` at the
- *   top level of `outDir`), with no symlinks or stray sibling outputs.
- * - Runs {@link verifyStagedOutput} over the mounted root and whole `outDir` to enforce URL
- *   ownership (allowing parent-domain absolute `<a>` links while rejecting same-origin embedded
- *   resources, assets, root-relative paths, or traversal escaping `basePath`).
- *
- * @param outDir - Published output directory.
- * @param options - Base path, mount flag, site URL, allowed root entries, and secret env options.
- * @returns Total count of verified regular files.
- */
-export async function assertOutputOwnership(
+/** Verify filesystem mounted-subpath directory ownership under `outDir`, returning canonical `outDir`. */
+async function assertMountedDirectoryOwnership(
   outDir: string,
-  options: AssertOutputOwnershipOptions = {},
-): Promise<number> {
-  const secrets = collectConfiguredSecrets(options.env)
+  options: {
+    basePath: string
+    mountBasePath: boolean
+    allowedRootEntries?: readonly string[]
+    secrets: readonly ConfiguredSecret[]
+  },
+): Promise<string> {
+  const { basePath, mountBasePath, allowedRootEntries, secrets } = options
   const canonicalOutDir = await assertRealDirectory(outDir, 'published output directory', secrets)
-  const basePath = normalizeBasePath(options.basePath ?? '/')
-  const mountBasePath = Boolean(options.mountBasePath)
 
   if (mountBasePath && basePath !== '/') {
     const decodedSegments = basePath
       .replace(/^\/+|\/+$/g, '')
       .split('/')
       .map((seg) => decodeURIComponent(seg))
-    const allowedRoot = new Set(options.allowedRootEntries ?? [])
+    const allowedRoot = new Set(allowedRootEntries ?? [])
 
     let currentDir = canonicalOutDir
     for (let depth = 0; depth < decodedSegments.length; depth++) {
@@ -384,6 +380,37 @@ export async function assertOutputOwnership(
     }
   }
 
+  return canonicalOutDir
+}
+
+/**
+ * Assert both filesystem and URL ownership for a published static site:
+ *
+ * - When `mountBasePath` is true with a non-root `basePath`, every intermediate directory along
+ *   the mount prefix must contain only the next mount segment (plus `allowedRootEntries` at the
+ *   top level of `outDir`), with no symlinks or stray sibling outputs.
+ * - Runs {@link verifyStagedOutput} over the mounted root and whole `outDir` to enforce URL
+ *   ownership (allowing parent-domain absolute `<a>` links while rejecting same-origin embedded
+ *   resources, assets, root-relative paths, or traversal escaping `basePath`).
+ *
+ * @param outDir - Published output directory.
+ * @param options - Base path, mount flag, site URL, allowed root entries, and secret env options.
+ * @returns Total count of verified regular files.
+ */
+export async function assertOutputOwnership(
+  outDir: string,
+  options: AssertOutputOwnershipOptions = {},
+): Promise<number> {
+  const secrets = collectConfiguredSecrets(options.env)
+  const basePath = normalizeBasePath(options.basePath ?? '/')
+  const mountBasePath = Boolean(options.mountBasePath)
+  const canonicalOutDir = await assertMountedDirectoryOwnership(outDir, {
+    basePath,
+    mountBasePath,
+    allowedRootEntries: options.allowedRootEntries,
+    secrets,
+  })
+
   return assertPublishedLinks(canonicalOutDir, {
     basePath,
     siteUrl: options.siteUrl,
@@ -391,6 +418,7 @@ export async function assertOutputOwnership(
     publishRoot: canonicalOutDir,
     env: options.env,
     allowLocalDeploymentUrls: options.allowLocalDeploymentUrls,
+    allowDuplicateIds: options.allowDuplicateIds,
   })
 }
 
@@ -607,63 +635,338 @@ export async function assertSourceFilesUnchanged(
   throw new Error(`Source files changed under ${before.rootDir}: ${parts.join('; ')}`)
 }
 
+/** Walk `outDir` once to count regular files and parse active HTML documents under `emitRoot`. */
+async function collectPublishedHtmlDocuments(
+  outDir: string,
+  basePath: string,
+  mountBasePath: boolean,
+  secrets: readonly ConfiguredSecret[],
+): Promise<{
+  canonicalOutDir: string
+  canonicalEmitRoot: string
+  fileCount: number
+  htmlDocs: Array<{ relPath: string; info: ParsedHtmlInfo }>
+}> {
+  const canonicalOutDir = await assertRealDirectory(outDir, 'published output directory', secrets)
+  const emitTarget = resolveMountedDir(canonicalOutDir, basePath, mountBasePath)
+  const canonicalEmitRoot = await assertRealDirectory(
+    emitTarget,
+    mountBasePath && basePath !== '/'
+      ? `mounted output directory for "${basePath}"`
+      : 'output root',
+    secrets,
+  )
+  if (
+    canonicalEmitRoot !== canonicalOutDir &&
+    !canonicalEmitRoot.startsWith(`${canonicalOutDir}${sep}`)
+  ) {
+    throw new Error(
+      redactSecrets(
+        `Mounted output directory escapes output root: ${sanitizePathForError(emitTarget, secrets)}`,
+        secrets,
+      ),
+    )
+  }
+
+  let fileCount = 0
+  const htmlDocs: Array<{ relPath: string; info: ParsedHtmlInfo }> = []
+  const walk = async (dir: string): Promise<void> => {
+    const entries = await readdir(dir, { withFileTypes: true })
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of entries) {
+      const fullPath = join(dir, entry.name)
+      const publishRel = relative(canonicalOutDir, fullPath).split(sep).join('/')
+      const safePublishRel = sanitizePathForError(publishRel, secrets)
+      const st = await lstat(fullPath)
+      if (st.isSymbolicLink()) {
+        throw new Error(
+          redactSecrets(`Refusing symlink in static output: ${safePublishRel}`, secrets),
+        )
+      }
+      const realEntry = await realpath(fullPath)
+      if (realEntry !== canonicalOutDir && !realEntry.startsWith(`${canonicalOutDir}${sep}`)) {
+        throw new Error(
+          redactSecrets(`Static output path escapes output directory: ${safePublishRel}`, secrets),
+        )
+      }
+      if (st.isDirectory()) {
+        await walk(fullPath)
+        continue
+      }
+      if (!st.isFile()) continue
+      fileCount += 1
+      const insideEmitRoot =
+        canonicalEmitRoot === canonicalOutDir || fullPath.startsWith(`${canonicalEmitRoot}${sep}`)
+      if (insideEmitRoot && HTML_FILE_RE.test(entry.name)) {
+        const emitRel = sanitizePathForError(
+          relative(canonicalEmitRoot, fullPath).split(sep).join('/'),
+          secrets,
+        )
+        const html = await readFile(fullPath, 'utf8')
+        htmlDocs.push({ relPath: emitRel, info: collectHtmlInfo(html) })
+      }
+    }
+  }
+  await walk(canonicalOutDir)
+  return { canonicalOutDir, canonicalEmitRoot, fileCount, htmlDocs }
+}
+
 /**
- * Run all configured publication assertions against a built static site in one call:
- * unchanged source snapshots, mounted asset presence, filesystem and URL ownership (including
- * full link/fragment/asset/secret/symlink verification), and draft exclusion.
+ * Run all publication checks (`sources`, `assets`, `ownership`, `links`, `deploymentUrls`,
+ * `uniqueIds`, `drafts`, and optional `policies`) into one inspectable result without aborting
+ * on the first failure.
  *
  * @param outDir - Published output directory.
- * @param options - Combined publication assertion options.
- * @returns Verified file count, canonical emit root, and confirmed required file paths.
+ * @param options - Verification options and optional custom policy checks.
+ * @returns Full per-check status map and all collected failures.
  */
-export async function assertPublishedSite(
+export async function verifyPublishedSite(
   outDir: string,
-  options: AssertPublishedSiteOptions = {},
-): Promise<PublishedSiteAssertionSummary> {
-  if (options.sourceSnapshot) {
-    await assertSourceFilesUnchanged(options.sourceSnapshot)
+  options: VerifyPublishedSiteOptions = {},
+): Promise<PublishedSiteVerificationResult> {
+  const secrets = collectConfiguredSecrets(options.env)
+  const resolvedOutDir = resolve(outDir)
+  const basePath = normalizeBasePath(options.basePath ?? '/')
+  const mountBasePath = Boolean(options.mountBasePath)
+  const failures: PublishedSiteVerificationFailure[] = []
+  const formatErr = (error: unknown): string =>
+    redactSecrets(error instanceof Error ? error.message : String(error), secrets)
+
+  const snapshots = [
+    ...(options.sourceSnapshot ? [options.sourceSnapshot] : []),
+    ...(options.sourceSnapshots ?? []),
+  ]
+  let sources: PublishedSiteCheckResult
+  if (snapshots.length === 0) {
+    sources = { status: 'skipped' }
+  } else {
+    const errors: string[] = []
+    for (const snapshot of snapshots) {
+      try {
+        await assertSourceFilesUnchanged(snapshot)
+      } catch (error) {
+        const message = formatErr(error)
+        errors.push(message)
+        failures.push({ check: 'sources', message })
+      }
+    }
+    sources =
+      errors.length === 0 ? { status: 'pass' } : { status: 'fail', error: errors.join('; ') }
   }
-  for (const snapshot of options.sourceSnapshots ?? []) {
-    await assertSourceFilesUnchanged(snapshot)
+
+  let emitRoot = resolveMountedDir(resolvedOutDir, basePath, mountBasePath)
+  let verifiedRequiredFiles: string[] = []
+  let assets: PublishedSiteCheckResult
+  try {
+    const mounted = await assertMountedAssets(resolvedOutDir, {
+      basePath,
+      mountBasePath,
+      requiredFiles: options.requiredFiles,
+      requireNonEmpty: options.requireNonEmpty,
+      forbiddenAtRoot: options.forbiddenAtRoot,
+      forbidRequiredAtRoot: options.forbidRequiredAtRoot,
+      env: options.env,
+    })
+    emitRoot = mounted.emitRoot
+    verifiedRequiredFiles = mounted.verifiedFiles
+    assets = { status: 'pass' }
+  } catch (error) {
+    const message = formatErr(error)
+    assets = { status: 'fail', error: message }
+    failures.push({ check: 'assets', message })
   }
 
-  const mounted = await assertMountedAssets(outDir, {
-    basePath: options.basePath,
-    mountBasePath: options.mountBasePath,
-    requiredFiles: options.requiredFiles,
-    requireNonEmpty: options.requireNonEmpty,
-    forbiddenAtRoot: options.forbiddenAtRoot,
-    forbidRequiredAtRoot: options.forbidRequiredAtRoot,
-    env: options.env,
-  })
+  let canonicalOutDir = resolvedOutDir
+  let ownership: PublishedSiteCheckResult
+  try {
+    canonicalOutDir = await assertMountedDirectoryOwnership(resolvedOutDir, {
+      basePath,
+      mountBasePath,
+      allowedRootEntries: options.allowedRootEntries,
+      secrets,
+    })
+    ownership = { status: 'pass' }
+  } catch (error) {
+    const message = formatErr(error)
+    ownership = { status: 'fail', error: message }
+    failures.push({ check: 'ownership', message })
+  }
 
-  const fileCount = await assertOutputOwnership(outDir, {
-    basePath: options.basePath,
-    mountBasePath: options.mountBasePath,
-    siteUrl: options.siteUrl,
-    allowedRootEntries: options.allowedRootEntries,
-    env: options.env,
-    allowLocalDeploymentUrls: options.allowLocalDeploymentUrls,
-  })
+  let fileCount = 0
+  let links: PublishedSiteCheckResult
+  try {
+    fileCount = await assertPublishedLinks(resolvedOutDir, {
+      basePath,
+      siteUrl: options.siteUrl,
+      mountBasePath,
+      publishRoot: resolvedOutDir,
+      env: options.env,
+      allowLocalDeploymentUrls: true,
+      allowDuplicateIds: true,
+    })
+    links = { status: 'pass' }
+  } catch (error) {
+    const message = formatErr(error)
+    links = { status: 'fail', error: message }
+    failures.push({ check: 'links', message })
+  }
 
+  let htmlFileCount = 0
+  let htmlDocs: Array<{ relPath: string; info: ParsedHtmlInfo }> = []
+  let htmlWalkError: string | undefined
+  try {
+    const collected = await collectPublishedHtmlDocuments(
+      resolvedOutDir,
+      basePath,
+      mountBasePath,
+      secrets,
+    )
+    canonicalOutDir = collected.canonicalOutDir
+    emitRoot = collected.canonicalEmitRoot
+    if (fileCount === 0) fileCount = collected.fileCount
+    htmlDocs = collected.htmlDocs
+    htmlFileCount = collected.htmlDocs.length
+  } catch (error) {
+    htmlWalkError = formatErr(error)
+  }
+
+  let deploymentUrls: PublishedSiteCheckResult
+  if (options.allowLocalDeploymentUrls === true) {
+    deploymentUrls = { status: 'skipped' }
+  } else if (htmlWalkError !== undefined) {
+    deploymentUrls = { status: 'fail', error: htmlWalkError }
+    failures.push({ check: 'deploymentUrls', message: htmlWalkError })
+  } else {
+    const errors: string[] = []
+    for (const doc of htmlDocs) {
+      try {
+        verifyHtmlDeploymentUrls(doc.relPath, doc.info.deploymentUrls, secrets)
+      } catch (error) {
+        const message = formatErr(error)
+        errors.push(message)
+        failures.push({ check: 'deploymentUrls', message })
+      }
+    }
+    deploymentUrls =
+      errors.length === 0 ? { status: 'pass' } : { status: 'fail', error: errors.join('; ') }
+  }
+
+  let uniqueIds: PublishedSiteCheckResult
+  if (options.allowDuplicateIds === true) {
+    uniqueIds = { status: 'skipped' }
+  } else if (htmlWalkError !== undefined) {
+    uniqueIds = { status: 'fail', error: htmlWalkError }
+    failures.push({ check: 'uniqueIds', message: htmlWalkError })
+  } else {
+    const errors: string[] = []
+    for (const doc of htmlDocs) {
+      try {
+        verifyHtmlUniqueIds(doc.relPath, doc.info.duplicateIds, secrets)
+      } catch (error) {
+        const message = formatErr(error)
+        errors.push(message)
+        failures.push({ check: 'uniqueIds', message })
+      }
+    }
+    uniqueIds =
+      errors.length === 0 ? { status: 'pass' } : { status: 'fail', error: errors.join('; ') }
+  }
+
+  let drafts: PublishedSiteCheckResult
   if (
     (options.draftSlugs && options.draftSlugs.length > 0) ||
     (options.forbiddenSubstrings && options.forbiddenSubstrings.length > 0) ||
     (options.forbiddenPaths && options.forbiddenPaths.length > 0)
   ) {
-    await assertDraftsExcluded(outDir, {
-      basePath: options.basePath,
-      mountBasePath: options.mountBasePath,
-      draftSlugs: options.draftSlugs,
-      forbiddenSubstrings: options.forbiddenSubstrings,
-      forbiddenPaths: options.forbiddenPaths,
-      env: options.env,
-    })
+    try {
+      await assertDraftsExcluded(resolvedOutDir, {
+        basePath,
+        mountBasePath,
+        draftSlugs: options.draftSlugs,
+        forbiddenSubstrings: options.forbiddenSubstrings,
+        forbiddenPaths: options.forbiddenPaths,
+        env: options.env,
+      })
+      drafts = { status: 'pass' }
+    } catch (error) {
+      const message = formatErr(error)
+      drafts = { status: 'fail', error: message }
+      failures.push({ check: 'drafts', message })
+    }
+  } else {
+    drafts = { status: 'skipped' }
   }
 
-  return {
+  const policies: Array<PublishedSiteCheckResult & { readonly name: string }> = []
+  const policyCtx = { outDir: canonicalOutDir, emitRoot, basePath, mountBasePath }
+  for (const policy of options.policies ?? []) {
+    try {
+      await policy.run(policyCtx)
+      policies.push({ name: policy.name, status: 'pass' })
+    } catch (error) {
+      const message = formatErr(error)
+      policies.push({ name: policy.name, status: 'fail', error: message })
+      failures.push({ check: 'policy', policy: policy.name, message })
+    }
+  }
+
+  const result: PublishedSiteVerificationResult = {
+    ok: failures.length === 0,
+    outDir: canonicalOutDir,
+    emitRoot,
+    basePath,
+    mountBasePath,
     fileCount,
-    emitRoot: mounted.emitRoot,
-    verifiedRequiredFiles: mounted.verifiedFiles,
+    htmlFileCount,
+    verifiedRequiredFiles,
+    checks: {
+      sources,
+      assets,
+      ownership,
+      links,
+      deploymentUrls,
+      uniqueIds,
+      drafts,
+      policies,
+    },
+    failures,
+  }
+
+  if (options.throwOnFailure === true && !result.ok) {
+    const formatted =
+      failures.length === 1
+        ? failures[0]!.policy
+          ? `Published site policy "${failures[0]!.policy}" failed: ${failures[0]!.message}`
+          : failures[0]!.message
+        : `Published site verification failed (${failures.length} issues):\n` +
+          failures
+            .map((f) => `- [${f.policy ? `policy:${f.policy}` : f.check}] ${f.message}`)
+            .join('\n')
+    throw new Error(redactSecrets(formatted, secrets))
+  }
+
+  return result
+}
+
+/**
+ * Run all configured publication assertions against a built static site in one call via
+ * {@link verifyPublishedSite}, throwing a redacted aggregated error when any check fails.
+ *
+ * @param outDir - Published output directory.
+ * @param options - Combined publication assertion options and optional custom policies.
+ * @returns Verified counts, emit root, confirmed required files, and per-check statuses.
+ */
+export async function assertPublishedSite(
+  outDir: string,
+  options: AssertPublishedSiteOptions = {},
+): Promise<PublishedSiteAssertionSummary> {
+  const result = await verifyPublishedSite(outDir, { ...options, throwOnFailure: true })
+  return {
+    ok: true,
+    fileCount: result.fileCount,
+    htmlFileCount: result.htmlFileCount,
+    emitRoot: result.emitRoot,
+    verifiedRequiredFiles: result.verifiedRequiredFiles,
+    checks: result.checks,
   }
 }

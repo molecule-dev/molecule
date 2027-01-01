@@ -1,47 +1,43 @@
 /**
- * Default (`llm`) AI summarization provider, cap validator, and persistent
- * offline-safe summary cache for molecule.dev.
+ * Strict LLM summarization, identity-preserving decoration, and persistent
+ * offline-safe caching for molecule.dev.
  *
- * **Compose `createProvider()` + `createFileSummaryCache()` directly (do NOT
- * write a custom LLM or retry wrapper):**
+ * **Strict publication first:** compose `createPublishedSummaries()` +
+ * `createProvider()` + `createFileSummaryCache()` (with `decorateSummarizer()`,
+ * `withSummaryPolicy()`, or `inheritSummarizerIdentity()` for wrappers). Never
+ * write a custom retry loop or fabricate local prose on provider failure; keep
+ * unavailable rows as `{ available: false, reason }`.
  *
- * ### Transport & Provenance Contract
+ * ### Transport, Cache & Publication Contract
  *
- * | Field | Transport & Cache Behavior |
+ * | API / Field | Behavior |
  * | --- | --- |
  * | `input.text` | First `user` message in `params.messages` |
- * | `input.focus` | Incorporated into `params.system` (`Focus on: ...`) and hashed into `summaryKey()` / `summaryContentKey()` |
- * | `options.prompt` | Recorded provenance metadata only (never sent in `params.messages` or `params.system`; not hashed into cache keys) |
- * | `result.prompt` | Generated system instructions returned by `provider.summarize()` (fallback provenance when `options.prompt` is omitted) |
- * | Retry feedback | Additional `assistant` / `user` conversation messages in `params.messages` |
+ * | `input.focus` | Added to `params.system` (`Focus on: ...`) and hashed into `summaryKey()` / `summaryContentKey()` |
+ * | `options.prompt` | Provenance metadata only (never in `params.messages` or `params.system`; not hashed) |
+ * | `result.prompt` | Generated system instructions returned by `provider.summarize()` |
+ * | `requireMetadata: true` | Validates non-placeholder `model` + `prompt` BEFORE cache admission and on warm/offline reads (`'missing-metadata'` on failure) |
+ * | `onProviderError: 'throw'` | Throws `PublishedSummaryProviderError` on provider errors while allowing keyless `summarizers: []` / `offline: true` misses |
+ * | Wrapper helpers | `decorateSummarizer()`, `withSummaryPolicy()`, `inheritSummarizerIdentity()` keep one cache key per content/model/policy |
  *
- * - **Offline & keyless caching (`summarizers: []`):** pass `summarizers`
- *   straight through (including `summarizers: []` or `offline: true`) with
- *   `createFileSummaryCache('.cache/summaries.json')`. Warm hits revalidate
- *   caps + `validateSummary` and return `{ available: true, cached: true,
- *   summary, model, prompt }`; cold misses resolve to `{ available: false,
- *   cached: false, reason: 'provider-missing' | 'offline-cache-miss' }`.
- * - **Validation & `policyId` matching:** `createProvider()` cleans `<think>` /
- *   `TL;DR:` prefixes via `cleanSummary()`, selects complete sentences via
- *   `firstSentences()` (`Intl.Segmenter`), passes `input.text` as
- *   `params.messages[0]` and `input.focus` into `params.system` + cache keys
- *   (while `options.prompt` records provenance metadata only), enforces
- *   `maxWords`/`maxCharacters`/`sentences`/`validateSummary` across retries
- *   (default `sentences: 1`, `maxAttempts: 3`) and cache reads, hashes
- *   `policyId` symmetrically online and keyless, never caches invalid outputs,
- *   and supports `onProviderError: 'throw'` without failing keyless misses.
+ * `createProvider()` cleans `<think>`/`TL;DR:` prefixes, selects whole sentences
+ * via `firstSentences()`, enforces caps + `validateSummary` across retries and
+ * cache reads, and never caches ineligible results.
  *
  * @example
  * ```typescript
- * import { createFileSummaryCache, createProvider as createSummarizer, createPublishedSummaries } from '@molecule/api-ai-summarization-llm'
+ * import { createFileSummaryCache, createProvider, createPublishedSummaries, withSummaryPolicy } from '@molecule/api-ai-summarization-llm'
  * import { createProvider as createOpenai } from '@molecule/api-ai-openai'
  *
  * const key = process.env.OPENAI_API_KEY?.trim()
+ * const summarizers = key
+ *   ? [withSummaryPolicy(createProvider({ aiProvider: createOpenai({ apiKey: key }) }), { id: 'v1', validate: (s) => !s.includes('TBD') })]
+ *   : []
  * const { items } = await createPublishedSummaries(
- *   [{ id: 'intro', input: { text: 'SOURCE_TEXT_SENTINEL: Replicas flush WAL first.', focus: 'FOCUS_SENTINEL: durability' } }],
+ *   [{ id: 'intro', input: { text: 'SOURCE_TEXT_SENTINEL: Replicas flush WAL.', focus: 'FOCUS_SENTINEL: durability' } }],
  *   {
  *     cache: createFileSummaryCache('.cache/summaries.json'),
- *     summarizers: key ? [createSummarizer({ aiProvider: createOpenai({ apiKey: key }) })] : [],
+ *     summarizers,
  *     prompt: 'PROVENANCE_PROMPT_SENTINEL: v1',
  *     requireMetadata: true,
  *     onProviderError: 'throw',

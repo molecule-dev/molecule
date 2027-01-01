@@ -9,18 +9,17 @@
  *    builds into a sibling temporary directory, rejects symlinks and path traversal, catches
  *    duplicate output collisions, runs custom `validateDist` hooks before mandatory verification,
  *    and swaps into `outDir` with automatic backup rollback on failure.
- * 2. **Output verification (`verifyStagedOutput`)**:
+ * 2. **Output verification (`verifyStagedOutput`, `verifyHtmlUniqueIds`)**:
  *    scans every staged path and file (including binary extensions and siblings outside a mounted
- *    subpath) for configured environment secrets with redacted diagnostics, rejects empty HTML,
- *    rejects local/loopback deployment URLs (`localhost`, `127.0.0.1`, `[::1]`, `0.0.0.0`) inside
- *    parsed HTML deployment attributes (`href`, `src`, `action`, `canonical`, `og:url`, etc.)
- *    without flagging authored prose, code snippets, or published transcripts, and checks local
- *    links, `#fragments`, `<base href>`, assets, `srcset`, embedded resources, and mounted
- *    `basePath` URL ownership.
- * 3. **Reusable publication assertions (`assertPublishedSite`, `assertPublishedLinks`,
- *    `assertNoLocalDeploymentUrls`, `assertMountedAssets`, `assertOutputOwnership`,
- *    `assertDraftsExcluded`, `snapshotSourceFiles`, `assertSourceFilesUnchanged`)**:
- *    ready-made assertions for static-site build scripts and test suites.
+ *    subpath) for configured secrets with redacted diagnostics, rejects empty HTML, duplicate
+ *    active HTML `id` attributes, and local/loopback deployment URLs (`localhost`, `127.0.0.1`,
+ *    `[::1]`, `0.0.0.0`) inside parsed HTML URL attributes without flagging prose or transcripts,
+ *    and checks local links, `#fragments`, `<base href>`, assets, `srcset`, embeds, and `basePath`.
+ * 3. **Reusable publication assertions (`verifyPublishedSite`, `assertPublishedSite`,
+ *    `assertPublishedLinks`, `assertNoLocalDeploymentUrls`, `assertMountedAssets`,
+ *    `assertOutputOwnership`, `assertDraftsExcluded`, `snapshotSourceFiles`,
+ *    `assertSourceFilesUnchanged`)**:
+ *    composable assertions returning inspectable per-check results and custom policy checks.
  *
  * @example Atomic build, verification, and publication assertions
  * ```ts

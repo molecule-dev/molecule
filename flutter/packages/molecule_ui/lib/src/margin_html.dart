@@ -153,7 +153,7 @@ RenderedMarginNotes renderMarginNotes(
         : 'role="img" aria-label="${esc(markLabel!)}"';
     final key = esc(block.id);
     row.blocks.write(
-      '<div data-mn-block id="$key"${ids.isEmpty ? '' : ' data-mn-notes="${esc(ids.join(' '))}" tabindex="0"'}${block.marked ? ' data-mn-marked' : ''} data-mol-id="margin-notes-block-$key">',
+      '<div data-mn-block="$key"${ids.isEmpty ? '' : ' data-mn-notes="${esc(ids.join(' '))}" tabindex="0"'}${block.marked ? ' data-mn-marked' : ''} data-mol-id="margin-notes-block-$key">',
     );
     if (block.marked)
       row.blocks.write(

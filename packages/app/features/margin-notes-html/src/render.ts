@@ -574,7 +574,7 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
             ` data-mol-id="margin-notes-mark-${escapeHtml(block.id)}"></span>`
           : ''
         return (
-          `<div data-mn-block id="${escapeHtml(block.id)}"` +
+          `<div data-mn-block="${escapeHtml(block.id)}"` +
           `${interactive ? ` data-mn-notes="${escapeHtml(ids.join(' '))}" tabindex="0"` : ''}` +
           `${markedOuter ? ' data-mn-marked' : ''} data-mol-id="margin-notes-block-${escapeHtml(block.id)}">` +
           `${mark}${block.html}</div>`

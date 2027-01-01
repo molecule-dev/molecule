@@ -856,6 +856,8 @@ export function collectHtmlInfo(html: string): ParsedHtmlInfo {
   const refs: HtmlReference[] = []
   const deploymentUrls: HtmlDeploymentUrl[] = []
   const anchors = new Set<string>()
+  const seenElementIds = new Set<string>()
+  const duplicateIdSet = new Set<string>()
   let seenBody = false
   let baseHref: string | undefined
   let templateDepth = 0
@@ -886,7 +888,14 @@ export function collectHtmlInfo(html: string): ParsedHtmlInfo {
       continue
     }
     const id = attrs.get('id')
-    if (id) anchors.add(id)
+    if (id) {
+      anchors.add(id)
+      if (seenElementIds.has(id)) {
+        duplicateIdSet.add(id)
+      } else {
+        seenElementIds.add(id)
+      }
+    }
     if (tagName === 'template') {
       if (opensTemplate) templateDepth++
       continue
@@ -1034,5 +1043,5 @@ export function collectHtmlInfo(html: string): ParsedHtmlInfo {
       }
     }
   }
-  return { refs, deploymentUrls, anchors, baseHref }
+  return { refs, deploymentUrls, anchors, duplicateIds: [...duplicateIdSet], baseHref }
 }

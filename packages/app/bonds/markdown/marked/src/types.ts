@@ -103,8 +103,17 @@ export interface MarkdownBlockPiece {
  * section summaries all derive from the exact same AST parse.
  */
 export interface MarkdownBlock {
-  /** Stable block identifier (the heading's slug id, or `block-<index>`). */
+  /**
+   * Collision-safe block identity (`block-<n>`), guaranteed disjoint from all
+   * heading and TOC `#id` anchors so headings remain the sole owners of public
+   * `#id` fragment targets.
+   */
   id: string
+  /**
+   * Public heading `#id` slug (matching `toc[i].id` and `<hN id="...">`),
+   * present when `kind === 'heading'` and `headingIds !== false`.
+   */
+  headingId?: string
   /** Top-level block kind. */
   kind: MarkdownBlockKind
   /** Heading level (1-6), present when `kind === 'heading'`. */

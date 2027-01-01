@@ -875,6 +875,207 @@ describe('@molecule/app-margin-notes-html/testing structural helpers', () => {
     await expect(assertMarginNotesPhonePanel(oversizedPanelPage)).rejects.toThrow(
       /exceeds 30vh cap/,
     )
+
+    // Explicit separate dismissal assertions:
+    // 1. Enabled follow note in active row keeps panel open after clearing tapped note.
+    let followSwitchOn = false
+    let followRevealed = false
+    const makeFollowPage = (
+      keepOpenAfterDismiss: boolean,
+      leakPinnedOnEscape = false,
+    ): MarginNotesPageLike => ({
+      evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+        if (arg === undefined) return undefined as R
+        const a = arg as Record<string, unknown>
+        if ('noteId' in a) {
+          const active = followSwitchOn || followRevealed
+          return {
+            open: active || keepOpenAfterDismiss,
+            inPanel: active,
+            where: active ? 'panel' : 'gutter',
+            visiblePx: active ? 48 : 0,
+            noteHeight: 48,
+            panelHeightPx: active || keepOpenAfterDismiss ? 112 : 0,
+            noteFontSizePx: active ? 14.4 : null,
+            noteFontFamily: active ? 'system-ui, sans-serif' : null,
+            pinnedTargetAboveBar: followRevealed ? true : null,
+            targetPinned: followRevealed || leakPinnedOnEscape,
+            expectPanelOpenAfterDismiss: true,
+            dismissHidden: !followRevealed,
+          } as R
+        }
+        if ('readingLineTopPx' in a) return undefined as R
+        return {
+          found: true,
+          viewportWidth: 390,
+          viewportHeight: 844,
+          hasNotes: true,
+          attached: true,
+          barVisible: true,
+          barPosition: 'fixed',
+          barHeightPx: 54,
+          barBottomGapPx: 0,
+          barSpaceReservedPx: 70,
+          readingLineTopPx: 80,
+          sideHidden: true,
+          canonicalNoteCount: 4,
+          duplicateIds: [],
+          horizontalOverflowPx: 0,
+          proseFontSizePx: 18,
+          proseFontFamily: 'system-ui, sans-serif',
+          initialPanelOpenHeightPx: 96,
+          initialPanelNoteFontSizePx: 14.4,
+          initialPanelNoteFontFamily: 'system-ui, sans-serif',
+          chosenTapKind: 'prompt',
+          targetNoteId: 'p1',
+          resolvedTargetSelector: '[data-mn-block="b2"]',
+          barSwitchChecked: false,
+        } as R
+      },
+      locator: (selector) => {
+        const makeLoc = (sel: string): MarginNotesLocatorLike => ({
+          first: () => makeLoc(sel),
+          nth: () => makeLoc(sel),
+          locator: (child) => makeLoc(child),
+          count: async () => 1,
+          isVisible: async () => true,
+          boundingBox: async () => ({ x: 0, y: 0, width: 100, height: 48 }),
+          getAttribute: async () => null,
+          click: async () => {
+            if (sel.includes('data-mn-switch')) {
+              followSwitchOn = !followSwitchOn
+              if (!followSwitchOn) followRevealed = false
+            } else if (sel.includes('data-mn-dismiss')) {
+              followRevealed = false
+            } else {
+              followRevealed = !followRevealed
+            }
+          },
+        })
+        return makeLoc(selector)
+      },
+      keyboard: {
+        press: async (key) => {
+          if (key === 'Escape') followRevealed = false
+        },
+      },
+    })
+
+    await expect(
+      assertMarginNotesPhonePanel(makeFollowPage(true), {
+        requireTapKind: true,
+        transitionTimeoutMs: 120,
+      }),
+    ).resolves.toMatchObject({
+      dismissVerified: { secondTap: true, escape: true, dismissButton: true },
+    })
+
+    // Closing the panel when an enabled follow note remains MUST fail.
+    followSwitchOn = false
+    followRevealed = false
+    await expect(
+      assertMarginNotesPhonePanel(makeFollowPage(false), {
+        requireTapKind: true,
+        transitionTimeoutMs: 120,
+      }),
+    ).rejects.toThrow(/closed phone panel even though an enabled follow note remains/)
+
+    // Leaving targetPinned=true after dismissal MUST fail.
+    followSwitchOn = false
+    followRevealed = false
+    await expect(
+      assertMarginNotesPhonePanel(makeFollowPage(true, true), {
+        requireTapKind: true,
+        transitionTimeoutMs: 120,
+      }),
+    ).rejects.toThrow(/did not dismiss revealed note "p1".*targetPinned=true/)
+
+    // Leaving the panel open when NO enabled follow notes remain MUST fail.
+    let orphanSwitchOn = false
+    let orphanRevealed = false
+    const stuckOpenPage: MarginNotesPageLike = {
+      evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+        if (arg === undefined) return undefined as R
+        const a = arg as Record<string, unknown>
+        if ('noteId' in a) {
+          const active = orphanSwitchOn || orphanRevealed
+          return {
+            open: true,
+            inPanel: active,
+            where: active ? 'panel' : 'gutter',
+            visiblePx: active ? 48 : 0,
+            noteHeight: 48,
+            panelHeightPx: 112,
+            noteFontSizePx: active ? 14.4 : null,
+            noteFontFamily: active ? 'system-ui, sans-serif' : null,
+            pinnedTargetAboveBar: orphanRevealed ? true : null,
+            targetPinned: orphanRevealed,
+            expectPanelOpenAfterDismiss: false,
+            dismissHidden: !orphanRevealed,
+          } as R
+        }
+        if ('readingLineTopPx' in a) return undefined as R
+        return {
+          found: true,
+          viewportWidth: 390,
+          viewportHeight: 844,
+          hasNotes: true,
+          attached: true,
+          barVisible: true,
+          barPosition: 'fixed',
+          barHeightPx: 54,
+          barBottomGapPx: 0,
+          barSpaceReservedPx: 70,
+          readingLineTopPx: 80,
+          sideHidden: true,
+          canonicalNoteCount: 2,
+          duplicateIds: [],
+          horizontalOverflowPx: 0,
+          proseFontSizePx: 18,
+          proseFontFamily: 'system-ui, sans-serif',
+          initialPanelOpenHeightPx: null,
+          initialPanelNoteFontSizePx: null,
+          initialPanelNoteFontFamily: null,
+          chosenTapKind: 'prompt',
+          targetNoteId: 'p1',
+          resolvedTargetSelector: '[data-mn-block="b2"]',
+          barSwitchChecked: false,
+        } as R
+      },
+      locator: (selector) => {
+        const makeLoc = (sel: string): MarginNotesLocatorLike => ({
+          first: () => makeLoc(sel),
+          nth: () => makeLoc(sel),
+          locator: (child) => makeLoc(child),
+          count: async () => 1,
+          isVisible: async () => true,
+          boundingBox: async () => ({ x: 0, y: 0, width: 100, height: 48 }),
+          getAttribute: async () => null,
+          click: async () => {
+            if (sel.includes('data-mn-switch')) {
+              orphanSwitchOn = !orphanSwitchOn
+              if (!orphanSwitchOn) orphanRevealed = false
+            } else if (sel.includes('data-mn-dismiss')) {
+              orphanRevealed = false
+            } else {
+              orphanRevealed = !orphanRevealed
+            }
+          },
+        })
+        return makeLoc(selector)
+      },
+      keyboard: {
+        press: async () => {
+          orphanRevealed = false
+        },
+      },
+    }
+    await expect(
+      assertMarginNotesPhonePanel(stuckOpenPage, {
+        requireTapKind: true,
+        transitionTimeoutMs: 120,
+      }),
+    ).rejects.toThrow(/left phone panel open even though no enabled follow notes remain/)
   })
 
   it('verifies browser link/asset integrity, formats all measured results, and fails on broken assets, JSON, fragments, CSP, or missing artifacts', async () => {

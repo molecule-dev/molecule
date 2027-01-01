@@ -16,6 +16,7 @@ import {
   combineSummaryPolicyIds,
   composeSummaryValidators,
   evaluateSummaryValidator,
+  normalizeValidSummaryModel,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
   type StrictSummary,
@@ -34,27 +35,10 @@ import { resolveSummarizerIdentity } from './provider-config.js'
 
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
-const PLACEHOLDER_MODEL_VALUES = new Set([
-  'unknown',
-  'unknown model',
-  'unspecified',
-  'unidentified',
-  'none',
-  'null',
-  'undefined',
-  'n/a',
-  'na',
-  '-',
-])
-
 /**
  * Machine-readable reason why a published summary entry is unavailable.
- *
- * Extends {@link SummaryUnavailableReason} with `'missing-metadata'` when
- * `requireMetadata: true` rejects an available summary lacking a valid `model`
- * or `prompt`.
  */
-export type PublishedSummaryUnavailableReason = SummaryUnavailableReason | 'missing-metadata'
+export type PublishedSummaryUnavailableReason = SummaryUnavailableReason
 
 /**
  * Policy controlling terminal handling when a configured summarization provider
@@ -149,6 +133,12 @@ export interface PublishedSummaryAvailable {
   readonly prompt?: string
   /** Provider- and model-scoped cache key (`summaryKey(...)`), when known. */
   readonly cacheKey?: string
+  /**
+   * Optional generation method distinguishing LLM-generated abstractive
+   * summaries (`'abstractive'`, default when omitted) from explicitly
+   * requested extractive summaries (`'extractive'`).
+   */
+  readonly method?: 'abstractive' | 'extractive'
   /** Disallowed on available records so mixed available/unavailable states fail type-checking. */
   readonly reason?: never
   /** Disallowed on available records so mixed available/unavailable states fail type-checking. */
@@ -181,6 +171,8 @@ export interface PublishedSummaryUnavailable {
   readonly model?: never
   /** Disallowed on unavailable records so rejected prompts never leak into output. */
   readonly prompt?: never
+  /** Disallowed on unavailable records so generation method never leaks into output. */
+  readonly method?: never
 }
 
 /**
@@ -310,11 +302,9 @@ function normalizeOptionalString(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined
 }
 
-/** Normalizes a model identifier, rejecting blank and placeholder values such as `'unknown'`. */
-function normalizeValidModel(value: unknown): string | undefined {
-  const trimmed = normalizeOptionalString(value)
-  if (!trimmed) return undefined
-  return PLACEHOLDER_MODEL_VALUES.has(trimmed.toLowerCase()) ? undefined : trimmed
+/** Normalizes optional summary generation method metadata. */
+function normalizeMethod(value: unknown): 'abstractive' | 'extractive' | undefined {
+  return value === 'abstractive' || value === 'extractive' ? value : undefined
 }
 
 /** Validates and trims a logical item identifier. */
@@ -431,8 +421,9 @@ export function toPublishedSummaryRecord(
   }
 
   const rawModel = normalizeOptionalString(result.model)
-  const model = normalizeValidModel(result.model)
+  const model = normalizeValidSummaryModel(result.model)
   const prompt = normalizeOptionalString(result.prompt)
+  const method = normalizeMethod(result.method)
 
   if (options.requireMetadata) {
     const missing: string[] = []
@@ -463,6 +454,7 @@ export function toPublishedSummaryRecord(
     cached: Boolean(result.cached),
     ...(model !== undefined ? { model } : {}),
     ...(prompt !== undefined ? { prompt } : {}),
+    ...(method !== undefined ? { method } : {}),
     ...(cacheKey !== undefined ? { cacheKey } : {}),
   })
 }
@@ -582,6 +574,7 @@ export async function createPublishedSummaries(
     ...(options.summarizers !== undefined ? { summarizers: options.summarizers } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     ...(options.offline !== undefined ? { offline: options.offline } : {}),
+    ...(options.requireMetadata !== undefined ? { requireMetadata: options.requireMetadata } : {}),
     ...(options.concurrency !== undefined ? { concurrency: options.concurrency } : {}),
     ...(options.defaults !== undefined ? { defaults: options.defaults } : {}),
     ...(options.signal !== undefined ? { signal: options.signal } : {}),

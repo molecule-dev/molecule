@@ -15,6 +15,8 @@ import { createServer, type Server } from 'node:http'
 import { type Browser, chromium, type Page } from '@playwright/test'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { parseMarkdownBlocks } from '@molecule/app-markdown-marked'
+
 import {
   getMarginNotesReadingLineTop,
   marginNotesScript,
@@ -148,11 +150,11 @@ describe('margin-notes-html real browser computed geometry', () => {
         const beforeToggle = await page.evaluate(() => ({
           spacedCount: document.querySelectorAll('[data-mn-target-spaced]').length,
           blocksSpan:
-            document.querySelector('#b3')!.getBoundingClientRect().bottom -
-            document.querySelector('#b0')!.getBoundingClientRect().top,
+            document.querySelector('[data-mn-block="b3"]')!.getBoundingClientRect().bottom -
+            document.querySelector('[data-mn-block="b0"]')!.getBoundingClientRect().top,
           s1Drift: Math.abs(
             document.querySelector('[data-mn-note="s1"]')!.getBoundingClientRect().top -
-              document.querySelector('#b0 h2')!.getBoundingClientRect().top,
+              document.querySelector('[data-mn-block="b0"] h2')!.getBoundingClientRect().top,
           ),
         }))
         expect(beforeToggle.spacedCount).toBe(0)
@@ -162,10 +164,10 @@ describe('margin-notes-html real browser computed geometry', () => {
         await page.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
         const afterOn = await page.evaluate(() => {
           const pairs = [
-            { noteId: 's1', targetSel: '#b0 h2' },
-            { noteId: 'p1', targetSel: '#b1 p' },
-            { noteId: 'p2', targetSel: '#b2 p' },
-            { noteId: 'p3', targetSel: '#b3 p' },
+            { noteId: 's1', targetSel: '[data-mn-block="b0"] h2' },
+            { noteId: 'p1', targetSel: '[data-mn-block="b1"] p' },
+            { noteId: 'p2', targetSel: '[data-mn-block="b2"] p' },
+            { noteId: 'p3', targetSel: '[data-mn-block="b3"] p' },
           ]
           const measured = pairs.map(({ noteId, targetSel }) => {
             const note = document.querySelector<HTMLElement>(`[data-mn-note="${noteId}"]`)!
@@ -190,8 +192,8 @@ describe('margin-notes-html real browser computed geometry', () => {
             gaps,
             spacedCount: document.querySelectorAll('[data-mn-target-spaced]').length,
             blocksSpan:
-              document.querySelector('#b3')!.getBoundingClientRect().bottom -
-              document.querySelector('#b0')!.getBoundingClientRect().top,
+              document.querySelector('[data-mn-block="b3"]')!.getBoundingClientRect().bottom -
+              document.querySelector('[data-mn-block="b0"]')!.getBoundingClientRect().top,
           }
         })
 
@@ -210,8 +212,8 @@ describe('margin-notes-html real browser computed geometry', () => {
         const afterOff = await page.evaluate(() => ({
           spacedCount: document.querySelectorAll('[data-mn-target-spaced]').length,
           blocksSpan:
-            document.querySelector('#b3')!.getBoundingClientRect().bottom -
-            document.querySelector('#b0')!.getBoundingClientRect().top,
+            document.querySelector('[data-mn-block="b3"]')!.getBoundingClientRect().bottom -
+            document.querySelector('[data-mn-block="b0"]')!.getBoundingClientRect().top,
         }))
         expect(afterOff.spacedCount).toBe(0)
         expect(Math.abs(afterOff.blocksSpan - beforeToggle.blocksSpan)).toBeLessThanOrEqual(1)
@@ -230,8 +232,8 @@ describe('margin-notes-html real browser computed geometry', () => {
             spacedCount: document.querySelectorAll('[data-mn-target-spaced]').length,
             gaps,
             blocksSpan:
-              document.querySelector('#b3')!.getBoundingClientRect().bottom -
-              document.querySelector('#b0')!.getBoundingClientRect().top,
+              document.querySelector('[data-mn-block="b3"]')!.getBoundingClientRect().bottom -
+              document.querySelector('[data-mn-block="b0"]')!.getBoundingClientRect().top,
           }
         })
         expect(stacked.spacedCount).toBe(0)
@@ -317,10 +319,16 @@ describe('margin-notes-html real browser computed geometry', () => {
           const rect = (sel: string) =>
             document.querySelector<HTMLElement>(sel)!.getBoundingClientRect()
           return {
-            sharedSpaced: document.querySelector('#shared')!.hasAttribute('data-mn-target-spaced'),
-            sum1Drift: Math.abs(rect('[data-mn-note="sum1"]').top - rect('#shared p').top),
+            sharedSpaced: document
+              .querySelector('[data-mn-block="shared"]')!
+              .hasAttribute('data-mn-target-spaced'),
+            sum1Drift: Math.abs(
+              rect('[data-mn-note="sum1"]').top - rect('[data-mn-block="shared"] p').top,
+            ),
             p0Gap: rect('[data-mn-note="p0"]').top - rect('[data-mn-note="sum1"]').bottom,
-            p1Drift: Math.abs(rect('[data-mn-note="p1"]').top - rect('#next p').top),
+            p1Drift: Math.abs(
+              rect('[data-mn-note="p1"]').top - rect('[data-mn-block="next"] p').top,
+            ),
             p1Gap: rect('[data-mn-note="p1"]').top - rect('[data-mn-note="p0"]').bottom,
             paDrift: Math.abs(rect('[data-mn-note="p-a"]').top - rect('#qa').top),
             pbDrift: Math.abs(rect('[data-mn-note="p-b"]').top - rect('#qb').top),
@@ -393,7 +401,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         await page.setContent(buildPageHtml(multiSection), { waitUntil: 'load' })
 
         // Keyboard focus emphasizes linked note and tints linked blocks independently of hover.
-        await page.focus('#s0-p')
+        await page.focus('[data-mn-block="s0-p"]')
         expect(
           await page.evaluate(() =>
             document.querySelector('[data-mn-note="p0"]')!.hasAttribute('data-mn-emphasis'),
@@ -401,7 +409,9 @@ describe('margin-notes-html real browser computed geometry', () => {
         ).toBe(true)
         await page.focus('[data-mn-note="p0"]')
         expect(
-          await page.evaluate(() => document.querySelector('#s0-p')!.hasAttribute('data-mn-tint')),
+          await page.evaluate(() =>
+            document.querySelector('[data-mn-block="s0-p"]')!.hasAttribute('data-mn-tint'),
+          ),
         ).toBe(true)
 
         // Resize to narrow desktop, simulate delayed font metrics shift, then mobile (< 768px), then back to desktop.
@@ -414,11 +424,11 @@ describe('margin-notes-html real browser computed geometry', () => {
         const afterFontShift = await page.evaluate(() => ({
           n0Drift: Math.abs(
             document.querySelector('[data-mn-note="n0"]')!.getBoundingClientRect().top -
-              document.querySelector('#s0-h h2')!.getBoundingClientRect().top,
+              document.querySelector('[data-mn-block="s0-h"] h2')!.getBoundingClientRect().top,
           ),
           p0Drift: Math.abs(
             document.querySelector('[data-mn-note="p0"]')!.getBoundingClientRect().top -
-              document.querySelector('#s0-p p')!.getBoundingClientRect().top,
+              document.querySelector('[data-mn-block="s0-p"] p')!.getBoundingClientRect().top,
           ),
         }))
         expect(afterFontShift.n0Drift).toBeLessThanOrEqual(2)
@@ -440,7 +450,7 @@ describe('margin-notes-html real browser computed geometry', () => {
 
         // Scroll jump to section one and then to the bottom of the page.
         await page.evaluate(() => {
-          document.querySelector('#s1-h')!.scrollIntoView()
+          document.querySelector('[data-mn-block="s1-h"]')!.scrollIntoView()
         })
         await page.waitForTimeout(100)
         const mobileMid = await page.evaluate(() =>
@@ -466,7 +476,7 @@ describe('margin-notes-html real browser computed geometry', () => {
           panelNotes: document.querySelectorAll('[data-mn-panel] [data-mn-note]').length,
           n0Drift: Math.abs(
             document.querySelector('[data-mn-note="n0"]')!.getBoundingClientRect().top -
-              document.querySelector('#s0-h h2')!.getBoundingClientRect().top,
+              document.querySelector('[data-mn-block="s0-h"] h2')!.getBoundingClientRect().top,
           ),
         }))
         expect(restored.panelNotes).toBe(0)
@@ -618,7 +628,7 @@ describe('margin-notes-html real browser computed geometry', () => {
             .querySelector<HTMLElement>('[data-mn-row="lead-p"] [data-mn-prose]')!
             .getBoundingClientRect()
           const sec1Rect = document
-            .querySelector<HTMLElement>('#sec1-h h2')!
+            .querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
             .getBoundingClientRect()
           const headerRect = document
             .querySelector<HTMLElement>('.site-header')!
@@ -668,7 +678,7 @@ describe('margin-notes-html real browser computed geometry', () => {
 
         // Deep jump into the middle of Section 1 (skipping past all headings) recovers s-1.
         await page.evaluate(() => {
-          const sec1 = document.querySelector<HTMLElement>('#sec1-h h2')!
+          const sec1 = document.querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
           const targetY = window.scrollY + sec1.getBoundingClientRect().top + 320
           window.scrollTo(0, targetY)
         })
@@ -683,7 +693,7 @@ describe('margin-notes-html real browser computed geometry', () => {
 
         // Deep jump into the empty section clears and closes the panel.
         await page.evaluate(() => {
-          const sec2 = document.querySelector<HTMLElement>('#sec2-empty h2')!
+          const sec2 = document.querySelector<HTMLElement>('[data-mn-block="sec2-empty"] h2')!
           const targetY = window.scrollY + sec2.getBoundingClientRect().top - 100
           window.scrollTo(0, targetY)
         })
@@ -703,7 +713,7 @@ describe('margin-notes-html real browser computed geometry', () => {
           window.scrollTo(0, targetY)
         })
         await page.waitForTimeout(100)
-        await page.click('#sec1-p')
+        await page.click('[data-mn-block="sec1-p"]')
         await page.waitForTimeout(320)
         const tapped = await page.evaluate(() => {
           const pRect = document.querySelector<HTMLElement>('#sec1-ai')!.getBoundingClientRect()
@@ -730,7 +740,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         expect(tapped.pTop).toBeLessThan(tapped.barTop - 2)
 
         // Second tap dismisses the prompt and hides the dismiss button.
-        await page.click('#sec1-p')
+        await page.click('[data-mn-block="sec1-p"]')
         await page.waitForTimeout(100)
         const afterSecondTap = await page.evaluate(() => ({
           notes: [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
@@ -1023,12 +1033,14 @@ describe('margin-notes-html real browser computed geometry', () => {
         await page.waitForTimeout(80)
 
         // Tapping b-off-only while s-lead is shown must NOT pin b-off-only or show Hide notes.
-        await page.click('#b-off-only')
+        await page.click('[data-mn-block="b-off-only"]')
         await page.waitForTimeout(100)
         const withLeadActive = await page.evaluate(() => {
           const dismiss = document.querySelector<HTMLElement>('[data-mn-dismiss]')!
           return {
-            pinned: document.querySelector('#b-off-only')!.hasAttribute('data-mn-pinned'),
+            pinned: document
+              .querySelector('[data-mn-block="b-off-only"]')!
+              .hasAttribute('data-mn-pinned'),
             dismissHidden: dismiss.hidden,
             dismissDisplay: getComputedStyle(dismiss).display,
             panelNotes: [
@@ -1046,13 +1058,15 @@ describe('margin-notes-html real browser computed geometry', () => {
         // Turn Summaries OFF too so zero notes qualify anywhere; tapping b-off-only must leave panel closed and Hide notes hidden.
         await page.click('[data-mn-switches="bar"] [data-mn-kind="summary"]')
         await page.waitForTimeout(100)
-        await page.click('#b-off-only')
+        await page.click('[data-mn-block="b-off-only"]')
         await page.waitForTimeout(100)
         const allOff = await page.evaluate(() => {
           const panel = document.querySelector<HTMLElement>('[data-mn-panel]')!
           const dismiss = document.querySelector<HTMLElement>('[data-mn-dismiss]')!
           return {
-            pinned: document.querySelector('#b-off-only')!.hasAttribute('data-mn-pinned'),
+            pinned: document
+              .querySelector('[data-mn-block="b-off-only"]')!
+              .hasAttribute('data-mn-pinned'),
             panelOpen: panel.hasAttribute('data-mn-open'),
             panelHeight: panel.getBoundingClientRect().height,
             dismissHidden: dismiss.hidden,
@@ -1933,7 +1947,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         await page.setContent(buildPageHtml(plainOptions, false), { waitUntil: 'load' })
         const plainDesktop = await page.evaluate(() => {
           const root = document.querySelector<HTMLElement>('[data-mn-root]')!
-          const p = document.querySelector<HTMLElement>('#plain-p p')!
+          const p = document.querySelector<HTMLElement>('[data-mn-block="plain-p"] p')!
           const rect = root.getBoundingClientRect()
           const cs = getComputedStyle(p)
           return {
@@ -1950,7 +1964,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         await page.setContent(buildPageHtml(annotatedOptions, true), { waitUntil: 'load' })
         const annotatedDesktop = await page.evaluate(() => {
           const root = document.querySelector<HTMLElement>('[data-mn-root]')!
-          const p = document.querySelector<HTMLElement>('#ann-p p')!
+          const p = document.querySelector<HTMLElement>('[data-mn-block="ann-p"] p')!
           const cs = getComputedStyle(p)
           return {
             rootWidth: Math.round(root.getBoundingClientRect().width),
@@ -1970,12 +1984,16 @@ describe('margin-notes-html real browser computed geometry', () => {
         // Verify phone scale parity as well (< 768px).
         await page.setViewportSize({ width: 390, height: 844 })
         const annotatedPhone = await page.evaluate(() => {
-          const cs = getComputedStyle(document.querySelector<HTMLElement>('#ann-p p')!)
+          const cs = getComputedStyle(
+            document.querySelector<HTMLElement>('[data-mn-block="ann-p"] p')!,
+          )
           return { fontSize: cs.fontSize, lineHeight: cs.lineHeight }
         })
         await page.setContent(buildPageHtml(plainOptions, false), { waitUntil: 'load' })
         const plainPhone = await page.evaluate(() => {
-          const cs = getComputedStyle(document.querySelector<HTMLElement>('#plain-p p')!)
+          const cs = getComputedStyle(
+            document.querySelector<HTMLElement>('[data-mn-block="plain-p"] p')!,
+          )
           return { fontSize: cs.fontSize, lineHeight: cs.lineHeight }
         })
         expect(plainPhone).toEqual(annotatedPhone)
@@ -2049,8 +2067,12 @@ describe('margin-notes-html real browser computed geometry', () => {
           const rect = (sel: string) =>
             document.querySelector<HTMLElement>(sel)!.getBoundingClientRect()
           return {
-            tintedIds: [...document.querySelectorAll('[data-mn-tint]')].map((el) => el.id),
-            s1FirstTargetDrift: Math.abs(rect('[data-mn-note="s1"]').top - rect('#sec1-h h2').top),
+            tintedIds: [...document.querySelectorAll('[data-mn-tint]')].map(
+              (el) => el.getAttribute('data-mn-block') ?? el.id,
+            ),
+            s1FirstTargetDrift: Math.abs(
+              rect('[data-mn-note="s1"]').top - rect('[data-mn-block="sec1-h"] h2').top,
+            ),
             p1AboveP2: rect('[data-mn-note="p1"]').bottom <= rect('[data-mn-note="p2"]').top + 0.5,
           }
         })
@@ -2069,11 +2091,15 @@ describe('margin-notes-html real browser computed geometry', () => {
           )
         expect(await visiblePanelIds()).toEqual(['s0'])
 
-        await page.evaluate(() => document.querySelector('#sec1-h')!.scrollIntoView())
+        await page.evaluate(() =>
+          document.querySelector('[data-mn-block="sec1-h"]')!.scrollIntoView(),
+        )
         await page.waitForTimeout(120)
         expect(await visiblePanelIds()).toEqual(['s1', 'p1', 'p2'])
 
-        await page.evaluate(() => document.querySelector('#sec2-empty')!.scrollIntoView())
+        await page.evaluate(() =>
+          document.querySelector('[data-mn-block="sec2-empty"]')!.scrollIntoView(),
+        )
         await page.waitForTimeout(120)
         expect(await visiblePanelIds()).toEqual([])
 
@@ -2082,7 +2108,9 @@ describe('margin-notes-html real browser computed geometry', () => {
         expect(await visiblePanelIds()).toEqual(['s3'])
 
         // Scroll back up to section one and then back to the top.
-        await page.evaluate(() => document.querySelector('#sec1-h')!.scrollIntoView())
+        await page.evaluate(() =>
+          document.querySelector('[data-mn-block="sec1-h"]')!.scrollIntoView(),
+        )
         await page.waitForTimeout(120)
         expect(await visiblePanelIds()).toEqual(['s1', 'p1', 'p2'])
 
@@ -2160,7 +2188,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         })
 
         // 1. Touch tap opens note-1 alongside follow summary, then tapping t-p2 switches to note-2.
-        await page.tap('#t-p1')
+        await page.tap('[data-mn-block="t-p1"]')
         await page.waitForTimeout(80)
         expect(await state()).toEqual({
           panelNotes: ['sum', 'note-1'],
@@ -2168,7 +2196,7 @@ describe('margin-notes-html real browser computed geometry', () => {
           totalNodes: 3,
         })
 
-        await page.tap('#t-p2')
+        await page.tap('[data-mn-block="t-p2"]')
         await page.waitForTimeout(80)
         expect(await state()).toEqual({
           panelNotes: ['sum', 'note-2'],
@@ -2177,7 +2205,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         })
 
         // 2. Second tap on the active pinned target dismisses note-2.
-        await page.tap('#t-p2')
+        await page.tap('[data-mn-block="t-p2"]')
         await page.waitForTimeout(80)
         expect(await state()).toEqual({
           panelNotes: ['sum'],
@@ -2186,7 +2214,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         })
 
         // 3. Tap to re-open, then tap [data-mn-dismiss] ("Hide notes") to dismiss.
-        await page.tap('#t-p1')
+        await page.tap('[data-mn-block="t-p1"]')
         await page.waitForTimeout(80)
         expect((await state()).panelNotes).toEqual(['sum', 'note-1'])
         await page.tap('[data-mn-dismiss]')
@@ -2198,7 +2226,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         })
 
         // 4. Tap to re-open, then Escape dismisses cleanly and restores note-1 to gutter.
-        await page.tap('#t-p1')
+        await page.tap('[data-mn-block="t-p1"]')
         await page.waitForTimeout(80)
         expect((await state()).panelNotes).toEqual(['sum', 'note-1'])
         await page.keyboard.press('Escape')
@@ -2328,7 +2356,9 @@ describe('margin-notes-html real browser computed geometry', () => {
             drift: Math.abs(
               document.querySelector<HTMLElement>('[data-mn-note="csp-s"]')!.getBoundingClientRect()
                 .top -
-                document.querySelector<HTMLElement>('#csp-h h2')!.getBoundingClientRect().top,
+                document
+                  .querySelector<HTMLElement>('[data-mn-block="csp-h"] h2')!
+                  .getBoundingClientRect().top,
             ),
             violations: (window as unknown as { __cspViolations: string[] }).__cspViolations,
           }
@@ -2472,7 +2502,9 @@ describe('margin-notes-html real browser computed geometry', () => {
           leadBottom: document
             .querySelector<HTMLElement>('[data-mn-row="lead-p"] [data-mn-prose]')!
             .getBoundingClientRect().bottom,
-          sec1Top: document.querySelector<HTMLElement>('#sec1-h h2')!.getBoundingClientRect().top,
+          sec1Top: document
+            .querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
+            .getBoundingClientRect().top,
           notes: [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
             (n) => n.getAttribute('data-mn-note'),
           ),
@@ -2486,7 +2518,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         // Scrolling Section 1 into the active reading position (heading near topPad=24px so lead
         // clears above 24px) activates Section 1 cleanly.
         await page.evaluate(() => {
-          const h2 = document.querySelector<HTMLElement>('#sec1-h h2')!
+          const h2 = document.querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
           window.scrollTo(0, Math.round(window.scrollY + h2.getBoundingClientRect().top - 20))
         })
         await page.waitForTimeout(120)
@@ -2494,7 +2526,7 @@ describe('margin-notes-html real browser computed geometry', () => {
 
         // Deep jump into the middle of Section 1 (past the heading) keeps s-1 active.
         await page.evaluate(() => {
-          const h2 = document.querySelector<HTMLElement>('#sec1-h h2')!
+          const h2 = document.querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
           window.scrollTo(0, Math.round(window.scrollY + h2.getBoundingClientRect().top + 450))
         })
         await page.waitForTimeout(120)
@@ -2502,7 +2534,7 @@ describe('margin-notes-html real browser computed geometry', () => {
 
         // Entering the empty section closes the panel cleanly.
         await page.evaluate(() => {
-          const h2 = document.querySelector<HTMLElement>('#sec2-empty h2')!
+          const h2 = document.querySelector<HTMLElement>('[data-mn-block="sec2-empty"] h2')!
           window.scrollTo(0, Math.round(window.scrollY + h2.getBoundingClientRect().top - 20))
         })
         await page.waitForTimeout(120)
@@ -2514,10 +2546,10 @@ describe('margin-notes-html real browser computed geometry', () => {
           window.scrollTo(0, Math.round(window.scrollY + target.getBoundingClientRect().top - 100))
         })
         await page.waitForTimeout(120)
-        await page.tap('#sec1-p')
+        await page.tap('[data-mn-block="sec1-p"]')
         await page.waitForTimeout(100)
         expect(await panelState()).toEqual({ open: true, notes: ['s-1', 'prompt-1'] })
-        await page.tap('#sec1-p')
+        await page.tap('[data-mn-block="sec1-p"]')
         await page.waitForTimeout(100)
         expect(await panelState()).toEqual({ open: true, notes: ['s-1'] })
 
@@ -2542,7 +2574,9 @@ describe('margin-notes-html real browser computed geometry', () => {
           leadBottom: document
             .querySelector<HTMLElement>('[data-mn-row="lead-p"] [data-mn-prose]')!
             .getBoundingClientRect().bottom,
-          sec1Top: document.querySelector<HTMLElement>('#sec1-h h2')!.getBoundingClientRect().top,
+          sec1Top: document
+            .querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
+            .getBoundingClientRect().top,
           notes: [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
             (n) => n.getAttribute('data-mn-note'),
           ),
@@ -2638,7 +2672,9 @@ describe('margin-notes-html real browser computed geometry', () => {
       try {
         await desktop.setContent(buildPageHtml(richOptions), { waitUntil: 'load' })
         await desktop.click('[data-mn-switches="side"] [data-mn-kind="note"]')
-        await desktop.hover('#list-sec [data-mn-target][data-mn-notes~="n-list-2"]')
+        await desktop.hover(
+          '[data-mn-block="list-sec"] [data-mn-target][data-mn-notes~="n-list-2"]',
+        )
 
         const desktopState = await desktop.evaluate(() => ({
           sideNoteChecked: document
@@ -2656,7 +2692,9 @@ describe('margin-notes-html real browser computed geometry', () => {
           listItemNoteDrift: Math.abs(
             document.querySelector('[data-mn-note="n-list-2"]')!.getBoundingClientRect().top -
               document
-                .querySelector('#list-sec [data-mn-target][data-mn-notes~="n-list-2"]')!
+                .querySelector(
+                  '[data-mn-block="list-sec"] [data-mn-target][data-mn-notes~="n-list-2"]',
+                )!
                 .getBoundingClientRect().top,
           ),
         }))
@@ -2752,7 +2790,7 @@ describe('margin-notes-html real browser computed geometry', () => {
           expect(afterScroll, `${headerPos} follow notes`).toEqual(['s-lists'])
 
           // Tap the annotated second identical list item -> opens n-list-2 alongside s-lists.
-          await phone.tap('#list-sec [data-mn-target][data-mn-notes~="n-list-2"]')
+          await phone.tap('[data-mn-block="list-sec"] [data-mn-target][data-mn-notes~="n-list-2"]')
           await phone.waitForTimeout(100)
           const afterTap = await phone.evaluate(() =>
             [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
@@ -3053,11 +3091,13 @@ describe('margin-notes-html real browser computed geometry', () => {
         await phone.tap('[data-mn-switches="bar"] [data-mn-kind="prompt"]')
         await phone.waitForTimeout(260)
 
-        // Scroll #sec1-p2 into view at top of reading area (sec1-h is scrolled off top,
+        // Scroll sec1-p2 into view at top of reading area (sec1-h is scrolled off top,
         // while sec2-h is visible lower in the viewport). prompt-2 MUST be in the panel AND
         // visibly within the 30vh panel viewport without tapping!
         await phone.evaluate(() => {
-          document.querySelector<HTMLElement>('#sec1-p2')!.scrollIntoView({ block: 'start' })
+          document
+            .querySelector<HTMLElement>('[data-mn-block="sec1-p2"]')!
+            .scrollIntoView({ block: 'start' })
         })
         await phone.waitForTimeout(300)
         const atSec1P2 = await measurePanelNoteVisibility('prompt-2')
@@ -3065,42 +3105,46 @@ describe('margin-notes-html real browser computed geometry', () => {
         expect(atSec1P2.inPanel, `panel had ${JSON.stringify(atSec1P2.panelIds)}`).toBe(true)
         expect(atSec1P2.visiblePx).toBeGreaterThanOrEqual(Math.min(40, atSec1P2.noteHeight - 2))
 
-        // Scroll back up to #sec1-p1 inside the SAME section sec-1 -> prompt-1 becomes visibly shown!
+        // Scroll back up to sec1-p1 inside the SAME section sec-1 -> prompt-1 becomes visibly shown!
         await phone.evaluate(() => {
-          document.querySelector<HTMLElement>('#sec1-p1')!.scrollIntoView({ block: 'start' })
+          document
+            .querySelector<HTMLElement>('[data-mn-block="sec1-p1"]')!
+            .scrollIntoView({ block: 'start' })
         })
         await phone.waitForTimeout(300)
         const atSec1P1 = await measurePanelNoteVisibility('prompt-1')
         expect(atSec1P1.inPanel).toBe(true)
         expect(atSec1P1.visiblePx).toBeGreaterThanOrEqual(Math.min(40, atSec1P1.noteHeight - 2))
 
-        // Scroll down to #sec2-p1 (in sec-2) -> prompt-3 is rendered AND visibly inside panel!
+        // Scroll down to sec2-p1 (in sec-2) -> prompt-3 is rendered AND visibly inside panel!
         await phone.evaluate(() => {
-          document.querySelector<HTMLElement>('#sec2-p1')!.scrollIntoView({ block: 'start' })
+          document
+            .querySelector<HTMLElement>('[data-mn-block="sec2-p1"]')!
+            .scrollIntoView({ block: 'start' })
         })
         await phone.waitForTimeout(300)
         const atSec2P1 = await measurePanelNoteVisibility('prompt-3')
         expect(atSec2P1.inPanel).toBe(true)
         expect(atSec2P1.visiblePx).toBeGreaterThanOrEqual(Math.min(40, atSec2P1.noteHeight - 2))
 
-        // Turn Prompts switch OFF -> prompt-3 leaves the panel; tapping #sec2-p1 reveals it visibly!
+        // Turn Prompts switch OFF -> prompt-3 leaves the panel; tapping sec2-p1 reveals it visibly!
         await phone.tap('[data-mn-switches="bar"] [data-mn-kind="prompt"]')
         await phone.waitForTimeout(260)
         expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(false)
 
-        await phone.tap('#sec2-p1')
+        await phone.tap('[data-mn-block="sec2-p1"]')
         await phone.waitForTimeout(300)
         const afterTap = await measurePanelNoteVisibility('prompt-3')
         expect(afterTap.inPanel).toBe(true)
         expect(afterTap.visiblePx).toBeGreaterThanOrEqual(Math.min(40, afterTap.noteHeight - 2))
 
         // Second tap dismisses.
-        await phone.tap('#sec2-p1')
+        await phone.tap('[data-mn-block="sec2-p1"]')
         await phone.waitForTimeout(120)
         expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(false)
 
         // Escape dismisses.
-        await phone.tap('#sec2-p1')
+        await phone.tap('[data-mn-block="sec2-p1"]')
         await phone.waitForTimeout(120)
         expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(true)
         await phone.keyboard.press('Escape')
@@ -3108,7 +3152,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(false)
 
         // Hide notes button dismisses.
-        await phone.tap('#sec2-p1')
+        await phone.tap('[data-mn-block="sec2-p1"]')
         await phone.waitForTimeout(120)
         expect((await measurePanelNoteVisibility('prompt-3')).inPanel).toBe(true)
         await phone.tap('[data-mn-dismiss]')
@@ -3132,7 +3176,7 @@ describe('margin-notes-html real browser computed geometry', () => {
 
         await desktop.click('[data-mn-switches="side"] [data-mn-kind="prompt"]')
         await desktop.waitForTimeout(80)
-        await desktop.hover('#sec1-p2')
+        await desktop.hover('[data-mn-block="sec1-p2"]')
         const desktopAfter = await desktop.evaluate(() => ({
           p2Hidden: document.querySelector<HTMLElement>('[data-mn-note="prompt-2"]')!.hidden,
           p2Emphasized: document
@@ -4334,7 +4378,7 @@ describe('margin-notes-html real browser computed geometry', () => {
 
         // Negative control 1: dangling ID appended to space-separated data-mn-notes must fail.
         await desktopPage.evaluate(() => {
-          const b1 = document.querySelector<HTMLElement>('#b1')
+          const b1 = document.querySelector<HTMLElement>('[data-mn-block="b1"]')
           b1?.setAttribute('data-mn-notes', 's1 p1 ghost-note')
         })
         await expect(assertMarginNotesRelationships(desktopPage)).rejects.toThrow(
@@ -4378,8 +4422,8 @@ describe('margin-notes-html real browser computed geometry', () => {
         expect(initialPhone.panelNoteIds).toEqual(['s1'])
         expect(initialPhone.gutterNoteIds).toEqual(['p1'])
 
-        // Tap multi-ID target #b1: hidden tap note p1 relocates into open panel alongside s1.
-        await phonePage.locator('#b1').tap()
+        // Tap multi-ID target b1: hidden tap note p1 relocates into open panel alongside s1.
+        await phonePage.locator('[data-mn-block="b1"]').tap()
         const tappedPhone = await assertMarginNotesRelationships(phonePage, {
           expectPanelOpen: true,
           requirePanelNotes: true,
@@ -4621,8 +4665,8 @@ describe('margin-notes-html real browser computed geometry', () => {
           const sum1 = document.querySelector<HTMLElement>('[data-mn-note="sum-1"]')!
           const prov1 = document.querySelector<HTMLElement>('[data-mn-note="prov-1"]')!
           const prov2 = document.querySelector<HTMLElement>('[data-mn-note="prov-2"]')!
-          const p1 = document.querySelector<HTMLElement>('#sec1-p1 p')!
-          const p3 = document.querySelector<HTMLElement>('#sec1-p3 p')!
+          const p1 = document.querySelector<HTMLElement>('[data-mn-block="sec1-p1"] p')!
+          const p3 = document.querySelector<HTMLElement>('[data-mn-block="sec1-p3"] p')!
           return {
             stickyTop,
             stickyShift: Math.round(
@@ -4708,7 +4752,7 @@ describe('margin-notes-html real browser computed geometry', () => {
         // NEGATIVE CONTROL 4 (disconnected notes): dangling data-mn-notes reference fails assertMarginNotesRelationships.
         await desktop.evaluate(() => {
           document
-            .querySelector('#sec1-p1')
+            .querySelector('[data-mn-block="sec1-p1"]')
             ?.setAttribute('data-mn-notes', 'sum-1 prov-1 disconnected-id')
         })
         await expect(assertMarginNotesRelationships(desktop)).rejects.toThrow(
@@ -4776,6 +4820,196 @@ describe('margin-notes-html real browser computed geometry', () => {
         await expect(
           assertMarginNotesPhonePanel(phone, { requireTapKind: true, transitionTimeoutMs: 250 }),
         ).rejects.toThrow(/Tapping target did not reveal note/)
+      } finally {
+        await phone.close()
+        await phoneCtx.close()
+      }
+    },
+  )
+
+  it(
+    'enforces single anchor ownership end-to-end (parseMarkdownBlocks + renderMarginNotes): unique DOM ids, TOC heading navigation, hover/focus, no-JS anchor jumps, and follow-on vs follow-off phone dismissal',
+    { timeout: 60_000 },
+    async () => {
+      if (!browser) return
+
+      const md = [
+        '## Block 0',
+        '',
+        'Opening paragraph under Block 0 explaining the build contract and deterministic anchor ownership across sections.',
+        '',
+        '## Repeat',
+        '',
+        'First repeated section paragraph with an AI-authored note attached to verify desktop hover, focus, and phone tap reveal.',
+        '',
+        '## Repeat',
+        '',
+        'Second repeated section paragraph confirming unique heading anchors and collision-free wrapper data attributes.',
+        '',
+        '## Block 1',
+        '',
+        'Closing paragraph under Block 1 with enough body copy to support real vertical scrolling in desktop and phone viewports.',
+      ].join('\n')
+
+      const parsed = parseMarkdownBlocks(md)
+      const tocNav =
+        '<nav aria-label="Table of contents">' +
+        parsed.toc
+          .map(
+            (t) =>
+              `<a href="#${escapeHtml(t.id)}" style="margin-right:12px">${escapeHtml(t.text)}</a>`,
+          )
+          .join('') +
+        '</nav>'
+
+      let currentSection = 'lead'
+      const blocks = parsed.blocks.map((block, idx) => {
+        if (block.kind === 'heading' && block.headingId) {
+          currentSection = block.headingId
+        }
+        const sectionSummary = `sum-${currentSection}`
+        const isFirstRepeatBody = idx === 3
+        return {
+          id: block.id,
+          section: currentSection,
+          html: block.html,
+          noteIds: isFirstRepeatBody ? [sectionSummary, 'prompt-repeat'] : [sectionSummary],
+          marked: isFirstRepeatBody,
+        }
+      })
+
+      const notes = [
+        ...parsed.toc.map((entry) => ({
+          id: `sum-${entry.id}`,
+          kind: 'summary',
+          label: 'TL;DR',
+          html: `<p>${escapeHtml(`Summary for ${entry.text} (${entry.id}).`)}</p>`,
+        })),
+        {
+          id: 'prompt-repeat',
+          kind: 'prompt',
+          label: 'Prompt',
+          html: '<p>Draft the first repeated section paragraph cleanly.</p>',
+        },
+      ]
+
+      const rendered = renderMarginNotes({
+        align: 'first-target',
+        blocks,
+        notes,
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          { id: 'prompt', label: 'Prompts', barLabel: 'Prompt', defaultOn: false, panel: 'tap' },
+        ],
+        markLabel: 'Written with AI',
+      })
+
+      const pageHtml = (includeScript: boolean): string =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        `${marginNotesStyleTag()}` +
+        '<style>body{margin:0;padding:24px 0;font-family:system-ui,sans-serif;}' +
+        'nav{max-width:36rem;margin:0 auto 24px;}h2{margin:48px 0 12px;}p{margin:0 0 180px;}</style>' +
+        `</head><body>${tocNav}<header style="text-align:center;margin-bottom:24px">${rendered.switchesHtml}</header>` +
+        `<main>${rendered.html}</main>${includeScript ? marginNotesScriptTag() : ''}</body></html>`
+
+      // 1. Desktop (1280x900): zero duplicate IDs, TOC uniquely resolves to <h2>, sticky geometry + hover/focus pass.
+      const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await desktop.setContent(pageHtml(true), { waitUntil: 'load' })
+        await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+        const domAudit = await desktop.evaluate(
+          (tocIds: string[]) => {
+            const allIds = [...document.querySelectorAll('[id]')].map((el) => el.id)
+            const counts = new Map<string, number>()
+            for (const id of allIds) counts.set(id, (counts.get(id) ?? 0) + 1)
+            const duplicates = [...counts.entries()].filter(([, c]) => c > 1).map(([id]) => id)
+            const wrapperWithIdCount = [...document.querySelectorAll('[data-mn-block]')].filter(
+              (el) => el.hasAttribute('id'),
+            ).length
+            const tocTargets = tocIds.map((id) => {
+              const matches = [...document.querySelectorAll(`[id=${JSON.stringify(id)}]`)]
+              return { id, count: matches.length, tag: matches[0]?.tagName ?? null }
+            })
+            return { duplicates, wrapperWithIdCount, tocTargets }
+          },
+          parsed.toc.map((t) => t.id),
+        )
+
+        expect(domAudit.duplicates).toEqual([])
+        expect(domAudit.wrapperWithIdCount).toBe(0)
+        expect(domAudit.tocTargets).toEqual([
+          { id: 'block-0', count: 1, tag: 'H2' },
+          { id: 'repeat', count: 1, tag: 'H2' },
+          { id: 'repeat-2', count: 1, tag: 'H2' },
+          { id: 'block-1', count: 1, tag: 'H2' },
+        ])
+
+        await assertMarginNotesDesktopGeometry(desktop, { minCheckedNoteCount: 2 })
+        const hover = await assertMarginNotesHoverFocus(desktop)
+        expect(hover.targetSelector).toMatch(/^\[data-mn-block=/)
+      } finally {
+        await desktop.close()
+      }
+
+      // 2. No-JS anchor navigation: TOC link #repeat-2 scrolls directly to the unique <h2 id="repeat-2">.
+      const noJsCtx = await browser.newContext({
+        viewport: { width: 1280, height: 600 },
+        javaScriptEnabled: false,
+      })
+      const noJsPage = await noJsCtx.newPage()
+      try {
+        await noJsPage.setContent(pageHtml(false), { waitUntil: 'load' })
+        await noJsPage.click('nav a[href="#repeat-2"]')
+        const targetInfo = await noJsPage.evaluate(() => {
+          const matches = [...document.querySelectorAll('[id="repeat-2"]')]
+          const top = matches[0]?.getBoundingClientRect().top ?? 9999
+          return { count: matches.length, tag: matches[0]?.tagName ?? null, top }
+        })
+        expect(targetInfo.count).toBe(1)
+        expect(targetInfo.tag).toBe('H2')
+        expect(Math.abs(targetInfo.top)).toBeLessThan(80)
+      } finally {
+        await noJsPage.close()
+        await noJsCtx.close()
+      }
+
+      // 3. Touch phone (390x844): verify dismissal BOTH when follow note stays open (Summaries ON)
+      //    AND when no follow note remains (Summaries OFF -> panel closes across all 3 dismiss paths).
+      const phoneCtx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const phone = await phoneCtx.newPage()
+      try {
+        await phone.setContent(pageHtml(true), { waitUntil: 'load' })
+        await phone.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+        // 3a. Follow switch ON: panel stays data-mn-open after clearing tapped note across second tap, Escape, Hide notes.
+        const withFollowOn = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
+        expect(withFollowOn.dismissVerified).toEqual({
+          secondTap: true,
+          escape: true,
+          dismissButton: true,
+        })
+
+        // 3b. Turn follow switch OFF: panel closes (!data-mn-open) after clearing tapped note across all 3 dismiss paths.
+        await phone.tap('[data-mn-switches="bar"] [data-mn-kind="summary"]')
+        await phone.waitForTimeout(120)
+        const withFollowOff = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
+        expect(withFollowOff.dismissVerified).toEqual({
+          secondTap: true,
+          escape: true,
+          dismissButton: true,
+        })
       } finally {
         await phone.close()
         await phoneCtx.close()

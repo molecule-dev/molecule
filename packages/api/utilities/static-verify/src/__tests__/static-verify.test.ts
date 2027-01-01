@@ -22,6 +22,7 @@ import {
   assertPublishedLinks,
   assertPublishedSite,
   assertSourceFilesUnchanged,
+  collectConfiguredSecrets,
   collectHtmlInfo,
   copyPublicDirSafely,
   decodeHtmlEntities,
@@ -32,6 +33,8 @@ import {
   resolveMountedDir,
   snapshotSourceFiles,
   swapStagedDirectory,
+  verifyHtmlUniqueIds,
+  verifyPublishedSite,
   verifyStagedOutput,
   writeStagedFile,
   writeTextFile,
@@ -1237,8 +1240,12 @@ describe('publish-assertions: reusable helpers for links, mounted assets, owners
       forbiddenPaths: ['posts/secret-draft/index.html'],
       sourceSnapshots: [beforeSources, beforePublic],
     })
+    expect(summary.ok).toBe(true)
     expect(summary.fileCount).toBe(4)
+    expect(summary.htmlFileCount).toBe(2)
     expect(summary.emitRoot).toBe(join(outDir, 'team', 'docs'))
+    expect(summary.checks.sources.status).toBe('pass')
+    expect(summary.checks.uniqueIds.status).toBe('pass')
 
     // 2. Negative control: missing required mounted asset fails assertMountedAssets.
     await expect(
@@ -1639,5 +1646,300 @@ describe('structured HTML deployment URL validation (local/loopback URL detectio
         },
       }),
     ).resolves.toMatchObject({ fileCount: 2 })
+  })
+})
+
+describe('duplicate HTML id detection (collectHtmlInfo, verifyHtmlUniqueIds, verifyStagedOutput)', () => {
+  it('collects duplicate active element ids in first-duplicate order while ignoring template, comments, script, style, and <a name>', () => {
+    const html = [
+      '<!doctype html><html><head>',
+      '<style>/* <div id="style-only"></div><div id="style-only"></div> */</style>',
+      '</head><body>',
+      '<div id="intro"><h2 id="intro">Intro</h2></div>',
+      '<p id="second">Second</p><p id="first">First</p><p id="first">Dup First</p><p id="second">Dup Second</p><p id="first">Triplicate</p>',
+      '<h3 id="Case">Upper</h3><h3 id="case">Lower</h3>',
+      '<span id="a&amp;b">Entity 1</span><span id="a&b">Entity 2</span>',
+      '<a name="legacy">Legacy anchor</a><h2 id="legacy">Heading with same name</h2>',
+      '<!-- <div id="commented"></div><div id="commented"></div> -->',
+      '<template><div id="intro"></div><div id="tpl-dup"></div><div id="tpl-dup"></div></template>',
+      '<script>const markup = "<div id=\\"script-dup\\"></div><div id=\\"script-dup\\"></div>";</script>',
+      '</body></html>',
+    ].join('\n')
+
+    const info = collectHtmlInfo(html)
+    expect(info.duplicateIds).toEqual(['intro', 'first', 'second', 'a&b'])
+    expect(info.anchors.has('legacy')).toBe(true)
+    expect(info.anchors.has('Case')).toBe(true)
+    expect(info.anchors.has('case')).toBe(true)
+    expect(info.anchors.has('tpl-dup')).toBe(false)
+
+    // Clean document with unique ids, <a name>, and inert <template> produces zero duplicates.
+    const clean = collectHtmlInfo(
+      '<!doctype html><html><body>' +
+        '<div data-mn-block="block-0"><h2 id="intro">Intro</h2></div>' +
+        '<a name="intro">Legacy</a>' +
+        '<template><h2 id="intro">Inert copy</h2></template>' +
+        '<!-- <h2 id="intro">Commented copy</h2> -->' +
+        '<script>const s = "<h2 id=\\"intro\\">";</script>' +
+        '</body></html>',
+    )
+    expect(clean.duplicateIds).toEqual([])
+  })
+
+  it('rejects duplicate ids in verifyStagedOutput and publishStagedBuild by default, supports allowDuplicateIds opt-out, and redacts secrets', async () => {
+    const root = makeTempDir()
+    const dupDir = join(root, 'dup-dist')
+    const dupHtml = makeBasePage('<div id="intro"><h2 id="intro">Intro</h2></div>', '', '/')
+
+    await expect(
+      publishStagedBuild({
+        outDir: dupDir,
+        basePath: '/',
+        build: async (ctx) => {
+          await ctx.writeTextFile('site.css', 'body{}\n')
+          await ctx.writeTextFile('index.html', dupHtml)
+        },
+      }),
+    ).rejects.toThrow(/Duplicate HTML id in index\.html: "intro"/)
+    expect(existsSync(dupDir)).toBe(false)
+
+    // Opt-out allowDuplicateIds: true permits publishing and passes verifyStagedOutput / assertPublishedLinks / assertOutputOwnership.
+    await expect(
+      publishStagedBuild({
+        outDir: dupDir,
+        basePath: '/',
+        allowDuplicateIds: true,
+        build: async (ctx) => {
+          await ctx.writeTextFile('site.css', 'body{}\n')
+          await ctx.writeTextFile('index.html', dupHtml)
+        },
+      }),
+    ).resolves.toMatchObject({ fileCount: 2 })
+
+    await expect(verifyStagedOutput(dupDir)).rejects.toThrow(
+      /Duplicate HTML id in index\.html: "intro"/,
+    )
+    await expect(verifyStagedOutput(dupDir, { allowDuplicateIds: true })).resolves.toBe(2)
+    await expect(assertPublishedLinks(dupDir, { allowDuplicateIds: true })).resolves.toBe(2)
+    await expect(assertOutputOwnership(dupDir, { allowDuplicateIds: true })).resolves.toBe(2)
+
+    // Secret redaction in verifyHtmlUniqueIds: never expose secret values inside thrown diagnostics.
+    const secrets = collectConfiguredSecrets({ API_SECRET: 'super_secret_token_987654' })
+    let caught: Error | undefined
+    try {
+      verifyHtmlUniqueIds(
+        'posts/demo/index.html',
+        ['sec-super_secret_token_987654', 'intro'],
+        secrets,
+      )
+    } catch (error) {
+      caught = error as Error
+    }
+    expect(caught).toBeDefined()
+    expect(caught!.message).toContain('Duplicate HTML id in posts/demo/index.html')
+    expect(caught!.message).toContain('"[REDACTED]"')
+    expect(caught!.message).toContain('"intro"')
+    expect(caught!.message).not.toContain('super_secret_token_987654')
+  })
+})
+
+describe('verifyPublishedSite: inspectable publication verification composition', () => {
+  it('returns passing per-check results and custom policy checks on a clean mounted site', async () => {
+    const root = makeTempDir()
+    const sourcesDir = join(root, 'posts')
+    const outDir = join(root, 'dist')
+    mkdirSync(sourcesDir, { recursive: true })
+    writeFileSync(join(sourcesDir, 'hello.md'), '# Hello\n')
+    const before = await snapshotSourceFiles(sourcesDir)
+
+    await publishStagedBuild({
+      outDir,
+      basePath: '/blog/',
+      siteUrl: 'https://example.com',
+      mountBasePath: true,
+      build: async (ctx) => {
+        await ctx.writeTextFile('site.css', 'body { margin: 0; }\n')
+        await ctx.writeTextFile(
+          'index.html',
+          makeBasePage(
+            '<div data-mn-block="block-0"><h1 id="home">Home</h1></div><a href="/blog/posts/hello/">Hello</a>',
+            '<link rel="canonical" href="https://example.com/blog/" />',
+            '/blog/',
+          ),
+        )
+        await ctx.writeTextFile(
+          'posts/hello/index.html',
+          makeBasePage(
+            '<div data-mn-block="block-0"><h1 id="hello">Hello</h1></div><a href="/blog/">Home</a>',
+            '<link rel="canonical" href="https://example.com/blog/posts/hello/" />',
+            '/blog/',
+          ),
+        )
+        await ctx.writeTextFile(
+          'posts.json',
+          JSON.stringify([{ slug: 'hello', title: 'Hello' }]) + '\n',
+        )
+      },
+    })
+
+    const result = await verifyPublishedSite(outDir, {
+      basePath: '/blog/',
+      siteUrl: 'https://example.com',
+      mountBasePath: true,
+      requiredFiles: ['index.html', 'site.css', 'posts.json'],
+      requireNonEmpty: true,
+      draftSlugs: ['unpublished-draft'],
+      sourceSnapshot: before,
+      policies: [
+        {
+          name: 'posts-json-schema',
+          run: async (ctx) => {
+            expect(ctx.basePath).toBe('/blog/')
+            expect(ctx.mountBasePath).toBe(true)
+            const posts = JSON.parse(readFileSync(join(ctx.emitRoot, 'posts.json'), 'utf8'))
+            if (!Array.isArray(posts) || posts[0]?.slug !== 'hello') {
+              throw new Error('Unexpected posts.json payload')
+            }
+          },
+        },
+      ],
+    })
+
+    expect(result).toEqual({
+      ok: true,
+      outDir,
+      emitRoot: join(outDir, 'blog'),
+      basePath: '/blog/',
+      mountBasePath: true,
+      fileCount: 4,
+      htmlFileCount: 2,
+      verifiedRequiredFiles: ['index.html', 'site.css', 'posts.json'],
+      checks: {
+        sources: { status: 'pass' },
+        assets: { status: 'pass' },
+        ownership: { status: 'pass' },
+        links: { status: 'pass' },
+        deploymentUrls: { status: 'pass' },
+        uniqueIds: { status: 'pass' },
+        drafts: { status: 'pass' },
+        policies: [{ name: 'posts-json-schema', status: 'pass' }],
+      },
+      failures: [],
+    })
+
+    // Skipped optional checks are explicitly marked 'skipped'.
+    const minimal = await verifyPublishedSite(outDir, {
+      basePath: '/blog/',
+      mountBasePath: true,
+      allowLocalDeploymentUrls: true,
+      allowDuplicateIds: true,
+    })
+    expect(minimal.ok).toBe(true)
+    expect(minimal.checks.sources.status).toBe('skipped')
+    expect(minimal.checks.drafts.status).toBe('skipped')
+    expect(minimal.checks.deploymentUrls.status).toBe('skipped')
+    expect(minimal.checks.uniqueIds.status).toBe('skipped')
+    expect(minimal.checks.policies).toEqual([])
+  })
+
+  it('collects every failure across all built-in checks and custom policies without aborting early, and assertPublishedSite throws a redacted aggregated error', async () => {
+    const root = makeTempDir()
+    const sourcesDir = join(root, 'posts')
+    const outDir = join(root, 'dist')
+    const emitRoot = join(outDir, 'blog')
+    mkdirSync(sourcesDir, { recursive: true })
+    mkdirSync(emitRoot, { recursive: true })
+    writeFileSync(join(sourcesDir, 'hello.md'), '# Original\n')
+    const before = await snapshotSourceFiles(sourcesDir)
+
+    // Introduce simultaneous violations across ALL 8 verification categories:
+    writeFileSync(join(sourcesDir, 'hello.md'), '# Mutated!\n')
+    writeFileSync(join(outDir, 'stray-root.txt'), 'stray\n')
+    writeFileSync(join(emitRoot, 'site.css'), 'body{}\n')
+    writeFileSync(
+      join(emitRoot, 'index.html'),
+      makeBasePage(
+        '<div id="intro"><h1 id="intro">Home</h1></div>' +
+          '<a href="/blog/missing-page/">Broken</a>' +
+          '<a href="http://localhost:3000/preview">Localhost</a>',
+        '',
+        '/blog/',
+      ),
+    )
+    writeFileSync(
+      join(emitRoot, 'posts.json'),
+      JSON.stringify([{ slug: 'secret-draft', title: 'Draft Title' }]),
+    )
+
+    const env = { DEPLOY_API_KEY: 'top_secret_policy_value_12345' }
+    const verifyOpts = {
+      basePath: '/blog/',
+      siteUrl: 'https://example.com',
+      mountBasePath: true,
+      requiredFiles: ['index.html', 'missing-required.css'],
+      draftSlugs: ['secret-draft'],
+      sourceSnapshot: before,
+      env,
+      policies: [
+        {
+          name: 'json-is-valid',
+          run: (ctx: { emitRoot: string }) => {
+            JSON.parse(readFileSync(join(ctx.emitRoot, 'posts.json'), 'utf8'))
+          },
+        },
+        {
+          name: 'require-feed',
+          run: () => {
+            throw new Error('Missing atom.xml for key top_secret_policy_value_12345')
+          },
+        },
+      ],
+    }
+
+    const result = await verifyPublishedSite(outDir, verifyOpts)
+    expect(result.ok).toBe(false)
+    expect(result.htmlFileCount).toBe(1)
+    expect(result.checks.sources.status).toBe('fail')
+    expect(result.checks.assets.status).toBe('fail')
+    expect(result.checks.ownership.status).toBe('fail')
+    expect(result.checks.links.status).toBe('fail')
+    expect(result.checks.deploymentUrls.status).toBe('fail')
+    expect(result.checks.uniqueIds.status).toBe('fail')
+    expect(result.checks.drafts.status).toBe('fail')
+    expect(result.checks.policies).toEqual([
+      { name: 'json-is-valid', status: 'pass' },
+      { name: 'require-feed', status: 'fail', error: 'Missing atom.xml for key [REDACTED]' },
+    ])
+    expect(result.failures.map((f) => f.policy ?? f.check)).toEqual([
+      'sources',
+      'assets',
+      'ownership',
+      'links',
+      'deploymentUrls',
+      'uniqueIds',
+      'drafts',
+      'require-feed',
+    ])
+    expect(JSON.stringify(result)).not.toContain('top_secret_policy_value_12345')
+
+    // assertPublishedSite delegates to verifyPublishedSite and throws ONE redacted aggregated error.
+    let aggErr: Error | undefined
+    try {
+      await assertPublishedSite(outDir, verifyOpts)
+    } catch (error) {
+      aggErr = error as Error
+    }
+    expect(aggErr).toBeDefined()
+    expect(aggErr!.message).toContain('Published site verification failed (8 issues):')
+    expect(aggErr!.message).toContain('[sources]')
+    expect(aggErr!.message).toContain('[assets]')
+    expect(aggErr!.message).toContain('[ownership]')
+    expect(aggErr!.message).toContain('[links]')
+    expect(aggErr!.message).toContain('[deploymentUrls]')
+    expect(aggErr!.message).toContain('[uniqueIds]')
+    expect(aggErr!.message).toContain('[drafts]')
+    expect(aggErr!.message).toContain('[policy:require-feed]')
+    expect(aggErr!.message).toContain('[REDACTED]')
+    expect(aggErr!.message).not.toContain('top_secret_policy_value_12345')
   })
 })

@@ -1489,22 +1489,12 @@ export function parseMarkdownBlocks(
     })
   }
 
-  // Reserve all TOC / heading IDs first so generated fallback IDs (`block-0`, `block-1`, ...)
-  // and nested piece IDs never collide with a heading slug such as `# Block 1` regardless of order.
+  // Reserve all TOC / heading `#id` values first so every generated block id (`block-<n>`)
+  // and nested piece id (`block-<n>-p<k>`) is strictly disjoint from public heading anchors,
+  // even for headings such as `# Block 0`, `# Block 1`, `# Block 3 p0`, or repeated headings.
   const reservedHeadingIds = new Set<string>(toc.map((entry) => entry.id))
   const usedIds = new Set<string>(reservedHeadingIds)
-  const claimedHeadingIds = new Set<string>()
-  const assignedIds = renderedBlocks.map((entry, index) => {
-    if (entry.headingId) {
-      if (!claimedHeadingIds.has(entry.headingId)) {
-        claimedHeadingIds.add(entry.headingId)
-        usedIds.add(entry.headingId)
-        return entry.headingId
-      }
-      return reserveUniqueId(entry.headingId, usedIds)
-    }
-    return reserveGeneratedBlockId(index, usedIds)
-  })
+  const assignedIds = renderedBlocks.map((_entry, index) => reserveGeneratedBlockId(index, usedIds))
 
   for (let index = 0; index < renderedBlocks.length; index++) {
     const entry = renderedBlocks[index]!
@@ -1524,6 +1514,7 @@ export function parseMarkdownBlocks(
     blockPieceTargets.push(targets)
     blocks.push({
       id,
+      ...(entry.headingId !== undefined ? { headingId: entry.headingId } : {}),
       kind: entry.kind,
       ...(entry.depth !== undefined ? { depth: entry.depth } : {}),
       markdown: String(entry.token.raw ?? '').trim(),

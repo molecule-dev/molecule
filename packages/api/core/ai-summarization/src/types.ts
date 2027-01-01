@@ -105,10 +105,11 @@ export interface SummarizeInput {
   attempts?: number
   /**
    * Behavior when capped summarization (`maxWords`, `maxCharacters`, or
-   * `sentences`) exhausts all attempts with zero complete sentences.
-   * - `'throw'` (default): throws an error.
+   * `sentences`) exhausts all attempts without a compliant summary.
+   * - `'throw'` (default): throws when zero complete sentences were returned, or
+   *   returns the closest over-cap complete sentence with `withinCap: false`.
    * - `'empty'`: returns `{ summary: '', withinCap: false, attempts, constraints, model, usage }`
-   *   instead of throwing.
+   *   instead of throwing or returning an over-cap sentence.
    */
   onCapFailure?: 'throw' | 'empty'
   /** Output shape. Defaults to `'paragraph'`. */
@@ -147,7 +148,7 @@ export interface SummarizeResult {
    * With `maxWords`, `maxCharacters`, or `sentences`: whether the summary meets
    * all active caps. `false` means every attempt ran long and this is the
    * closest complete-sentence candidate the model gave, never a cut-off one
-   * (or `''` when `onCapFailure: 'empty'` received zero complete sentences).
+   * (or `''` when `onCapFailure: 'empty'`).
    */
   withinCap?: boolean
   /** Model calls made. */
@@ -179,6 +180,12 @@ export interface SummarizeResult {
    * {@link SummaryValidator} rejected all candidate outputs.
    */
   validationError?: string
+  /**
+   * Optional generation method distinguishing LLM-generated abstractive
+   * summaries (`'abstractive'`, default when omitted) from explicitly
+   * requested extractive summaries (`'extractive'`).
+   */
+  method?: 'abstractive' | 'extractive'
 }
 
 /**
@@ -218,6 +225,7 @@ export type SummaryUnavailableReason =
   | 'cap-exceeded'
   | 'invalid-output'
   | 'provider-error'
+  | 'missing-metadata'
 
 /**
  * A compliant summary returned by strict summarization helpers.
@@ -232,6 +240,12 @@ export interface StrictSummaryAvailable {
    * text, credentials, retry transcripts, or error payloads).
    */
   prompt?: string
+  /**
+   * Optional generation method distinguishing LLM-generated abstractive
+   * summaries (`'abstractive'`, default when omitted) from explicitly
+   * requested extractive summaries (`'extractive'`).
+   */
+  method?: 'abstractive' | 'extractive'
   cached?: boolean
   key?: string
   attempts?: number
@@ -293,4 +307,11 @@ export interface SummarizeStrictOptions {
    * Optional stable policy identifier associated with {@link validateSummary}.
    */
   policyId?: string
+  /**
+   * When `true`, reject candidates lacking a non-empty, non-placeholder
+   * `model` (such as `'unknown'` or `'n/a'`) or non-empty `prompt` with
+   * `{ available: false, reason: 'missing-metadata' }`, falling through to
+   * the next candidate in `summarizers` when present. Defaults to `false`.
+   */
+  requireMetadata?: boolean
 }

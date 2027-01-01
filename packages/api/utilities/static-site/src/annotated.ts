@@ -3,22 +3,17 @@
  * static-site hooks, and deterministic summary test fixtures for
  * `@molecule/api-static-site/annotated`.
  *
- * Keeps `@molecule/api-static-site` free of hard AI, transcript, provenance, or
- * margin-notes dependencies by lazily loading installed optional `@molecule/*`
- * packages on demand (or using caller-supplied adapters). Real
- * `AISummarizationProvider` and `SummaryCache` instances from
- * `@molecule/api-ai-summarization` and `@molecule/api-ai-summarization-llm` are
- * directly assignable with zero casts.
+ * Lazily loads optional `@molecule/*` peers on demand; real
+ * `AISummarizationProvider` and `SummaryCache` instances are directly
+ * assignable with zero casts.
  *
  * ### Key Contracts
  *
- * - **Emitted files & defaults (`createAnnotatedSiteHooks`):** automatically emits `<postRoute>/summaries.json`, `<postRoute>/provenance.json`, declared transcript downloads, `margin-notes.css`, and conditional `margin-notes.js` (`hasNotes === true`) via `extraFiles`, defaulting `cacheFilePath` to `<rootDir>/.cache/summaries.json` and `transcriptsDir` to `<rootDir>/transcripts` (`watchDirs`).
- * - **Keyless warm/cold rebuilds (`summarizers: []`):** verify warm and cold keyless rebuilds directly in fast unit tests by passing `summarizers: []` (warm cache file vs empty temp cache path); never spawn a separate temp harness.
- * - **Already-mounted public hrefs vs relative routes:** `published.href(relPath)` and every href on `resolveAnnotatedPageRender()` (`page.assets.*`, `page.links.*`) are already base-prefixed public URLs (never re-wrap them with `withBase`). Pass site-relative HTML directory routes through `withBase(routes.postPath(slug), site.basePath)`.
- * - **CSS on every relevant page & conditional JS:** render `page.headStyles` (`margin-notes.css`) BEFORE site CSS on every reading page (annotated AND plain note-free) so prose measure and typography match; render `page.bodyEndExtra` (`margin-notes.js` defer) only when `page.hasNotes === true`.
- * - **Sections, eligibility, per-post policy, and lead preservation (`groupBlocksIntoSections`, `summarizeDocumentSections`, `DEFAULT_SECTION_POLICY`):** defaults to H2 (`headingLevel: 2`), `includeLead: true` (headingless `'lead'` supported), `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `format: 'tldr'`. Setting `includeLead: false` still preserves all leading blocks in the returned `'lead'` section (`isLead: true`, `eligible: false`) and in rendered HTML, excluding only lead summarization. `createAnnotatedSiteHooks` accepts `sectionPolicy` as either a fixed object or `(post, site) => DocumentSectionPolicy`.
- * - **Default kinds & keyless fallback (`DEFAULT_MARGIN_NOTE_KINDS`):** `'summary'` (`defaultOn: true`, `panel: 'follow'`) and `'provenance'` (`defaultOn: false`, `panel: 'follow'`). Cold runs with `summarizers: []` and no warm cache skip loading `@molecule/api-ai-summarization-llm` and mark eligible sections `{ available: false, reason: 'provider-missing' | 'offline-cache-miss' }`. Compose with `composeBuildSiteHooks` to add project `extraFiles` or extra `watchDirs`.
- * - **Strict provenance, cache keys & scripted fixture retries:** summaries stay in `provenance.auxiliary` (never altering authorship spans); `sectionPolicy.focus` steers LLM output and cache keys while `summaryPrompt` records provenance metadata. `createFixtureSummarizer` replays scripted responses without modifying text: invalid-then-valid exercises successful retry, exhausted invalid responses exercise unavailable-summary behavior, and transport-level cap enforcement requires a real summarizer provider with a controlled AI dependency.
+ * - **Strict summary publication (`prepareAnnotatedDocument`, `createAnnotatedSiteHooks`):** pass candidate `summarizers` (or `[]` for keyless cache-first rebuilds), bounded retries (`maxAttempts`), `validateSummary` + `summaryPolicyId`, `requireSummaryMetadata: true` (default, validated before cache admission), and `failurePolicy` (`'omit' | 'throw-on-provider-error' | 'throw'`). Unavailable items emit `{ available: false, reason }` in `summaries.json`; never fabricate local prose fallbacks on provider failure.
+ * - **Emitted files & defaults:** emits `<postRoute>/{summaries.json,provenance.json,transcripts/*}`, unconditional `margin-notes.css`, and conditional `margin-notes.js` (`hasNotes === true`) via `extraFiles`, defaulting to `<rootDir>/.cache/summaries.json` and `<rootDir>/transcripts` (`watchDirs`). Verify keyless warm/cold rebuilds directly in unit tests with `summarizers: []`.
+ * - **Mounted public hrefs vs routes:** `published.href(relPath)` and `resolveAnnotatedPageRender()` links (`page.assets.*`, `page.links.*`) are already base-prefixed (never re-wrap with `withBase`); pass HTML routes through `withBase(routes.postPath(slug), site.basePath)`. Render `page.headStyles` before `site.css` on every reading page and `page.bodyEndExtra` only when `page.hasNotes === true`.
+ * - **Sections & policy (`groupBlocksIntoSections`, `DEFAULT_SECTION_POLICY`):** defaults to H2 (`headingLevel: 2`), `includeLead: true`, `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `format: 'tldr'`. `includeLead: false` keeps leading blocks in HTML (`eligible: false`); `sectionPolicy` accepts a fixed object or `(post, site) => DocumentSectionPolicy`.
+ * - **Kinds, provenance & fixtures (`DEFAULT_MARGIN_NOTE_KINDS`):** `'summary'` (`defaultOn: true`, `panel: 'follow'`) and `'provenance'` (`defaultOn: false`, `panel: 'follow'`). Summaries stay in `provenance.auxiliary` (never altering authorship spans); `sectionPolicy.focus` steers LLM output and cache keys while `summaryPrompt` records provenance metadata. `createFixtureSummarizer` replays scripted responses verbatim.
  *
  * @example
  * ```typescript
@@ -191,6 +186,8 @@ export interface AnnotatedMarkdownBlockPiece {
 /** Parsed Markdown block structurally matching `@molecule/app-markdown-marked`'s `MarkdownBlock`. */
 export interface AnnotatedMarkdownBlock {
   readonly id: string
+  /** Public heading anchor id (`<h1..h6 id="...">`) when `kind === 'heading'` and heading IDs are enabled. */
+  readonly headingId?: string
   readonly kind: string
   readonly depth?: number
   readonly markdown?: string
@@ -351,6 +348,7 @@ export interface AnnotatedSummarizeResult {
   readonly usage?: AnnotatedSummarizeUsage
   readonly rejectionReason?: 'cap-exceeded' | 'invalid-output'
   readonly validationError?: string
+  readonly method?: 'abstractive' | 'extractive'
 }
 
 /** Summarizer provider structurally matching `@molecule/api-ai-summarization`'s `AISummarizationProvider`. */
@@ -373,6 +371,7 @@ export interface AnnotatedCachedSummary {
   provider?: string
   prompt?: string
   contentKey?: string
+  method?: 'abstractive' | 'extractive'
 }
 
 /** Summary cache structurally matching `@molecule/api-ai-summarization-llm`'s `SummaryCache`. */
@@ -394,6 +393,7 @@ export interface AnnotatedPublishedSummaryAvailable {
   readonly model?: string
   readonly prompt?: string
   readonly cacheKey?: string
+  readonly method?: 'abstractive' | 'extractive'
   readonly reason?: never
   readonly error?: never
 }
@@ -410,6 +410,7 @@ export interface AnnotatedPublishedSummaryUnavailable {
   readonly summary?: never
   readonly model?: never
   readonly prompt?: never
+  readonly method?: never
 }
 
 /** Discriminated published summary record. */
@@ -1531,6 +1532,15 @@ export async function resolveDeclaredTranscripts(input: DeclaredTranscriptsInput
   }
 }
 
+const OPENING_HEADING_ID_RE = /<h[1-6]\b[^>]*\sid="([^"]+)"/i
+
+/** Extracts the `id` attribute from an opening `<h1..h6>` tag when `block.headingId` is omitted. */
+function extractOpeningHeadingId(html: string): string | undefined {
+  const match = OPENING_HEADING_ID_RE.exec(html)
+  const raw = match?.[1]?.trim()
+  return raw ? raw : undefined
+}
+
 /**
  * Groups parsed Markdown blocks into reading sections by heading depth
  * (default H2, `headingLevel: 2`) while preserving any headingless leading
@@ -1577,10 +1587,14 @@ export function groupBlocksIntoSections(
 
   for (const block of blocks) {
     if (block.kind === 'heading' && block.depth !== undefined && headingLevels.has(block.depth)) {
+      const resolvedHeadingId =
+        (typeof block.headingId === 'string' && block.headingId.trim()
+          ? block.headingId.trim()
+          : undefined) ?? extractOpeningHeadingId(block.html)
       current = {
-        id: block.id,
+        id: resolvedHeadingId ?? block.id,
         heading: block.text,
-        headingId: block.id,
+        ...(resolvedHeadingId !== undefined ? { headingId: resolvedHeadingId } : {}),
         depth: block.depth,
         isLead: false,
         blocks: [block],
@@ -2231,18 +2245,30 @@ async function resolveMarginNotesAdapter(
   )
 }
 
-/** Ensures a summarizer carries a `name` while preserving object identity for named providers. */
+const SUMMARIZER_IDENTITY_SYMBOL = Symbol.for('molecule.api-ai-summarization-llm.identity')
+
+/** Ensures a summarizer carries a `name` while preserving object identity and wrapper metadata. */
 function ensureNamedSummaryProvider(
   provider: AnnotatedSummaryProvider,
 ): AnnotatedNamedSummaryProvider {
   if (typeof provider.name === 'string') {
     return provider as AnnotatedNamedSummaryProvider
   }
-  return {
+  const wrapped: AnnotatedNamedSummaryProvider = {
     name: 'custom',
     ...(provider.model !== undefined ? { model: provider.model } : {}),
     summarize: (input) => provider.summarize(input),
   }
+  const existingIdentity: unknown = Reflect.get(provider, SUMMARIZER_IDENTITY_SYMBOL)
+  if (existingIdentity !== undefined) {
+    Object.defineProperty(wrapped, SUMMARIZER_IDENTITY_SYMBOL, {
+      value: existingIdentity,
+      configurable: true,
+      enumerable: false,
+      writable: false,
+    })
+  }
+  return wrapped
 }
 
 /** Returns `true` when a block contains nested inner pieces distinct from the outer block wrapper. */

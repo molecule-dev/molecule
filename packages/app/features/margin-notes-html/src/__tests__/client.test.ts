@@ -92,7 +92,7 @@ describe('attachMarginNotes', () => {
     expect(panelVisible()).toEqual(['s0'])
 
     // Pin b2 (moves s1 and p0 into panel, restores s0 to gutter).
-    $('#b2').click()
+    $('[data-mn-block="b2"]').click()
     expect(panelVisible()).toEqual(['s1', 'p0'])
     expect($<HTMLElement>('[data-mn-note="s1"]')).toBe(s1Before)
     expect($<HTMLElement>('[data-mn-note="p0"]')).toBe(p0Before)
@@ -128,25 +128,25 @@ describe('attachMarginNotes', () => {
   })
 
   it('hovering and keyboard-focusing blocks/notes stay independent', () => {
-    $('#b2').dispatchEvent(new Event('focus'))
-    $('#b2').dispatchEvent(new MouseEvent('mouseenter'))
+    $('[data-mn-block="b2"]').dispatchEvent(new Event('focus'))
+    $('[data-mn-block="b2"]').dispatchEvent(new MouseEvent('mouseenter'))
     expect($('[data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(true)
     // Pointer leaving must not clear keyboard focus emphasis.
-    $('#b2').dispatchEvent(new MouseEvent('mouseleave'))
+    $('[data-mn-block="b2"]').dispatchEvent(new MouseEvent('mouseleave'))
     expect($('[data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(true)
-    $('#b2').dispatchEvent(new Event('blur'))
+    $('[data-mn-block="b2"]').dispatchEvent(new Event('blur'))
     expect($('[data-mn-note="s1"]').hasAttribute('data-mn-emphasis')).toBe(false)
 
     const noteS1 = $('[data-mn-note="s1"]')
     noteS1.dispatchEvent(new Event('focus'))
     noteS1.dispatchEvent(new MouseEvent('mouseenter'))
-    expect($('#b1').hasAttribute('data-mn-tint')).toBe(true)
-    expect($('#b2').hasAttribute('data-mn-tint')).toBe(true)
-    expect($('#b0').hasAttribute('data-mn-tint')).toBe(false)
+    expect($('[data-mn-block="b1"]').hasAttribute('data-mn-tint')).toBe(true)
+    expect($('[data-mn-block="b2"]').hasAttribute('data-mn-tint')).toBe(true)
+    expect($('[data-mn-block="b0"]').hasAttribute('data-mn-tint')).toBe(false)
     noteS1.dispatchEvent(new MouseEvent('mouseleave'))
-    expect($('#b1').hasAttribute('data-mn-tint')).toBe(true)
+    expect($('[data-mn-block="b1"]').hasAttribute('data-mn-tint')).toBe(true)
     noteS1.dispatchEvent(new Event('blur'))
-    expect($('#b1').hasAttribute('data-mn-tint')).toBe(false)
+    expect($('[data-mn-block="b1"]').hasAttribute('data-mn-tint')).toBe(false)
   })
 
   it('the phone panel follows the section being read, and closes in a section with nothing', async () => {
@@ -167,12 +167,64 @@ describe('attachMarginNotes', () => {
   it('a tap on an AI paragraph shows its prompt even while prompts are off; a second tap lets go', () => {
     setViewportWidth(390)
     window.dispatchEvent(new Event('resize'))
-    $('#b2').click()
+    $('[data-mn-block="b2"]').click()
     expect(panelVisible()).toEqual(expect.arrayContaining(['s1', 'p0']))
     expect($<HTMLElement>('[data-mn-dismiss]').hidden).toBe(false)
-    $('#b2').click()
+    $('[data-mn-block="b2"]').click()
     expect(panelVisible()).toEqual(['s0'])
     expect($<HTMLElement>('[data-mn-dismiss]').hidden).toBe(true)
+  })
+
+  it('phone dismissal separates clearing the tapped note from keeping the panel open for enabled follow notes vs closing when none remain', async () => {
+    setViewportWidth(390)
+    window.dispatchEvent(new Event('resize'))
+    layoutRows(900)
+    window.dispatchEvent(new Event('scroll'))
+    await flushFrames()
+    const target = $<HTMLElement>('[data-mn-block="b2"]')
+    const panel = $<HTMLElement>('[data-mn-panel]')
+    const dismissBtn = $<HTMLElement>('[data-mn-dismiss]')
+    const p0 = $<HTMLElement>('[data-mn-note="p0"]')
+
+    // 1. With follow switch ON (Summaries ON), dismissing p0 via second tap, Escape, and [data-mn-dismiss]
+    //    clears p0 back to gutter while keeping the panel open with s1.
+    for (const dismissAction of [
+      () => target.click(),
+      () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+      () => dismissBtn.click(),
+    ]) {
+      target.click()
+      expect(panelVisible()).toEqual(['s1', 'p0'])
+      expect(target.hasAttribute('data-mn-pinned')).toBe(true)
+      expect(dismissBtn.hidden).toBe(false)
+      dismissAction()
+      expect(p0.getAttribute('data-mn-where')).toBe('gutter')
+      expect(target.hasAttribute('data-mn-pinned')).toBe(false)
+      expect(dismissBtn.hidden).toBe(true)
+      expect(panel.hasAttribute('data-mn-open')).toBe(true)
+      expect(panelVisible()).toEqual(['s1'])
+    }
+
+    // 2. With follow switch OFF (Summaries OFF), dismissing p0 closes the panel completely across all 3 triggers.
+    $('[data-mn-switches="bar"] [data-mn-kind="summary"]').click()
+    expect(panel.hasAttribute('data-mn-open')).toBe(false)
+    for (const dismissAction of [
+      () => target.click(),
+      () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+      () => dismissBtn.click(),
+    ]) {
+      target.click()
+      expect(panelVisible()).toEqual(['p0'])
+      expect(panel.hasAttribute('data-mn-open')).toBe(true)
+      expect(target.hasAttribute('data-mn-pinned')).toBe(true)
+      expect(dismissBtn.hidden).toBe(false)
+      dismissAction()
+      expect(p0.getAttribute('data-mn-where')).toBe('gutter')
+      expect(target.hasAttribute('data-mn-pinned')).toBe(false)
+      expect(dismissBtn.hidden).toBe(true)
+      expect(panel.hasAttribute('data-mn-open')).toBe(false)
+      expect(panelVisible()).toEqual([])
+    }
   })
 
   it('renders optional barLabel on phone switches and aligns through nested wrapper divs', () => {
@@ -201,23 +253,23 @@ describe('attachMarginNotes', () => {
     window.dispatchEvent(new Event('resize'))
     const bar = $('[data-mn-bar]')
     bar.getBoundingClientRect = () => ({ top: 500 }) as DOMRect
-    $('#b2').getBoundingClientRect = () => ({ top: 470, height: 60 }) as DOMRect
+    $('[data-mn-block="b2"]').getBoundingClientRect = () => ({ top: 470, height: 60 }) as DOMRect
     const scrollBy = vi.fn()
     vi.stubGlobal('scrollBy', scrollBy)
-    $('#b2').click()
+    $('[data-mn-block="b2"]').click()
     await new Promise((r) => setTimeout(r, 300))
     expect(scrollBy).toHaveBeenCalledWith(0, 470 + 60 - 500 + 16)
     // Already clear of the bar: the page stays where the reader left it.
-    $('#b2').click()
-    $('#b2').getBoundingClientRect = () => ({ top: 100, height: 60 }) as DOMRect
+    $('[data-mn-block="b2"]').click()
+    $('[data-mn-block="b2"]').getBoundingClientRect = () => ({ top: 100, height: 60 }) as DOMRect
     scrollBy.mockClear()
-    $('#b2').click()
+    $('[data-mn-block="b2"]').click()
     await new Promise((r) => setTimeout(r, 300))
     expect(scrollBy).not.toHaveBeenCalled()
     // A summary-only block (no tap-kind notes) is not pinned when tap kinds exist.
-    $('#b2').click()
-    $('#b0').click()
-    expect($('#b0').hasAttribute('data-mn-pinned')).toBe(false)
+    $('[data-mn-block="b2"]').click()
+    $('[data-mn-block="b0"]').click()
+    expect($('[data-mn-block="b0"]').hasAttribute('data-mn-pinned')).toBe(false)
     vi.unstubAllGlobals()
   })
 
@@ -250,7 +302,7 @@ describe('attachMarginNotes', () => {
   it('ignores Enter and Space dispatched from interactive descendants inside a block', () => {
     setViewportWidth(390)
     window.dispatchEvent(new Event('resize'))
-    const block = $('#b2')
+    const block = $('[data-mn-block="b2"]')
     const link = document.createElement('a')
     link.href = 'https://example.com'
     link.textContent = 'reference'
@@ -535,15 +587,15 @@ describe('the phone bar reserves its space at the end of the page', () => {
     attachMarginNotes(document)
 
     // Tapping f1 (whose only kind is OFF and not a tap kind) must not pin f1 or show Hide notes.
-    $('#f1').click()
-    expect($('#f1').hasAttribute('data-mn-pinned')).toBe(false)
+    $('[data-mn-block="f1"]').click()
+    expect($('[data-mn-block="f1"]').hasAttribute('data-mn-pinned')).toBe(false)
     expect($<HTMLElement>('[data-mn-dismiss]').hidden).toBe(true)
     expect(panelVisible()).toEqual(['fs0'])
 
     // Turning Summaries OFF and tapping f1 leaves the panel closed and Hide notes hidden.
     $('[data-mn-switches="bar"] [data-mn-kind="summary"]').click()
-    $('#f1').click()
-    expect($('#f1').hasAttribute('data-mn-pinned')).toBe(false)
+    $('[data-mn-block="f1"]').click()
+    expect($('[data-mn-block="f1"]').hasAttribute('data-mn-pinned')).toBe(false)
     expect($('[data-mn-panel]').hasAttribute('data-mn-open')).toBe(false)
     expect($<HTMLElement>('[data-mn-dismiss]').hidden).toBe(true)
   })
@@ -591,7 +643,7 @@ describe('align: "first-target" desktop alignment mode', () => {
     document.body.innerHTML = `<header>${rowLayout.switchesHtml}</header>${rowLayout.html}`
     const row = $<HTMLElement>('[data-mn-row="r0"]')
     const heading = $<HTMLElement>('h2')
-    const para = $<HTMLElement>('#r1 > p')
+    const para = $<HTMLElement>('[data-mn-block="r1"] > p')
     row.getBoundingClientRect = () => new DOMRect(0, 100, 900, 600)
     heading.getBoundingClientRect = () => new DOMRect(0, 130, 600, 40)
     para.getBoundingClientRect = () => new DOMRect(0, 400, 600, 50)
@@ -1401,31 +1453,37 @@ describe('align: "first-target" desktop alignment mode', () => {
     $<HTMLElement>('[data-mn-note="p1"]').getBoundingClientRect = () => new DOMRect(0, 0, 260, 60)
 
     const dispose = attachMarginNotes(document)
-    // p0 shares #dh0 with s0 -> #d0 must NOT receive target spacing.
-    expect($<HTMLElement>('#d0').hasAttribute('data-mn-target-spaced')).toBe(false)
-    // p1 targets distinct #d1 (desired=48 < minTop=80+12+70+12=174) -> #d1 gets target spacing.
-    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(true)
-    expect($<HTMLElement>('#d1').style.getPropertyValue('--mn-target-offset')).toBe('126px')
+    // p0 shares #dh0 with s0 -> d0 must NOT receive target spacing.
+    expect($<HTMLElement>('[data-mn-block="d0"]').hasAttribute('data-mn-target-spaced')).toBe(false)
+    // p1 targets distinct d1 (desired=48 < minTop=80+12+70+12=174) -> d1 gets target spacing.
+    expect($<HTMLElement>('[data-mn-block="d1"]').hasAttribute('data-mn-target-spaced')).toBe(true)
+    expect(
+      $<HTMLElement>('[data-mn-block="d1"]').style.getPropertyValue('--mn-target-offset'),
+    ).toBe('126px')
 
     // Turning Prompts OFF clears target spacing immediately.
     $('[data-mn-switches="side"] [data-mn-kind="prompt"]').click()
-    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(false)
-    expect($<HTMLElement>('#d1').style.getPropertyValue('--mn-target-offset')).toBe('')
+    expect($<HTMLElement>('[data-mn-block="d1"]').hasAttribute('data-mn-target-spaced')).toBe(false)
+    expect(
+      $<HTMLElement>('[data-mn-block="d1"]').style.getPropertyValue('--mn-target-offset'),
+    ).toBe('')
 
     // Turning Prompts ON restores target spacing; resizing to mobile clears it; desktop restores it.
     $('[data-mn-switches="side"] [data-mn-kind="prompt"]').click()
-    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(true)
+    expect($<HTMLElement>('[data-mn-block="d1"]').hasAttribute('data-mn-target-spaced')).toBe(true)
     setViewportWidth(390)
     window.dispatchEvent(new Event('resize'))
-    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(false)
+    expect($<HTMLElement>('[data-mn-block="d1"]').hasAttribute('data-mn-target-spaced')).toBe(false)
     setViewportWidth(1280)
     window.dispatchEvent(new Event('resize'))
-    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(true)
+    expect($<HTMLElement>('[data-mn-block="d1"]').hasAttribute('data-mn-target-spaced')).toBe(true)
 
     // Dispose clears all target spacing cleanly.
     dispose()
-    expect($<HTMLElement>('#d1').hasAttribute('data-mn-target-spaced')).toBe(false)
-    expect($<HTMLElement>('#d1').style.getPropertyValue('--mn-target-offset')).toBe('')
+    expect($<HTMLElement>('[data-mn-block="d1"]').hasAttribute('data-mn-target-spaced')).toBe(false)
+    expect(
+      $<HTMLElement>('[data-mn-block="d1"]').style.getPropertyValue('--mn-target-offset'),
+    ).toBe('')
 
     // Explicit collision: 'stack' never adds target spacing to prose blocks.
     const stacked = renderMarginNotes({ ...denseOpts, collision: 'stack' })
@@ -1811,8 +1869,8 @@ describe('reading-position geometry helpers', () => {
     const sec1Row = $<HTMLElement>('[data-mn-row="sec1-h"]')
     const sec1Prose = sec1Row.querySelector<HTMLElement>('[data-mn-prose]')!
     const sec1Heading = sec1Row.querySelector<HTMLElement>('h2')!
-    const sec1P1 = $<HTMLElement>('#sec1-p1')
-    const sec1P2 = $<HTMLElement>('#sec1-p2')
+    const sec1P1 = $<HTMLElement>('[data-mn-block="sec1-p1"]')
+    const sec1P2 = $<HTMLElement>('[data-mn-block="sec1-p2"]')
     const sec2Row = $<HTMLElement>('[data-mn-row="sec2-h"]')
     const sec2Prose = sec2Row.querySelector<HTMLElement>('[data-mn-prose]')!
     const sec2Heading = sec2Row.querySelector<HTMLElement>('h2')!
@@ -1929,8 +1987,8 @@ describe('reading-position geometry helpers', () => {
     tallSticky.style.top = '16px'
     tallSticky.style.rowGap = '12px'
     const tallH2 = tallRow.querySelector<HTMLElement>('h2')!
-    const tallP1 = $<HTMLElement>('#tall-p1 p')
-    const tallP2 = $<HTMLElement>('#tall-p2 p')
+    const tallP1 = $<HTMLElement>('[data-mn-block="tall-p1"] p')
+    const tallP2 = $<HTMLElement>('[data-mn-block="tall-p2"] p')
     const sumT = $<HTMLElement>('[data-mn-note="sum-t"]')
     const provT1 = $<HTMLElement>('[data-mn-note="prov-t1"]')
     const provT2 = $<HTMLElement>('[data-mn-note="prov-t2"]')

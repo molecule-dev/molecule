@@ -19,7 +19,8 @@ void main() {
     expect(output.hasNotes, isFalse);
     expect(output.switchesHtml, isEmpty);
     expect(output.html, contains('id="a&amp;b"'));
-    expect(output.html, contains('id="p&quot;"'));
+    expect(output.html, contains('data-mn-block="p&quot;"'));
+    expect(output.html, isNot(contains('id="p&quot;"')));
     expect(output.html, contains('&lt;em&gt;A &amp; B&lt;/em&gt;'));
     expect(output.html, contains('<strong>Body</strong>'));
     expect(output.html, contains('aria-label="&quot;quote&quot;"'));

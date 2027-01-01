@@ -474,6 +474,45 @@ export function throwIfAborted(signal: AbortSignal | undefined): void {
   throw createAbortError(signal.reason)
 }
 
+/** Placeholder model labels rejected when validating summary model provenance. */
+const PLACEHOLDER_MODEL_VALUES = new Set([
+  'unknown',
+  'unknown model',
+  'unspecified',
+  'unidentified',
+  'none',
+  'null',
+  'undefined',
+  'n/a',
+  'na',
+  '-',
+])
+
+/**
+ * Normalizes a summary model id, returning `undefined` for blank, non-string,
+ * or placeholder values (`'unknown'`, `'unknown model'`, `'unspecified'`,
+ * `'unidentified'`, `'none'`, `'null'`, `'undefined'`, `'n/a'`, `'na'`, `'-'`).
+ *
+ * @param value - Candidate model identifier.
+ * @returns Trimmed non-placeholder model id, or `undefined`.
+ */
+export function normalizeValidSummaryModel(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  if (!trimmed) return undefined
+  return PLACEHOLDER_MODEL_VALUES.has(trimmed.toLowerCase()) ? undefined : trimmed
+}
+
+/**
+ * Returns `true` when `value` is a non-empty, non-placeholder summary model id.
+ *
+ * @param value - Candidate model identifier.
+ * @returns `true` if `value` is a valid model identifier.
+ */
+export function isValidSummaryModel(value: unknown): boolean {
+  return normalizeValidSummaryModel(value) !== undefined
+}
+
 /**
  * Normalizes optional safe prompt provenance metadata.
  *
@@ -484,6 +523,16 @@ function normalizePrompt(prompt: unknown): string | undefined {
   if (typeof prompt !== 'string') return undefined
   const trimmed = prompt.trim()
   return trimmed ? trimmed : undefined
+}
+
+/**
+ * Normalizes optional summary generation method metadata.
+ *
+ * @param method - Optional generation method reported by a provider.
+ * @returns `'abstractive'`, `'extractive'`, or `undefined`.
+ */
+function normalizeSummaryMethod(method: unknown): 'abstractive' | 'extractive' | undefined {
+  return method === 'abstractive' || method === 'extractive' ? method : undefined
 }
 
 /**
@@ -534,29 +583,19 @@ function resolveCandidateSummarizers(options: SummarizeStrictOptions): AISummari
 }
 
 /**
- * Summarize strictly with uniform cap enforcement and a discriminated result.
+ * Summarize strictly with uniform cap validation and a discriminated result.
  *
- * Unlike best-effort `provider.summarize()`, `summarizeStrict()` never returns
- * an over-cap sentence, trailing fragment, or unvalidated provider claim. Every
- * candidate is revalidated against immutable original `maxWords`,
- * `maxCharacters` (trimmed Unicode code points), and `sentences` (up to `N`
- * complete sentences, defaulting to `1` in capped mode) constraints before
- * returning `{ available: true, summary, model?, prompt? }`. Missing providers,
- * missing keys, exhausted retries, invalid provider claims, and provider errors
+ * Revalidates every candidate against immutable `maxWords`, `maxCharacters`,
+ * `sentences`, `validateSummary`, and optional `requireMetadata` checks before
+ * returning `{ available: true, summary, model?, prompt?, method? }`. Failures
  * return `{ available: false, reason }` (`'empty-input'`, `'provider-missing'`,
- * `'cap-exceeded'`, `'invalid-output'`, or `'provider-error'`) instead of
- * throwing; caller cancellation via `input.signal` is preserved and never
- * triggers fallback providers.
+ * `'cap-exceeded'`, `'invalid-output'`, `'missing-metadata'`, `'provider-error'`)
+ * instead of throwing or fabricating local prose; `input.signal` aborts fail
+ * immediately without fallback. Pass `options.summarizers` for an ordered
+ * candidate list with zero silent global fallback.
  *
- * Pass `options.summarizers` to try an explicit ordered list of providers in
- * caller-specified order without ever silently falling back to unconfigured
- * vendors.
- *
- * `input.provider` identifies the underlying AI provider (forwarded to the
- * bonded summarizer), not the summarizer bond name.
- *
- * @param input - The source text and shape/cap controls.
- * @param options - Optional explicit provider(s) and safe prompt provenance.
+ * @param input - Source text and shape/cap controls.
+ * @param options - Explicit provider(s), prompt metadata, validator, and `requireMetadata`.
  * @returns Discriminated {@link StrictSummary}.
  */
 export async function summarizeStrict(
@@ -700,11 +739,49 @@ export async function summarizeStrict(
     }
 
     const effectivePrompt = callerPrompt ?? normalizePrompt(result?.prompt)
+    const effectiveMethod = normalizeSummaryMethod(result?.method)
+
+    if (options.requireMetadata === true) {
+      const validModel = normalizeValidSummaryModel(effectiveModel)
+      if (!validModel || !effectivePrompt) {
+        const missing: string[] = []
+        if (!validModel) {
+          missing.push(
+            effectiveModel ? `model (received placeholder "${effectiveModel}")` : 'model',
+          )
+        }
+        if (!effectivePrompt) {
+          missing.push('prompt')
+        }
+        const failure: StrictSummaryUnavailable = {
+          available: false,
+          reason: 'missing-metadata',
+          ...(validModel ? { model: validModel } : {}),
+          constraints: constraintsSnapshot(),
+          error: `Summary is missing required ${missing.join(' and ')} metadata`,
+        }
+        lastFailure = failure
+        lastNonMissingFailure = failure
+        continue
+      }
+      return {
+        available: true,
+        summary: rawSummary,
+        model: validModel,
+        prompt: effectivePrompt,
+        ...(effectiveMethod ? { method: effectiveMethod } : {}),
+        ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
+        constraints: constraintsSnapshot(),
+        ...(totalUsage ? { usage: totalUsage } : {}),
+      }
+    }
+
     return {
       available: true,
       summary: rawSummary,
       ...(effectiveModel ? { model: effectiveModel } : {}),
       ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+      ...(effectiveMethod ? { method: effectiveMethod } : {}),
       ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
       constraints: constraintsSnapshot(),
       ...(totalUsage ? { usage: totalUsage } : {}),

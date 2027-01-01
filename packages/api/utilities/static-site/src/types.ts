@@ -68,10 +68,17 @@ export interface StaticSitePost {
   html?: string
   rawMarkdown?: string
   readingMinutes?: number
+  /** Optional per-item author metadata emitted in Atom feeds when provided. */
+  author?: AtomAuthor | string
   /** Items with `draft: true` are excluded from HTML, feeds, sitemap, `llms.txt`, and `posts.json` by default. */
   draft?: boolean
-  [key: string]: unknown
 }
+
+/**
+ * Typed helper for extending {@link StaticSitePost} with explicit project-specific
+ * fields while preserving strict excess-property checking.
+ */
+export type StaticSitePostWith<TExtra extends Record<string, unknown>> = StaticSitePost & TExtra
 
 /**
  * Read-only manifest of site-relative FILE paths actually emitted by the active

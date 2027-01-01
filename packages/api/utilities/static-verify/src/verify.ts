@@ -156,6 +156,23 @@ export function verifyHtmlDeploymentUrls(
   }
 }
 
+/**
+ * Reject duplicate active HTML element `id` attributes within one HTML document.
+ *
+ * @param relHtml - Sanitized relative HTML file path for error reporting.
+ * @param duplicateIds - Duplicate active `id` values from {@link collectHtmlInfo}.
+ * @param secrets - Configured secrets used for diagnostic redaction.
+ */
+export function verifyHtmlUniqueIds(
+  relHtml: string,
+  duplicateIds: readonly string[],
+  secrets: readonly ConfiguredSecret[],
+): void {
+  if (duplicateIds.length === 0) return
+  const safeIds = duplicateIds.map((id) => `"${sanitizePathForError(id, secrets)}"`).join(', ')
+  throw new Error(redactSecrets(`Duplicate HTML id in ${relHtml}: ${safeIds}`, secrets))
+}
+
 /** Verify all local and same-origin URL references collected from one staged HTML file. */
 function verifyHtmlLocalRefs(
   canonicalRoot: string,
@@ -414,6 +431,9 @@ export async function verifyStagedOutput(
     const info = parsedByFile.get(file.fullPath)!
     if (options.allowLocalDeploymentUrls !== true) {
       verifyHtmlDeploymentUrls(file.relPath, info.deploymentUrls, configuredSecrets)
+    }
+    if (options.allowDuplicateIds !== true) {
+      verifyHtmlUniqueIds(file.relPath, info.duplicateIds, configuredSecrets)
     }
     verifyHtmlLocalRefs(
       canonicalRoot,

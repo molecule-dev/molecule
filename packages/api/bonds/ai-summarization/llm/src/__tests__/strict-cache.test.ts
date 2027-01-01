@@ -2214,4 +2214,378 @@ describe('summarizeCachedStrict', () => {
       cached: false,
     })
   })
+
+  it('W37-08: enforces full response matrix x warm/cold/offline/mixed batches, blocks ineligible cache admission, rejects polluted cache rows, and keeps one cache entry across chained wrappers', async () => {
+    const defaults = { format: 'tldr' as const, maxWords: 10, maxCharacters: 90, sentences: 1 }
+
+    // 1. Matrix of ineligible provider outcomes under requireMetadata: true MUST NEVER write to cache.
+    const matrixCases: Array<{
+      id: string
+      expectedReason: string
+      provider: AISummarizationProvider
+    }> = [
+      {
+        id: 'empty-res',
+        expectedReason: 'invalid-output',
+        provider: {
+          name: 'p-empty',
+          summarize: async () => ({ summary: '   ', withinCap: true, model: 'm1', prompt: 'p1' }),
+        },
+      },
+      {
+        id: 'thrown-res',
+        expectedReason: 'provider-error',
+        provider: {
+          name: 'p-throw',
+          summarize: async () => {
+            throw new Error('HTTP 503 overloaded')
+          },
+        },
+      },
+      {
+        id: 'overcap-res',
+        expectedReason: 'cap-exceeded',
+        provider: {
+          name: 'p-overcap',
+          summarize: async () => ({
+            summary: 'One two three four five six seven eight nine ten eleven twelve words.',
+            withinCap: true,
+            model: 'm1',
+            prompt: 'p1',
+          }),
+        },
+      },
+      {
+        id: 'fragment-res',
+        expectedReason: 'invalid-output',
+        provider: {
+          name: 'p-fragment',
+          summarize: async () => ({
+            summary: 'Incomplete fragment without terminal stop',
+            withinCap: true,
+            model: 'm1',
+            prompt: 'p1',
+          }),
+        },
+      },
+      {
+        id: 'missing-model-res',
+        expectedReason: 'missing-metadata',
+        provider: {
+          name: 'p-no-model',
+          summarize: async () => ({
+            summary: 'Valid concise summary.',
+            withinCap: true,
+            prompt: 'p1',
+          }),
+        },
+      },
+      {
+        id: 'placeholder-unknown-res',
+        expectedReason: 'missing-metadata',
+        provider: {
+          name: 'p-unknown-model',
+          summarize: async () => ({
+            summary: 'Valid concise summary.',
+            withinCap: true,
+            model: 'unknown',
+            prompt: 'p1',
+          }),
+        },
+      },
+      {
+        id: 'placeholder-na-res',
+        expectedReason: 'missing-metadata',
+        provider: {
+          name: 'p-na-model',
+          summarize: async () => ({
+            summary: 'Valid concise summary.',
+            withinCap: true,
+            model: 'n/a',
+            prompt: 'p1',
+          }),
+        },
+      },
+      {
+        id: 'missing-prompt-res',
+        expectedReason: 'missing-metadata',
+        provider: {
+          name: 'p-no-prompt',
+          summarize: async () => ({
+            summary: 'Valid concise summary.',
+            withinCap: true,
+            model: 'real-model-v1',
+          }),
+        },
+      },
+    ]
+
+    for (const tc of matrixCases) {
+      const cache = createFileSummaryCache(tempCacheFile())
+      const res = await summarizeCachedStrict(
+        { text: `Section prose for ${tc.id}.`, ...defaults },
+        { cache, summarizer: tc.provider, requireMetadata: true },
+      )
+      expect(res.available, tc.id).toBe(false)
+      if (!res.available) {
+        expect(res.reason, tc.id).toBe(tc.expectedReason)
+      }
+      expect(cache.entries(), `${tc.id} must not admit ineligible row to cache`).toEqual({})
+    }
+
+    // 2. Canceled AbortSignal rejects immediately without admitting anything to cache.
+    const cancelCache = createFileSummaryCache(tempCacheFile())
+    const ac = new AbortController()
+    ac.abort(new Error('user canceled'))
+    await expect(
+      summarizeCachedStrict(
+        { text: 'Canceled section prose.', ...defaults, signal: ac.signal },
+        {
+          cache: cancelCache,
+          summarizer: {
+            name: 'never',
+            summarize: async () => ({
+              summary: 'Should never cache.',
+              withinCap: true,
+              model: 'm1',
+              prompt: 'p1',
+            }),
+          },
+          requireMetadata: true,
+        },
+      ),
+    ).rejects.toThrow()
+    expect(cancelCache.entries()).toEqual({})
+
+    // 3. Polluted cache entries lacking model, using placeholder model ('unknown'/'n/a'), or lacking prompt
+    //    are REJECTED on offline/keyless reads AND trigger regeneration online!
+    const pollutedSeeds: Array<{ label: string; row: Record<string, unknown> }> = [
+      {
+        label: 'missing-model',
+        row: { summary: 'Polluted no model.', withinCap: true, prompt: 'p1', provider: 'openai' },
+      },
+      {
+        label: 'placeholder-unknown',
+        row: {
+          summary: 'Polluted unknown model.',
+          withinCap: true,
+          model: 'unknown',
+          prompt: 'p1',
+          provider: 'openai',
+        },
+      },
+      {
+        label: 'placeholder-na',
+        row: {
+          summary: 'Polluted n/a model.',
+          withinCap: true,
+          model: 'n/a',
+          prompt: 'p1',
+          provider: 'openai',
+        },
+      },
+      {
+        label: 'missing-prompt',
+        row: {
+          summary: 'Polluted no prompt.',
+          withinCap: true,
+          model: 'gpt-5-mini',
+          provider: 'openai',
+        },
+      },
+    ]
+
+    for (const seed of pollutedSeeds) {
+      const f = tempCacheFile()
+      const input = { text: `Polluted case ${seed.label}.`, ...defaults }
+      const exactKey = summaryKey({ ...input, model: 'gpt-5-mini', provider: 'openai' })
+      writeFileSync(
+        f,
+        JSON.stringify({
+          version: 1,
+          entries: {
+            [exactKey]: { ...seed.row, contentKey: summaryContentKey(input) },
+          },
+        }),
+        'utf8',
+      )
+
+      // Offline read rejects polluted cache row.
+      const offlineRes = await summarizeCachedStrict(input, {
+        cache: createFileSummaryCache(f),
+        offline: true,
+        requireMetadata: true,
+      })
+      expect(offlineRes, `offline ${seed.label}`).toMatchObject({
+        available: false,
+        reason: 'offline-cache-miss',
+        cached: false,
+      })
+
+      // Keyless empty summarizers: [] read also rejects polluted cache row.
+      const keylessRes = await summarizeCachedStrict(input, {
+        cache: createFileSummaryCache(f),
+        summarizers: [],
+        requireMetadata: true,
+      })
+      expect(keylessRes, `keyless ${seed.label}`).toMatchObject({
+        available: false,
+        reason: 'provider-missing',
+        cached: false,
+      })
+
+      // Online read rejects polluted cache row and regenerates clean row in place!
+      const freshAi = makeAiProvider(['Fresh valid regenerated summary.'], 'gpt-5-mini', 'openai')
+      const onlineCache = createFileSummaryCache(f)
+      const regenRes = await summarizeCachedStrict(input, {
+        cache: onlineCache,
+        summarizer: createProvider({ aiProvider: freshAi.ai, model: 'gpt-5-mini' }),
+        prompt: 'section-tldr-v2',
+        requireMetadata: true,
+      })
+      expect(freshAi.calls, `regen ${seed.label}`).toBe(1)
+      expect(regenRes, `regen ${seed.label}`).toMatchObject({
+        available: true,
+        cached: false,
+        summary: 'Fresh valid regenerated summary.',
+        model: 'gpt-5-mini',
+        prompt: 'section-tldr-v2',
+      })
+    }
+
+    // 4. Mixed-failure batch (warm hit + valid cold + missing-metadata + thrown + over-cap)
+    //    persists ONLY valid rows and leaves cache clean.
+    const batchFile = tempCacheFile()
+    const warmText = 'Already warmed section prose.'
+    const validColdText = 'Fresh cold valid section prose.'
+    const noMetaText = 'Cold section missing model metadata.'
+    const failText = 'Cold section throwing error.'
+    const overCapText = 'Cold section over cap.'
+
+    const batchCache = createFileSummaryCache(batchFile)
+    const warmKey = summaryKey({ text: warmText, ...defaults, model: 'real-v1', provider: 'mix' })
+    batchCache.set(warmKey, {
+      summary: 'Warm cached summary.',
+      withinCap: true,
+      model: 'real-v1',
+      provider: 'mix',
+      prompt: 'batch-p1',
+      contentKey: summaryContentKey({ text: warmText, ...defaults }),
+    })
+
+    const mixProvider: AISummarizationProvider = {
+      name: 'mix',
+      summarize: async (inp) => {
+        if (inp.text === failText) throw new Error('boom')
+        if (inp.text === noMetaText) {
+          return {
+            summary: 'No model here.',
+            withinCap: true,
+            model: 'unknown',
+            prompt: 'batch-p1',
+          }
+        }
+        if (inp.text === overCapText) {
+          return {
+            summary: 'One two three four five six seven eight nine ten eleven twelve.',
+            withinCap: true,
+            model: 'real-v1',
+            prompt: 'batch-p1',
+          }
+        }
+        return {
+          summary: 'Fresh cold summary.',
+          withinCap: true,
+          model: 'real-v1',
+          prompt: 'batch-p1',
+        }
+      },
+    }
+    const batchRes = await summarizeBatchStrict(
+      [
+        { id: 'warm', input: { text: warmText, model: 'real-v1' } },
+        { id: 'cold-ok', input: { text: validColdText, model: 'real-v1' } },
+        { id: 'cold-nometa', input: { text: noMetaText } },
+        { id: 'cold-throw', input: { text: failText, model: 'real-v1' } },
+        { id: 'cold-overcap', input: { text: overCapText, model: 'real-v1' } },
+      ],
+      {
+        cache: batchCache,
+        summarizer: mixProvider,
+        defaults,
+        requireMetadata: true,
+        saveCache: true,
+      },
+    )
+    expect(batchRes.warm).toMatchObject({ available: true, cached: true })
+    expect(batchRes['cold-ok']).toMatchObject({ available: true, cached: false, model: 'real-v1' })
+    expect(batchRes['cold-nometa']).toMatchObject({ available: false, reason: 'missing-metadata' })
+    expect(batchRes['cold-throw']).toMatchObject({ available: false, reason: 'provider-error' })
+    expect(batchRes['cold-overcap']).toMatchObject({ available: false, reason: 'cap-exceeded' })
+    // Cache holds ONLY the 2 valid rows (warm + cold-ok); zero ineligible entries persisted!
+    expect(Object.keys(createFileSummaryCache(batchFile).entries())).toHaveLength(2)
+
+    // 5. Chained decorateSummarizer + withSummaryPolicy + inheritSummarizerIdentity produce ONE cache entry.
+    const chainCache = createFileSummaryCache(tempCacheFile())
+    const chainAi = makeAiProvider(['Single shared cached summary.'], 'gpt-5-mini', 'openai')
+    const base = createProvider({ aiProvider: chainAi.ai, model: 'gpt-5-mini' })
+    const dec = decorateSummarizer(base, { name: 'dec-1', maxAttempts: 4 })
+    const pol = withSummaryPolicy(dec, { validate: (s) => !s.includes('TBD') })
+    const inh = inheritSummarizerIdentity(
+      { name: 'inh-1', summarize: (req) => pol.summarize(req) },
+      pol,
+    )
+    const chainInput = { text: 'Chained identity prose.', ...defaults }
+    const r1 = await summarizeCachedStrict(chainInput, {
+      cache: chainCache,
+      summarizer: base,
+      prompt: 'p1',
+      requireMetadata: true,
+    })
+    const r2 = await summarizeCachedStrict(chainInput, {
+      cache: chainCache,
+      summarizer: dec,
+      prompt: 'p1',
+      requireMetadata: true,
+    })
+    const r3 = await summarizeCachedStrict(chainInput, {
+      cache: chainCache,
+      summarizer: pol,
+      prompt: 'p1',
+      requireMetadata: true,
+    })
+    const r4 = await summarizeCachedStrict(chainInput, {
+      cache: chainCache,
+      summarizer: inh,
+      prompt: 'p1',
+      requireMetadata: true,
+    })
+    expect(chainAi.calls).toBe(1)
+    expect(r1.available && r2.available && r3.available && r4.available).toBe(true)
+    expect(new Set([r1.key, r2.key, r3.key, r4.key]).size).toBe(1)
+    expect(Object.keys(chainCache.entries())).toHaveLength(1)
+
+    // 6. Explicit method: 'extractive' round-trips cleanly through cache read/write.
+    const methodCache = createFileSummaryCache(tempCacheFile())
+    const extProvider: AISummarizationProvider = {
+      name: 'ext-provider',
+      summarize: async () => ({
+        summary: 'Extractive lead sentence.',
+        withinCap: true,
+        model: 'ext-v1',
+        prompt: 'extract-1',
+        method: 'extractive',
+      }),
+    }
+    const extCold = await summarizeCachedStrict(
+      { text: 'Extractive cache roundtrip text.', ...defaults },
+      { cache: methodCache, summarizer: extProvider, requireMetadata: true },
+    )
+    expect(extCold).toMatchObject({ available: true, cached: false, method: 'extractive' })
+    const extWarm = await summarizeCachedStrict(
+      { text: 'Extractive cache roundtrip text.', ...defaults },
+      { cache: methodCache, summarizers: [], requireMetadata: true },
+    )
+    expect(extWarm).toMatchObject({ available: true, cached: true, method: 'extractive' })
+  })
 })

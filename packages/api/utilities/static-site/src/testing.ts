@@ -1214,14 +1214,19 @@ export async function assertStaticSiteMetadataValidationAndOfflineHookCompositio
       JSON.stringify({ 'cached-post': 'Seeded offline note' }),
     )
 
+    const seededNotes = new Map<string, string | null>()
     const cacheHooks = defineHooks({
       enrichPosts: (posts) => {
         const table = JSON.parse(readFileSync(cachePath, 'utf8')) as Record<string, string>
-        return posts.map((post) => ({ ...post, cachedNote: table[post.slug] ?? null }))
+        seededNotes.clear()
+        for (const post of posts) {
+          seededNotes.set(post.slug, table[post.slug] ?? null)
+        }
+        return posts
       },
       extraFiles: ({ posts }) => ({
         'seeded-cache-report.json': `${JSON.stringify(
-          posts.map((post) => ({ slug: post.slug, note: post.cachedNote ?? null })),
+          posts.map((post) => ({ slug: post.slug, note: seededNotes.get(post.slug) ?? null })),
         )}\n`,
       }),
     })

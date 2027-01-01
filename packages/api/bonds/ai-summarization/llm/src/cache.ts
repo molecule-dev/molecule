@@ -26,6 +26,7 @@ import {
   getProvider as getSummarizerProvider,
   isAbortError,
   normalizeSummaryPolicyId,
+  normalizeValidSummaryModel,
   requireProvider,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
@@ -314,6 +315,12 @@ export interface CachedSummary {
   contentKey?: string
   /** Optional stable validation policy identifier that produced this cached entry. */
   policyId?: string
+  /**
+   * Optional generation method distinguishing LLM-generated abstractive
+   * summaries (`'abstractive'`, default when omitted) from explicitly
+   * requested extractive summaries (`'extractive'`).
+   */
+  method?: 'abstractive' | 'extractive'
 }
 
 /** The cache: a key -> summary map persisted to a JSON file. */
@@ -379,6 +386,15 @@ export interface SummarizeCachedOptions {
    * produced under distinct validation policies remain isolated in cache.
    */
   policyId?: string
+  /**
+   * When `true`, require non-empty, non-placeholder `model` and non-empty
+   * `prompt` before serving cached entries or admitting fresh results into
+   * `cache`. Polluted cache rows lacking metadata are rejected on warm/offline
+   * reads; fresh candidates lacking metadata return `'missing-metadata'`,
+   * never write to `cache`, and fall through to subsequent `summarizers`.
+   * Defaults to `false`.
+   */
+  requireMetadata?: boolean
 }
 
 /** Result returned by {@link summarizeCached}. */
@@ -426,6 +442,16 @@ function normalizePrompt(prompt: unknown): string | undefined {
   if (typeof prompt !== 'string') return undefined
   const trimmed = prompt.trim()
   return trimmed ? trimmed : undefined
+}
+
+/**
+ * Normalizes optional summary generation method metadata.
+ *
+ * @param method - Optional generation method stored on a result or cache entry.
+ * @returns `'abstractive'`, `'extractive'`, or `undefined`.
+ */
+function normalizeMethod(method: unknown): 'abstractive' | 'extractive' | undefined {
+  return method === 'abstractive' || method === 'extractive' ? method : undefined
 }
 
 /**
@@ -845,12 +871,14 @@ export async function summarizeCached(
   ): SummarizeCachedResult => {
     const hitModel = normalizeModel(entry.model) ?? cacheModel
     const hitPrompt = normalizePrompt(entry.prompt)
+    const hitMethod = normalizeMethod(entry.method)
     return {
       summary: entry.summary,
       withinCap: options.strictCap ? true : entry.withinCap,
       constraints: { ...originalConstraints },
       ...(hitModel ? { model: hitModel } : {}),
       ...(hitPrompt ? { prompt: hitPrompt } : {}),
+      ...(hitMethod ? { method: hitMethod } : {}),
       cached: true,
       key: matchedKey,
     }
@@ -992,6 +1020,7 @@ export async function summarizeCached(
         : result.withinCap
     if (effectiveWithinCap !== false && normalizedSummary) {
       const effectivePrompt = callerPrompt ?? normalizePrompt(result.prompt)
+      const effectiveMethod = normalizeMethod(result.method)
       options.cache.set(key, {
         summary: result.summary,
         withinCap: effectiveWithinCap,
@@ -999,6 +1028,7 @@ export async function summarizeCached(
         ...(cacheProvider ? { provider: cacheProvider } : {}),
         ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
         ...(cachePolicyId ? { policyId: cachePolicyId } : {}),
+        ...(effectiveMethod ? { method: effectiveMethod } : {}),
         contentKey,
       })
       return {
@@ -1007,6 +1037,7 @@ export async function summarizeCached(
         constraints: effectiveConstraints,
         ...(effectiveModel ? { model: effectiveModel } : {}),
         ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+        ...(effectiveMethod ? { method: effectiveMethod } : {}),
         cached: false,
         key,
       }
@@ -1112,6 +1143,15 @@ export interface SummarizeCachedStrictOptions {
    * produced under distinct validation policies remain isolated in cache.
    */
   policyId?: string
+  /**
+   * When `true`, require non-empty, non-placeholder `model` and non-empty
+   * `prompt` before serving cached entries or admitting fresh results into
+   * `cache`. Polluted cache rows lacking metadata are rejected on warm/offline
+   * reads; fresh candidates lacking metadata return `'missing-metadata'`,
+   * never write to `cache`, and fall through to subsequent `summarizers`.
+   * Defaults to `false`.
+   */
+  requireMetadata?: boolean
 }
 
 /**
@@ -1367,6 +1407,10 @@ export async function summarizeCachedStrict(
       if (entry.withinCap === false) return false
       const normalized = entry.summary.trim().replace(/\s+/g, ' ')
       if (!satisfiesSummaryCaps(normalized, validationCaps)) return false
+      if (options.requireMetadata === true) {
+        if (!normalizeValidSummaryModel(entry.model)) return false
+        if (!normalizePrompt(entry.prompt)) return false
+      }
       if (validator) {
         const checked = evaluateSummaryValidator(validator, normalized, {
           constraints: { ...originalConstraints },
@@ -1388,13 +1432,18 @@ export async function summarizeCachedStrict(
     cacheModel: string | undefined,
   ): StrictSummary => {
     const normalizedSummary = entry.summary.trim().replace(/\s+/g, ' ')
-    const matchedModel = normalizeModel(entry.model) ?? cacheModel
+    const matchedModel =
+      options.requireMetadata === true
+        ? normalizeValidSummaryModel(entry.model)
+        : (normalizeModel(entry.model) ?? cacheModel)
     const matchedPrompt = normalizePrompt(entry.prompt)
+    const matchedMethod = normalizeMethod(entry.method)
     return {
       available: true,
       summary: normalizedSummary,
       ...(matchedModel ? { model: matchedModel } : {}),
       ...(matchedPrompt ? { prompt: matchedPrompt } : {}),
+      ...(matchedMethod ? { method: matchedMethod } : {}),
       cached: true,
       key: matchedKey,
       constraints: { ...originalConstraints },
@@ -1505,6 +1554,7 @@ export async function summarizeCachedStrict(
     }),
     firstCandidateIdentity.maxAttempts ?? originalConstraints.maxAttempts ?? null,
     normalizePrompt(options.prompt) ?? null,
+    Boolean(options.requireMetadata),
     getValidatorInstanceId(options.validateSummary),
     getValidatorInstanceId(callInput.validateSummary),
   ])
@@ -1553,6 +1603,9 @@ export async function summarizeCachedStrict(
         {
           summarizer: candidate,
           ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
+          ...(options.requireMetadata !== undefined
+            ? { requireMetadata: options.requireMetadata }
+            : {}),
           ...(validateSummary ? { validateSummary } : {}),
           ...(cachePolicyId !== undefined ? { policyId: cachePolicyId } : {}),
         },
@@ -1565,21 +1618,95 @@ export async function summarizeCachedStrict(
       totalUsage = sumTokenUsage(totalUsage, strictResult.usage)
 
       if (strictResult.available) {
-        const effectiveModel = normalizeModel(strictResult.model) ?? cacheModel
+        const normalizedSummary = strictResult.summary.trim().replace(/\s+/g, ' ')
+        const rawEffectiveModel = normalizeModel(strictResult.model) ?? cacheModel
+        const validEffectiveModel = normalizeValidSummaryModel(rawEffectiveModel)
         const effectivePrompt = normalizePrompt(strictResult.prompt)
+        const effectiveMethod = normalizeMethod(strictResult.method)
+
+        // Verify full publication eligibility (caps, validator, metadata) BEFORE admitting to cache.
+        if (!normalizedSummary || !satisfiesSummaryCaps(normalizedSummary, validationCaps)) {
+          const failure: StrictSummaryUnavailable = {
+            available: false,
+            reason: 'cap-exceeded',
+            ...(validEffectiveModel ? { model: validEffectiveModel } : {}),
+            cached: false,
+            key,
+            constraints: { ...originalConstraints },
+          }
+          lastFailure = failure
+          lastNonMissingFailure = failure
+          continue
+        }
+
+        if (validateSummary) {
+          const checked = evaluateSummaryValidator(validateSummary, normalizedSummary, {
+            constraints: { ...originalConstraints },
+            text: callInput.text,
+            format: callInput.format,
+            focus: callInput.focus,
+            model: rawEffectiveModel,
+            policyId: cachePolicyId,
+            source: 'fresh',
+          })
+          if (!checked.valid) {
+            const failure: StrictSummaryUnavailable = {
+              available: false,
+              reason: 'invalid-output',
+              ...(validEffectiveModel ? { model: validEffectiveModel } : {}),
+              cached: false,
+              key,
+              constraints: { ...originalConstraints },
+              ...(checked.reason ? { error: checked.reason } : {}),
+            }
+            lastFailure = failure
+            lastNonMissingFailure = failure
+            continue
+          }
+        }
+
+        if (options.requireMetadata === true && (!validEffectiveModel || !effectivePrompt)) {
+          const missing: string[] = []
+          if (!validEffectiveModel) {
+            missing.push(
+              rawEffectiveModel ? `model (received placeholder "${rawEffectiveModel}")` : 'model',
+            )
+          }
+          if (!effectivePrompt) {
+            missing.push('prompt')
+          }
+          const failure: StrictSummaryUnavailable = {
+            available: false,
+            reason: 'missing-metadata',
+            ...(validEffectiveModel ? { model: validEffectiveModel } : {}),
+            cached: false,
+            key,
+            constraints: { ...originalConstraints },
+            error: `Summary is missing required ${missing.join(' and ')} metadata`,
+          }
+          lastFailure = failure
+          lastNonMissingFailure = failure
+          continue
+        }
+
+        const admittedModel =
+          options.requireMetadata === true ? validEffectiveModel : rawEffectiveModel
         options.cache.set(key, {
-          summary: strictResult.summary,
+          summary: normalizedSummary,
           withinCap: true,
-          ...(effectiveModel ? { model: effectiveModel } : {}),
+          ...(admittedModel ? { model: admittedModel } : {}),
           ...(cacheProvider ? { provider: cacheProvider } : {}),
           ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
           ...(cachePolicyId ? { policyId: cachePolicyId } : {}),
+          ...(effectiveMethod ? { method: effectiveMethod } : {}),
           contentKey,
         })
         return {
           ...strictResult,
-          ...(effectiveModel ? { model: effectiveModel } : {}),
+          summary: normalizedSummary,
+          ...(admittedModel ? { model: admittedModel } : {}),
           ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+          ...(effectiveMethod ? { method: effectiveMethod } : {}),
           ...(totalAttempts !== undefined ? { attempts: totalAttempts } : {}),
           ...(totalUsage ? { usage: totalUsage } : {}),
           cached: false,
@@ -1727,6 +1854,7 @@ export async function summarizeBatchStrict(
     ...(options.summarizers !== undefined ? { summarizers: options.summarizers } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
     ...(options.offline !== undefined ? { offline: options.offline } : {}),
+    ...(options.requireMetadata !== undefined ? { requireMetadata: options.requireMetadata } : {}),
     ...(options.validateSummary !== undefined ? { validateSummary: options.validateSummary } : {}),
     ...(options.policyId !== undefined ? { policyId: options.policyId } : {}),
   }

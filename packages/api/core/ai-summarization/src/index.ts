@@ -1,28 +1,32 @@
 /**
- * AI summarization for molecule.dev: concise summaries over any bonded LLM.
+ * Strict AI summarization contract and cap enforcement for molecule.dev.
  *
- * A *core* package: it defines the `AISummarizationProvider` contract, bond
- * accessors, cap validators, and the strict `summarizeStrict()` helper with
- * zero concrete LLM implementation. The batteries-included default lives in
- * `@molecule/api-ai-summarization-llm`, which composes the swappable `ai` chat
- * bond (`@molecule/api-ai`).
+ * Lead with `summarizeStrict()` for publication: it validates `maxWords`,
+ * `maxCharacters`, `sentences`, `validateSummary`/`policyId`, and
+ * `requireMetadata`, returning `{ available: true, summary, model?, prompt? }`
+ * or `{ available: false, reason }`. Never fabricate local sentence-extraction
+ * fallbacks when a provider fails; keep unavailable output explicit. Default
+ * LLM bond: `@molecule/api-ai-summarization-llm`.
  *
  * @example
  * ```typescript
- * import { setProvider, summarizeStrict } from '@molecule/api-ai-summarization'
+ * import { summarizeStrict } from '@molecule/api-ai-summarization'
  * import { provider as llmSummarizer } from '@molecule/api-ai-summarization-llm'
  *
- * setProvider(llmSummarizer)
- *
- * const result = await summarizeStrict({
- *   text: 'Long article text to summarize.',
- *   format: 'tldr',
- *   maxWords: 25,
- *   maxCharacters: 160,
- * })
+ * const result = await summarizeStrict(
+ *   { text: 'Long article text to summarize.', format: 'tldr', maxWords: 25, maxCharacters: 160 },
+ *   {
+ *     summarizers: [llmSummarizer],
+ *     prompt: 'section-tldr-v1',
+ *     requireMetadata: true,
+ *     policyId: 'strict-v1',
+ *     validateSummary: (s) => !s.includes('TBD'),
+ *   },
+ * )
  * if (result.available) {
  *   console.log(result.summary, result.model)
  * } else {
+ *   // Keep unavailable output explicit; never fabricate local prose fallbacks.
  *   console.log('Unavailable:', result.reason)
  * }
  * ```
@@ -30,33 +34,27 @@
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **Strict vs best-effort:** `summarizeStrict(input, options?)` returns a
- *   discriminated `StrictSummary` (`{ available: true; summary; model?; prompt? }`
- *   or `{ available: false; reason }`) and enforces `maxWords`, `maxCharacters`
- *   (trimmed Unicode code points), `sentences`, and any caller-supplied
- *   `validateSummary` predicate uniformly on every returned value, rejecting
- *   invalid provider `withinCap: true` claims, trailing fragments, cut-off
- *   function words, policy rejections, and missing providers/keys without
- *   throwing. Pass `options.summarizers` to try an explicit ordered fallback
- *   list (never silently falling back to unconfigured vendors), `options.prompt`
- *   for safe reusable instruction/prompt ID provenance, `validateSummary` /
- *   `policyId` for caller-specific validation policies, and `input.signal` for
- *   preserved cancellation (`AbortSignal`). Direct `requireProvider().summarize(input)`
- *   remains available when a caller explicitly wants best-effort fallback output
+ * - **Strict publication (`summarizeStrict`):** returns a discriminated
+ *   `StrictSummary` (`{ available: true; summary; model?; prompt?; method? }` or
+ *   `{ available: false; reason }`) enforcing `maxWords`, `maxCharacters`
+ *   (Unicode code points), `sentences`, `validateSummary`/`policyId`, and
+ *   `requireMetadata: true` (rejecting blank or placeholder models like
+ *   `'unknown'`/`'n/a'` or missing `prompt` with `'missing-metadata'`). Pass
+ *   `options.summarizers` for an ordered candidate list (zero silent global
+ *   fallback) and `input.signal` for immediate cancellation. Never fabricate a
+ *   local sentence-extraction fallback on provider failure. Valid LLM summaries
+ *   that quote source phrasing remain accepted; explicit extractive providers
+ *   may tag `method: 'extractive'` distinctly from abstractive summaries.
+ * - **Best-effort mode:** direct `requireProvider().summarize(input)` remains
+ *   available when a caller explicitly wants best-effort fallback output
  *   (`withinCap: false`).
- * - **Length controls:** `maxLength` is a soft word hint to the model;
- *   `maxWords`, `maxCharacters` (trimmed Unicode code points), and `sentences`
- *   (up to `N` complete sentences with no trailing fragments, defaulting to `1`
- *   for `format: 'tldr'` or when a hard cap is set) are hard ceilings enforced in
- *   code without slicing sentences mid-phrase. Effective normalized limits are
- *   echoed on `constraints` and inspectable via `resolveEffectiveConstraints()`.
- * - **Bond isolation:** this core imports `@molecule/api-ai` only as a type
- *   (`TokenUsage`), never for runtime use. `requireProvider()` throws when no
- *   provider is bonded; `summarizeStrict()` returns `{ available: false,
- *   reason: 'provider-missing' }` instead of throwing.
- * - **Caching and keyless offline reuse:** for build-time or persistent caching
- *   with strict cap revalidation on both reads and writes, use
- *   `summarizeCachedStrict()` and `createFileSummaryCache()` in
+ * - **Length controls:** `maxLength` is a soft word hint; `maxWords`,
+ *   `maxCharacters`, and `sentences` (default `1` for `'tldr'` or hard caps)
+ *   are enforced in code without mid-phrase slicing and echoed on `constraints`.
+ * - **Bond isolation & caching:** imports `@molecule/api-ai` only as a type.
+ *   `requireProvider()` throws when unbonded; `summarizeStrict()` returns
+ *   `{ available: false, reason: 'provider-missing' }`. For persistent caching,
+ *   provider decoration, and publication batches, use
  *   `@molecule/api-ai-summarization-llm`.
  *
  * @e2e

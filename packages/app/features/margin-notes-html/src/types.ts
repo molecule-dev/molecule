@@ -3,7 +3,10 @@
  * renderer. Blocks render in order, in the prose column.
  */
 export interface MarginNotesBlock {
-  /** Stable id, unique within the page (used as the DOM anchor). */
+  /**
+   * Stable block id, unique within the page. Emitted on `data-mn-block` and
+   * `data-mol-id` (not `id`), so inner heading `#id` anchors remain unique.
+   */
   id: string
   /** The block's HTML (e.g. `<p>…</p>`). Trusted: it is inserted as is. */
   html: string

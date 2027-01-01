@@ -1030,4 +1030,90 @@ describe('ai-summarization-llm provider', () => {
     expect(firstReadSlice).toContain('FOCUS_SENTINEL')
     expect(firstReadSlice).toContain('PROVENANCE_PROMPT_SENTINEL')
   })
+
+  it('W37-08: returns summary: "" on over-cap onCapFailure: empty while preserving best-effort shortest sentence and chained identity/method propagation', async () => {
+    const overCapSentence =
+      'One two three four five six seven eight nine ten eleven twelve thirteen.'
+    const overCapAi: AIProvider = {
+      name: 'overcap-vendor',
+      async *chat() {
+        yield { type: 'text' as const, content: overCapSentence }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 6, outputTokens: 5 },
+          provider: { model: 'overcap-model-v1' },
+        }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: overCapAi })
+
+    // 1. onCapFailure: 'empty' MUST return summary: '' instead of leaking over-cap shortest.text.
+    const emptyOnCap = await summarizer.summarize({
+      text: 'Long section body.',
+      format: 'tldr',
+      maxWords: 5,
+      attempts: 2,
+      onCapFailure: 'empty',
+    })
+    expect(emptyOnCap).toEqual({
+      summary: '',
+      withinCap: false,
+      attempts: 2,
+      constraints: { maxWords: 5, sentences: 1, maxAttempts: 2 },
+      model: 'overcap-model-v1',
+      usage: { inputTokens: 12, outputTokens: 10 },
+    })
+
+    // 2. Default best-effort (onCapFailure omitted) continues returning shortest complete sentence with withinCap: false.
+    const bestEffort = await summarizer.summarize({
+      text: 'Long section body.',
+      format: 'tldr',
+      maxWords: 5,
+      attempts: 2,
+    })
+    expect(bestEffort).toMatchObject({
+      summary: overCapSentence,
+      withinCap: false,
+      attempts: 2,
+      model: 'overcap-model-v1',
+    })
+
+    // 3. Single and chained decorateSummarizer / withSummaryPolicy / inheritSummarizerIdentity preserve SUMMARIZER_IDENTITY and propagate method.
+    const extractiveBase = {
+      name: 'extractive-base',
+      async summarize() {
+        return {
+          summary: 'Extracted concise sentence.',
+          withinCap: true,
+          model: 'extract-v1',
+          prompt: 'extractive-v1',
+          method: 'extractive' as const,
+        }
+      },
+    }
+    const layer1 = decorateSummarizer(extractiveBase, { name: 'layer-1', maxAttempts: 3 })
+    const layer2 = withSummaryPolicy(layer1, { id: 'pol-1', validate: (s) => s.endsWith('.') })
+    const layer3 = inheritSummarizerIdentity(
+      { name: 'layer-3', summarize: (req) => layer2.summarize(req) },
+      layer2,
+    )
+    expect(Reflect.get(layer1, SUMMARIZER_IDENTITY)).toBeDefined()
+    expect(Reflect.get(layer2, SUMMARIZER_IDENTITY)).toBeDefined()
+    expect(Reflect.get(layer3, SUMMARIZER_IDENTITY)).toBeDefined()
+    expect(resolveSummarizerIdentity(layer3)).toMatchObject({
+      rootProvider: extractiveBase,
+      policyId: 'pol-1',
+      maxAttempts: 3,
+    })
+    const methodRes = await layer3.summarize({
+      text: 'Source prose.',
+      format: 'tldr',
+      maxWords: 10,
+    })
+    expect(methodRes).toMatchObject({
+      summary: 'Extracted concise sentence.',
+      withinCap: true,
+      method: 'extractive',
+    })
+  })
 })

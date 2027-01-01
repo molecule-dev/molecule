@@ -48,7 +48,8 @@ describe('parseMarkdownBlocks', () => {
       'footnotes',
     ])
     expect(parsed.blocks[0]).toMatchObject({
-      id: 'first-section',
+      id: 'block-0',
+      headingId: 'first-section',
       kind: 'heading',
       depth: 2,
       text: 'First section',
@@ -284,9 +285,11 @@ describe('parseMarkdownBlocks', () => {
     expect(parsed.blocks.map((b) => b.kind)).toEqual(['heading', 'paragraph', 'code', 'hr'])
 
     const [heading, paragraph, code, hr] = parsed.blocks
+    expect(heading!.id).toBe('block-0')
+    expect(heading!.headingId).toBe('overview')
     expect(heading!.pieces).toEqual([
       {
-        id: 'overview',
+        id: 'block-0',
         kind: 'heading',
         html: heading!.html,
         text: 'Overview',
@@ -325,7 +328,7 @@ describe('parseMarkdownBlocks', () => {
     expect(parsed.html).toBe(provider.render(md).html)
   })
 
-  it('reserves unique ids across headings, fallback blocks, and nested pieces when headings look like generated ids', () => {
+  it('keeps every block.id and piece.id disjoint from heading/TOC #id anchors even when headings look like generated ids or repeat', () => {
     const md = [
       '# Block 1',
       '',
@@ -338,31 +341,66 @@ describe('parseMarkdownBlocks', () => {
       '> Quoted paragraph two.',
       '',
       '# Block 3 p0',
+      '',
+      '## Repeat',
+      '',
+      '## Repeat',
     ].join('\n')
 
     const parsed = parseMarkdownBlocks(md)
+    const headingIds = new Set(parsed.toc.map((t) => t.id))
+    expect(parsed.toc.map((t) => t.id)).toEqual([
+      'block-1',
+      'block-0',
+      'block-3-p0',
+      'repeat',
+      'repeat-2',
+    ])
+
     const allBlockIds = parsed.blocks.map((b) => b.id)
     expect(new Set(allBlockIds).size).toBe(allBlockIds.length)
-    expect(allBlockIds[0]).toBe('block-1')
-    expect(allBlockIds[1]).not.toBe('block-1')
+    for (const blockId of allBlockIds) {
+      expect(headingIds.has(blockId)).toBe(false)
+    }
 
-    // Reverse order: paragraph first, then `# Block 0` heading — still zero collisions.
+    const headings = parsed.blocks.filter((b) => b.kind === 'heading')
+    expect(headings.map((b) => b.headingId)).toEqual([
+      'block-1',
+      'block-0',
+      'block-3-p0',
+      'repeat',
+      'repeat-2',
+    ])
+    for (const heading of headings) {
+      expect(heading.html).toContain(`id="${heading.headingId}"`)
+      expect(heading.id).not.toBe(heading.headingId)
+    }
+
+    // Reverse order: paragraph first, then `# Block 0` heading; still zero collisions.
     const reverseMd = ['Leading paragraph.', '', '# Block 0'].join('\n')
     const reverseParsed = parseMarkdownBlocks(reverseMd)
     const reverseIds = reverseParsed.blocks.map((b) => b.id)
     expect(new Set(reverseIds).size).toBe(reverseIds.length)
-    expect(reverseIds[1]).toBe('block-0')
+    expect(reverseParsed.blocks[1]!.headingId).toBe('block-0')
     expect(reverseIds[0]).not.toBe('block-0')
+    expect(reverseIds[1]).not.toBe('block-0')
 
     // All nested piece ids across multi-piece blocks must not collide with any heading id or each other.
     const multiPieceIds = parsed.blocks.flatMap((b) =>
       b.pieces.length > 1 ? b.pieces.map((p) => p.id) : [],
     )
-    const headingIds = new Set(parsed.toc.map((t) => t.id))
     expect(new Set(multiPieceIds).size).toBe(multiPieceIds.length)
     for (const pieceId of multiPieceIds) {
       expect(headingIds.has(pieceId)).toBe(false)
     }
+
+    // headingIds: false omits headingId and leaves toc empty while still assigning unique block ids.
+    const noHeadingIds = parseMarkdownBlocks('## Plain Heading\n\nBody.', {}, { headingIds: false })
+    expect(noHeadingIds.toc).toEqual([])
+    expect(noHeadingIds.blocks[0]!.id).toBe('block-0')
+    expect(noHeadingIds.blocks[0]!.headingId).toBeUndefined()
+    expect(noHeadingIds.blocks[0]!.html).toBe('<h2>Plain Heading</h2>\n')
+    expect(noHeadingIds.blocks[1]!.id).toBe('block-1')
   })
 
   it('prefixes root-relative links and images across blocks, pieces, references, and footnotes without double-prefixing', () => {
@@ -483,12 +521,14 @@ describe('parseMarkdownBlocks pieceAttributes', () => {
 
     const base = parseMarkdownBlocks(md)
     expect(base.blocks.map((b) => b.id)).toEqual([
-      'repeat',
+      'block-0',
       'block-1',
       'block-2',
       'block-3',
-      'repeat-2',
+      'block-4',
     ])
+    expect(base.blocks[0]!.headingId).toBe('repeat')
+    expect(base.blocks[4]!.headingId).toBe('repeat-2')
 
     const annotated = parseMarkdownBlocks(md, {
       pieceAttributes: {
@@ -499,7 +539,7 @@ describe('parseMarkdownBlocks pieceAttributes', () => {
           tabindex: '0',
           'data-mn-marked': true,
         },
-        'repeat-2': { 'data-section-end': 'true' },
+        'block-4': { 'data-section-end': 'true' },
       },
     })
 
@@ -522,6 +562,15 @@ describe('parseMarkdownBlocks pieceAttributes', () => {
     )
     expect(annotated.blocks[4]!.html).toBe(
       '<h2 id="repeat-2" data-section-end="true">Repeat</h2>\n',
+    )
+
+    // Callback resolver can also match headings via block.headingId cleanly.
+    const byHeadingId = parseMarkdownBlocks(md, {
+      pieceAttributes: (_piece, block) =>
+        block.headingId === 'repeat-2' ? { 'data-heading-match': 'yes' } : undefined,
+    })
+    expect(byHeadingId.blocks[4]!.html).toBe(
+      '<h2 id="repeat-2" data-heading-match="yes">Repeat</h2>\n',
     )
 
     // Concatenated HTML, TOC, text, and proseText invariants remain intact.
@@ -758,7 +807,8 @@ describe('parseMarkdownBlocks pieceAttributes', () => {
     const protoDoc = parseMarkdownBlocks('# Constructor\n\n# ToString', {
       pieceAttributes: {},
     })
-    expect(protoDoc.blocks.map((b) => b.id)).toEqual(['constructor', 'tostring'])
+    expect(protoDoc.blocks.map((b) => b.id)).toEqual(['block-0', 'block-1'])
+    expect(protoDoc.blocks.map((b) => b.headingId)).toEqual(['constructor', 'tostring'])
     expect(protoDoc.blocks[0]!.html).toBe('<h1 id="constructor">Constructor</h1>\n')
 
     // Sanitized raw HTML stays inert escaped text even when pieceAttributes targets it.

@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { unbond } from '@molecule/api-bond'
 
-import { setProvider } from '../provider.js'
+import { requireProvider, setProvider } from '../provider.js'
 import {
   combineSummaryPolicyIds,
   composeSummaryValidators,
@@ -10,7 +13,9 @@ import {
   countWords,
   evaluateSummaryValidator,
   firstSentences,
+  isValidSummaryModel,
   meetsCap,
+  normalizeValidSummaryModel,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
   summarizeStrict,
@@ -592,5 +597,207 @@ describe('summarizeStrict and cap validators', () => {
       summary: 'Support the project with a subscription when you can.',
       model: 'second-v2',
     })
+  })
+
+  it('W37-08: enforces requireMetadata with fallback, accepts valid source-quoting summaries, tags method distinctly, and keeps best-effort intact', async () => {
+    // 1. Model validation helpers accept real models and reject blank + all placeholder strings.
+    expect(isValidSummaryModel('gpt-5-mini')).toBe(true)
+    expect(normalizeValidSummaryModel('  claude-free-model-v2  ')).toBe('claude-free-model-v2')
+    for (const invalid of [
+      undefined,
+      null,
+      42,
+      '',
+      '   ',
+      'unknown',
+      'UNKNOWN',
+      'Unknown Model',
+      'unspecified',
+      'unidentified',
+      'none',
+      'null',
+      'undefined',
+      'n/a',
+      'N/A',
+      'na',
+      '-',
+    ]) {
+      expect(isValidSummaryModel(invalid), String(invalid)).toBe(false)
+      expect(normalizeValidSummaryModel(invalid), String(invalid)).toBeUndefined()
+    }
+
+    // 2. requireMetadata: true rejects missing model, placeholder models ('unknown', 'n/a'), and missing prompt.
+    const noModelProvider: AISummarizationProvider = {
+      name: 'no-model',
+      summarize: vi.fn(async () => ({
+        summary: 'Short valid summary.',
+        withinCap: true,
+        prompt: 'section-tldr-v1',
+      })),
+    }
+    const unknownModelProvider: AISummarizationProvider = {
+      name: 'placeholder-unknown',
+      summarize: vi.fn(async () => ({
+        summary: 'Short valid summary.',
+        withinCap: true,
+        model: 'unknown',
+        prompt: 'section-tldr-v1',
+      })),
+    }
+    const naModelProvider: AISummarizationProvider = {
+      name: 'placeholder-na',
+      summarize: vi.fn(async () => ({
+        summary: 'Short valid summary.',
+        withinCap: true,
+        model: 'N/A',
+        prompt: 'section-tldr-v1',
+      })),
+    }
+    const noPromptProvider: AISummarizationProvider = {
+      name: 'no-prompt',
+      summarize: vi.fn(async () => ({
+        summary: 'Short valid summary.',
+        withinCap: true,
+        model: 'real-model-v1',
+      })),
+    }
+
+    const resNoModel = await summarizeStrict(
+      { text: 'Long section prose.', format: 'tldr', maxWords: 12 },
+      { summarizer: noModelProvider, requireMetadata: true },
+    )
+    expect(resNoModel).toMatchObject({
+      available: false,
+      reason: 'missing-metadata',
+      error: expect.stringContaining('model'),
+    })
+
+    const resUnknown = await summarizeStrict(
+      { text: 'Long section prose.', format: 'tldr', maxWords: 12 },
+      { summarizer: unknownModelProvider, requireMetadata: true },
+    )
+    expect(resUnknown).toMatchObject({
+      available: false,
+      reason: 'missing-metadata',
+      error: expect.stringContaining('placeholder "unknown"'),
+    })
+    expect('model' in resUnknown).toBe(false)
+
+    const resNa = await summarizeStrict(
+      { text: 'Long section prose.', format: 'tldr', maxWords: 12 },
+      { summarizer: naModelProvider, requireMetadata: true },
+    )
+    expect(resNa).toMatchObject({
+      available: false,
+      reason: 'missing-metadata',
+      error: expect.stringContaining('placeholder "N/A"'),
+    })
+
+    const resNoPrompt = await summarizeStrict(
+      { text: 'Long section prose.', format: 'tldr', maxWords: 12 },
+      { summarizer: noPromptProvider, requireMetadata: true },
+    )
+    expect(resNoPrompt).toMatchObject({
+      available: false,
+      reason: 'missing-metadata',
+      error: expect.stringContaining('prompt'),
+    })
+
+    // 3. requireMetadata: true falls through missing/placeholder candidates to a valid candidate #2.
+    const validCandidate: AISummarizationProvider = {
+      name: 'valid-backup',
+      summarize: vi.fn(async () => ({
+        summary: 'Replicates WAL segments across zones cleanly.',
+        withinCap: true,
+        model: 'backup-real-v2',
+        prompt: 'system-prompt-v2',
+      })),
+    }
+    const fallbackWithMeta = await summarizeStrict(
+      { text: 'Long section prose.', format: 'tldr', maxWords: 12 },
+      {
+        summarizers: [unknownModelProvider, noPromptProvider, validCandidate],
+        requireMetadata: true,
+      },
+    )
+    expect(fallbackWithMeta).toMatchObject({
+      available: true,
+      summary: 'Replicates WAL segments across zones cleanly.',
+      model: 'backup-real-v2',
+      prompt: 'system-prompt-v2',
+    })
+
+    // 4. Valid abstractive summary quoting exact source phrasing MUST PASS (no blanket overlap rejection).
+    const sourceSentence = 'Storage nodes replicate write-ahead logs across three zones.'
+    const quotingProvider: AISummarizationProvider = {
+      name: 'quoting-llm',
+      summarize: async () => ({
+        summary: sourceSentence,
+        withinCap: true,
+        model: 'llm-v1',
+        prompt: 'section-tldr-v1',
+      }),
+    }
+    const quotedRes = await summarizeStrict(
+      {
+        text: `${sourceSentence} Operators verify checksums during nightly snapshots.`,
+        format: 'tldr',
+        maxWords: 16,
+      },
+      { summarizer: quotingProvider, requireMetadata: true },
+    )
+    expect(quotedRes).toMatchObject({
+      available: true,
+      summary: sourceSentence,
+      model: 'llm-v1',
+      prompt: 'section-tldr-v1',
+    })
+    if (quotedRes.available) {
+      expect(quotedRes.method).toBeUndefined()
+    }
+
+    // 5. Explicitly extractive providers stay distinctly tagged with method: 'extractive'.
+    const extractiveProvider: AISummarizationProvider = {
+      name: 'explicit-extractive',
+      summarize: async () => ({
+        summary: 'Storage nodes replicate write-ahead logs.',
+        withinCap: true,
+        model: 'extractive-ranker-v1',
+        prompt: 'extractive-top-1',
+        method: 'extractive',
+      }),
+    }
+    const extractiveRes = await summarizeStrict(
+      { text: 'Storage nodes replicate write-ahead logs. Backups run daily.', maxWords: 12 },
+      { summarizer: extractiveProvider, requireMetadata: true },
+    )
+    expect(extractiveRes).toMatchObject({
+      available: true,
+      summary: 'Storage nodes replicate write-ahead logs.',
+      model: 'extractive-ranker-v1',
+      prompt: 'extractive-top-1',
+      method: 'extractive',
+    })
+
+    // 6. Best-effort requireProvider().summarize() remains intact.
+    setProvider({
+      name: 'best-effort',
+      summarize: async () => ({
+        summary: 'Longer best-effort fallback sentence returned directly.',
+        withinCap: false,
+      }),
+    })
+    const bestEffort = await requireProvider().summarize({ text: 'Body.', maxWords: 3 })
+    expect(bestEffort).toMatchObject({
+      summary: 'Longer best-effort fallback sentence returned directly.',
+      withinCap: false,
+    })
+
+    // 7. First-read index.ts JSDoc leads with strict publication and contains zero em-dashes.
+    const indexSrc = readFileSync(join(dirname(__filename), '..', 'index.ts'), 'utf8')
+    expect(indexSrc).not.toContain('\u2014')
+    expect(indexSrc.slice(0, 1600)).toContain('summarizeStrict')
+    expect(indexSrc.slice(0, 1600)).toContain('requireMetadata')
+    expect(indexSrc.slice(0, 1600)).toContain('validateSummary')
   })
 })

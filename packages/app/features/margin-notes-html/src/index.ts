@@ -9,7 +9,7 @@
  * | `--mn-prose-size` / `--mn-prose-size-phone` / `--mn-line-height` | `1.25rem` / `1.125rem` / `1.6` | Shared prose typography across annotated and plain pages |
  * | `--mn-note-scale` / `--mn-panel-scale` / `--mn-sticky-top` / `--mn-surface` | `0.75` / `0.8` / `1rem` / `Canvas` | Note scale, sticky reading line, phone bar surface |
  * | `--mn-accent-1`..`3` | `#2563eb`, `#b45309`, `#047857` | Dark OS (unless `[data-theme="light"]`/`.light`) or `[data-theme="dark"]`/`.dark` |
- * | `renderMarginNotes()` | `{ html, switchesHtml, hasNotes }` | `[data-mn-root]`: plain pages emit `switchesHtml: ''`, zero gutter/bar, never `data-mn-attached` |
+ * | `renderMarginNotes()` | `{ html, switchesHtml, hasNotes }` | `[data-mn-root]` + `[data-mn-block="<id>"]` (no wrapper `id`); plain pages omit gutter/bar |
  * | `/testing` verifiers | `testInfo`, `checkIds`, `minCheckedNoteCount`, `requireTapKind` | `verifyMarginNotesDesktopPage`, `verifyMarginNotesPlainPage`, `verifyMarginNotesPhonePage`, `observeMarginNotesState`, `assertMarginNotesRelationships`, `assertMarginNotesScrollBehavior` |
  *
  * - **CSS order & plain pages:** load `marginNotesCss` BEFORE site CSS on ALL pages; load `marginNotesScript` ONLY when `hasNotes` is `true` (no-JS hides bar and shows gutter inline).
