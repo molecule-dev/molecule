@@ -1,5 +1,11 @@
 # @molecule/api-ai-xai
 
+## 1.1.1
+
+### Patch Changes
+
+- Maps HTTP 404 and 422 API rejections to the non-retryable invalid request error message instead of the generic retryable service error fallback.
+
 ## 1.1.0
 
 ### Minor Changes

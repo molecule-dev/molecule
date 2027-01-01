@@ -998,7 +998,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/alibaba",
       "sourceSha256": "b44a955beb739d48d7a2879543b93ba2c4999ba012db3decdbc82c4fe3552145",
-      "version": "1.3.2",
+      "version": "1.3.3",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1068,7 +1068,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/anthropic",
       "sourceSha256": "62bb44f65abc17d609fbb9d2a041ba209c9403690213361b61b4bb31522afd72",
-      "version": "1.3.12",
+      "version": "1.3.13",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1560,7 +1560,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/deepseek",
       "sourceSha256": "0acacbc6a0356f0154644fa7dc529cb385ce80e892d8fde62c688d48da9920e9",
-      "version": "1.2.8",
+      "version": "1.2.9",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -2104,7 +2104,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/google",
       "sourceSha256": "48753bfbfebc7f9f76a641e2fb7b8044ad1eb4deb2ace7d255bf411a24fde0d7",
-      "version": "1.3.11",
+      "version": "1.3.12",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -2538,7 +2538,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/minimax",
       "sourceSha256": "e627b42931ab627a80ae7d519db7a1f8fd7dd6e8836b541ef11891122ea92958",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -2669,7 +2669,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/mistral",
       "sourceSha256": "cea5f20e0e8f29eb32e639d02fa5c0e6b5f3a8bafef1fbe1f86cf8b2baa3e6b5",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-analytics",
@@ -2762,7 +2762,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/moonshot",
       "sourceSha256": "71cf627c09042a1ce4b32eb057311d4450d1249e77edcc9536feaa3e30c06f3f",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -2912,7 +2912,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/openai",
       "sourceSha256": "549eaeb1fe2c3c066ee35df2dcb359f47a439eab53e427c8fd7ebba6de646b80",
-      "version": "1.5.8",
+      "version": "1.5.9",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -5088,7 +5088,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/xai",
       "sourceSha256": "53917d187162afa5d0e00afad557f515c8515ebcea4c2c9fb0968e6ca6537df3",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -5139,7 +5139,7 @@
       "group": "bonds",
       "source": "packages/api/bonds/ai/zhipu",
       "sourceSha256": "58369ed587b1f85c1a7a3641f32b882f42c313ef57e3eb9942fce39c43eeae78",
-      "version": "1.3.4",
+      "version": "1.3.5",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -27002,7 +27002,7 @@
       "group": "resources",
       "source": "packages/api/resources/ai-models",
       "sourceSha256": "6b49a1d45a09a8f004103f44772678efe8260dff0aec8767e873df5fbd0d8567",
-      "version": "1.34.0",
+      "version": "1.34.1",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",

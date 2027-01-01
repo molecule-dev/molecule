@@ -1,5 +1,11 @@
 # @molecule/api-ai-openai
 
+## 1.5.9
+
+### Patch Changes
+
+- Maps HTTP 404 and 422 API rejections to the non-retryable invalid request error message instead of the generic retryable service error fallback.
+
 ## 1.5.8
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/api-resource-ai-models
 
+## 1.34.1
+
+### Patch Changes
+
+- Disables retired kimi-k2.7-code (superseded by kimi-k3.2-flash) and limits kimi-k2.6 to the US region after Moonshot retired its K2 models natively.
+
 ## 1.34.0
 
 ### Minor Changes

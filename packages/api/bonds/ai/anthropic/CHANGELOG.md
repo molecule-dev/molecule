@@ -1,5 +1,11 @@
 # @molecule/api-ai-anthropic
 
+## 1.3.13
+
+### Patch Changes
+
+- Maps HTTP 404 and 422 API rejections to the non-retryable invalid request error message instead of the generic retryable service error fallback.
+
 ## 1.3.12
 
 ### Patch Changes

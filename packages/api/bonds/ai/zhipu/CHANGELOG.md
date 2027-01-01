@@ -1,5 +1,11 @@
 # @molecule/api-ai-zhipu
 
+## 1.3.5
+
+### Patch Changes
+
+- Maps HTTP 404 and 422 API rejections to the non-retryable invalid request error message instead of the generic retryable service error fallback.
+
 ## 1.3.4
 
 ### Patch Changes

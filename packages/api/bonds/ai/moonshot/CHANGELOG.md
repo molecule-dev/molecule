@@ -1,5 +1,11 @@
 # @molecule/api-ai-moonshot
 
+## 1.4.2
+
+### Patch Changes
+
+- Maps HTTP 404 and 422 API rejections to the non-retryable invalid request error message instead of the generic retryable service error fallback.
+
 ## 1.4.1
 
 ### Patch Changes

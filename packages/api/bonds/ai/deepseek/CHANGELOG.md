@@ -1,5 +1,11 @@
 # @molecule/api-ai-deepseek
 
+## 1.2.9
+
+### Patch Changes
+
+- Maps HTTP 404 and 422 API rejections to the non-retryable invalid request error message instead of the generic retryable service error fallback.
+
 ## 1.2.8
 
 ### Patch Changes
