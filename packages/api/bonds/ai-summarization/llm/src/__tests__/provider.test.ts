@@ -1185,14 +1185,14 @@ describe('ai-summarization-llm provider', () => {
     expect(shortestRes.model).toBeUndefined()
   })
 
-  it('preserves cache identity across depth-20 chained transparent wrappers and keeps peerDependencies aligned with core 1.6.0', async () => {
+  it('preserves cache identity across depth-20 chained transparent wrappers and keeps peerDependencies aligned with core minor floor', async () => {
     const { readFileSync } = await import('node:fs')
     const { dirname, resolve } = await import('node:path')
     const { fileURLToPath } = await import('node:url')
     const pkgJson = JSON.parse(
       readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../package.json'), 'utf8'),
     ) as { peerDependencies: Record<string, string> }
-    expect(pkgJson.peerDependencies['@molecule/api-ai-summarization']).toBe('^1.6.0')
+    expect(pkgJson.peerDependencies['@molecule/api-ai-summarization']).toBe('^1.7.0')
 
     const ai: AIProvider = {
       name: 'deep-chain-ai',
