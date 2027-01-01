@@ -379,13 +379,15 @@ class LlmSummarization(_RegistryChat):
         system.append(
             "Return only the summary, with no preamble, labels, or commentary."
         )
+        system_prompt = "\n".join(system)
         text, usage = await complete_chat(
-            provider, {**params, "system": "\n".join(system)}
+            provider, {**params, "system": system_prompt}
         )
         result: SummarizeResult = {
             "summary": text.strip(),
             "attempts": 1,
             "constraints": constraints,
+            "prompt": system_prompt,
         }
         effective_model = model.strip() if isinstance(model, str) and model.strip() else None
         if effective_model:
@@ -431,7 +433,8 @@ class LlmSummarization(_RegistryChat):
         system.append(
             "Reply with the summary only: no preamble, no label, no quotes, no markdown."
         )
-        params["system"] = "\n".join(system)
+        system_prompt = "\n".join(system)
+        params["system"] = system_prompt
         params["maxTokens"] = max(2048, (cap if cap is not None else 60) * 16)
         candidates: list[str] = []
         usage = None
@@ -444,7 +447,13 @@ class LlmSummarization(_RegistryChat):
                 candidates.append(kept)
             if meets_cap(kept, cap, char_cap):
                 return _summary_result(
-                    kept, True, attempt, usage, constraints, effective_model
+                    kept,
+                    True,
+                    attempt,
+                    usage,
+                    constraints,
+                    effective_model,
+                    system_prompt,
                 )
             messages.append({"role": "assistant", "content": cleaned or "(no answer)"})
             if cap and char_cap:
@@ -466,7 +475,13 @@ class LlmSummarization(_RegistryChat):
                 prefix = first_sentences(candidate, k)
                 if meets_cap(prefix, cap, char_cap):
                     return _summary_result(
-                        prefix, True, attempts, usage, constraints, effective_model
+                        prefix,
+                        True,
+                        attempts,
+                        usage,
+                        constraints,
+                        effective_model,
+                        system_prompt,
                     )
         if not candidates:
             raise ValueError(
@@ -482,7 +497,7 @@ class LlmSummarization(_RegistryChat):
             ),
         )
         return _summary_result(
-            best, False, attempts, usage, constraints, effective_model
+            best, False, attempts, usage, constraints, effective_model, system_prompt
         )
 
 
@@ -493,6 +508,7 @@ def _summary_result(
     usage: TokenUsage | None,
     constraints: SummarizeConstraints,
     model: str | None = None,
+    prompt: str | None = None,
 ) -> SummarizeResult:
     result: SummarizeResult = {
         "summary": summary,
@@ -500,6 +516,8 @@ def _summary_result(
         "attempts": attempts,
         "constraints": constraints,
     }
+    if prompt is not None:
+        result["prompt"] = prompt
     if model:
         result["model"] = model
     if usage is not None:

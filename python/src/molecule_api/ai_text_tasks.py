@@ -64,6 +64,7 @@ class SummarizeResult(TypedDict):
     withinCap: NotRequired[bool]
     attempts: NotRequired[int]
     constraints: NotRequired[SummarizeConstraints]
+    prompt: NotRequired[str]
     model: NotRequired[str]
 
 
