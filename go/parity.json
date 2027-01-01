@@ -27143,7 +27143,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "sourceSha256": "aa7a58ee50325b96cf7daaf6556cf970fa2894f1e8bcd7c777bf1a083656862c",
+      "sourceSha256": "e88caa4ef7d376e9f7225779d1c024a4e23ba820473aea3b5cfd74e89114dc02",
       "version": "1.12.7",
       "dependencies": [
         "@molecule/api-database",
