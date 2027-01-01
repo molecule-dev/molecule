@@ -7,29 +7,31 @@
  * channels (Slack/webhook alerts), use `@molecule/api-notifications` instead.
  *
  * @remarks
- * - **Wire the database first — and migrate the tables.** The database-backed
- *   bond (`@molecule/api-notification-center-database`) persists through the
- *   bonded `@molecule/api-database` DataStore: bond the DataStore before
- *   `setProvider(createProvider())`, and create the `notifications` and
- *   `notification_preferences` tables in your app's migrations (see the bond's
- *   docs for the expected columns) — nothing auto-creates them.
- * - **Every operation is owner-scoped by `userId`** — `markRead` /
- *   `deleteNotification` affect only that user's row (returning `false` when
- *   nothing matched) and `getAll` returns only that user's items. In handlers,
- *   ALWAYS pass the AUTHENTICATED user's id — forwarding a client-supplied
- *   `userId` recreates the cross-user access the scoping exists to prevent.
- * - `getAll` returns a paginated `{ items, total, offset, limit }` result —
- *   drive the UI from `items` + `total`, not `items.length`.
- * - Sending here does NOT deliver email/push — it writes the in-app record.
- *   Fan out to `@molecule/api-emails` / push packages separately (honoring
- *   `getPreferences(userId)`) when a notification should also leave the app.
+ * ### Behavioral Guarantees
+ *
+ * - **Database setup and owner scoping:** bond `@molecule/api-database` and migrate
+ *   `notifications` and `notification_preferences` before `setProvider()`. Pass only
+ *   the authenticated session `userId` to `getAll`, `markRead`, `markAllRead`, and
+ *   `deleteNotification` (owner-scoped mutations return `false` when no row matches).
+ * - **Persist before live push (session-specific delivery):** persist the record via
+ *   `send(userId, ...)` first, then push via `@molecule/api-realtime` to the user-scoped
+ *   room (`user:<userId>`) authorized by `onJoinRequest` for that session's `userId` so
+ *   live updates never leak across users or drop unpersisted events.
+ * - **Snapshot/live merging and unread-count deduplication:** merge `GET` snapshots with
+ *   in-flight live frames (preserving newer live rows and local read transitions), cap
+ *   client lists to page size, track counted read IDs so idempotent re-clicks and SSE
+ *   echoes never double-decrement unread counts, and scope mark-all-read HTTP responses
+ *   to the IDs covered when issued.
+ * - **Reconnect and external fan-out:** on stream reconnect, refetch and merge idempotently
+ *   (disclosing failed/malformed loads rather than showing an empty inbox). Drive pagination
+ *   from `getAll`'s `{ items, total }`; fan out email/push separately per `getPreferences()`.
  *
  * @example
  * ```typescript
  * import { setProvider, send, getAll, markRead } from '@molecule/api-notification-center'
  * import { createProvider } from '@molecule/api-notification-center-database'
  *
- * // Startup — after the @molecule/api-database DataStore is bonded
+ * // Startup: after the @molecule/api-database DataStore is bonded
  * setProvider(createProvider())
  *
  * // Send an in-app notification
@@ -42,42 +44,23 @@
  * // List unread notifications
  * const { items, total } = await getAll('user-123', { read: false })
  *
- * // Mark as read (scoped to the owner — only affects this user's row)
+ * // Mark as read (scoped to the owner: only affects this user's row)
  * await markRead('user-123', notification.id)
  * ```
  *
  * @e2e
- * Integration checklist — drive the real UI (live preview, no mocks), adapt
- * each item to this app's actual bell/feed and notification triggers, and
- * check every box off one by one. A box you can't check is an integration bug
- * to fix — not a skip:
- * - [ ] An event that should notify a user (a mention, invite, comment, a
- *   finished job — whatever this app defines) creates an in-app notification
- *   that appears in THAT user's bell/feed with the correct type, title, body,
- *   and any link/target carried in `data`. Sending here writes only the in-app
- *   record — do not expect it to also arrive by email/push.
- * - [ ] The unread badge (from `getUnreadCount`) increments when a new
- *   notification arrives and equals the number of unread items shown in the
- *   feed.
- * - [ ] Marking one read (`markRead`) flips that item to read and drops the
- *   badge by one; mark-all-read (`markAllRead`) shows every item as read and
- *   the badge as zero — and BOTH changes persist across a full reload (they
- *   are stored, not client-only state).
- * - [ ] Real-time: if the app wires a live channel (SSE/websocket), a
- *   notification sent while the feed is open appears WITHOUT a manual reload
- *   and the badge updates live; with no live channel, confirm the new
- *   notification shows on the next feed load / poll.
- * - [ ] Clicking a notification navigates to its target (the link/id in
- *   `data`) and, where that is the intended behavior, marks it read.
- * - [ ] Clearing/deleting one (`deleteNotification`) removes it from the feed
- *   and it does NOT reappear on reload (it is deleted from the store, not just
- *   hidden client-side).
- * - [ ] Scoping — a user sees ONLY their own feed: `getAll` returns just the
- *   authenticated user's items, a notification created for user A never shows
- *   for user B, and no route returns or mutates another user's notification by
- *   id (`markRead`/`deleteNotification` on someone else's id must no-op and
- *   return false, never touch that row). Handlers pass the AUTHENTICATED
- *   user's id — never a client-supplied `userId`.
+ * Integration checklist (drive the real UI against the live preview with no mocks, adapt
+ * each item to this app's actual bell/feed and triggers, and check every box off one by one;
+ * a box you cannot check is an integration bug to fix, not a skip):
+ * - [ ] Triggering a notifiable event creates a persisted in-app notification in that user's
+ *   bell/feed with the right type, title, body, and link/data.
+ * - [ ] The unread badge (from `getUnreadCount`) increments once per unread arrival and
+ *   matches the unread rows in the feed without double-counting echoes or replays.
+ * - [ ] `markRead` and `markAllRead` update items and badge and persist across reload.
+ * - [ ] When a live channel (SSE/WS) is wired, arrivals appear without reload and reconnect
+ *   refetches and merges cleanly; failed loads disclose an error instead of "all caught up".
+ * - [ ] `deleteNotification` removes the item permanently; every read/write is strictly
+ *   scoped to the authenticated user's own `userId`.
  *
  * @module
  */

@@ -15,15 +15,13 @@
  * ```
  *
  * @remarks
- * - **Wire the database bond first** — every method uses the abstract `DataStore`
- *   (`create`/`findMany`/`count` from `@molecule/api-database`), which throws if no
- *   database provider is bonded when the first audit call runs.
- * - **The audit table is NOT auto-created.** Ship a migration for `audit_log` (or your
- *   `config.tableName`) with columns: `id` TEXT PRIMARY KEY, `actor` TEXT NOT NULL,
- *   `action` TEXT NOT NULL, `resource` TEXT NOT NULL, `resource_id` TEXT NULL,
- *   `details` TEXT NULL (a JSON string — stringified on write, parsed on read),
- *   `ip` TEXT NULL, `user_agent` TEXT NULL, `timestamp` TIMESTAMPTZ/TEXT NOT NULL
- *   (ISO-8601; range-filtered and sorted descending).
+ * ### Behavioral Guarantees
+ *
+ * - **Wire database bond first:** every method calls `@molecule/api-database` (`create`, `findMany`, `count`), which throws if no database provider is bonded.
+ * - **Required core columns:** `audit_log` (`config.tableName`) is not auto-created; migrate `id` PK, `actor`, `action`, `resource`, and `timestamp` (ISO-8601 TIMESTAMPTZ/TEXT) all NOT NULL.
+ * - **Optional nullable columns:** include nullable columns `resource_id` TEXT NULL, `details` TEXT NULL (JSON string), `ip` TEXT NULL, and `user_agent` TEXT NULL on `audit_log`.
+ * - **Formula-safe CSV export (CWE-1236):** `export(query, 'csv')` prefixes non-numeric `=`, `+`, `-`, `@`, `\t`, `\r` cells with `'` before RFC 4180 quoting; use `formatCSV()` for custom layouts.
+ * - **Export safety:** enforce admin-only access, bound export date ranges, record an `audit.export` entry before returning records, and set `Cache-Control: private, no-store`.
  */
 
 export * from './browser-guard.js'

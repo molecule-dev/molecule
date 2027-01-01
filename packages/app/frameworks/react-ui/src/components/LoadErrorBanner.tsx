@@ -1,40 +1,39 @@
 /**
- * LoadErrorBanner component — the shared "load failed" banner with Retry.
+ * LoadErrorBanner component: the shared "load failed" banner with a Retry action.
  *
- * The fleet hand-rolled this in dozens of apps (an error line + a Retry
- * button, each drifting in wording, styling, and pending behavior). Use it
- * wherever a page/section fetch FAILS — it pairs with `Skeleton` for the
- * loading state and `EmptyState` for the empty one. For form-submit errors
- * use `<Alert status="error">` instead; this banner is specifically the
- * load-failure-with-retry pattern, and its Retry button owns the
- * pending/disabled state so the caller cannot double-fire it.
+ * Use it wherever a page/section query or fetch fails (pairing with `Skeleton` or
+ * `Spinner` for loading and `EmptyState` for empty states). For form-submit errors use
+ * `<Form>` error rendering or `<Alert status="error">` instead. Its Retry button owns
+ * pending/disabled state so rapid clicks cannot double-fire requests.
+ *
+ * Pass the failing query's `refetch` directly (`onRetry={query.refetch}`), or compose
+ * inside `<QueryContent query={query} error={(err, retry) => <LoadErrorBanner message={...} detail={err.message} onRetry={retry} />} />`
+ * so the Retry button is bound to that exact query.
  *
  * @example
  * ```tsx
  * import { LoadErrorBanner } from '@molecule/app-ui-react'
  *
- * {error ? (
+ * {query.status === 'error' ? (
  *   <LoadErrorBanner
  *     message={t('decks.loadFailed', {}, { defaultValue: 'Could not load decks.' })}
- *     onRetry={load} // return the promise — pending state is automatic
+ *     detail={query.error?.message}
+ *     onRetry={query.refetch}
  *   />
  * ) : (
- *   <DeckList decks={decks} />
+ *   <DeckList decks={query.data ?? []} />
  * )}
  * ```
  *
  * @remarks
- * Pass `onRetry` as a promise-returning function; while it is pending the
- * retry button is disabled and shows a localized "Retrying…" label, and a
- * rejection is NOT swallowed silently — the banner stays (callers render
- * persistent failure by keeping `error` set, which keeps this banner
- * mounted). Omit `onRetry` and no retry button renders (display-only
- * failure). `data-mol-id` on the ROOT goes through rest props (fleet
- * locator convention); the retry button carries `retryMolId`
- * (default `load-error-retry`) so e2e can click it without knowing the
- * page. Announced politely (`role="status"` via the inner Alert's
- * `live={false}`) — a load failure on initial render has nothing to
- * interrupt.
+ * Pass `onRetry` as a promise-returning function (such as `query.refetch`); while pending
+ * the retry button is disabled and shows a localized "Retrying…" label, and a rejection
+ * re-arms the button without unhandled rejections (callers render persistent failure by
+ * keeping `error` set, which keeps this banner mounted). Omit `onRetry` and no retry button
+ * renders (display-only failure). `data-mol-id` on the ROOT goes through rest props; the
+ * retry button carries `retryMolId` (default `load-error-retry`) so tests can locate it
+ * without knowing the page. Announced politely (`role="status"`): a load failure on initial
+ * render has nothing to interrupt.
  *
  * @module
  */

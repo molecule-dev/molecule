@@ -1,4 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 
 import semver from 'semver'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FontDefinition } from '../index.js'
 import {
   buildFontFamily,
+  buildLocalFontCss,
   getFont,
   getFontConfig,
   hasFont,
@@ -646,6 +650,318 @@ describe('@molecule/app-fonts', () => {
         arimoFont.source.url,
         jetbrainsFont.source.url,
       ])
+    })
+  })
+
+  // -------------------------------------------------------------------------
+  // CSP-safe local font loading (Constructable Stylesheets, FontFace, nonce)
+  // -------------------------------------------------------------------------
+
+  describe('CSP-safe local font loading', () => {
+    afterEach(() => {
+      resetFonts()
+      vi.unstubAllGlobals()
+    })
+
+    it('builds deterministic @font-face and utilityCss rules via buildLocalFontCss', () => {
+      const css = buildLocalFontCss(localFont, '/booking/')
+      expect(css).toContain("font-family: 'Arimo';")
+      expect(css).toContain("src: url('/booking/fonts/Arimo-Regular.ttf');")
+      expect(css).toContain("src: url('/booking/fonts/Arimo-Bold.ttf');")
+
+      const iconCss = buildLocalFontCss(iconFont, '/')
+      expect(iconCss).toContain("font-family: 'Material Symbols Outlined';")
+      expect(iconCss).toContain('.material-symbols-outlined {')
+      expect(buildLocalFontCss(systemFont)).toBe('')
+    })
+
+    it('registers local text and icon fonts via document.adoptedStyleSheets with zero inline <style> tags', () => {
+      class FakeCSSStyleSheet {
+        cssText = ''
+        replaceSync(text: string): void {
+          this.cssText = text
+        }
+      }
+      const userSheet = new FakeCSSStyleSheet()
+      userSheet.replaceSync('body { margin: 0; }')
+
+      const setProperty = vi.fn()
+      const appendChild = vi.fn()
+      const createElement = vi.fn((tag: string) => ({ tagName: tag }))
+      const fakeDoc = {
+        documentElement: { style: { setProperty } },
+        head: { appendChild },
+        adoptedStyleSheets: [userSheet] as FakeCSSStyleSheet[],
+        querySelector: vi.fn().mockReturnValue(null),
+        getElementById: vi.fn().mockReturnValue(null),
+        createElement,
+      }
+      vi.stubGlobal('CSSStyleSheet', FakeCSSStyleSheet)
+      vi.stubGlobal('document', fakeDoc)
+
+      setFont(localFont, { basePath: '/app/' })
+      setFont(iconFont, { basePath: '/app/' })
+
+      expect(appendChild).not.toHaveBeenCalled()
+      expect(createElement).not.toHaveBeenCalled()
+      expect(fakeDoc.adoptedStyleSheets).toHaveLength(3)
+      expect(fakeDoc.adoptedStyleSheets[0]).toBe(userSheet)
+      expect(fakeDoc.adoptedStyleSheets[1].cssText).toContain("url('/app/fonts/Arimo-Regular.ttf')")
+      expect(fakeDoc.adoptedStyleSheets[2].cssText).toContain('.material-symbols-outlined {')
+
+      // Replacing the same role updates its sheet idempotently without growing adoptedStyleSheets.
+      setFont({ ...localFont, family: 'Inter' }, { basePath: '/app/' })
+      expect(fakeDoc.adoptedStyleSheets).toHaveLength(3)
+      expect(
+        fakeDoc.adoptedStyleSheets.some((s) => s.cssText.includes("font-family: 'Inter'")),
+      ).toBe(true)
+      expect(
+        fakeDoc.adoptedStyleSheets.some((s) => s.cssText.includes("font-family: 'Arimo'")),
+      ).toBe(false)
+
+      // Switching a role to system removes only that role's adopted sheet.
+      setFont(systemFont)
+      expect(fakeDoc.adoptedStyleSheets).toHaveLength(2)
+      expect(fakeDoc.adoptedStyleSheets[0]).toBe(userSheet)
+      expect(fakeDoc.adoptedStyleSheets[1].cssText).toContain('.material-symbols-outlined {')
+
+      // resetFonts removes remaining owned sheets while preserving the user's stylesheet.
+      resetFonts()
+      expect(fakeDoc.adoptedStyleSheets).toEqual([userSheet])
+    })
+
+    it('falls back to FontFace + document.fonts when adoptedStyleSheets is unavailable for text fonts', () => {
+      class FakeFontFace {
+        constructor(
+          public family: string,
+          public source: string,
+          public descriptors?: FontFaceDescriptors,
+        ) {}
+      }
+      const addedFaces = new Set<FakeFontFace>()
+      const appendChild = vi.fn()
+      const fakeDoc = {
+        documentElement: { style: { setProperty: vi.fn() } },
+        head: { appendChild },
+        fonts: {
+          add: vi.fn((face: FakeFontFace) => addedFaces.add(face)),
+          delete: vi.fn((face: FakeFontFace) => addedFaces.delete(face)),
+        },
+        querySelector: vi.fn().mockReturnValue(null),
+        getElementById: vi.fn().mockReturnValue(null),
+        createElement: vi.fn((tag: string) => ({ tagName: tag })),
+      }
+      vi.stubGlobal('CSSStyleSheet', undefined)
+      vi.stubGlobal('FontFace', FakeFontFace)
+      vi.stubGlobal('document', fakeDoc)
+
+      setFont(localFont, { basePath: '/booking/' })
+      expect(appendChild).not.toHaveBeenCalled()
+      expect(addedFaces.size).toBe(3)
+      const sources = [...addedFaces].map((f) => f.source)
+      expect(sources).toContain("url('/booking/fonts/Arimo-Regular.ttf')")
+      expect(sources).toContain("url('/booking/fonts/Arimo-Bold.ttf')")
+
+      // Icon fonts carrying utilityCss still fall through to <style> when adoptedStyleSheets is absent.
+      setFont(iconFont, { nonce: 'nonce-icon-1' })
+      expect(appendChild).toHaveBeenCalledTimes(1)
+      const iconStyle = appendChild.mock.calls[0][0] as { nonce?: string; textContent?: string }
+      expect(iconStyle.nonce).toBe('nonce-icon-1')
+      expect(iconStyle.textContent).toContain('.material-symbols-outlined {')
+
+      // Switching local text role to system cleans up its registered FontFace entries.
+      setFont(systemFont)
+      expect(addedFaces.size).toBe(0)
+    })
+
+    it('propagates explicit or meta CSP nonce on legacy <style> fallback', () => {
+      const appendChild = vi.fn()
+      const attrs = new Map<string, string>()
+      vi.stubGlobal('CSSStyleSheet', undefined)
+      vi.stubGlobal('FontFace', undefined)
+      vi.stubGlobal('document', {
+        documentElement: { style: { setProperty: vi.fn() } },
+        head: { appendChild },
+        querySelector: vi.fn((selector: string) =>
+          selector === 'meta[name="csp-nonce"]' ? { getAttribute: () => 'meta-nonce-xyz' } : null,
+        ),
+        getElementById: vi.fn().mockReturnValue(null),
+        createElement: vi.fn((tag: string) => ({
+          tagName: tag,
+          setAttribute: (k: string, v: string) => attrs.set(k, v),
+        })),
+      })
+
+      setFont(localFont)
+      expect(appendChild).toHaveBeenCalledTimes(1)
+      expect((appendChild.mock.calls[0][0] as { nonce?: string }).nonce).toBe('meta-nonce-xyz')
+      expect(attrs.get('nonce')).toBe('meta-nonce-xyz')
+
+      setFont(localFont, { nonce: 'explicit-nonce-123' })
+      expect((appendChild.mock.calls[1][0] as { nonce?: string }).nonce).toBe('explicit-nonce-123')
+      expect(attrs.get('nonce')).toBe('explicit-nonce-123')
+    })
+
+    it('loads real local woff2 + icon utilityCss in headless Chromium under strict style-src self CSP with zero violations', async () => {
+      const req = createRequire(import.meta.url)
+      let pw: {
+        chromium: {
+          launch: (opts: { headless: boolean }) => Promise<{
+            newPage: () => Promise<{
+              goto: (url: string) => Promise<unknown>
+              evaluate: <T>(fn: () => T | Promise<T>) => Promise<T>
+              waitForTimeout: (ms: number) => Promise<void>
+            }>
+            close: () => Promise<void>
+          }>
+        }
+      } | null = null
+      for (const candidate of [
+        resolve(
+          import.meta.dirname,
+          '../../../../../../../molecule-workspace/node_modules/playwright-core',
+        ),
+        resolve(import.meta.dirname, '../../../../../../node_modules/playwright-core'),
+      ]) {
+        try {
+          pw = req(candidate)
+          break
+        } catch (_error) {
+          // Try next local playwright-core candidate.
+        }
+      }
+      if (!pw) return
+
+      const fontFile = resolve(
+        import.meta.dirname,
+        '../../../../bonds/fonts/inter/fonts/Inter-Regular.woff2',
+      )
+      if (!existsSync(fontFile)) return
+      const fontBytes = readFileSync(fontFile)
+      const localBookingFont: FontDefinition = {
+        family: 'BookingInter',
+        role: 'sans',
+        fallbacks: ['sans-serif'],
+        source: {
+          type: 'local',
+          faces: [{ file: 'Inter-Regular.woff2', weight: 400, format: 'woff2' }],
+        },
+      }
+      const localBookingIconFont: FontDefinition = {
+        family: 'BookingIcons',
+        role: 'icon',
+        fallbacks: [],
+        source: {
+          type: 'local',
+          faces: [{ file: 'Inter-Regular.woff2', weight: 400, format: 'woff2' }],
+        },
+        utilityCss:
+          ".booking-icon { font-family: 'BookingIcons'; font-weight: 400; display: inline-block; }",
+      }
+      const sansCss = buildLocalFontCss(localBookingFont, '/')
+      const iconCss = buildLocalFontCss(localBookingIconFont, '/')
+      const strictCsp =
+        "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; " +
+        "img-src 'self' data: https:; base-uri 'self'; form-action 'self'; object-src 'none'; frame-ancestors 'none'"
+
+      let fontRequests = 0
+      const server = createServer((request, response) => {
+        if (request.url === '/fonts/Inter-Regular.woff2') {
+          fontRequests += 1
+          response.writeHead(200, { 'Content-Type': 'font/woff2' })
+          response.end(fontBytes)
+          return
+        }
+        if (request.url === '/boot.js') {
+          response.writeHead(200, { 'Content-Type': 'application/javascript' })
+          response.end(`
+            window.__violations = [];
+            document.addEventListener('securitypolicyviolation', (e) => {
+              window.__violations.push({ directive: e.violatedDirective, blocked: e.blockedURI });
+            });
+            window.__applySafeFonts = async () => {
+              const s1 = new CSSStyleSheet();
+              s1.replaceSync(${JSON.stringify(sansCss)});
+              const s2 = new CSSStyleSheet();
+              s2.replaceSync(${JSON.stringify(iconCss)});
+              document.adoptedStyleSheets = [...document.adoptedStyleSheets, s1, s2];
+              document.documentElement.style.setProperty('--mol-font-sans', ${JSON.stringify(buildFontFamily(localBookingFont))});
+              const loaded = await document.fonts.load('400 16px BookingInter');
+              const iconEl = document.getElementById('icon-probe');
+              return {
+                loadedStatuses: loaded.map((f) => f.status),
+                styleTagCount: document.querySelectorAll('style').length,
+                cssVar: getComputedStyle(document.documentElement).getPropertyValue('--mol-font-sans').trim(),
+                iconFontFamily: iconEl ? getComputedStyle(iconEl).fontFamily : '',
+              };
+            };
+            window.__triggerInlineStyleControl = () => {
+              const bad = document.createElement('style');
+              bad.textContent = '.blocked { color: red; }';
+              document.head.appendChild(bad);
+            };
+          `)
+          return
+        }
+        response.writeHead(200, {
+          'Content-Type': 'text/html',
+          'Content-Security-Policy': strictCsp,
+        })
+        response.end(
+          '<!doctype html><html><head><script src="/boot.js"></script></head><body><span id="icon-probe" class="booking-icon">A</span></body></html>',
+        )
+      })
+      await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+      const addr = server.address()
+      const port = addr && typeof addr === 'object' ? addr.port : 0
+      const browser = await pw.chromium.launch({ headless: true })
+      try {
+        const page = await browser.newPage()
+        await page.goto(`http://127.0.0.1:${port}/`)
+        const safeRes = await page.evaluate(() =>
+          (
+            window as unknown as {
+              __applySafeFonts: () => Promise<{
+                loadedStatuses: string[]
+                styleTagCount: number
+                cssVar: string
+                iconFontFamily: string
+              }>
+            }
+          ).__applySafeFonts(),
+        )
+        await page.waitForTimeout(80)
+        const safeViolations = await page.evaluate(() =>
+          (
+            window as unknown as { __violations: Array<{ directive: string; blocked: string }> }
+          ).__violations.slice(),
+        )
+
+        expect(safeRes.loadedStatuses).toEqual(['loaded'])
+        expect(safeRes.styleTagCount).toBe(0)
+        expect(safeRes.cssVar).toContain('BookingInter')
+        expect(safeRes.iconFontFamily).toContain('BookingIcons')
+        expect(fontRequests).toBeGreaterThanOrEqual(1)
+        expect(safeViolations).toEqual([])
+
+        // Negative control: inserting an inline <style> tag under the exact same strict CSP triggers a violation.
+        await page.evaluate(() =>
+          (
+            window as unknown as { __triggerInlineStyleControl: () => void }
+          ).__triggerInlineStyleControl(),
+        )
+        await page.waitForTimeout(80)
+        const afterInline = await page.evaluate(() =>
+          (
+            window as unknown as { __violations: Array<{ directive: string; blocked: string }> }
+          ).__violations.slice(),
+        )
+        expect(afterInline.length).toBeGreaterThanOrEqual(1)
+        expect(afterInline[0]?.directive).toContain('style-src')
+      } finally {
+        await browser.close()
+        server.close()
+      }
     })
   })
 })

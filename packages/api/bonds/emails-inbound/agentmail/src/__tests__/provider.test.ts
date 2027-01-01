@@ -668,4 +668,40 @@ describe('provider object', () => {
     expect(provider.supportsReply()).toBe(true)
     expect(supportsReply()).toBe(true)
   })
+
+  it('distinguishes webhook event_id, bracketed dedup/reply id, and unwrapped messageId across retries and replyTo', async () => {
+    const firstDelivery = minimalEvent()
+    const retryDelivery = { ...minimalEvent(), event_id: 'evt_retry_different' }
+
+    const parsed1 = await parseWebhookPayload({}, firstDelivery)
+    const parsed2 = await parseWebhookPayload({}, retryDelivery)
+
+    // Delivery event_id changed on retry, but dedup/reply id stays identical and bracketed.
+    expect(parsed1.id).toBe(MESSAGE_ID)
+    expect(parsed2.id).toBe(MESSAGE_ID)
+    expect(parsed1.messageId).toBe('orig-1@mail.example.com')
+    expect(parsed1.id).not.toBe(parsed1.messageId)
+
+    // Rebuilding from stored row (with AGENTMAIL_INBOX_ID after restart) posts to AgentMail's reply API.
+    _resetInboxMemo()
+    process.env.AGENTMAIL_INBOX_ID = INBOX_ID
+    mockFetch.mockResolvedValueOnce(jsonResponse({ message_id: '<reply-1@agentmail.to>' }))
+
+    const replyResult = await replyTo(
+      {
+        id: parsed1.id,
+        from: parsed1.from,
+        to: parsed1.to,
+        subject: parsed1.subject,
+        headers: {},
+        receivedAt: parsed1.receivedAt,
+        messageId: parsed1.messageId,
+      },
+      { textBody: 'Replied via AgentMail' },
+    )
+
+    expect(replyResult.id).toBe('<reply-1@agentmail.to>')
+    expect(requestUrl(0)).toBe(`${DEFAULT_BASE}${MESSAGE_PATH}/reply`)
+    expect(requestJson(0)).toEqual({ to: 'alice@example.com', text: 'Replied via AgentMail' })
+  })
 })

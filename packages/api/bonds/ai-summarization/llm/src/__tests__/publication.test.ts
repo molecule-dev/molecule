@@ -1194,4 +1194,111 @@ describe('published summaries helper (M1)', () => {
     })
     expect('summary' in forgedRecord).toBe(false)
   })
+
+  it('Wave 35 C3: keeps input.text, input.focus, and options.prompt cleanly separated across createPublishedSummaries cold runs, warm keyless replays, and changed focus', async () => {
+    const SOURCE_TEXT_SENTINEL =
+      'SOURCE_TEXT_SENTINEL_PUB: Edge caches revalidate stale headers using conditional ETags.'
+    const FOCUS_SENTINEL_1 = 'FOCUS_SENTINEL_PUB_1: conditional ETag revalidation'
+    const FOCUS_SENTINEL_2 = 'FOCUS_SENTINEL_PUB_2: cache-control directives'
+    const PROVENANCE_PROMPT_A = 'PROVENANCE_PROMPT_PUB_A: tldr-v1'
+    const PROVENANCE_PROMPT_B = 'PROVENANCE_PROMPT_PUB_B: tldr-v2'
+
+    const calls: Array<{ system?: string; messages: Array<{ role: string; content: unknown }> }> =
+      []
+    const ai: AIProvider = {
+      name: 'pub-transport-ai',
+      async *chat(params) {
+        calls.push(structuredClone({ system: params.system, messages: params.messages }))
+        const isSecondFocus = params.system?.includes(FOCUS_SENTINEL_2)
+        yield {
+          type: 'text' as const,
+          content: isSecondFocus
+            ? 'Explains cache-control directives for edge validation.'
+            : 'Edge caches revalidate stale headers using ETags.',
+        }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 11, outputTokens: 6 },
+          provider: { model: 'pub-transport-v1' },
+        }
+      },
+    }
+
+    const cacheFile = tempCacheFile()
+    const summarizer = createProvider({ aiProvider: ai, model: 'pub-transport-v1' })
+    const defaults = { format: 'tldr' as const, maxWords: 12, maxCharacters: 100, sentences: 1 }
+
+    // 1. Cold run sends input.text in params.messages[0], input.focus in params.system,
+    //    and records options.prompt only as row.prompt provenance metadata.
+    const cold = await createPublishedSummaries(
+      [{ id: 'edge', input: { text: SOURCE_TEXT_SENTINEL, focus: FOCUS_SENTINEL_1 } }],
+      {
+        cache: createFileSummaryCache(cacheFile),
+        summarizers: [summarizer],
+        defaults,
+        prompt: PROVENANCE_PROMPT_A,
+        requireMetadata: true,
+        saveCache: true,
+      },
+    )
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.messages).toEqual([{ role: 'user', content: SOURCE_TEXT_SENTINEL }])
+    expect(calls[0]!.system).toContain(`Focus on: ${FOCUS_SENTINEL_1}`)
+    expect(calls[0]!.system).not.toContain(PROVENANCE_PROMPT_A)
+    expect(JSON.stringify(calls[0]!.messages)).not.toContain(PROVENANCE_PROMPT_A)
+    expect(cold.byId.edge).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Edge caches revalidate stale headers using ETags.',
+      model: 'pub-transport-v1',
+      prompt: PROVENANCE_PROMPT_A,
+    })
+
+    // 2. Warm keyless replay with a different options.prompt hits cache without calling AI
+    //    and preserves historical PROVENANCE_PROMPT_A.
+    const warm = await createPublishedSummaries(
+      [{ id: 'edge', input: { text: SOURCE_TEXT_SENTINEL, focus: FOCUS_SENTINEL_1 } }],
+      {
+        cache: createFileSummaryCache(cacheFile),
+        summarizers: [],
+        defaults,
+        prompt: PROVENANCE_PROMPT_B,
+        requireMetadata: true,
+      },
+    )
+    expect(calls).toHaveLength(1)
+    expect(warm.byId.edge).toMatchObject({
+      available: true,
+      cached: true,
+      summary: 'Edge caches revalidate stale headers using ETags.',
+      model: 'pub-transport-v1',
+      prompt: PROVENANCE_PROMPT_A,
+    })
+
+    // 3. Changing input.focus alters contentKey/cacheKey and triggers a fresh call with the new focus.
+    const changed = await createPublishedSummaries(
+      [{ id: 'edge', input: { text: SOURCE_TEXT_SENTINEL, focus: FOCUS_SENTINEL_2 } }],
+      {
+        cache: createFileSummaryCache(cacheFile),
+        summarizers: [summarizer],
+        defaults,
+        prompt: PROVENANCE_PROMPT_B,
+        requireMetadata: true,
+        saveCache: true,
+      },
+    )
+    expect(calls).toHaveLength(2)
+    expect(calls[1]!.messages).toEqual([{ role: 'user', content: SOURCE_TEXT_SENTINEL }])
+    expect(calls[1]!.system).toContain(`Focus on: ${FOCUS_SENTINEL_2}`)
+    expect(calls[1]!.system).not.toContain(PROVENANCE_PROMPT_B)
+    expect(changed.byId.edge).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Explains cache-control directives for edge validation.',
+      model: 'pub-transport-v1',
+      prompt: PROVENANCE_PROMPT_B,
+    })
+    expect(changed.byId.edge!.contentKey).not.toBe(cold.byId.edge!.contentKey)
+    expect(changed.byId.edge!.cacheKey).not.toBe(cold.byId.edge!.cacheKey)
+  })
 })

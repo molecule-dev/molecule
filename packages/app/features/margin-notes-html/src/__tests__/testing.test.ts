@@ -1,15 +1,34 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+
+import ts from 'typescript'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   assertMarginNotesDesktopGeometry,
   assertMarginNotesHoverFocus,
+  assertMarginNotesLinksAndAssets,
   assertMarginNotesPhonePanel,
   assertMarginNotesPlainDocument,
+  assertMarginNotesRelationships,
+  assertMarginNotesScrollBehavior,
   assertMarginNotesSwitches,
   assertMarginNotesSwitchToggle,
   assertMarginNotesTapTargets,
+  formatMarginNotesCheckLine,
+  formatMarginNotesMeasurement,
   type MarginNotesLocatorLike,
+  type MarginNotesObservedState,
   type MarginNotesPageLike,
+  type MarginNotesScrollResult,
+  type MarginNotesTestInfoLike,
+  observeMarginNotesState,
+  recordMarginNotesMeasurement,
+  toMarginNotesAnnotation,
+  verifyMarginNotesDesktopPage,
+  verifyMarginNotesPhonePage,
+  verifyMarginNotesPlainPage,
 } from '../testing.js'
 
 function makeStubLocator(handlers?: {
@@ -855,6 +874,867 @@ describe('@molecule/app-margin-notes-html/testing structural helpers', () => {
     }
     await expect(assertMarginNotesPhonePanel(oversizedPanelPage)).rejects.toThrow(
       /exceeds 30vh cap/,
+    )
+  })
+
+  it('verifies browser link/asset integrity, formats all measured results, and fails on broken assets, JSON, fragments, CSP, or missing artifacts', async () => {
+    const baseEval = {
+      pageUrl: 'http://127.0.0.1:4173/handbook/collector-pipeline/',
+      hasRoot: true,
+      hasNotes: true,
+      attached: true,
+      measureDefined: true,
+      stylesheetCount: 2,
+      scriptCount: 2,
+      inlineScriptCount: 0,
+      checkedLinkCount: 3,
+      jsonLinkCount: 2,
+      fragmentLinkCount: 1,
+      hasMarginNotesCssRef: true,
+      hasMarginNotesJsRef: true,
+      resources: [
+        {
+          kind: 'stylesheet' as const,
+          url: 'http://127.0.0.1:4173/margin-notes.css',
+          status: 200,
+          contentType: 'text/css',
+          byteLength: 4200,
+        },
+        {
+          kind: 'stylesheet' as const,
+          url: 'http://127.0.0.1:4173/site.css',
+          status: 200,
+          contentType: 'text/css',
+          byteLength: 1800,
+        },
+        {
+          kind: 'script' as const,
+          url: 'http://127.0.0.1:4173/margin-notes.js',
+          status: 200,
+          contentType: 'application/javascript',
+          byteLength: 6100,
+        },
+        {
+          kind: 'link' as const,
+          url: 'http://127.0.0.1:4173/handbook/collector-pipeline/provenance.json',
+          status: 200,
+          contentType: 'application/json',
+          byteLength: 512,
+          validJson: true,
+        },
+        {
+          kind: 'link' as const,
+          url: 'http://127.0.0.1:4173/handbook/collector-pipeline/summaries.json',
+          status: 200,
+          contentType: 'application/json',
+          byteLength: 320,
+          validJson: true,
+        },
+      ],
+      failures: [] as string[],
+    }
+
+    const makeAssetsPage = (overrides: Partial<typeof baseEval>): MarginNotesPageLike => ({
+      evaluate: async <R>(): Promise<R> => ({ ...baseEval, ...overrides }) as R,
+      locator: () => makeStubLocator(),
+    })
+
+    const assetResult = await assertMarginNotesLinksAndAssets(makeAssetsPage({}), {
+      requiredResources: ['margin-notes.css', 'margin-notes.js', /provenance\.json$/],
+      forbiddenResources: ['leaked-debug.js'],
+    })
+    expect(assetResult.failedCount).toBe(0)
+    expect(assetResult.marginNotesCssLoaded).toBe(true)
+    expect(assetResult.marginNotesJsLoaded).toBe(true)
+    expect(assetResult.jsonLinkCount).toBe(2)
+
+    // Negative controls: broken stylesheet/link, inline script CSP violation, unattached annotated page,
+    // plain page loading margin-notes.js, missing required artifact, present forbidden resource.
+    await expect(
+      assertMarginNotesLinksAndAssets(
+        makeAssetsPage({
+          failures: ['Broken stylesheet "http://127.0.0.1/margin-notes.css" (HTTP 404, 0 bytes)'],
+        }),
+      ),
+    ).rejects.toThrow(/HTTP 404/)
+
+    await expect(
+      assertMarginNotesLinksAndAssets(makeAssetsPage({ inlineScriptCount: 1 })),
+    ).rejects.toThrow(/strict CSP/)
+
+    await expect(
+      assertMarginNotesLinksAndAssets(makeAssetsPage({ attached: false })),
+    ).rejects.toThrow(/data-mn-attached/)
+
+    await expect(
+      assertMarginNotesLinksAndAssets(
+        makeAssetsPage({ hasNotes: false, attached: false, hasMarginNotesJsRef: true }),
+      ),
+    ).rejects.toThrow(/must not load margin-notes\.js/)
+
+    await expect(
+      assertMarginNotesLinksAndAssets(makeAssetsPage({}), {
+        requiredResources: ['missing-artifact.json'],
+      }),
+    ).rejects.toThrow(/Missing required page resource/)
+
+    await expect(
+      assertMarginNotesLinksAndAssets(makeAssetsPage({}), {
+        forbiddenResources: ['margin-notes.js'],
+      }),
+    ).rejects.toThrow(/Forbidden page resource/)
+
+    // Measurement formatting and Playwright mol-check annotation delivery.
+    const testInfo: MarginNotesTestInfoLike = { annotations: [] }
+    const rec = recordMarginNotesMeasurement(testInfo, 'handbook-assets', assetResult)
+    expect(rec.checkId).toBe('handbook-assets')
+    expect(rec.status).toBe('pass')
+    expect(rec.measured).toMatch(/stylesheets=2/)
+    expect(rec.measured).toMatch(/failed=0/)
+    expect(rec.measured).not.toContain('\u2014')
+    expect(testInfo.annotations).toHaveLength(1)
+    expect(testInfo.annotations[0]).toEqual(toMarginNotesAnnotation(rec))
+    const parsedAnn = JSON.parse(testInfo.annotations[0]!.description!) as {
+      checkId: string
+      measured: string
+      metrics: Record<string, unknown>
+    }
+    expect(parsedAnn.checkId).toBe('handbook-assets')
+    expect(parsedAnn.metrics.jsonLinkCount).toBe(2)
+
+    // Plain page verifier enforces prose scale parity and records annotations cleanly.
+    const plainEval = {
+      found: true as const,
+      viewportWidth: 1280,
+      hasNotes: false,
+      attached: false,
+      gutterCount: 0,
+      barCount: 0,
+      noteCount: 0,
+      switchCount: 0,
+      rootWidthPx: 576,
+      centeredOffsetPx: 0,
+      measure: '36rem',
+      proseFontSizePx: 20,
+      proseLineHeightPx: 32,
+      proseFontFamily: 'system-ui, sans-serif',
+      horizontalOverflowPx: 0,
+    }
+    const plainPageMock: MarginNotesPageLike = {
+      evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+        const a = (arg ?? {}) as Record<string, unknown>
+        if ('checkAssets' in a) {
+          return {
+            ...baseEval,
+            hasNotes: false,
+            attached: false,
+            scriptCount: 1,
+            hasMarginNotesJsRef: false,
+            resources: baseEval.resources.filter((r) => !r.url.includes('margin-notes.js')),
+          } as R
+        }
+        return plainEval as R
+      },
+      locator: () => makeStubLocator(),
+    }
+    const plainInfo: MarginNotesTestInfoLike = { annotations: [] }
+    const plainRes = await verifyMarginNotesPlainPage(plainPageMock, {
+      testInfo: plainInfo,
+      expectedProseFontSizePx: 20,
+    })
+    expect(plainRes.proseScaleMatched).toBe(true)
+    expect(plainRes.measurements).toHaveLength(2)
+    expect(plainInfo.annotations).toHaveLength(2)
+
+    await expect(
+      verifyMarginNotesPlainPage(plainPageMock, {
+        expectedProseFontSizePx: 14,
+      }),
+    ).rejects.toThrow(/differs from expected 14px/)
+
+    // Desktop and phone composed verifiers also validate all measurement formatters cleanly.
+    const switchFormat = formatMarginNotesMeasurement('sw-single', {
+      kindId: 'summary',
+      placement: 'side',
+      initialChecked: true,
+      toggledChecked: false,
+      finalChecked: true,
+      synchronizedSwitchCount: 2,
+      noteCount: 3,
+      visibleNotesBefore: 3,
+      visibleNotesAfterToggle: 0,
+      visibleNotesFinal: 3,
+    })
+    expect(switchFormat.measured).toContain('visible=3->0->3')
+    expect(typeof verifyMarginNotesDesktopPage).toBe('function')
+    expect(typeof verifyMarginNotesPhonePage).toBe('function')
+
+    // Zero em-dashes in testing.ts and index.ts, and top-of-file JSDoc surfaces CSS defaults,
+    // switchesHtml/data-mn-root, and composed page verifiers within the first 2,000 characters.
+    const srcDir = join(dirname(__filename), '..')
+    for (const file of ['testing.ts', 'index.ts']) {
+      expect(readFileSync(join(srcDir, file), 'utf8')).not.toContain('\u2014')
+    }
+    const indexHead = readFileSync(join(srcDir, 'index.ts'), 'utf8').slice(0, 2000)
+    for (const token of [
+      '--mn-measure',
+      '--mn-gutter',
+      '--mn-prose-size',
+      'switchesHtml',
+      'data-mn-root',
+      'verifyMarginNotesDesktopPage',
+      'verifyMarginNotesPlainPage',
+      'verifyMarginNotesPhonePage',
+    ]) {
+      expect(indexHead, token).toContain(token)
+    }
+    const testingHead = readFileSync(join(srcDir, 'testing.ts'), 'utf8').slice(0, 2000)
+    for (const verifier of [
+      'verifyMarginNotesDesktopPage',
+      'verifyMarginNotesPlainPage',
+      'verifyMarginNotesPhonePage',
+    ]) {
+      expect(testingHead, verifier).toContain(verifier)
+    }
+
+    // Condition-polling contract: testing.ts never calls fixed waitForTimeout sleeps.
+    const testingSource = readFileSync(join(srcDir, 'testing.ts'), 'utf8')
+    expect(testingSource).not.toMatch(/\bwaitForTimeout\s*\(/)
+  })
+
+  it('binds explicit checkIds and checkId across composed verifiers and atomic helpers, formats CHECK lines, and polls delayed transitions cleanly', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const desktopGeomEval = {
+        found: true as const,
+        viewportWidth: 1280,
+        alignMode: 'first-target',
+        collisionMode: 'space-targets',
+        rowCount: 1,
+        hasNotes: true,
+        attached: true,
+        barHidden: true,
+        sideVisible: true,
+        proseWidthPx: 576,
+        gutterWidthPx: 288,
+        gutterSide: 'right' as const,
+        gutterGapPx: 40,
+        readingLineTopPx: 16,
+        spacedTargetCount: 0,
+        minNoteGapPx: 12,
+        proseFontSizePx: 20,
+        proseLineHeightPx: 32,
+        proseFontFamily: 'system-ui, sans-serif',
+        visibleNoteStyles: [
+          {
+            noteId: 's1',
+            kindId: 'summary',
+            fontSizePx: 15,
+            fontFamily: 'system-ui, sans-serif',
+            accentColor: 'rgb(37, 99, 235)',
+          },
+        ],
+        rowDisplayValues: ['grid'],
+        stickyPositions: ['sticky'],
+        blockingAncestors: [] as string[],
+        noteOverlaps: [] as string[],
+        proseOverlaps: [] as string[],
+        clippedNotes: [] as string[],
+        alignmentDrifts: [{ noteId: 's1', drift: 1.0 }],
+        checkedNoteCount: 1,
+        horizontalOverflowPx: 0,
+      }
+      const assetsEval = {
+        pageUrl: 'http://127.0.0.1:4173/docs/',
+        hasRoot: true,
+        hasNotes: true,
+        attached: true,
+        measureDefined: true,
+        stylesheetCount: 1,
+        scriptCount: 1,
+        inlineScriptCount: 0,
+        checkedLinkCount: 2,
+        jsonLinkCount: 1,
+        fragmentLinkCount: 0,
+        hasMarginNotesCssRef: true,
+        hasMarginNotesJsRef: true,
+        resources: [
+          {
+            kind: 'stylesheet' as const,
+            url: 'http://127.0.0.1:4173/margin-notes.css',
+            status: 200,
+            contentType: 'text/css',
+            byteLength: 1000,
+          },
+          {
+            kind: 'script' as const,
+            url: 'http://127.0.0.1:4173/margin-notes.js',
+            status: 200,
+            contentType: 'application/javascript',
+            byteLength: 1000,
+          },
+        ],
+        failures: [] as string[],
+      }
+
+      // 1. Atomic helper checkId binding (single ID and array of IDs) records mol-check annotations + stdout lines.
+      const atomicInfo: MarginNotesTestInfoLike = { annotations: [] }
+      const geomPage: MarginNotesPageLike = {
+        evaluate: async <R>(): Promise<R> => desktopGeomEval as R,
+        locator: () => makeStubLocator(),
+      }
+      await assertMarginNotesDesktopGeometry(geomPage, {
+        testInfo: atomicInfo,
+        checkId: ['CHECK 12 [chk-a1b2c3d4]', 'chk-deadbeef'],
+      })
+      expect(atomicInfo.annotations).toHaveLength(2)
+      const firstAnn = JSON.parse(atomicInfo.annotations[0]!.description!) as {
+        checkId: string
+        summary: string
+        status: string
+      }
+      const secondAnn = JSON.parse(atomicInfo.annotations[1]!.description!) as {
+        checkId: string
+        summary: string
+      }
+      expect(firstAnn.checkId).toBe('CHECK 12 [chk-a1b2c3d4]')
+      expect(firstAnn.summary).toMatch(/^CHECK 12 \[chk-a1b2c3d4\]: viewport=1280px .* PASS$/)
+      expect(secondAnn.checkId).toBe('chk-deadbeef')
+      expect(secondAnn.summary).toMatch(/^\[chk-deadbeef\]: viewport=1280px .* PASS$/)
+      expect(logSpy).toHaveBeenCalledWith(firstAnn.summary)
+      expect(logSpy).toHaveBeenCalledWith(secondAnn.summary)
+
+      // Generic checkId without explicit CHECK ref emits annotation with ZERO stdout noise.
+      logSpy.mockClear()
+      const genericInfo: MarginNotesTestInfoLike = { annotations: [] }
+      await assertMarginNotesDesktopGeometry(geomPage, { testInfo: genericInfo })
+      expect(genericInfo.annotations).toHaveLength(1)
+      expect(logSpy).not.toHaveBeenCalled()
+
+      // formatMarginNotesCheckLine handles numeric, combined, manifest-ID, and generic IDs cleanly.
+      expect(
+        formatMarginNotesCheckLine({ checkId: '12', status: 'pass', measured: 'prose=576px' }),
+      ).toBe('CHECK 12: prose=576px PASS')
+      expect(
+        formatMarginNotesCheckLine({
+          checkId: 'CHECK 12 [chk-a1b2c3d4]',
+          status: 'pass',
+          measured: 'prose=576px',
+        }),
+      ).toBe('CHECK 12 [chk-a1b2c3d4]: prose=576px PASS')
+      expect(
+        formatMarginNotesCheckLine({
+          checkId: 'chk-a1b2c3d4',
+          status: 'fail',
+          measured: 'prose=200px',
+        }),
+      ).toBe('[chk-a1b2c3d4]: prose=200px FAIL')
+
+      // 2. Composed desktop verifier accepts explicit checkIds including `links` alias and arrays.
+      logSpy.mockClear()
+      const desktopComposedInfo: MarginNotesTestInfoLike = { annotations: [] }
+      const desktopComposedPage: MarginNotesPageLike = {
+        evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+          const a = (arg ?? {}) as Record<string, unknown>
+          if ('checkAssets' in a) return assetsEval as R
+          return desktopGeomEval as R
+        },
+        locator: () => makeStubLocator(),
+      }
+      const desktopOut = await verifyMarginNotesDesktopPage(desktopComposedPage, {
+        testInfo: desktopComposedInfo,
+        hoverFocus: false,
+        switches: false,
+        tapTargets: false,
+        checkIds: {
+          geometry: ['CHECK 1 [chk-11111111]', 'CHECK 2 [chk-22222222]'],
+          links: 'CHECK 3 [chk-33333333]',
+        },
+      })
+      expect(desktopOut.measurements.map((m) => m.checkId)).toEqual([
+        'CHECK 1 [chk-11111111]',
+        'CHECK 2 [chk-22222222]',
+        'CHECK 3 [chk-33333333]',
+      ])
+      expect(desktopComposedInfo.annotations).toHaveLength(3)
+      expect(logSpy).toHaveBeenCalledTimes(3)
+
+      // 3. Condition-polling handles a delayed switch transition (flips + settles after 3 polls)
+      //    while a stuck knob fails loudly.
+      let delayedTogglePolls = 0
+      let delayedChecked = false
+      let clickedOnce = false
+      const delayedSwitchPage: MarginNotesPageLike = {
+        evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+          if (arg === undefined) return undefined as R
+          if (clickedOnce) {
+            delayedTogglePolls += 1
+            if (delayedTogglePolls >= 3) {
+              delayedChecked = true
+            }
+          }
+          const transitioning = clickedOnce && delayedTogglePolls < 4
+          return {
+            found: true,
+            rootId: 'margin-notes',
+            isPhone: false,
+            hasNotes: true,
+            attached: true,
+            switchStates: [{ placement: 'side', role: 'switch', checked: String(delayedChecked) }],
+            noteCount: 2,
+            visibleNotes: delayedChecked ? 2 : 0,
+            panelNotes: 0,
+            knobOffsetPx: transitioning ? 9 : delayedChecked ? 20 : 2,
+            switchTransitioning: transitioning,
+          } as R
+        },
+        locator: () =>
+          makeStubLocator({
+            onClick: () => {
+              clickedOnce = true
+            },
+          }),
+      }
+      const delayedRes = await assertMarginNotesSwitchToggle(delayedSwitchPage, 'prompt', {
+        restore: false,
+        transitionTimeoutMs: 600,
+      })
+      expect(delayedRes.toggledChecked).toBe(true)
+      expect(delayedRes.visibleNotesAfterToggle).toBe(2)
+      expect(delayedTogglePolls).toBeGreaterThanOrEqual(4)
+
+      // Broken switch knob: aria-checked flips and notes appear, but knob offset never moves!
+      let frozenKnobChecked = false
+      const frozenKnobPage: MarginNotesPageLike = {
+        evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+          if (arg === undefined) return undefined as R
+          return {
+            found: true,
+            rootId: 'margin-notes',
+            isPhone: false,
+            hasNotes: true,
+            attached: true,
+            switchStates: [
+              { placement: 'side', role: 'switch', checked: String(frozenKnobChecked) },
+            ],
+            noteCount: 2,
+            visibleNotes: frozenKnobChecked ? 2 : 0,
+            panelNotes: 0,
+            knobOffsetPx: 2,
+            switchTransitioning: false,
+          } as R
+        },
+        locator: () =>
+          makeStubLocator({
+            onClick: () => {
+              frozenKnobChecked = !frozenKnobChecked
+            },
+          }),
+      }
+      await expect(
+        assertMarginNotesSwitchToggle(frozenKnobPage, 'prompt', {
+          restore: false,
+          transitionTimeoutMs: 120,
+        }),
+      ).rejects.toThrow(/Switch knob for kind "prompt" did not move/)
+    } finally {
+      logSpy.mockRestore()
+    }
+  })
+
+  it('Wave 33: formats and asserts multi-ID relationships, hidden notes, and panel relocation state cleanly', async () => {
+    const validPhoneState: MarginNotesObservedState = {
+      found: true,
+      attached: true,
+      hasNotes: true,
+      panelOpen: true,
+      canonicalNoteCount: 2,
+      duplicateNoteIds: [],
+      notes: [
+        {
+          id: 's1',
+          kind: 'summary',
+          where: 'panel',
+          inGutter: false,
+          inPanel: true,
+          hidden: false,
+          homeRowId: 'row-1',
+        },
+        {
+          id: 'p1',
+          kind: 'provenance',
+          where: 'gutter',
+          inGutter: true,
+          inPanel: false,
+          hidden: true,
+          homeRowId: 'row-1',
+        },
+      ],
+      gutterNoteIds: ['p1'],
+      panelNoteIds: ['s1'],
+      visibleNoteIds: ['s1'],
+      hiddenNoteIds: ['p1'],
+      targets: [
+        {
+          id: 'b1',
+          rowId: 'row-1',
+          noteIds: ['s1', 'p1'],
+          missingNoteIds: [],
+          marked: true,
+          pinned: false,
+        },
+      ],
+      multiNoteTargets: [
+        {
+          id: 'b1',
+          rowId: 'row-1',
+          noteIds: ['s1', 'p1'],
+          missingNoteIds: [],
+          marked: true,
+          pinned: false,
+        },
+      ],
+      danglingTargetLinks: [],
+      misplacedPanelNotes: [],
+    }
+    const stubPage = (state: MarginNotesObservedState): MarginNotesPageLike => ({
+      evaluate: async <R>(): Promise<R> => state as R,
+      locator: () => makeStubLocator(),
+    })
+
+    const observed = await observeMarginNotesState(stubPage(validPhoneState))
+    expect(observed).toEqual(validPhoneState)
+
+    const testInfo: MarginNotesTestInfoLike = { annotations: [] }
+    const verified = await assertMarginNotesRelationships(stubPage(validPhoneState), {
+      requireMultiNoteTarget: true,
+      requireHiddenNotes: true,
+      expectPanelOpen: true,
+      requirePanelNotes: true,
+      testInfo,
+      checkId: 'CHECK 42 [chk-1234abcd]',
+      emitStdout: false,
+    })
+    expect(verified.canonicalNoteCount).toBe(2)
+    expect(testInfo.annotations).toHaveLength(1)
+    const formatted = formatMarginNotesMeasurement('CHECK 42 [chk-1234abcd]', verified)
+    expect(formatted.summary).toContain('notes=2 gutter=1 panel=1 panelOpen=true')
+    expect(formatted.summary).toContain('multiTargets=1 dangling=0 PASS')
+
+    await expect(
+      assertMarginNotesRelationships(
+        stubPage({
+          ...validPhoneState,
+          danglingTargetLinks: [{ targetId: 'b1', rowId: 'row-1', missingNoteId: 'ghost' }],
+        }),
+      ),
+    ).rejects.toThrow(/Dangling data-mn-notes references.*ghost/)
+
+    await expect(
+      assertMarginNotesRelationships(
+        stubPage({
+          ...validPhoneState,
+          misplacedPanelNotes: ['s1'],
+        }),
+      ),
+    ).rejects.toThrow(/mismatched data-mn-where.*s1/)
+  })
+
+  it('verifies D4 executable first-read contract in index.ts, painted-style checks in hover/focus, and scroll measurement formatting/errors', async () => {
+    const srcDir = join(dirname(__filename), '..')
+    for (const file of ['index.ts', 'types.ts', 'client.ts', 'testing.ts']) {
+      expect(readFileSync(join(srcDir, file), 'utf8'), `${file} has zero em-dashes`).not.toContain(
+        '\u2014',
+      )
+    }
+
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    const docEnd = indexSrc.indexOf('*/')
+    expect(docEnd).toBeGreaterThan(0)
+    const moduleDoc = indexSrc.slice(0, docEnd)
+
+    // D4 required first-read contract topics are promoted directly in module JSDoc.
+    for (const phrase of [
+      "panel: 'follow'",
+      "panel: 'tap'",
+      'data-mn-pinned',
+      'data-mn-dismiss',
+      'getMarginNotesReadingLineTop',
+      'scrollMarginNotesSectionIntoView',
+      'data-mn-notes',
+      'data-mn-where="panel"',
+      'data-mn-emphasis',
+      'data-mn-tint',
+      'marginNotesCss',
+      'verifyMarginNotesDesktopPage',
+      'verifyMarginNotesPhonePage',
+      'verifyMarginNotesPlainPage',
+      'observeMarginNotesState',
+      'assertMarginNotesRelationships',
+      'assertMarginNotesScrollBehavior',
+      'minCheckedNoteCount',
+      'requireTapKind',
+      'checkIds',
+    ]) {
+      expect(moduleDoc, phrase).toContain(phrase)
+    }
+
+    // Extract the Playwright @example from index.ts, prove phonePage navigates BEFORE verifyMarginNotesPhonePage,
+    // and type-check it cleanly with strict TypeScript against local testing.ts.
+    const examples = [...moduleDoc.matchAll(/@example[\s\S]*?```typescript\n([\s\S]*?)```/g)].map(
+      (m) =>
+        m[1]!
+          .split('\n')
+          .map((line) => line.replace(/^\s*\*\s?/, ''))
+          .join('\n')
+          .trim(),
+    )
+    const playwrightExample = examples.find((code) => code.includes('verifyMarginNotesPhonePage'))
+    expect(playwrightExample).toBeDefined()
+    const phoneGotoIdx = playwrightExample!.indexOf('phonePage.goto(')
+    const phoneVerifyIdx = playwrightExample!.indexOf('verifyMarginNotesPhonePage(phonePage')
+    expect(phoneGotoIdx).toBeGreaterThan(0)
+    expect(phoneVerifyIdx).toBeGreaterThan(phoneGotoIdx)
+    expect(playwrightExample!).toContain('await phoneCtx.close()')
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'mn-jsdoc-example-'))
+    try {
+      const testingTsPath = join(srcDir, 'testing.ts').replace(/\.ts$/, '.js')
+      const rewritten = playwrightExample!.replace(
+        "'@molecule/app-margin-notes-html/testing'",
+        JSON.stringify(testingTsPath),
+      )
+      const exampleFile = join(tempDir, 'browser-example.mts')
+      writeFileSync(exampleFile, `${rewritten}\nexport {}\n`, 'utf8')
+      const nodeModulesRoot = join(srcDir, '..', '..', '..', '..', '..', 'node_modules')
+      const program = ts.createProgram([exampleFile], {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        typeRoots: [join(nodeModulesRoot, '@types')],
+        baseUrl: nodeModulesRoot,
+        paths: { '@playwright/test': [join(nodeModulesRoot, '@playwright/test/index.d.ts')] },
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+      })
+      const diagnostics = ts
+        .getPreEmitDiagnostics(program)
+        .filter((d) => d.file?.fileName === exampleFile)
+      expect(diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual(
+        [],
+      )
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+
+    // Painted-style verification in assertMarginNotesHoverFocus: passes on real style transitions,
+    // fails loudly when CSS emphasis or tint does not actually paint or fails to restore on blur.
+    const createPaintedMock = (opts?: {
+      breakPaintedEmphasis?: boolean
+      breakPaintedTint?: boolean
+      leakPaintedBg?: boolean
+    }): MarginNotesPageLike => {
+      let blockHovered = false
+      let blockFocused = false
+      let noteHovered = false
+      let noteFocused = false
+      let everTinted = false
+      const makeLoc = (selector: string): MarginNotesLocatorLike => {
+        const isNote = selector.includes('data-mn-note=')
+        const loc: MarginNotesLocatorLike = {
+          first: () => loc,
+          nth: () => loc,
+          locator: (child) => makeLoc(child),
+          count: async () => 1,
+          isVisible: async () => true,
+          boundingBox: async () => ({ x: 0, y: 0, width: 100, height: 48 }),
+          getAttribute: async () => null,
+          click: async () => {},
+          hover: async () => {
+            if (isNote) {
+              blockHovered = false
+              noteHovered = true
+              everTinted = true
+            } else {
+              noteHovered = false
+              blockHovered = true
+            }
+          },
+          focus: async () => {
+            if (isNote) {
+              blockFocused = false
+              noteFocused = true
+              everTinted = true
+            } else {
+              noteFocused = false
+              blockFocused = true
+            }
+          },
+          blur: async () => {
+            if (isNote) noteFocused = false
+            else blockFocused = false
+          },
+        }
+        return loc
+      }
+      return {
+        mouse: {
+          move: async () => {
+            blockHovered = false
+            noteHovered = false
+          },
+        },
+        locator: (sel) => makeLoc(sel),
+        evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+          if (arg === undefined) return undefined as R
+          const a = arg as Record<string, unknown>
+          if ('type' in a) {
+            const isNote = String(a.selector).includes('data-mn-note=')
+            if (a.type === 'mouseleave') {
+              if (isNote) noteHovered = false
+              else blockHovered = false
+            }
+            return undefined as R
+          }
+          if ('noteSelector' in a) {
+            const noteEmphasized = blockHovered || blockFocused
+            const blockTinted = noteHovered || noteFocused
+            const paintedEmphasis = noteEmphasized && !opts?.breakPaintedEmphasis
+            const paintedTint =
+              (blockTinted && !opts?.breakPaintedTint) || Boolean(opts?.leakPaintedBg && everTinted)
+            return {
+              noteEmphasized,
+              blockTinted,
+              tintColor: blockTinted ? 'var(--mn-accent-1)' : '',
+              noteBackgroundColor: paintedEmphasis
+                ? 'rgba(37, 99, 235, 0.16)'
+                : 'rgba(37, 99, 235, 0.07)',
+              noteBoxShadow: paintedEmphasis ? 'rgba(0, 0, 0, 0.14) 0px 1px 4px 0px' : 'none',
+              targetBackgroundColor: paintedTint ? 'rgba(37, 99, 235, 0.1)' : 'rgba(0, 0, 0, 0)',
+              noteTransitioning: false,
+              targetTransitioning: false,
+            } as R
+          }
+          return {
+            found: true,
+            viewportWidth: 1280,
+            hasNotes: true,
+            attached: true,
+            noteId: 's1',
+            kindId: 'summary',
+            targetSelector: '[id="b1"]',
+            neutralPoint: { x: 0, y: 0 },
+          } as R
+        },
+      }
+    }
+
+    const paintedResult = await assertMarginNotesHoverFocus(createPaintedMock())
+    expect(paintedResult.paintedStyles).toEqual({
+      noteBackgroundBefore: 'rgba(37, 99, 235, 0.07)',
+      noteBackgroundEmphasized: 'rgba(37, 99, 235, 0.16)',
+      noteBoxShadowBefore: 'none',
+      noteBoxShadowEmphasized: 'rgba(0, 0, 0, 0.14) 0px 1px 4px 0px',
+      noteEmphasisChanged: true,
+      targetBackgroundBefore: 'rgba(0, 0, 0, 0)',
+      targetBackgroundTinted: 'rgba(37, 99, 235, 0.1)',
+      targetTintChanged: true,
+      restoredToBaseline: true,
+    })
+    expect(formatMarginNotesMeasurement('CHECK 8', paintedResult).summary).toContain(
+      'paintedEmphasis=true paintedTint=true restored=true',
+    )
+
+    await expect(
+      assertMarginNotesHoverFocus(createPaintedMock({ breakPaintedEmphasis: true }), {
+        transitionTimeoutMs: 60,
+      }),
+    ).rejects.toThrow(/painted style did not change/)
+
+    await expect(
+      assertMarginNotesHoverFocus(createPaintedMock({ breakPaintedTint: true }), {
+        transitionTimeoutMs: 60,
+      }),
+    ).rejects.toThrow(/painted backgroundColor did not change/)
+
+    await expect(
+      assertMarginNotesHoverFocus(createPaintedMock({ leakPaintedBg: true }), {
+        transitionTimeoutMs: 60,
+      }),
+    ).rejects.toThrow(/restore to baseline/)
+
+    // Scroll result formatting and non-scrollable/blocked scroll failures.
+    const sampleScrollResult: MarginNotesScrollResult = {
+      placement: 'desktop',
+      viewportWidth: 1280,
+      viewportHeight: 900,
+      scrollHeightPx: 2400,
+      scrollable: true,
+      maxScrollYPx: 640,
+      checkedRowCount: 3,
+      stickyRowsVerified: 2,
+      maxScrolledAlignmentDriftPx: 1,
+      sectionTransitionsVerified: 0,
+      bottomSectionActivated: false,
+      canonicalNoteCount: 4,
+      restoredScrollY: 0,
+      desktopSamples: [],
+      phoneSamples: [],
+    }
+    const scrollRec = formatMarginNotesMeasurement('CHECK 19', sampleScrollResult)
+    expect(scrollRec.summary).toBe(
+      'CHECK 19: placement="desktop" scrollable=true maxScrollY=640px rows=3 stickyRows=2 drift=1px transitions=0 bottomActive=false PASS',
+    )
+
+    const nonScrollablePage: MarginNotesPageLike = {
+      evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+        if (typeof arg === 'string') {
+          return {
+            found: true,
+            hasNotes: true,
+            attached: true,
+            initialScrollY: 0,
+            viewportWidth: 1280,
+            viewportHeight: 900,
+            scrollHeightPx: 900,
+            maxReachableScrollY: 0,
+            readingLineTopPx: 16,
+            canonicalNoteCount: 1,
+            rowInfos: [],
+          } as R
+        }
+        return 0 as R
+      },
+      locator: () => makeStubLocator(),
+    }
+    await expect(
+      assertMarginNotesScrollBehavior(nonScrollablePage, { requireScrollable: true }),
+    ).rejects.toThrow(/Expected a scrollable page/)
+
+    const blockedScrollPage: MarginNotesPageLike = {
+      evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+        if (typeof arg === 'string') {
+          return {
+            found: true,
+            hasNotes: true,
+            attached: true,
+            initialScrollY: 0,
+            viewportWidth: 1280,
+            viewportHeight: 900,
+            scrollHeightPx: 2200,
+            maxReachableScrollY: 1300,
+            readingLineTopPx: 16,
+            canonicalNoteCount: 1,
+            rowInfos: [],
+          } as R
+        }
+        return 0 as R
+      },
+      locator: () => makeStubLocator(),
+    }
+    await expect(assertMarginNotesScrollBehavior(blockedScrollPage)).rejects.toThrow(
+      /window\.scrollY could not advance/,
     )
   })
 })

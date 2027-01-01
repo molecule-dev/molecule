@@ -1,11 +1,14 @@
 /**
  * Safe, realpath-contained file loader for explicitly declared transcript files.
  *
- * Resolves each declared relative path independently against one or more
- * explicit permitted roots without ever mutating a shared directory across
- * sibling entries. Rejects path traversal, symlink escapes, duplicate names,
- * and (by default) missing or unrecognized declared files so callers never
- * silently drop declared evidence or publish unlisted files from disk.
+ * Parses declared files via `reader.detect(input)` and `reader.read(input)`
+ * (defaults to the autodetect provider), resolving each declared relative path
+ * independently against one or more explicit permitted roots without ever
+ * mutating a shared directory across sibling entries. Use
+ * {@link prepareTranscriptArtifacts} with optional `outputName` mapping to
+ * produce collision-free, deeply frozen publication artifacts. Rejects path
+ * traversal, symlink escapes, duplicate names, and (by default) missing or
+ * unrecognized declared files.
  *
  * @module
  */

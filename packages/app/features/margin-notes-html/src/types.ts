@@ -122,7 +122,9 @@ export interface RenderMarginNotesOptions {
    *   content element of the row (`--mn-offset`).
    * - `'first-target'`: emits `data-mn-align="first-target"` on the root and
    *   aligns each visible note beside the first target element in its row that
-   *   references its id (`[data-mn-target]` or `[data-mn-block]`). Use
+   *   references its id (`[data-mn-target]` or `[data-mn-block]`), adjusting
+   *   downstream `--mn-note-offset` values during sticky scroll on tall
+   *   multi-note rows so visible targets remain aligned without overlap. Use
    *   {@link collision} to control how dense colliding notes are resolved.
    */
   align?: 'row' | 'first-target'

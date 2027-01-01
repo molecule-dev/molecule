@@ -20,7 +20,7 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
   }),
 }))
 
-import { type BoundFunctions, type queries, waitFor, within } from '@testing-library/dom'
+import { type BoundFunctions, fireEvent, type queries, waitFor, within } from '@testing-library/dom'
 import {
   type App,
   createApp,
@@ -358,5 +358,70 @@ describe('Form submission error defaults', () => {
     submit()
     await waitFor(() => expect(body().queryByRole('alert')).toBeTruthy())
     expect(body().getByRole('alert').textContent).toBe('Passwords do not match.')
+  })
+
+  it('supports JS-validated forms with noValidate + onFormSubmit(data, meta) across multiple submitters while preserving native forms', async () => {
+    const submissions: Array<{ title: string; intent: string }> = []
+    mount(() =>
+      h('div', null, [
+        h(
+          Form,
+          {
+            noValidate: true,
+            'data-testid': 'js-form',
+            onFormSubmit: async (data, meta) => {
+              const title = String(data.title ?? '').trim()
+              const intent = meta?.submitter?.value ?? 'publish'
+              if (!title) {
+                throw new Error(`Title required for ${intent}.`)
+              }
+              submissions.push({ title, intent })
+            },
+          },
+          () =>
+            [
+              h('input', { name: 'title', required: true, value: '' }),
+              h('button', { type: 'submit', name: 'intent', value: 'draft' }, 'Save draft'),
+              h('button', { type: 'submit', name: 'intent', value: 'publish' }, 'Publish'),
+            ] as VNodeChild[],
+        ),
+        h(
+          Form,
+          { action: '/catalog/search', method: 'get', 'data-testid': 'native-form' },
+          () =>
+            [
+              h('input', { name: 'q', required: true, value: 'wrench' }),
+              h('button', { type: 'submit' }, 'Search'),
+            ] as VNodeChild[],
+        ),
+      ]),
+    )
+
+    const jsForm = body().getByTestId('js-form') as HTMLFormElement
+    const nativeForm = body().getByTestId('native-form') as HTMLFormElement
+    expect(jsForm.noValidate).toBe(true)
+    expect(nativeForm.noValidate).toBe(false)
+
+    // Both submitter buttons invoke JS validation even when required input is empty.
+    body().getByRole('button', { name: 'Save draft' }).click()
+    await waitFor(() => expect(body().queryByRole('alert')).toBeTruthy())
+    expect(body().getByRole('alert').textContent).toBe('Title required for draft.')
+
+    body().getByRole('button', { name: 'Publish' }).click()
+    await waitFor(() =>
+      expect(body().getByRole('alert').textContent).toBe('Title required for publish.'),
+    )
+
+    // Filling the input and clicking Save draft submits with the clicked submitter metadata.
+    const titleInput = jsForm.querySelector('input[name="title"]') as HTMLInputElement
+    fireEvent.input(titleInput, { target: { value: 'Quarterly invoice' } })
+    body().getByRole('button', { name: 'Save draft' }).click()
+    await waitFor(() => expect(body().queryByRole('alert')).toBeNull())
+    expect(submissions).toEqual([{ title: 'Quarterly invoice', intent: 'draft' }])
+
+    // Native action/method form retains native submission.
+    expect(nativeForm.action).toMatch(/\/catalog\/search$/)
+    expect(nativeForm.method).toBe('get')
+    expect(fireEvent.submit(nativeForm)).toBe(true)
   })
 })

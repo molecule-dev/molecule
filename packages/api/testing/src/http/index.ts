@@ -47,10 +47,115 @@ export interface TestResponse<T = unknown> {
   headers: Headers
   /** Raw response body as UTF-8 text. */
   text: string
-  /** Parsed JSON body when `Content-Type` is JSON (or body parses as JSON); otherwise `undefined`. */
+  /**
+   * Parsed JSON body when `Content-Type` is JSON and the response parses as JSON;
+   * otherwise `undefined` at runtime (typed as `T` for backwards compatibility with
+   * existing callers). Prefer {@link TestResponse.expectJson} or {@link expectJsonResponse}
+   * to assert expected status and guarantee a defined, non-null JSON payload.
+   */
   body: T
   /** Raw `Set-Cookie` header values returned on this response. */
   setCookies: string[]
+  /**
+   * Assert that this response matches `expectedStatus` (an exact HTTP status code, or
+   * any 2xx status when omitted) and carries a defined, non-null parsed JSON body, then
+   * return that body narrowed to `NonNullable<T>`.
+   *
+   * Throws a descriptive `Error` naming the expected/actual status, content-type, and a
+   * raw response snippet when the status mismatches or the body is empty, non-JSON,
+   * malformed JSON, or JSON `null`.
+   */
+  expectJson(expectedStatus?: number): NonNullable<T>
+  /**
+   * Assert that this response matches `expectedStatus` (or any 2xx status when omitted),
+   * carries a defined, non-null parsed JSON body, and satisfies the runtime type `guard`,
+   * then return the validated `R` payload.
+   */
+  expectJson<R>(expectedStatus: number | undefined, guard: (value: unknown) => value is R): R
+}
+
+/** Structural HTTP response shape accepted by {@link expectJsonResponse}. */
+export type TestResponseLike<T = unknown> = Pick<
+  TestResponse<T>,
+  'status' | 'ok' | 'headers' | 'text' | 'body'
+>
+
+/**
+ * Formats a compact, single-line preview of raw HTTP response text for error messages.
+ *
+ * @param text - Raw UTF-8 response text.
+ * @returns Normalized snippet capped at 200 characters, or `"(empty)"`.
+ */
+function summarizeResponseText(text: string): string {
+  const compact = text.replace(/\s+/g, ' ').trim()
+  if (!compact) return '(empty)'
+  return compact.length > 200 ? `${compact.slice(0, 200)}...` : compact
+}
+
+/**
+ * Assert that a {@link TestResponse} matches `expectedStatus` (an exact HTTP status code,
+ * or any 2xx status when omitted) and contains a defined, non-null parsed JSON body, then
+ * return that body narrowed to `NonNullable<T>` (or `R` when a runtime type guard is passed).
+ *
+ * Rejects unexpected statuses, empty bodies (e.g. 204), non-JSON responses, invalid JSON,
+ * and JSON `null` with a descriptive `Error` so tests never fall back to vacuous optional
+ * chaining (`res.body?.slug`).
+ *
+ * @param response - HTTP response returned by {@link TestHttpClient} or a compatible structure.
+ * @param expectedStatus - Exact expected HTTP status code (e.g. `200`, `201`, `400`), or `undefined` to require 2xx (`response.ok`).
+ * @param guard - Optional runtime type guard validating the parsed JSON value.
+ * @returns The verified non-null JSON response body.
+ */
+export function expectJsonResponse<T>(
+  response: TestResponseLike<T>,
+  expectedStatus?: number,
+): NonNullable<T>
+export function expectJsonResponse<R>(
+  response: TestResponseLike<unknown>,
+  expectedStatus: number | undefined,
+  guard: (value: unknown) => value is R,
+): R
+export function expectJsonResponse(
+  response: TestResponseLike<unknown>,
+  expectedStatus?: number,
+  guard?: (value: unknown) => boolean,
+): unknown {
+  const contentType = response.headers.get('content-type') ?? ''
+  const preview = summarizeResponseText(response.text)
+
+  if (expectedStatus !== undefined) {
+    if (response.status !== expectedStatus) {
+      throw new Error(
+        `Expected HTTP ${expectedStatus}, received ${response.status} (content-type: "${contentType || '(none)'}", body: ${preview})`,
+      )
+    }
+  } else if (!response.ok) {
+    throw new Error(
+      `Expected 2xx HTTP status, received ${response.status} (content-type: "${contentType || '(none)'}", body: ${preview})`,
+    )
+  }
+
+  if (response.body === undefined || response.body === null) {
+    const reason =
+      response.body === null
+        ? 'received JSON null'
+        : response.text.length === 0
+          ? 'received empty body'
+          : !contentType.includes('application/json') && !contentType.includes('+json')
+            ? `received non-JSON content-type "${contentType || '(none)'}"`
+            : 'received invalid JSON'
+    throw new Error(
+      `Expected a non-null JSON response body (status ${response.status}, ${reason}, body: ${preview})`,
+    )
+  }
+
+  if (guard && !guard(response.body)) {
+    throw new Error(
+      `Response JSON body failed type guard validation (status ${response.status}, body: ${preview})`,
+    )
+  }
+
+  return response.body
 }
 
 /** HTTP client bound to a running {@link TestApp} with its own cookie jar and default headers. */
@@ -257,18 +362,27 @@ export async function createTestApp(
         try {
           parsed = JSON.parse(text)
         } catch (_error) {
-          // Non-parseable JSON response body — keep `body` undefined while preserving `text`.
+          // Non-parseable JSON response body: keep `body` undefined while preserving `text`.
         }
       }
 
-      return {
+      const response: TestResponse<T> = {
         status: res.status,
         ok: res.ok,
         headers: res.headers,
         text,
         body: parsed as T,
         setCookies,
+        expectJson: ((
+          expectedStatus?: number,
+          guard?: (value: unknown) => value is unknown,
+        ): unknown =>
+          guard
+            ? expectJsonResponse(response, expectedStatus, guard)
+            : expectJsonResponse(response, expectedStatus)) as TestResponse<T>['expectJson'],
       }
+
+      return response
     }
 
     return {

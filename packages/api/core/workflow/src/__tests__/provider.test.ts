@@ -322,5 +322,149 @@ describe('workflow provider', () => {
       expect(mockGetActions).toHaveBeenCalledWith('inst-1')
       expect(result).toBe(expected)
     })
+
+    it('supports automation run lifecycle transitions, failed commit recovery, and stale-run reconciliation', async () => {
+      let state = 'queued'
+      let updatedAt = '2026-01-01T00:00:00Z'
+      const mockTransition = vi.fn(
+        async (id: string, action: string, data?: Record<string, unknown>) => {
+          if (state === 'queued' && action === 'start') {
+            state = 'running'
+          } else if (
+            state === 'running' &&
+            (action === 'succeed' || action === 'skip' || action === 'fail')
+          ) {
+            state = action === 'succeed' ? 'succeeded' : action === 'skip' ? 'skipped' : 'failed'
+          } else {
+            throw new Error(`Invalid transition ${action} from ${state}`)
+          }
+          updatedAt = '2026-01-01T00:01:00Z'
+          return {
+            id,
+            workflowId: 'wf-run',
+            state,
+            data: data ?? {},
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt,
+          }
+        },
+      )
+      const mockGetInstance = vi.fn(async (id: string) => ({
+        id,
+        workflowId: 'wf-run',
+        state,
+        data: {},
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt,
+      }))
+
+      setProvider(
+        makeMockProvider({
+          transition: mockTransition,
+          getInstance: mockGetInstance,
+        }),
+      )
+
+      // Start queued -> running
+      const started = await transition('run-1', 'start', { startedAt: '2026-01-01T00:00:01Z' })
+      expect(started.state).toBe('running')
+
+      // Stale-run reconciliation fails a stuck running instance
+      const failed = await transition('run-1', 'fail', { error: 'timed out' })
+      expect(failed.state).toBe('failed')
+
+      // Late worker transition after stale-fail throws; fallback to getInstance returns terminal state
+      let latest
+      try {
+        latest = await transition('run-1', 'succeed', { output: { ok: true } })
+      } catch (_error) {
+        latest = (await getInstance('run-1'))!
+      }
+      expect(latest.state).toBe('failed')
+    })
+
+    it('runs an external action strictly once and recovers cleanly when terminal commit fails once', async () => {
+      const instances = new Map<
+        string,
+        { id: string; workflowId: string; state: string; data: Record<string, unknown> }
+      >()
+      let terminalCommitAttempts = 0
+      const externalSideEffect = vi.fn().mockResolvedValue({ receiptId: 'rcpt-99' })
+
+      setProvider(
+        makeMockProvider({
+          createWorkflow: vi.fn(async (def) => ({
+            id: 'wf-auto',
+            ...def,
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z',
+          })),
+          startInstance: vi.fn(async (workflowId, data = {}) => {
+            const inst = { id: 'inst-once', workflowId, state: 'queued', data }
+            instances.set(inst.id, inst)
+            return { ...inst, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }
+          }),
+          transition: vi.fn(async (id, action, data = {}) => {
+            const inst = instances.get(id)
+            if (!inst) throw new Error('Instance not found')
+            if (inst.state === 'queued' && action === 'start') {
+              inst.state = 'running'
+            } else if (inst.state === 'running' && (action === 'succeed' || action === 'fail')) {
+              terminalCommitAttempts += 1
+              if (terminalCommitAttempts === 1) {
+                throw new Error('transient commit timeout')
+              }
+              inst.state = action === 'succeed' ? 'succeeded' : 'failed'
+            } else {
+              throw new Error(`Illegal transition ${action} from ${inst.state}`)
+            }
+            inst.data = { ...inst.data, ...data }
+            return { ...inst, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:05Z' }
+          }),
+          getInstance: vi.fn(async (id) => {
+            const inst = instances.get(id)
+            return inst
+              ? { ...inst, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:05Z' }
+              : null
+          }),
+        }),
+      )
+
+      const wf = await createWorkflow({
+        name: 'automation-run',
+        initialState: 'queued',
+        states: {
+          queued: { transitions: { start: { target: 'running' } } },
+          running: {
+            transitions: {
+              succeed: { target: 'succeeded' },
+              fail: { target: 'failed' },
+            },
+          },
+          succeeded: { final: true, transitions: {} },
+          failed: { final: true, transitions: {} },
+        },
+      })
+      const inst = await startInstance(wf.id, { orderId: 'ord-42' })
+      expect(inst.state).toBe('queued')
+
+      await transition(inst.id, 'start')
+      const outcome = await externalSideEffect({ orderId: 'ord-42' })
+      expect(externalSideEffect).toHaveBeenCalledTimes(1)
+
+      // First terminal commit fails; retry commits the saved outcome without re-running externalSideEffect.
+      await expect(transition(inst.id, 'succeed', { outcome })).rejects.toThrow(
+        'transient commit timeout',
+      )
+      const committed = await transition(inst.id, 'succeed', { outcome })
+      expect(committed.state).toBe('succeeded')
+      expect(committed.data.outcome).toEqual({ receiptId: 'rcpt-99' })
+      expect(externalSideEffect).toHaveBeenCalledTimes(1)
+
+      // Subsequent illegal transition from terminal state throws.
+      await expect(transition(inst.id, 'fail')).rejects.toThrow(
+        'Illegal transition fail from succeeded',
+      )
+    })
   })
 })

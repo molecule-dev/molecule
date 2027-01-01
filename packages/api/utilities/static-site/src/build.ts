@@ -8,7 +8,7 @@
  * @module
  */
 
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 
 import {
   publishStagedBuild,
@@ -19,11 +19,13 @@ import {
 import {
   assertSafeOutDir,
   DEFAULT_SITE_ROUTES,
+  normalizeBasePath,
   resolveMountedDir,
   resolveSiteConfig,
   resolveSiteEnv,
   toIndexRelPath,
   toSafeRelPath,
+  withBase,
 } from './config.js'
 import {
   buildAtomXml,
@@ -38,11 +40,82 @@ import type {
   BuildSiteHooks,
   BuildSiteOptions,
   BuildSummary,
+  PublishedSiteAssets,
+  SiteConfig,
   SiteRoutePolicy,
   StaticSitePost,
 } from './types.js'
 
 export { verifyStagedOutput, type VerifyStagedOutputOptions }
+
+/** Normalizes a site-relative file path to POSIX separators without leading dot/slashes or trailing slashes. */
+function normalizeRelFilePath(raw: string): string {
+  return raw
+    .replace(/\\/g, '/')
+    .replace(/^(?:\.\/|\/)+/, '')
+    .replace(/\/+$/, '')
+}
+
+/**
+ * Resolves `relPath` against the canonical set of emitted relative disk paths,
+ * accepting both decoded disk paths and percent-encoded URL-style relative paths.
+ */
+function resolveEmittedFileKey(files: ReadonlySet<string>, relPath: string): string | undefined {
+  const normalized = normalizeRelFilePath(relPath)
+  if (!normalized) return undefined
+  if (files.has(normalized)) return normalized
+  if (normalized.includes('%')) {
+    try {
+      const decoded = toSafeRelPath(normalized)
+      if (decoded && files.has(decoded)) return decoded
+    } catch (_error) {
+      // Malformed percent-encoding simply means no emitted file matches.
+      return undefined
+    }
+  }
+  return undefined
+}
+
+/**
+ * Creates a read-only {@link PublishedSiteAssets} manifest from a site's
+ * `basePath` and the site-relative FILE paths emitted into staging.
+ *
+ * `published.href(relPath)` resolves emitted asset, feed, JSON, and Markdown
+ * file paths only (returning `undefined` for missing files or HTML directory
+ * routes). Build page/directory links with `withBase(routes.postPath(slug), site.basePath)`.
+ *
+ * @param site - Site config subset containing `basePath`.
+ * @param emittedPaths - Iterable of site-relative emitted file paths (for example `'margin-notes.css'`).
+ * @returns Read-only {@link PublishedSiteAssets} manifest.
+ */
+export function createPublishedSiteAssets(
+  site: Pick<SiteConfig, 'basePath'>,
+  emittedPaths: Iterable<string>,
+): PublishedSiteAssets {
+  const basePath = normalizeBasePath(site.basePath)
+  const internalFiles = new Set<string>()
+  for (const raw of emittedPaths) {
+    const normalized = normalizeRelFilePath(raw)
+    if (normalized) internalFiles.add(normalized)
+  }
+  const exposedFiles: ReadonlySet<string> = new Set(internalFiles)
+  return Object.freeze({
+    basePath,
+    files: exposedFiles,
+    has(relPath: string): boolean {
+      return resolveEmittedFileKey(internalFiles, relPath) !== undefined
+    },
+    href(relPath: string): string | undefined {
+      const matched = resolveEmittedFileKey(internalFiles, relPath)
+      if (matched === undefined) return undefined
+      const encoded = matched
+        .split('/')
+        .map((segment) => encodeURIComponent(segment))
+        .join('/')
+      return withBase(encoded, basePath)
+    },
+  })
+}
 
 /**
  * Identity helper for authoring typed project-level {@link BuildSiteHooks}.
@@ -87,6 +160,128 @@ export function mergeBuildSiteHooks<TPost extends StaticSitePost = StaticSitePos
 }
 
 /**
+ * Compose multiple {@link BuildSiteHooks} layers left-to-right so every layer
+ * contributes instead of replacing earlier hooks:
+ *
+ * - `routes`: merged left-to-right (later keys override earlier keys).
+ * - `enrichPosts`: chained sequentially (each layer receives the prior layer's posts).
+ * - `renderPost`: chained as middleware (outer layer's `defaultRender()` invokes the prior layer's `renderPost`, down to `render.postPage`).
+ * - `extraFiles`: executed left-to-right and merged into one output map (later layers win on identical normalized paths).
+ * - `watchDirs`: concatenated and deduplicated in order.
+ * - `validateDist`: executed sequentially left-to-right (every validator runs).
+ *
+ * Use {@link mergeBuildSiteHooks} when a caller explicitly wants per-call
+ * hooks to replace matching base hooks.
+ *
+ * @param layers - Ordered hook layers to compose.
+ * @returns Fresh composed {@link BuildSiteHooks}.
+ */
+export function composeBuildSiteHooks<TPost extends StaticSitePost = StaticSitePost>(
+  ...layers: ReadonlyArray<BuildSiteHooks<TPost> | undefined>
+): BuildSiteHooks<TPost> {
+  const active = layers.filter((layer): layer is BuildSiteHooks<TPost> => layer !== undefined)
+  if (active.length === 0) return {}
+
+  const mergedRoutes: Partial<SiteRoutePolicy> = {}
+  const enrichers: Array<NonNullable<BuildSiteHooks<TPost>['enrichPosts']>> = []
+  const postRenderers: Array<NonNullable<BuildSiteHooks<TPost>['renderPost']>> = []
+  const extraFileEmitters: Array<NonNullable<BuildSiteHooks<TPost>['extraFiles']>> = []
+  const watchDirResolvers: Array<NonNullable<BuildSiteHooks<TPost>['watchDirs']>> = []
+  const validators: Array<NonNullable<BuildSiteHooks<TPost>['validateDist']>> = []
+
+  for (const layer of active) {
+    if (layer.routes) {
+      for (const [key, value] of Object.entries(layer.routes) as Array<
+        [keyof SiteRoutePolicy, SiteRoutePolicy[keyof SiteRoutePolicy] | undefined]
+      >) {
+        if (value !== undefined) mergedRoutes[key] = value
+      }
+    }
+    if (layer.enrichPosts) enrichers.push(layer.enrichPosts)
+    if (layer.renderPost) postRenderers.push(layer.renderPost)
+    if (layer.extraFiles) extraFileEmitters.push(layer.extraFiles)
+    if (layer.watchDirs) watchDirResolvers.push(layer.watchDirs)
+    if (layer.validateDist) validators.push(layer.validateDist)
+  }
+
+  const composed: BuildSiteHooks<TPost> = {}
+  if (Object.keys(mergedRoutes).length > 0) composed.routes = mergedRoutes
+  if (enrichers.length === 1) {
+    composed.enrichPosts = enrichers[0]
+  } else if (enrichers.length > 1) {
+    composed.enrichPosts = async (posts, site) => {
+      let current = posts
+      for (const fn of enrichers) {
+        current = await fn(current, site)
+      }
+      return current
+    }
+  }
+  if (postRenderers.length === 1) {
+    composed.renderPost = postRenderers[0]
+  } else if (postRenderers.length > 1) {
+    composed.renderPost = async (ctx) => {
+      const invoke = (index: number): Promise<string> | string => {
+        if (index < 0) return ctx.defaultRender()
+        return postRenderers[index]!({
+          ...ctx,
+          defaultRender: () => invoke(index - 1),
+        })
+      }
+      return invoke(postRenderers.length - 1)
+    }
+  }
+  if (extraFileEmitters.length === 1) {
+    composed.extraFiles = extraFileEmitters[0]
+  } else if (extraFileEmitters.length > 1) {
+    composed.extraFiles = async (ctx) => {
+      const merged: Record<string, string | Uint8Array> = {}
+      const keyByNormalized = new Map<string, string>()
+      for (const fn of extraFileEmitters) {
+        const produced = await fn(ctx)
+        for (const [relPath, content] of Object.entries(produced)) {
+          const norm = relPath.replace(/\\/g, '/').replace(/^\/+/, '')
+          const existingKey = keyByNormalized.get(norm)
+          if (existingKey !== undefined && existingKey !== relPath) {
+            delete merged[existingKey]
+          }
+          keyByNormalized.set(norm, relPath)
+          merged[relPath] = content
+        }
+      }
+      return merged
+    }
+  }
+  if (watchDirResolvers.length === 1) {
+    composed.watchDirs = watchDirResolvers[0]
+  } else if (watchDirResolvers.length > 1) {
+    composed.watchDirs = (site) => {
+      const seen = new Set<string>()
+      const dirs: string[] = []
+      for (const fn of watchDirResolvers) {
+        for (const dir of fn(site)) {
+          if (!seen.has(dir)) {
+            seen.add(dir)
+            dirs.push(dir)
+          }
+        }
+      }
+      return dirs
+    }
+  }
+  if (validators.length === 1) {
+    composed.validateDist = validators[0]
+  } else if (validators.length > 1) {
+    composed.validateDist = async (stagingDir, ctx) => {
+      for (const fn of validators) {
+        await fn(stagingDir, ctx)
+      }
+    }
+  }
+  return composed
+}
+
+/**
  * Build a static site atomically into `site.outDir` with completely isolated
  * per-build state (no shared mutable module maps).
  *
@@ -96,9 +291,10 @@ export function mergeBuildSiteHooks<TPost extends StaticSitePost = StaticSitePos
  *    run `hooks.enrichPosts`, and re-filter drafts.
  * 3. Build fresh per-build tag map and pagination slices.
  * 4. Inside `publishStagedBuild()` (`@molecule/api-static-verify`):
- *    copy `publicDir`, render pages, emit raw Markdown copies, emit sitemap /
- *    RSS / Atom / `llms.txt` / `posts.json`, run `options.emit` and
- *    `hooks.extraFiles`.
+ *    copy `publicDir`, emit fallback `site.js`, raw Markdown copies, and
+ *    `hooks.extraFiles`, build a read-only `PublishedSiteAssets` manifest of
+ *    actually emitted artifacts, render pages with that manifest, emit
+ *    sitemap / RSS / Atom / `llms.txt` / `posts.json`, and run `options.emit`.
  * 5. Run `hooks.validateDist`, then mandatory `verifyStagedOutput()`, then
  *    rollback-safe atomic swap into `outDir`.
  *
@@ -155,6 +351,17 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
         ctx.writeFile(relPath, content)
       const emittedHtmlSlugs = new Set<string>()
       const emittedMarkdownSlugs = new Set<string>()
+      const emitRootPrefix = ctx.emitRoot.endsWith(sep) ? ctx.emitRoot : `${ctx.emitRoot}${sep}`
+      const collectWrittenRelPaths = (): Set<string> => {
+        const rels = new Set<string>()
+        for (const fullPath of ctx.written) {
+          if (fullPath.startsWith(emitRootPrefix)) {
+            const rel = fullPath.slice(emitRootPrefix.length).split(sep).join('/')
+            if (rel) rels.add(rel)
+          }
+        }
+        return rels
+      }
 
       if (options.copyPublic !== false) {
         await ctx.copyPublicDir(site.publicDir)
@@ -163,11 +370,40 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
         await emitText('site.js', options.defaultSiteJs)
       }
 
+      for (const post of posts) {
+        if (emitMarkdownCopies && post.rawMarkdown !== undefined) {
+          await emitText(toSafeRelPath(routes.postMarkdownPath(post.slug)), post.rawMarkdown)
+          emittedMarkdownSlugs.add(post.slug)
+        }
+      }
+
+      if (effectiveHooks.extraFiles) {
+        const extras = await effectiveHooks.extraFiles({ site, posts, tags, routes })
+        for (const [relPath, content] of Object.entries(extras)) {
+          await emitFile(relPath, content)
+        }
+      }
+
+      const postsJsonOpts = typeof outputs.postsJson === 'object' ? outputs.postsJson : {}
+      const postsJsonFileName =
+        outputs.postsJson !== false ? toSafeRelPath(postsJsonOpts.fileName ?? 'posts.json') : null
+
+      const preRenderManifest = collectWrittenRelPaths()
+      if (outputs.sitemap !== false) preRenderManifest.add('sitemap.xml')
+      if (outputs.rss !== false) preRenderManifest.add('rss.xml')
+      if (outputs.atom !== false) preRenderManifest.add('atom.xml')
+      if (outputs.llmsTxt !== false) preRenderManifest.add('llms.txt')
+      if (postsJsonFileName) preRenderManifest.add(postsJsonFileName)
+      const publishedAssets = createPublishedSiteAssets(site, preRenderManifest)
+
       if (render.homePage) {
         for (let i = 0; i < pages.length; i++) {
           const pageNum = i + 1
           const rel = pageNum === 1 ? 'index.html' : `page/${pageNum}/index.html`
-          await emitText(rel, await render.homePage(site, pages[i]!, pageNum, pages.length, routes))
+          await emitText(
+            rel,
+            await render.homePage(site, pages[i]!, pageNum, pages.length, routes, publishedAssets),
+          )
         }
       }
 
@@ -184,36 +420,42 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
                 `renderPost hook called defaultRender() for "${post.slug}", but no render.postPage was supplied`,
               )
             }
-            return render.postPage(site, post, neighbors, routes)
+            return render.postPage(site, post, neighbors, routes, publishedAssets)
           }
           const html = effectiveHooks.renderPost
-            ? await effectiveHooks.renderPost({ site, post, neighbors, routes, defaultRender })
-            : await render.postPage!(site, post, neighbors, routes)
+            ? await effectiveHooks.renderPost({
+                site,
+                post,
+                neighbors,
+                routes,
+                published: publishedAssets,
+                defaultRender,
+              })
+            : await render.postPage!(site, post, neighbors, routes, publishedAssets)
           await emitText(toIndexRelPath(routes.postPath(post.slug)), html)
           emittedHtmlSlugs.add(post.slug)
-        }
-        if (emitMarkdownCopies && post.rawMarkdown !== undefined) {
-          await emitText(toSafeRelPath(routes.postMarkdownPath(post.slug)), post.rawMarkdown)
-          emittedMarkdownSlugs.add(post.slug)
         }
       }
 
       if (render.tagsPage) {
-        await emitText('tags/index.html', await render.tagsPage(site, tags, routes))
+        await emitText(
+          'tags/index.html',
+          await render.tagsPage(site, tags, routes, publishedAssets),
+        )
       }
       if (render.tagPage) {
         for (const [tag, tagPosts] of tags) {
           await emitText(
             toIndexRelPath(routes.tagPath(tag)),
-            await render.tagPage(site, tag, tagPosts, routes),
+            await render.tagPage(site, tag, tagPosts, routes, publishedAssets),
           )
         }
       }
       if (render.aboutPage) {
-        await emitText('about/index.html', await render.aboutPage(site))
+        await emitText('about/index.html', await render.aboutPage(site, publishedAssets))
       }
       if (render.notFoundPage) {
-        await emitText('404.html', await render.notFoundPage(site))
+        await emitText('404.html', await render.notFoundPage(site, publishedAssets))
       }
 
       const emittedHtmlPosts = posts.filter((post) => emittedHtmlSlugs.has(post.slug))
@@ -297,11 +539,9 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
         )
       }
 
-      if (outputs.postsJson !== false) {
-        const postsJsonOpts = typeof outputs.postsJson === 'object' ? outputs.postsJson : {}
-        const fileName = toSafeRelPath(postsJsonOpts.fileName ?? 'posts.json')
+      if (outputs.postsJson !== false && postsJsonFileName) {
         await emitText(
-          fileName,
+          postsJsonFileName,
           buildPostsJson({
             site,
             posts: postsJsonOpts.mapItem ? posts : emittedHtmlPosts,
@@ -318,17 +558,11 @@ export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
           tags,
           pages,
           routes,
+          published: createPublishedSiteAssets(site, collectWrittenRelPaths()),
           staging: ctx,
           emitText,
           emitFile,
         })
-      }
-
-      if (effectiveHooks.extraFiles) {
-        const extras = await effectiveHooks.extraFiles({ site, posts, tags, routes })
-        for (const [relPath, content] of Object.entries(extras)) {
-          await emitFile(relPath, content)
-        }
       }
     },
     validateDist: async (emitRoot, { stagingDir }) => {

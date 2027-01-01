@@ -40,13 +40,21 @@ export interface SiteConfigOverrides extends Partial<SiteConfig> {
   loadDotEnv?: boolean
 }
 
-/** Shared URL and output-path policy consumed by rendering, feeds, sitemap, and build staging. */
+/**
+ * Shared URL and output-path policy consumed by rendering, feeds, sitemap, and
+ * build staging.
+ *
+ * Route methods (`postPath`, `tagPath`) return site-relative HTML directory
+ * routes. Build public page links with `withBase(routes.postPath(slug), site.basePath)`
+ * (or `absoluteUrl(...)` for canonical/feed URLs); do NOT pass directory routes
+ * to `published.href()`, which only resolves emitted files.
+ */
 export interface SiteRoutePolicy {
-  /** Site-relative URL path (usually ending with `/`) for an item page, for example `posts/<slug>/` or `docs/<slug>/`. */
+  /** Site-relative directory URL path (usually ending with `/`) for an item page, for example `posts/<slug>/` or `docs/<slug>/`. Combine with `withBase(..., site.basePath)`. */
   postPath: (slug: string) => string
-  /** Site-relative URL path for an item's raw Markdown copy, for example `posts/<slug>.md`. */
+  /** Site-relative file path for an item's raw Markdown copy, for example `posts/<slug>.md`. Resolve via `published.href(routes.postMarkdownPath(slug))`. */
   postMarkdownPath: (slug: string) => string
-  /** Site-relative URL path (usually ending with `/`) for a tag archive page, for example `tags/<tag>/`. */
+  /** Site-relative directory URL path (usually ending with `/`) for a tag archive page, for example `tags/<tag>/`. Combine with `withBase(..., site.basePath)`. */
   tagPath: (tag: string) => string
 }
 
@@ -65,12 +73,44 @@ export interface StaticSitePost {
   [key: string]: unknown
 }
 
+/**
+ * Read-only manifest of site-relative FILE paths actually emitted by the active
+ * {@link buildSite} publication pipeline (copied `publicDir` assets, fallback
+ * `site.js`, raw Markdown copies, `hooks.extraFiles`, and enabled
+ * machine-readable outputs such as `rss.xml`, `atom.xml`, `llms.txt`).
+ *
+ * Page renderers derive stylesheet, script, feed, and JSON/transcript file
+ * links from `published.href(relPath)` so emitted HTML never references omitted
+ * files. Directory/page routes (such as `routes.postPath(slug)`,
+ * `routes.tagPath(tag)`, `'about/'`, or `'tags/'`) are NOT emitted files in
+ * this manifest: build page route links with `withBase(routes.postPath(slug), site.basePath)`.
+ */
+export interface PublishedSiteAssets {
+  /** Normalized site `basePath` applied when building public URLs. */
+  readonly basePath: string
+  /** Normalized site-relative POSIX file paths (no leading `/`) emitted by the active pipeline. */
+  readonly files: ReadonlySet<string>
+  /** Returns `true` when emitted file `relPath` exists in the active build's output set. */
+  has(relPath: string): boolean
+  /**
+   * Returns the base-prefixed, segment-encoded public URL ONLY when emitted
+   * file `relPath` exists in the active build (for example `'site.css'`,
+   * `'margin-notes.css'`, `'posts/<slug>/provenance.json'`, `'posts/<slug>.md'`);
+   * returns `undefined` otherwise.
+   *
+   * Do NOT pass HTML directory/page routes such as `'posts/<slug>/'` or
+   * `'tags/'` here: use `withBase(routes.postPath(slug), site.basePath)` instead.
+   */
+  href(relPath: string): string | undefined
+}
+
 /** Context passed to {@link BuildSiteHooks.renderPost}. */
 export interface RenderPostHookContext<TPost extends StaticSitePost = StaticSitePost> {
   site: SiteConfig
   post: TPost
   neighbors: { newer?: TPost; older?: TPost }
   routes: SiteRoutePolicy
+  published: PublishedSiteAssets
   defaultRender: () => Promise<string> | string
 }
 
@@ -117,26 +157,30 @@ export interface StaticSiteRenderer<TPost extends StaticSitePost = StaticSitePos
     pageNumber: number,
     totalPages: number,
     routes: SiteRoutePolicy,
+    published?: PublishedSiteAssets,
   ) => Promise<string> | string
   postPage?: (
     site: SiteConfig,
     post: TPost,
     neighbors: { newer?: TPost; older?: TPost },
     routes: SiteRoutePolicy,
+    published?: PublishedSiteAssets,
   ) => Promise<string> | string
   tagsPage?: (
     site: SiteConfig,
     tags: ReadonlyMap<string, TPost[]>,
     routes: SiteRoutePolicy,
+    published?: PublishedSiteAssets,
   ) => Promise<string> | string
   tagPage?: (
     site: SiteConfig,
     tag: string,
     posts: readonly TPost[],
     routes: SiteRoutePolicy,
+    published?: PublishedSiteAssets,
   ) => Promise<string> | string
-  aboutPage?: (site: SiteConfig) => Promise<string> | string
-  notFoundPage?: (site: SiteConfig) => Promise<string> | string
+  aboutPage?: (site: SiteConfig, published?: PublishedSiteAssets) => Promise<string> | string
+  notFoundPage?: (site: SiteConfig, published?: PublishedSiteAssets) => Promise<string> | string
 }
 
 /** Context passed to {@link BuildSiteOptions.emit} for arbitrary custom page or asset emission. */
@@ -146,6 +190,7 @@ export interface StaticSiteEmitContext<TPost extends StaticSitePost = StaticSite
   tags: ReadonlyMap<string, TPost[]>
   pages: readonly (readonly TPost[])[]
   routes: SiteRoutePolicy
+  published: PublishedSiteAssets
   staging: StagedPublishContext
   emitText: (relPath: string, content: string) => Promise<void>
   emitFile: (relPath: string, content: string | Uint8Array) => Promise<void>

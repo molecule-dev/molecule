@@ -429,4 +429,29 @@ describe('VideoCallControls', () => {
     expect(markup).toContain('Leave')
     expect(markup.indexOf('Participants')).toBeLessThan(markup.indexOf('Leave'))
   })
+
+  it('supports muted video media attachment, avatar fallback, and autoplay audio-recovery action', async () => {
+    const m = await mount(
+      `<div mol-participant-tile [name]="p['name']" [isLocal]="p['isLocal']" [audioEnabled]="p['audioEnabled']"><video slot="videoSlot" autoplay playsinline [muted]="true"></video></div>`,
+      ParticipantTile as Type<unknown>,
+      { name: 'Alice', isLocal: true, audioEnabled: true },
+    )
+    mounted.push(m)
+    const videoEl = m.host.querySelector('video')
+    expect(videoEl).not.toBeNull()
+    expect(videoEl?.muted).toBe(true)
+
+    const withAvatar = await tile(
+      { name: 'Alice', isLocal: true, audioEnabled: true },
+      '<img slot="avatarSlot" data-avatar alt="Alice">',
+    )
+    expect(withAvatar).toContain('data-avatar=""')
+
+    const controlsWithAudioRecovery = await bar(
+      base,
+      '<button slot="extraControls" type="button" data-mol-id="enable-call-audio">Enable audio</button>',
+    )
+    expect(controlsWithAudioRecovery).toContain('data-mol-id="enable-call-audio"')
+    expect(controlsWithAudioRecovery).toContain('Enable audio')
+  })
 })

@@ -67,7 +67,24 @@ function generatePaginationRange(
 }
 
 /**
- * Pagination component.
+ * Creates the shared `Pagination` component bound to the renderer hosts.
+ *
+ * Default accessible labels (via `useTranslation()`, overridable with the `labels` prop):
+ * - Navigation landmark (`<nav role="navigation">`): `"Pagination"` (`ui.pagination.nav`)
+ * - Previous page button (`showPrevNext`, default `true`): `"Go to previous page"` (`ui.pagination.previous`)
+ * - Next page button (`showPrevNext`, default `true`): `"Go to next page"` (`ui.pagination.next`)
+ * - First page button (`showFirstLast`, default `false`): `"Go to first page"` (`ui.pagination.first`)
+ * - Last page button (`showFirstLast`, default `false`): `"Go to last page"` (`ui.pagination.last`)
+ * - Page number buttons: `"Go to page {{page}}"` (`ui.pagination.goToPage`, with `aria-current="page"` on the active page)
+ *
+ * Composes directly with `useListRoute` (`<Pagination page={list.page} totalPages={Math.ceil(total / list.pageSize)} onChange={list.setPage} />`)
+ * for URL-retained navigation across the full collection. Render `<Pagination>` outside
+ * `items.length > 0` (e.g. gated on `totalPages > 1 || list.page > 1`) so an out-of-range empty
+ * page 2+ keeps Previous and First enabled to return to page 1. Do not wrap `<Pagination>`
+ * inside another `<nav>`.
+ *
+ * @param hosts - Renderer `Box`, `Pressable`, and `renderIcon` hosts.
+ * @returns The `Pagination` component.
  */
 export function createPagination(
   hosts: Pick<KitHosts, 'Box' | 'Pressable' | 'renderIcon'>,

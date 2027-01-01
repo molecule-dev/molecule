@@ -488,3 +488,138 @@ it('renders static children when the document loads', async () => {
   const view = await mounted(mountComponent<object>(Host))
   expect(view.host.textContent).toBe('Loaded static content')
 })
+
+it('passes a retry callback bound to the exact query refetch and isolates pending, error, empty, and loaded states outside item selectors', async () => {
+  let attempt = 0
+  let resolveSecond!: (value: Array<{ id: string; sku: string }>) => void
+  const fetchShipments = vi.fn(async () => {
+    attempt += 1
+    if (attempt === 1) throw new Error('Warehouse API offline')
+    if (attempt === 2) {
+      return new Promise<Array<{ id: string; sku: string }>>((resolve) => {
+        resolveSecond = resolve
+      })
+    }
+    return [{ id: 's-1', sku: 'BOLT-10' }]
+  })
+  const fetchSummary = vi.fn(async () => ({ openCount: 4 }))
+
+  const WarehouseDashboard = page(
+    `<main>
+      <mol-query-content
+        [query]="summaryQuery"
+        [pending]="summaryPending"
+        [error]="summaryError"
+        [children]="summaryContent"
+      ></mol-query-content>
+      <ng-template #summaryPending><p role="status">Loading summary...</p></ng-template>
+      <ng-template #summaryError let-err let-retry="retry">
+        <div role="alert" data-section="summary">
+          {{ err.message }}
+          <button type="button" (click)="retry?.()">Retry summary</button>
+        </div>
+      </ng-template>
+      <ng-template #summaryContent let-summary>
+        <p data-summary="true">Open: {{ summary.openCount }}</p>
+      </ng-template>
+
+      <mol-query-content
+        [query]="shipmentsQuery"
+        [pending]="shipmentsPending"
+        [error]="shipmentsError"
+        [empty]="{ when: isEmpty, render: shipmentsEmpty }"
+        [children]="shipmentsContent"
+      ></mol-query-content>
+      <ng-template #shipmentsPending>
+        <p role="status" data-pending="shipments">Loading shipments...</p>
+      </ng-template>
+      <ng-template #shipmentsError let-err let-retry="retry">
+        <div role="alert" data-section="shipments">
+          <span>{{ err.message }}</span>
+          <button type="button" data-retry="shipments" (click)="retry?.()">Retry shipments</button>
+        </div>
+      </ng-template>
+      <ng-template #shipmentsEmpty>
+        <p data-empty="shipments">No shipments scheduled.</p>
+      </ng-template>
+      <ng-template #shipmentsContent let-rows>
+        <ul data-list="shipments">
+          @for (row of rows; track row.id) {
+            <li class="shipment-row">{{ row.sku }}</li>
+          }
+        </ul>
+      </ng-template>
+    </main>`,
+    class WarehouseDashboardPage {
+      readonly shipmentsQuery = useQuery<Array<{ id: string; sku: string }>>({
+        key: ['shipments'],
+        fetch: fetchShipments,
+      })
+      readonly summaryQuery = useQuery<{ openCount: number }>({
+        key: ['warehouse-summary'],
+        fetch: fetchSummary,
+      })
+      readonly isEmpty = (rows: Array<{ id: string; sku: string }>): boolean => rows.length === 0
+    },
+  )
+
+  const view = await mounted(
+    mountComponent<{ shipmentsQuery: { refetch: () => Promise<unknown> } }>(WarehouseDashboard),
+  )
+  await flush()
+  await view.settle()
+
+  // Error branch renders outside item selectors; summary loaded independently.
+  expect(view.host.querySelector('[data-summary]')?.textContent).toBe('Open: 4')
+  expect(view.host.querySelector('[data-list="shipments"]')).toBeNull()
+  expect(view.host.querySelector('.shipment-row')).toBeNull()
+  expect(view.host.querySelector('[data-section="shipments"]')?.textContent).toContain(
+    'Warehouse API offline',
+  )
+  expect(fetchShipments).toHaveBeenCalledTimes(1)
+  expect(fetchSummary).toHaveBeenCalledTimes(1)
+
+  // Clicking the QueryContent-supplied retry refetches ONLY shipmentsQuery, never summaryQuery.
+  view.host.querySelector<HTMLButtonElement>('[data-retry="shipments"]')!.click()
+  await flush()
+  expect(fetchShipments).toHaveBeenCalledTimes(2)
+  expect(fetchSummary).toHaveBeenCalledTimes(1)
+
+  // Empty array renders the exclusive empty branch outside item selectors.
+  resolveSecond([])
+  await flush()
+  await view.settle()
+  expect(view.host.querySelector('[data-empty="shipments"]')?.textContent).toBe(
+    'No shipments scheduled.',
+  )
+  expect(view.host.querySelector('[data-list="shipments"]')).toBeNull()
+  expect(view.host.querySelector('.shipment-row')).toBeNull()
+
+  // Subsequent populated refetch renders only real items.
+  await view.component.shipmentsQuery.refetch()
+  await flush()
+  await view.settle()
+  expect(view.host.querySelector('[data-empty="shipments"]')).toBeNull()
+  expect(view.host.querySelectorAll('.shipment-row')).toHaveLength(1)
+  expect(view.host.querySelector('.shipment-row')?.textContent).toBe('BOLT-10')
+})
+
+it('omits the retry argument when a synthetic query state does not provide refetch', async () => {
+  const err = new Error('Offline')
+  const errorRender = vi.fn(
+    (e: Error, retry?: () => Promise<unknown>, a1?: () => Promise<unknown>) =>
+      `${e.message}:${String(retry)}:${String(a1)}`,
+  )
+  const Host = hostOf(
+    `<mol-query-content [query]="model.query" [error]="failed" [children]="content"></mol-query-content>
+    <ng-template #failed let-e let-retry="retry" let-a1="a1">
+      <p role="alert">{{ model.errorRender(e, retry, a1) }}</p>
+    </ng-template>
+    <ng-template #content let-value><p>{{ value }}</p></ng-template>`,
+    { query: { data: undefined, status: 'error', error: err }, errorRender },
+    [QueryContent],
+  )
+  const view = await mounted(mountComponent<object>(Host))
+  expect(errorRender).toHaveBeenCalledWith(err, undefined, undefined)
+  expect(view.host.querySelector('[role="alert"]')?.textContent).toBe('Offline:undefined:undefined')
+})

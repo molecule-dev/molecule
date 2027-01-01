@@ -32,8 +32,16 @@ export interface ReactFormProps extends FormProps {
 }
 
 /**
- * Form component. Rejected async handlers render an accessible server-error list by default.
- * A new submit clears the previous failure; native action/method forms retain native submission.
+ * Form component for both JS-validated forms and native HTML forms.
+ *
+ * - **JS-validated forms:** pass `noValidate` and `onFormSubmit={(data, meta) => ...}` so
+ *   custom per-field validation runs uniformly on every submit button (including secondary
+ *   submitters such as Save Draft vs Publish, read from `meta?.submitter` or `data`).
+ *   `Form` awaits async handlers, disables its fieldset while pending, and renders rejected
+ *   submissions as an accessible `role="alert"` error list while keeping entered values in
+ *   place for retry.
+ * - **Native HTML forms:** omit `noValidate`, `onFormSubmit`, and `onSubmit` (using `action`
+ *   and `method`) to preserve native browser validation and form submission.
  */
 export const Form = forwardRef<HTMLFormElement, ReactFormProps>((props, ref) => {
   const {

@@ -189,4 +189,23 @@ describe('@molecule/app-push-capacitor', () => {
     await provider.clearBadge()
     expect(await provider.getBadge()).toBe(0)
   })
+
+  it('reports iOS platform token distinctly and clears only push token on unregister', async () => {
+    const pushPlugin = createMockPushPlugin()
+    pushPlugin.register.mockImplementationOnce(async () => {
+      queueMicrotask(() => pushPlugin.emit('registration', { value: 'ios-fcm-bridged-token' }))
+    })
+    const provider = createCapacitorPushProvider({
+      platform: 'ios',
+      pushNotifications: pushPlugin,
+    })
+
+    const token = await provider.register()
+    expect(token).toMatchObject({ value: 'ios-fcm-bridged-token', platform: 'ios' })
+    expect(pushPlugin.createChannel).not.toHaveBeenCalled()
+
+    await provider.unregister()
+    expect(await provider.getToken()).toBeNull()
+    expect(pushPlugin.unregister).toHaveBeenCalledTimes(1)
+  })
 })

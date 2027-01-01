@@ -4,26 +4,28 @@
  * Implements the `ComplianceProvider` interface with in-memory storage
  * for consent records, processing logs, and data export/deletion
  * bookkeeping. Supports configurable data collectors, legal obligation
- * retention, and data category filtering for GDPR Article 15–20 compliance.
+ * retention, and data category filtering for GDPR Article 15-20 compliance.
  *
  * @remarks
- * - **Erasure runs through your `DataCollector.delete` hooks.**
- *   `deleteUserData()` calls the optional `delete(userId)` on every registered
- *   collector whose category is being erased, and returns `status: 'completed'`
- *   only when every requested (non-legally-retained) category was actually
- *   erased. A category with no delete-capable collector is left in place and
- *   reported as skipped — the result comes back `'partial'` (some erased) or
- *   `'failed'` (none erased), never a false `'completed'`. So register a
- *   `delete`-capable collector per category you manage; a `collect`-only
- *   collector still exports but does NOT erase.
- * - **`exportUserData()` returns an empty `data` object unless you register
- *   `dataCollectors`** — one per data category, each `collect()` returning that
- *   user's data from your real sources. Without them the export contains only
- *   in-memory consent entries.
- * - **All state is in process memory.** Consent records, processing logs, and
- *   deletion receipts are lost on restart and are not shared across
- *   instances. Persist consent changes in your own database if you need a
- *   durable Art. 7 / Art. 30 trail.
+ * ### Behavioral Guarantees
+ *
+ * - **Register real collectors via `createProvider({ dataCollectors, legalObligationCategories })`:**
+ *   the bare `provider` export has zero collectors, so `exportUserData()` returns an empty
+ *   `data` object and `deleteUserData()` returns `status: 'failed'`. Register one collector
+ *   per category (multiple collectors for the same category overwrite export keys).
+ * - **Output field allowlists:** project explicit safe columns in every
+ *   `DataCollector.collect(userId)` (omit password hashes, 2FA secrets, OAuth tokens, and
+ *   push keys) and page table reads past default row limits.
+ * - **Dependency-ordered erasures:** `deleteUserData(userId, { categories })` runs
+ *   `DataCollector.delete(userId)` sequentially in the exact `categories` order supplied.
+ *   Order child tables before `'authentication'` and `'profile'` last (anonymize the
+ *   user row before deleting when legally retained rows hold foreign keys).
+ * - **Explicit skipped and retained reporting:** legally retained categories appear in
+ *   `retainedCategories`; requested non-retained categories lacking a `delete` hook are
+ *   never placed in `deletedCategories` and downgrade `status` to `'partial'` or `'failed'`
+ *   (`completedAt` is `undefined` on `'failed'`).
+ * - **In-memory bookkeeping:** consent records, processing logs, and deletion receipts live
+ *   in process memory; persist durable Art. 7 / Art. 30 trails in your database.
  *
  * @module
  * @example

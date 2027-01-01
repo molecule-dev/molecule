@@ -787,7 +787,7 @@ export async function summarizeCached(
           format: baseCallInput.format,
           focus: baseCallInput.focus,
           model: normalizeModel(entry.model) ?? cacheModel,
-          policyId: cachePolicyId,
+          policyId: cachePolicyId ?? normalizeSummaryPolicyId(entry.policyId),
           source: 'cached',
         })
         if (!checked.valid) return false
@@ -1145,7 +1145,7 @@ function findOfflineCachedEntry(
     const entryProvider = normalizeProvider(entry.provider)
     const entryModel = normalizeModel(entry.model)
     const entryPolicyId = normalizeSummaryPolicyId(entry.policyId)
-    if (requestedPolicyId !== entryPolicyId) continue
+    if (requestedPolicyId !== undefined && requestedPolicyId !== entryPolicyId) continue
     if (requestedProvider !== undefined) {
       const providerMatches =
         entryKey === defaultKey ||
@@ -1155,6 +1155,7 @@ function findOfflineCachedEntry(
             ...cacheKeyInput,
             model: requestedModel ?? entryModel,
             provider: requestedProvider,
+            policyId: requestedPolicyId ?? entryPolicyId,
           }) === entryKey)
       if (!providerMatches) continue
     }
@@ -1166,16 +1167,26 @@ function findOfflineCachedEntry(
           ...cacheKeyInput,
           model: requestedModel,
           provider: requestedProvider ?? entryProvider,
+          policyId: requestedPolicyId ?? entryPolicyId,
         }) === entryKey
       if (!modelMatches) continue
     }
+    const effectivePolicyId = requestedPolicyId ?? entryPolicyId
+    const effectiveContentKey =
+      effectivePolicyId === requestedPolicyId
+        ? contentKey
+        : summaryContentKey({
+            ...cacheKeyInput,
+            policyId: effectivePolicyId,
+          })
     const matchesContent =
       entryKey === defaultKey ||
-      entry.contentKey === contentKey ||
+      entry.contentKey === effectiveContentKey ||
       summaryKey({
         ...cacheKeyInput,
         model: requestedModel ?? entryModel,
         provider: requestedProvider ?? entryProvider,
+        policyId: effectivePolicyId,
       }) === entryKey
     if (matchesContent) {
       matches.push([entryKey, entry])
@@ -1186,6 +1197,33 @@ function findOfflineCachedEntry(
     const distinctSummaries = new Set(matches.map(([, m]) => m.summary.trim().replace(/\s+/g, ' ')))
     if (distinctSummaries.size === 1) {
       return matches.find(([k]) => k === defaultKey) ?? matches[0]
+    }
+    // When a thin caller wrapper copied `inner.name` ('llm') without `inheritSummarizerIdentity`,
+    // the cache can hold one entry under the specific AI provider (e.g. 'deepseek') and one under
+    // the generic 'llm' bond label for the exact same model and policy. Resolve to the unique
+    // specific-provider entry while keeping distinct models, distinct policies, or two distinct
+    // named vendors strictly ambiguous (fail-closed).
+    const models = new Set(matches.map(([, m]) => normalizeModel(m.model)).filter(Boolean))
+    const policies = new Set(matches.map(([, m]) => normalizeSummaryPolicyId(m.policyId) ?? ''))
+    if (
+      models.size === 1 &&
+      policies.size === 1 &&
+      matches.every(([, m]) => Boolean(normalizeModel(m.model)))
+    ) {
+      const specificProviderMatches = matches.filter(([, m]) => {
+        const p = normalizeProvider(m.provider)
+        return p !== undefined && p !== 'llm'
+      })
+      const nonSpecificMatches = matches.filter(([, m]) => {
+        const p = normalizeProvider(m.provider)
+        return p === undefined || p === 'llm'
+      })
+      if (
+        specificProviderMatches.length === 1 &&
+        nonSpecificMatches.length === matches.length - 1
+      ) {
+        return specificProviderMatches[0]
+      }
     }
   }
   return undefined

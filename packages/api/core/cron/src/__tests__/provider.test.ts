@@ -163,5 +163,29 @@ describe('cron provider', () => {
         "Cron provider not configured. Bond one first using bond('cron', provider).",
       )
     })
+
+    it('should enforce post-bond single registration and explicit close lifecycle', async () => {
+      const closeFn = vi.fn().mockResolvedValue(undefined)
+      const mockProvider = createMockProvider({ close: closeFn })
+
+      // Calling schedule before bonding fails (prohibits import-time registration).
+      await expect(schedule('nightly', '0 3 * * *', async () => {})).rejects.toThrow(
+        /Cron provider not configured/,
+      )
+
+      setProvider(mockProvider)
+      const jobId = await schedule('nightly', '0 3 * * *', async () => {}, { noOverlap: true })
+      expect(jobId).toBe('job-1')
+      expect(mockProvider.schedule).toHaveBeenCalledTimes(1)
+      expect(mockProvider.schedule).toHaveBeenCalledWith(
+        'nightly',
+        '0 3 * * *',
+        expect.any(Function),
+        { noOverlap: true },
+      )
+
+      await close()
+      expect(closeFn).toHaveBeenCalledTimes(1)
+    })
   })
 })

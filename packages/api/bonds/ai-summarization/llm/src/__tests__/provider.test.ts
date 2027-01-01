@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { AIProvider, ChatParams } from '@molecule/api-ai'
@@ -791,5 +794,240 @@ describe('ai-summarization-llm provider', () => {
       withinCap: true,
       attempts: 2,
     })
+  })
+
+  it('selects complete sentences before validating caps, rejects intentionally malformed outputs without slicing, and keeps docs em-dash free', async () => {
+    // 1. Multi-sentence model output: built-in firstSentences() picks complete first sentence before cap check.
+    let callIdx = 0
+    const replies = [
+      'Incomplete fragment without terminal punctuation',
+      'TL;DR: Nodes replicate logs across zones. Extra sentence that would exceed the cap if kept.',
+    ]
+    const ai: AIProvider = {
+      name: 'sentence-select-ai',
+      async *chat() {
+        const text = replies[Math.min(callIdx++, replies.length - 1)]!
+        yield { type: 'text', content: text }
+        yield {
+          type: 'done',
+          usage: { inputTokens: 15, outputTokens: 10 },
+          provider: { model: 'sentence-model-v1' },
+        }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: ai, maxAttempts: 3 })
+    const ok = await summarizer.summarize({
+      text: 'Long distributed systems section explaining write-ahead log replication.',
+      format: 'tldr',
+      maxWords: 8,
+      maxCharacters: 60,
+      sentences: 1,
+    })
+    expect(callIdx).toBe(2)
+    expect(ok).toMatchObject({
+      summary: 'Nodes replicate logs across zones.',
+      withinCap: true,
+      attempts: 2,
+      model: 'sentence-model-v1',
+    })
+
+    // 2. Consistently malformed outputs exhaust retries and return empty onCapFailure: 'empty' without slicing.
+    const malformedAi: AIProvider = {
+      name: 'malformed-ai',
+      async *chat() {
+        yield { type: 'text', content: 'Trailing fragment with no terminal stop' }
+        yield { type: 'done', usage: { inputTokens: 10, outputTokens: 6 } }
+      },
+    }
+    const malformedSummarizer = createProvider({ aiProvider: malformedAi, maxAttempts: 2 })
+    const rejected = await malformedSummarizer.summarize({
+      text: 'Source text.',
+      format: 'tldr',
+      maxWords: 12,
+      maxCharacters: 80,
+      sentences: 1,
+      onCapFailure: 'empty',
+    })
+    expect(rejected.summary).toBe('')
+    expect(rejected.withinCap).toBe(false)
+    expect(rejected.attempts).toBe(2)
+
+    // 3. Top-level JSDoc documents complete-sentence selection + cache composition with zero literal em-dashes.
+    const srcDir = join(dirname(__filename), '..')
+    for (const file of ['index.ts', 'provider.ts']) {
+      const src = readFileSync(join(srcDir, file), 'utf8')
+      expect(src, file).not.toContain('\u2014')
+    }
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    expect(indexSrc.slice(0, 2000)).toContain('firstSentences')
+    expect(indexSrc.slice(0, 2000)).toContain('createFileSummaryCache')
+  })
+
+  it('Wave 33: enforces capped defaults (1 complete sentence, 3 attempts), cleans markdown/think blocks, and distinguishes system prompt from provenance metadata', async () => {
+    const capturedSystems: string[] = []
+    let calls = 0
+    const replies = [
+      '<think>internal reasoning</think>\n**TL;DR:** This first attempt intentionally contains far too many words to satisfy a ten word hard cap for testing.',
+      '"Summary: This second attempt also contains way too many words to pass our very small ten word ceiling today."',
+      '**TL;DR:** Replicates `WAL` logs cleanly across [three zones](https://example.dev). Ignored second sentence.',
+    ]
+    const ai: AIProvider = {
+      name: 'wave33-defaults-ai',
+      async *chat(params) {
+        if (params.system) capturedSystems.push(params.system)
+        const text = replies[Math.min(calls++, replies.length - 1)]!
+        yield { type: 'text', content: text }
+        yield {
+          type: 'done',
+          usage: { inputTokens: 12, outputTokens: 8 },
+          provider: { model: 'wave33-model' },
+        }
+      },
+    }
+
+    // Omit `sentences` and `attempts` / `maxAttempts`: capped defaults are 1 complete sentence and 3 attempts.
+    const summarizer = createProvider({ aiProvider: ai })
+    const res = await summarizer.summarize({
+      text: 'Distributed storage nodes replicate write-ahead logs across three availability zones.',
+      maxWords: 10,
+      maxCharacters: 80,
+      focus: 'replication durability',
+    })
+    expect(calls).toBe(3)
+    expect(res.attempts).toBe(3)
+    expect(res.withinCap).toBe(true)
+    expect(res.constraints).toMatchObject({
+      sentences: 1,
+      maxAttempts: 3,
+      maxWords: 10,
+      maxCharacters: 80,
+    })
+    expect(res.summary).toBe('Replicates WAL logs cleanly across three zones.')
+    // Provider constructs system instructions from caps + input.focus (not caller provenance prompt labels).
+    expect(capturedSystems[0]).toContain('one sentence')
+    expect(capturedSystems[0]).toContain('Focus on: replication durability')
+    expect(res.prompt).toBe(capturedSystems[0])
+  })
+
+  it('Wave 35 C3: asserts exact transport contract with distinct sentinels across uncapped, capped, and retry requests and verifies first-read JSDoc', async () => {
+    const SOURCE_TEXT_SENTINEL = 'SOURCE_TEXT_SENTINEL_991: WAL segments flush before quorum ack.'
+    const FOCUS_SENTINEL = 'FOCUS_SENTINEL_442: durability guarantees'
+
+    // 1. Uncapped request: input.text -> params.messages[0], input.focus -> params.system,
+    //    result.prompt === params.system.
+    const uncappedCalls: ChatParams[] = []
+    const uncappedAi: AIProvider = {
+      name: 'transport-uncapped-ai',
+      async *chat(params) {
+        uncappedCalls.push(structuredClone({ ...params, signal: undefined }))
+        yield {
+          type: 'text' as const,
+          content: 'Flushes WAL segments before acknowledging quorum writes.',
+        }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 14, outputTokens: 9 },
+          provider: { model: 'transport-model-v1' },
+        }
+      },
+    }
+    const uncappedProvider = createProvider({ aiProvider: uncappedAi })
+    const uncappedRes = await uncappedProvider.summarize({
+      text: SOURCE_TEXT_SENTINEL,
+      focus: FOCUS_SENTINEL,
+      format: 'paragraph',
+    })
+
+    expect(uncappedCalls).toHaveLength(1)
+    expect(uncappedCalls[0]!.messages).toEqual([{ role: 'user', content: SOURCE_TEXT_SENTINEL }])
+    expect(uncappedCalls[0]!.messages[0]!.content).not.toContain(FOCUS_SENTINEL)
+    expect(uncappedCalls[0]!.system).toContain(`Focus on: ${FOCUS_SENTINEL}`)
+    expect(uncappedCalls[0]!.system).not.toContain(SOURCE_TEXT_SENTINEL)
+    expect(uncappedRes.prompt).toBe(uncappedCalls[0]!.system)
+
+    // 2. Capped request with cap-overflow retry AND validator-rejection retry:
+    //    - Attempt 1: params.messages has only [user: SOURCE_TEXT_SENTINEL]; params.system has FOCUS_SENTINEL.
+    //    - Attempt 2 (cap retry) & Attempt 3 (validator retry): retry feedback appended as assistant/user messages,
+    //      params.system stays identical, and result.prompt returns the provider's generated system instructions.
+    const cappedCalls: ChatParams[] = []
+    const replies = [
+      'This first candidate intentionally exceeds the eight word hard cap by a wide margin today.',
+      'FORBIDDEN_TOKEN flushes WAL segments before ack.',
+      'WAL segments flush before quorum write acknowledgment.',
+    ]
+    let replyIdx = 0
+    const cappedAi: AIProvider = {
+      name: 'transport-capped-ai',
+      async *chat(params) {
+        cappedCalls.push(structuredClone({ ...params, signal: undefined }))
+        const content = replies[Math.min(replyIdx++, replies.length - 1)]!
+        yield { type: 'text' as const, content }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 15, outputTokens: 8 },
+          provider: { model: 'transport-model-v2' },
+        }
+      },
+    }
+    const cappedProvider = createProvider({
+      aiProvider: cappedAi,
+      maxAttempts: 4,
+      validateSummary: (s) => (!s.includes('FORBIDDEN_TOKEN') ? true : 'Remove FORBIDDEN_TOKEN.'),
+    })
+    const cappedRes = await cappedProvider.summarize({
+      text: SOURCE_TEXT_SENTINEL,
+      focus: FOCUS_SENTINEL,
+      format: 'tldr',
+      maxWords: 8,
+      maxCharacters: 80,
+    })
+
+    expect(cappedCalls).toHaveLength(3)
+    expect(cappedRes).toMatchObject({
+      summary: 'WAL segments flush before quorum write acknowledgment.',
+      withinCap: true,
+      attempts: 3,
+      model: 'transport-model-v2',
+    })
+
+    // Attempt 1 transport shape
+    expect(cappedCalls[0]!.messages).toEqual([{ role: 'user', content: SOURCE_TEXT_SENTINEL }])
+    expect(cappedCalls[0]!.system).toContain(`Focus on: ${FOCUS_SENTINEL}`)
+    expect(cappedCalls[0]!.system).not.toContain(SOURCE_TEXT_SENTINEL)
+
+    // Attempt 2 (cap-overflow retry feedback in additional conversation messages)
+    expect(cappedCalls[1]!.system).toBe(cappedCalls[0]!.system)
+    expect(cappedCalls[1]!.messages).toHaveLength(3)
+    expect(cappedCalls[1]!.messages[0]).toEqual({ role: 'user', content: SOURCE_TEXT_SENTINEL })
+    expect(cappedCalls[1]!.messages[1]).toEqual({ role: 'assistant', content: replies[0] })
+    expect(cappedCalls[1]!.messages[2]!.role).toBe('user')
+    expect(cappedCalls[1]!.messages[2]!.content).toContain('at most 8 words')
+
+    // Attempt 3 (validator retry feedback in additional conversation messages)
+    expect(cappedCalls[2]!.system).toBe(cappedCalls[0]!.system)
+    expect(cappedCalls[2]!.messages).toHaveLength(5)
+    expect(cappedCalls[2]!.messages[3]).toEqual({ role: 'assistant', content: replies[1] })
+    expect(cappedCalls[2]!.messages[4]!.role).toBe('user')
+    expect(cappedCalls[2]!.messages[4]!.content).toContain('Remove FORBIDDEN_TOKEN.')
+
+    // result.prompt equals the provider-generated system instructions (never source text or retry transcript)
+    expect(cappedRes.prompt).toBe(cappedCalls[0]!.system)
+    expect(cappedRes.prompt).not.toContain(SOURCE_TEXT_SENTINEL)
+    expect(cappedRes.prompt).not.toContain('Remove FORBIDDEN_TOKEN.')
+
+    // 3. Verify first-read module JSDoc in index.ts promotes the exact transport table & sentinel example.
+    const srcDir = join(dirname(__filename), '..')
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    const firstReadSlice = indexSrc.slice(0, 3200)
+    expect(indexSrc).not.toContain('\u2014')
+    expect(firstReadSlice).toContain('input.text')
+    expect(firstReadSlice).toContain('input.focus')
+    expect(firstReadSlice).toContain('options.prompt')
+    expect(firstReadSlice).toContain('result.prompt')
+    expect(firstReadSlice).toContain('params.messages')
+    expect(firstReadSlice).toContain('params.system')
+    expect(firstReadSlice).toContain('SOURCE_TEXT_SENTINEL')
+    expect(firstReadSlice).toContain('FOCUS_SENTINEL')
+    expect(firstReadSlice).toContain('PROVENANCE_PROMPT_SENTINEL')
   })
 })

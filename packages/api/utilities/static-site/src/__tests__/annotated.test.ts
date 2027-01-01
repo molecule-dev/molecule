@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -34,14 +34,24 @@ import {
   createFixtureSummarizer,
   createMemorySummaryCache,
   createTranscriptHref,
+  DEFAULT_MARGIN_NOTE_KINDS,
+  DEFAULT_SECTION_POLICY,
   groupBlocksIntoSections,
   prepareAnnotatedDocument,
+  resolveAnnotatedPageRender,
   resolveDeclaredTranscripts,
   summarizeDocumentSections,
   summaryToAuxiliaryProvenance,
 } from '../annotated.js'
-import { buildSite } from '../build.js'
-import { DEFAULT_SITE_ROUTES, resolveSiteConfig } from '../config.js'
+import {
+  buildSite,
+  composeBuildSiteHooks,
+  createPublishedSiteAssets,
+  defineSiteHooks,
+  mergeBuildSiteHooks,
+} from '../build.js'
+import { DEFAULT_SITE_ROUTES, resolveSiteConfig, withBase } from '../config.js'
+import type { PublishedSiteAssets, SiteRoutePolicy } from '../types.js'
 
 const tempDirs: string[] = []
 
@@ -1350,40 +1360,55 @@ describe('@molecule/api-static-site/annotated', () => {
     expect(annotatedSrc).not.toContain('\u2014')
     expect(indexSrc).not.toContain('\u2014')
 
-    // Extract the first @example TypeScript block from the module JSDoc of src/annotated.ts.
+    // Extract the module JSDoc and its single compact integration @example block.
     const docEnd = annotatedSrc.indexOf('*/')
     expect(docEnd).toBeGreaterThan(0)
     const moduleDoc = annotatedSrc.slice(0, docEnd)
-    const exampleMatch = /@example[\s\S]*?```typescript\n([\s\S]*?)```/.exec(moduleDoc)
-    expect(exampleMatch).not.toBeNull()
-    const rawExample = exampleMatch![1]!
+    expect(moduleDoc).not.toContain('### Behavioral Guarantees')
+    expect(moduleDoc).toContain('groupBlocksIntoSections')
+    expect(moduleDoc).toContain('includeLead: false')
+    expect(moduleDoc).toContain('createFixtureSummarizer')
+
+    const exampleMatches = [...moduleDoc.matchAll(/@example[\s\S]*?```typescript\n([\s\S]*?)```/g)]
+    expect(exampleMatches).toHaveLength(1)
+    const rawExample = exampleMatches[0]![1]!
       .split('\n')
       .map((line) => line.replace(/^\s*\*\s?/, ''))
       .join('\n')
       .trim()
 
+    expect(rawExample).toContain("from '@molecule/api-static-site'")
     expect(rawExample).toContain("from '@molecule/api-static-site/annotated'")
-    expect(rawExample).toContain('prepareAnnotatedDocument')
-    expect(rawExample).toContain('createFixtureSummarizer')
-    expect(rawExample).toContain('createMemorySummaryCache')
-    expect(rawExample).toContain('failurePolicy')
-    expect(rawExample).toContain('provenance.auxiliary')
-    expect(rawExample).toContain('createAnnotatedAssetTags')
+    expect(rawExample).toContain('createAnnotatedSiteHooks')
+    expect(rawExample).toContain('resolveAnnotatedPageRender')
+    expect(rawExample).toContain('withBase')
+    expect(rawExample).toContain('published?.href')
+    expect(rawExample).toContain('page.headStyles')
+    expect(rawExample).toContain('page.bodyEndExtra')
+    expect(rawExample).toContain('watchDirs')
+    expect(rawExample).toContain('extraFiles')
+    expect(rawExample).toContain('transcripts')
 
-    // 1. Type-check the Quick Start example directly against the local ./annotated TypeScript source.
+    // 1. Type-check the Quick Start example directly against local TypeScript sources.
     const tempDir = makeTempDir()
     const annotatedTsPath = join(srcDir, 'annotated.ts')
-    const typeCheckSource = rawExample.replace(
-      "'@molecule/api-static-site/annotated'",
-      JSON.stringify(annotatedTsPath.replace(/\.ts$/, '.js')),
-    )
+    const indexTsPath = join(srcDir, 'index.ts')
+    const typeCheckSource = rawExample
+      .replace(
+        "'@molecule/api-static-site/annotated'",
+        JSON.stringify(annotatedTsPath.replace(/\.ts$/, '.js')),
+      )
+      .replace("'@molecule/api-static-site'", JSON.stringify(indexTsPath.replace(/\.ts$/, '.js')))
     const exampleTsFile = join(tempDir, 'quickstart.mts')
     writeFileSync(exampleTsFile, `${typeCheckSource}\nexport {}\n`, 'utf8')
 
+    const nodeTypesRoot = join(srcDir, '..', '..', '..', '..', '..', 'node_modules', '@types')
     const program = ts.createProgram([exampleTsFile], {
       target: ts.ScriptTarget.ES2022,
       module: ts.ModuleKind.NodeNext,
       moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      typeRoots: [nodeTypesRoot],
+      types: ['node'],
       strict: true,
       noEmit: true,
       skipLibCheck: true,
@@ -1393,35 +1418,1005 @@ describe('@molecule/api-static-site/annotated', () => {
       .filter((d) => d.file?.fileName === exampleTsFile)
     expect(diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([])
 
-    // 2. Transpile and execute the Quick Start example against the real annotated module.
-    const distAnnotatedUrl = pathToFileURL(join(srcDir, '..', 'dist', 'annotated.js')).href
-    const runnableTs = rawExample.replace(
-      "'@molecule/api-static-site/annotated'",
-      JSON.stringify(distAnnotatedUrl),
-    )
-    const { outputText } = ts.transpileModule(runnableTs, {
+    // 2. Transpile and execute the Quick Start example against the live source modules.
+    const staticSiteMod = await import('../index.js')
+    const annotatedMod = await import('../annotated.js')
+    const nodeFs = await import('node:fs')
+    const nodeOs = await import('node:os')
+    const nodePath = await import('node:path')
+    const { outputText } = ts.transpileModule(rawExample, {
       compilerOptions: {
         target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.ESNext,
+        module: ts.ModuleKind.CommonJS,
       },
     })
-    const exampleMjsFile = join(tempDir, 'quickstart.mjs')
-    writeFileSync(exampleMjsFile, outputText, 'utf8')
+    const customRequire = (specifier: string): unknown => {
+      if (specifier === 'node:fs') return nodeFs
+      if (specifier === 'node:os') return nodeOs
+      if (specifier === 'node:path') return nodePath
+      if (specifier === '@molecule/api-static-site') return staticSiteMod
+      if (specifier === '@molecule/api-static-site/annotated') return annotatedMod
+      throw new Error(`Unexpected import in Quick Start example: ${specifier}`)
+    }
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (
+      ...args: string[]
+    ) => (req: (id: string) => unknown, exportsObj: Record<string, unknown>) => Promise<void>
+    const runExample = new AsyncFunction('require', 'exports', outputText)
 
     const logged: unknown[][] = []
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
       logged.push(args)
     })
     try {
-      await import(pathToFileURL(exampleMjsFile).href)
+      await runExample(customRequire, {})
     } finally {
       logSpy.mockRestore()
     }
 
     expect(logged).toHaveLength(1)
-    expect(logged[0]?.[0]).toBe(1)
-    expect(logged[0]?.[1]).toBe(1)
-    expect(logged[0]?.[2]).toEqual(['margin-notes.css', 'margin-notes.js'])
-    expect(logged[0]?.[3]).toBe('<link rel="stylesheet" href="/margin-notes.css" />')
+    expect(logged[0]).toEqual([2, 2])
+  })
+
+  it('builds a technical handbook across root/nested base paths, warm/cold keyless caches, empty content, plain chapters, partial enrichment, alternate emitters, composed hooks, and completely replaced hooks with zero broken links', async () => {
+    const root = makeTempDir()
+    const publicDir = join(root, 'public')
+    const transcriptsDir = join(root, 'transcripts')
+    const cacheDir = join(root, '.cache')
+    mkdirSync(publicDir, { recursive: true })
+    mkdirSync(transcriptsDir, { recursive: true })
+    mkdirSync(cacheDir, { recursive: true })
+    writeFileSync(join(publicDir, 'site.css'), 'body { margin: 0; font-family: system-ui; }\n')
+
+    const handbookTranscriptName = 'collector review #1 & notes.md'
+    const attributedParagraph =
+      'Telemetry collectors batch span envelopes into compressed frames before flushing across regional ingress gateways with deterministic retry backoff windows.'
+    writeFileSync(
+      join(transcriptsDir, handbookTranscriptName),
+      [
+        '# Codex conversation',
+        'Model: handbook-author-v3',
+        '',
+        '## User',
+        'Document how telemetry collectors batch and flush spans across regions.',
+        '',
+        '## Assistant',
+        attributedParagraph,
+      ].join('\n'),
+    )
+
+    const annotatedChapterMd = [
+      'Lead summary introducing the telemetry ingestion handbook for operations engineers.',
+      '',
+      '## Collector Pipeline',
+      '',
+      attributedParagraph,
+      '',
+      'Operators monitor queue depth, flush latency, and dead-letter spill counts across every ingestion region so transient downstream outages degrade gracefully without dropping telemetry records.',
+    ].join('\n')
+
+    const plainChapterMd = [
+      '## Quick Reference',
+      '',
+      'Check collector health endpoints before draining any ingress pool.',
+    ].join('\n')
+
+    const handbookPosts = (): AnnotatablePost[] => [
+      {
+        slug: 'collector-pipeline',
+        title: 'Collector Pipeline',
+        date: '2026-07-15',
+        description: 'Batching and regional ingress flushing.',
+        tags: ['telemetry', 'ops'],
+        body: annotatedChapterMd,
+        html: `<p>${attributedParagraph}</p>`,
+        rawMarkdown: annotatedChapterMd,
+        frontMatter: { transcripts: [handbookTranscriptName] },
+      },
+      {
+        slug: 'quick-reference',
+        title: 'Quick Reference',
+        date: '2026-07-16',
+        description: 'Short operational checklist without annotations.',
+        tags: ['ops'],
+        body: plainChapterMd,
+        html: '<p>Check collector health endpoints before draining any ingress pool.</p>',
+        rawMarkdown: plainChapterMd,
+        frontMatter: {},
+      },
+    ]
+
+    const customRoutes: Partial<SiteRoutePolicy> = {
+      postPath: (slug) => `handbook/${encodeURIComponent(slug)}/`,
+      postMarkdownPath: (slug) => `handbook/${encodeURIComponent(slug)}.md`,
+      tagPath: (tag) => `topics/${encodeURIComponent(tag)}/`,
+    }
+
+    const renderHandbook = {
+      homePage: (
+        site: { title: string; basePath: string },
+        posts: readonly AnnotatablePost[],
+        _page: number,
+        _total: number,
+        routes: SiteRoutePolicy,
+        published?: PublishedSiteAssets,
+      ) => {
+        const page = resolveAnnotatedPageRender({ site, published })
+        const items = posts
+          .map(
+            (p) =>
+              `<li><a href="${withBase(routes.postPath(p.slug), site.basePath)}">${p.title}</a></li>`,
+          )
+          .join('')
+        const cssTag = published?.href('site.css')
+          ? `<link rel="stylesheet" href="${published.href('site.css')}" />`
+          : ''
+        return `<!doctype html><html><head>${page.headStyles}${cssTag}</head><body><h1>${site.title}</h1><ul>${items}</ul>${page.bodyEndExtra}</body></html>`
+      },
+      postPage: (
+        site: { basePath: string },
+        post: AnnotatablePost,
+        _neighbors: { newer?: AnnotatablePost; older?: AnnotatablePost },
+        routes: SiteRoutePolicy,
+        published?: PublishedSiteAssets,
+      ) => {
+        const page = resolveAnnotatedPageRender({ site, post, routes, published })
+        const cssTag = published?.href('site.css')
+          ? `<link rel="stylesheet" href="${published.href('site.css')}" />`
+          : ''
+        const metaLinks = [
+          page.links.provenance
+            ? `<a data-link="provenance" href="${page.links.provenance.escapedHref}">Provenance</a>`
+            : '',
+          page.links.summaries
+            ? `<a data-link="summaries" href="${page.links.summaries.escapedHref}">Summaries</a>`
+            : '',
+          ...page.links.transcripts.map(
+            (t) => `<a data-link="transcript" href="${t.escapedHref}">${t.outputName}</a>`,
+          ),
+        ].join('')
+        return (
+          `<!doctype html><html><head>${page.headStyles}${cssTag}</head><body>` +
+          `<main><h1>${post.title}</h1>${page.switchesHtml}${page.bodyHtml}${metaLinks}</main>` +
+          `${page.bodyEndExtra}</body></html>`
+        )
+      },
+      aboutPage: (site: { title: string; basePath: string }, published?: PublishedSiteAssets) => {
+        const page = resolveAnnotatedPageRender({ site, published })
+        return `<!doctype html><html><head>${page.headStyles}</head><body><h1>About ${site.title}</h1></body></html>`
+      },
+      notFoundPage: (site: { basePath: string }, published?: PublishedSiteAssets) => {
+        const page = resolveAnnotatedPageRender({ site, published })
+        return `<!doctype html><html><head>${page.headStyles}</head><body><h1>Not Found</h1></body></html>`
+      },
+    }
+
+    // 1. Cold keyless build (no API credentials, empty cache, root basePath '/'):
+    //    summaries stay available: false while transcript provenance still populates margin notes cleanly.
+    const coldCachePath = join(cacheDir, 'cold-summaries.json')
+    const coldOutDir = join(root, 'dist-cold-root')
+    const coldHooks = composeBuildSiteHooks<AnnotatablePost>(
+      createAnnotatedSiteHooks<AnnotatablePost>({
+        env: {},
+        cacheFilePath: coldCachePath,
+        transcriptsDir,
+        summarizers: [],
+        sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+      }),
+      { routes: customRoutes },
+    )
+    const coldSummary = await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: coldOutDir,
+        title: 'Telemetry Handbook',
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: coldHooks,
+      loadPosts: handbookPosts,
+      render: renderHandbook,
+    })
+    expect(coldSummary.postCount).toBe(2)
+    expect(existsSync(join(coldOutDir, 'margin-notes.css'))).toBe(true)
+    expect(existsSync(join(coldOutDir, 'margin-notes.js'))).toBe(true)
+    const coldSums = JSON.parse(
+      readFileSync(join(coldOutDir, 'handbook/collector-pipeline/summaries.json'), 'utf8'),
+    ) as Array<{ available: boolean; reason?: string }>
+    expect(coldSums[0]).toMatchObject({ available: false, reason: 'provider-missing' })
+    const coldPlainHtml = readFileSync(
+      join(coldOutDir, 'handbook/quick-reference/index.html'),
+      'utf8',
+    )
+    expect(coldPlainHtml).toContain('href="/margin-notes.css"')
+    expect(coldPlainHtml).not.toContain('margin-notes.js')
+    expect(coldPlainHtml).toContain('href="/handbook/quick-reference/provenance.json"')
+    expect(coldPlainHtml).toContain('href="/handbook/quick-reference/summaries.json"')
+
+    // 2. Seed warm cache offline using fixture summarizer, then rebuild keyless on nested mounted basePath
+    //    with composed alternate file emitter and second enrichPosts layer.
+    const warmCachePath = join(cacheDir, 'warm-summaries.json')
+    const seeder = createFixtureSummarizer(
+      ['Collectors batch spans and flush regionally with graceful outage buffering.'],
+      { model: 'handbook-fixture-v1' },
+    )
+    await prepareAnnotatedDocument({
+      markdown: annotatedChapterMd,
+      cacheFilePath: warmCachePath,
+      summarizers: [seeder],
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+      saveCache: true,
+    })
+    expect(seeder.calls).toHaveLength(1)
+
+    const warmComposedHooks = composeBuildSiteHooks<AnnotatablePost>(
+      createAnnotatedSiteHooks<AnnotatablePost>({
+        env: {},
+        cacheFilePath: warmCachePath,
+        transcriptsDir,
+        summarizers: [],
+        sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+      }),
+      {
+        routes: customRoutes,
+        enrichPosts: (posts) => posts.map((p) => ({ ...p, handbookVersion: '2026.7' })),
+        extraFiles: ({ posts }) => ({
+          'handbook-catalog.json': `${JSON.stringify(
+            posts.map((p) => ({
+              slug: p.slug,
+              hasNotes: Boolean(p.annotated?.layout.hasNotes),
+              version: p.handbookVersion,
+            })),
+          )}\n`,
+        }),
+      },
+    )
+
+    const warmNestedOutDir = join(root, 'dist-warm-nested')
+    const warmSummary = await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: warmNestedOutDir,
+        title: 'Telemetry Handbook',
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/ops/handbook/',
+        mountBasePath: true,
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: warmComposedHooks,
+      loadPosts: handbookPosts,
+      render: renderHandbook,
+    })
+    const nestedEmit = warmSummary.emitRoot
+    expect(nestedEmit).toBe(join(warmNestedOutDir, 'ops', 'handbook'))
+    expect(existsSync(join(nestedEmit, 'margin-notes.css'))).toBe(true)
+    expect(existsSync(join(nestedEmit, 'margin-notes.js'))).toBe(true)
+    expect(existsSync(join(nestedEmit, 'handbook-catalog.json'))).toBe(true)
+    expect(
+      existsSync(
+        join(nestedEmit, 'handbook/collector-pipeline/transcripts', handbookTranscriptName),
+      ),
+    ).toBe(true)
+
+    const warmSums = JSON.parse(
+      readFileSync(join(nestedEmit, 'handbook/collector-pipeline/summaries.json'), 'utf8'),
+    ) as Array<{ available: boolean; cached?: boolean; model?: string }>
+    expect(warmSums[0]).toMatchObject({
+      available: true,
+      cached: true,
+      model: 'handbook-fixture-v1',
+    })
+    const warmPostHtml = readFileSync(
+      join(nestedEmit, 'handbook/collector-pipeline/index.html'),
+      'utf8',
+    )
+    expect(warmPostHtml).toContain('href="/ops/handbook/margin-notes.css"')
+    expect(warmPostHtml).toContain('src="/ops/handbook/margin-notes.js"')
+    expect(warmPostHtml).toContain(
+      'href="/ops/handbook/handbook/collector-pipeline/provenance.json"',
+    )
+    expect(warmPostHtml).toContain(
+      'href="/ops/handbook/handbook/collector-pipeline/summaries.json"',
+    )
+    expect(warmPostHtml).toContain(
+      'href="/ops/handbook/handbook/collector-pipeline/transcripts/collector%20review%20%231%20%26%20notes.md"',
+    )
+    expect(warmPostHtml).toContain('data-mn-switches="side"')
+    const catalog = JSON.parse(readFileSync(join(nestedEmit, 'handbook-catalog.json'), 'utf8'))
+    expect(catalog).toEqual([
+      { slug: 'collector-pipeline', hasNotes: true, version: '2026.7' },
+      { slug: 'quick-reference', hasNotes: false, version: '2026.7' },
+    ])
+
+    // 3. No-annotations site (only plain chapter, no notes anywhere):
+    //    margin-notes.css IS emitted, margin-notes.js is NOT emitted, zero broken links.
+    const noNotesOutDir = join(root, 'dist-no-notes')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: noNotesOutDir,
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: coldHooks,
+      loadPosts: () => [handbookPosts()[1]!],
+      render: renderHandbook,
+    })
+    expect(existsSync(join(noNotesOutDir, 'margin-notes.css'))).toBe(true)
+    expect(existsSync(join(noNotesOutDir, 'margin-notes.js'))).toBe(false)
+    const noNotesHtml = readFileSync(
+      join(noNotesOutDir, 'handbook/quick-reference/index.html'),
+      'utf8',
+    )
+    expect(noNotesHtml).toContain('href="/margin-notes.css"')
+    expect(noNotesHtml).not.toContain('margin-notes.js')
+    expect(noNotesHtml).not.toContain('data-mn-switches="side"')
+
+    // 4. Empty content site (0 posts): both annotated hooks and replaced hooks build cleanly.
+    const emptyAnnotatedOutDir = join(root, 'dist-empty-annotated')
+    const emptySummary = await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: emptyAnnotatedOutDir,
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/ops/handbook/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: coldHooks,
+      loadPosts: () => [],
+      render: renderHandbook,
+    })
+    expect(emptySummary.postCount).toBe(0)
+    expect(existsSync(join(emptyAnnotatedOutDir, 'margin-notes.css'))).toBe(true)
+    expect(existsSync(join(emptyAnnotatedOutDir, 'margin-notes.js'))).toBe(false)
+    expect(readFileSync(join(emptyAnnotatedOutDir, 'index.html'), 'utf8')).toContain(
+      'href="/ops/handbook/margin-notes.css"',
+    )
+
+    // 5. Partial enrichment: only chapter 1 is enriched, chapter 2 has annotated: undefined,
+    //    while createAnnotatedSiteHooks.extraFiles runs for the build.
+    const partialEnrichOutDir = join(root, 'dist-partial-enrich')
+    const baseAnnotated = createAnnotatedSiteHooks<AnnotatablePost>({
+      env: {},
+      cacheFilePath: warmCachePath,
+      transcriptsDir,
+      summarizers: [],
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+    })
+    const partialEnrichHooks = mergeBuildSiteHooks<AnnotatablePost>(
+      composeBuildSiteHooks(baseAnnotated, { routes: customRoutes }),
+      {
+        enrichPosts: async (posts, site) => {
+          const [first, ...rest] = posts
+          if (!first) return []
+          const enrichedFirst = await baseAnnotated.enrichPosts!([first], site)
+          return [...enrichedFirst, ...rest]
+        },
+      },
+    )
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: partialEnrichOutDir,
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: partialEnrichHooks,
+      loadPosts: handbookPosts,
+      render: renderHandbook,
+    })
+    const partialCh1Html = readFileSync(
+      join(partialEnrichOutDir, 'handbook/collector-pipeline/index.html'),
+      'utf8',
+    )
+    const partialCh2Html = readFileSync(
+      join(partialEnrichOutDir, 'handbook/quick-reference/index.html'),
+      'utf8',
+    )
+    expect(partialCh1Html).toContain('data-link="provenance"')
+    expect(partialCh1Html).toContain('data-link="summaries"')
+    expect(partialCh1Html).toContain('margin-notes.js')
+    expect(partialCh2Html).toContain('href="/margin-notes.css"')
+    expect(partialCh2Html).not.toContain('data-link="provenance"')
+    expect(partialCh2Html).not.toContain('data-link="summaries"')
+    expect(partialCh2Html).not.toContain('margin-notes.js')
+    expect(existsSync(join(partialEnrichOutDir, 'handbook/quick-reference/provenance.json'))).toBe(
+      false,
+    )
+
+    // 6. Alternate partial extraFiles emitter: enrichPosts ran (post.annotated present with notes
+    //    and transcripts), while extraFiles was REPLACED to emit ONLY margin-notes.css and
+    //    provenance.json for chapter 1 (omitting margin-notes.js, summaries.json, transcripts).
+    const alternateEmitterOutDir = join(root, 'dist-alt-emitter')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: alternateEmitterOutDir,
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      baseHooks: warmComposedHooks,
+      hooks: {
+        extraFiles: ({ posts, routes }) => {
+          const out: Record<string, string> = {
+            'margin-notes.css': '/* minimal custom stylesheet */\n',
+          }
+          const first = posts[0]
+          if (first?.annotated) {
+            const dir = routes.postPath(first.slug).replace(/^\/+|\/+$/g, '')
+            out[`${dir}/provenance.json`] = `${JSON.stringify(first.annotated.provenance)}\n`
+          }
+          return out
+        },
+      },
+      loadPosts: handbookPosts,
+      render: renderHandbook,
+    })
+    const altCh1Html = readFileSync(
+      join(alternateEmitterOutDir, 'handbook/collector-pipeline/index.html'),
+      'utf8',
+    )
+    expect(altCh1Html).toContain('href="/margin-notes.css"')
+    expect(altCh1Html).toContain('data-link="provenance"')
+    expect(altCh1Html).not.toContain('margin-notes.js')
+    expect(altCh1Html).not.toContain('data-mn-switches="side"')
+    expect(altCh1Html).not.toContain('data-link="summaries"')
+    expect(altCh1Html).not.toContain('data-link="transcript"')
+
+    // 7. Completely replaced hooks (isolated offline seeded fixture overriding both enrichPosts
+    //    and extraFiles via baseHooks + hooks, matching scaffold build.test.ts):
+    //    ZERO missing margin-notes.css / provenance.json / summaries.json links!
+    const completelyReplacedOutDir = join(root, 'dist-completely-replaced')
+    const isolatedHooks = defineSiteHooks<AnnotatablePost>({
+      enrichPosts: (posts) => posts.map((p) => ({ ...p, offlineTag: 'seeded' })),
+      extraFiles: ({ posts }) => ({
+        'seeded-offline-report.json': `${JSON.stringify(posts.map((p) => ({ slug: p.slug, tag: p.offlineTag })))}\n`,
+      }),
+      validateDist: (distDir) => {
+        if (!existsSync(join(distDir, 'seeded-offline-report.json'))) {
+          throw new Error('Missing seeded-offline-report.json')
+        }
+      },
+    })
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: completelyReplacedOutDir,
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/ops/handbook/',
+        loadDotEnv: false,
+        env: {},
+      },
+      baseHooks: warmComposedHooks,
+      hooks: isolatedHooks,
+      loadPosts: handbookPosts,
+      render: renderHandbook,
+    })
+    expect(existsSync(join(completelyReplacedOutDir, 'margin-notes.css'))).toBe(false)
+    expect(existsSync(join(completelyReplacedOutDir, 'seeded-offline-report.json'))).toBe(true)
+    const replacedHome = readFileSync(join(completelyReplacedOutDir, 'index.html'), 'utf8')
+    const replacedPost = readFileSync(
+      join(completelyReplacedOutDir, 'handbook/collector-pipeline/index.html'),
+      'utf8',
+    )
+    expect(replacedHome).not.toContain('margin-notes.css')
+    expect(replacedPost).not.toContain('margin-notes.css')
+    expect(replacedPost).not.toContain('margin-notes.js')
+    expect(replacedPost).not.toContain('provenance.json')
+    expect(replacedPost).not.toContain('summaries.json')
+
+    // 8. Negative control: createAnnotatedAssetTags WITH published omits un-emitted tags,
+    //    whereas emitting an unverified tag for an un-emitted stylesheet fails staging verification!
+    const emptyPublished = createPublishedSiteAssets({ basePath: '/' }, ['site.css'])
+    expect(createAnnotatedAssetTags({ basePath: '/' }, true, emptyPublished)).toEqual({
+      headStyles: '',
+      bodyEndExtra: '',
+    })
+    await expect(
+      buildSite<AnnotatablePost>({
+        site: {
+          rootDir: root,
+          publicDir,
+          outDir: join(root, 'dist-negative-broken-asset'),
+          siteUrl: 'https://handbook.example.org',
+          basePath: '/',
+          loadDotEnv: false,
+          env: {},
+        },
+        baseHooks: warmComposedHooks,
+        hooks: isolatedHooks,
+        loadPosts: handbookPosts,
+        render: {
+          postPage: (s, p) => {
+            // Deliberately ignores published manifest -> emits dangling /margin-notes.css link.
+            const unguarded = createAnnotatedAssetTags(s, false)
+            return `<!doctype html><html><head>${unguarded.headStyles}</head><body><h1>${p.title}</h1></body></html>`
+          },
+        },
+      }),
+    ).rejects.toThrow(/margin-notes\.css/)
+
+    // Verify zero em-dashes across all owned static-site source files.
+    const srcDir = join(dirname(__filename), '..')
+    for (const file of ['annotated.ts', 'build.ts', 'types.ts', 'index.ts']) {
+      expect(readFileSync(join(srcDir, file), 'utf8')).not.toContain('\u2014')
+    }
+  })
+
+  it('skips loading @molecule/api-ai-summarization-llm when summarizers: [] is passed without a warm cache, while emitting a crisp missing-peer diagnostic when summarization is requested', async () => {
+    const dir = makeTempDir()
+    const loadedSpecifiers: string[] = []
+    const noSumLoader = async (specifier: string): Promise<unknown> => {
+      loadedSpecifiers.push(specifier)
+      if (specifier === '@molecule/api-ai-summarization-llm') {
+        throw Object.assign(new Error(`Cannot find package '${specifier}'`), {
+          code: 'ERR_MODULE_NOT_FOUND',
+        })
+      }
+      return import(specifier)
+    }
+
+    // 1. Explicit summarizers: [] with no cache does NOT import @molecule/api-ai-summarization-llm.
+    const noCacheRes = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      summarizers: [],
+      sectionPolicy: { minWords: 20 },
+      adapters: { loadModule: noSumLoader },
+    })
+    expect(loadedSpecifiers).not.toContain('@molecule/api-ai-summarization-llm')
+    expect(noCacheRes.summaries).toHaveLength(1)
+    expect(noCacheRes.summaries[0]).toMatchObject({
+      id: 'storage-architecture',
+      available: false,
+      cached: false,
+      reason: 'provider-missing',
+    })
+    expect(noCacheRes.provenance.aiWords).toBe(0)
+    expect(noCacheRes.provenance.models).toEqual([])
+    expect(noCacheRes.provenance.auxiliary[0]).toMatchObject({
+      id: 'summary:storage-architecture',
+      available: false,
+      sectionId: 'storage-architecture',
+      contentHash: noCacheRes.summaries[0]!.contentKey,
+    })
+
+    // 2. Explicit summarizers: [] with an empty memory cache or missing cacheFilePath also skips loading.
+    const failureEvents: Array<{ id: string; reason: string }> = []
+    const emptyCacheRes = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: createMemorySummaryCache(),
+      summarizers: [],
+      offline: true,
+      sectionPolicy: { minWords: 20 },
+      onSummaryFailure: (f) => failureEvents.push({ id: f.id, reason: f.reason }),
+      adapters: { loadModule: noSumLoader },
+    })
+    expect(loadedSpecifiers).not.toContain('@molecule/api-ai-summarization-llm')
+    expect(emptyCacheRes.summaries[0]).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+    })
+    expect(failureEvents).toEqual([{ id: 'storage-architecture', reason: 'offline-cache-miss' }])
+
+    const missingFileRes = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cacheFilePath: join(dir, 'does-not-exist.json'),
+      summarizers: [],
+      sectionPolicy: { minWords: 20 },
+      adapters: { loadModule: noSumLoader },
+    })
+    expect(loadedSpecifiers).not.toContain('@molecule/api-ai-summarization-llm')
+    expect(missingFileRes.summaries[0]).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+    })
+
+    // 3. createAnnotatedSiteHooks with summarizers: [] and no existing cache file skips loading the peer.
+    const site = resolveSiteConfig({ rootDir: dir, loadDotEnv: false })
+    const hooks = createAnnotatedSiteHooks({
+      summarizers: [],
+      sectionPolicy: { minWords: 20 },
+      adapters: { loadModule: noSumLoader },
+    })
+    const enriched = await hooks.enrichPosts!(
+      [
+        {
+          slug: 'human-only',
+          title: 'Human Only',
+          description: 'No AI transcripts or summarizer.',
+          tags: ['notes'],
+          body: GUIDE_MD,
+        },
+      ],
+      site,
+    )
+    expect(loadedSpecifiers).not.toContain('@molecule/api-ai-summarization-llm')
+    expect(enriched[0]?.annotated?.provenance.aiWords).toBe(0)
+    expect(enriched[0]?.annotated?.summaries[0]).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+    })
+
+    // 4. Requesting summarization with a provider (or warm cache) without the peer throws a crisp diagnostic.
+    await expect(
+      prepareAnnotatedDocument({
+        markdown: GUIDE_MD,
+        summarizers: [createFixtureSummarizer(['Short valid summary.'])],
+        sectionPolicy: { minWords: 20 },
+        adapters: { loadModule: noSumLoader },
+      }),
+    ).rejects.toThrow(/npm install @molecule\/api-ai-summarization-llm.*summarizers: \[\]/)
+    expect(loadedSpecifiers).toContain('@molecule/api-ai-summarization-llm')
+
+    // 5. Intentionally malformed summary (no terminal punctuation) is rejected and not cached.
+    const strictCache = createMemorySummaryCache()
+    const malformed = createFixtureSummarizer(['Incomplete fragment without stop'], {
+      model: 'malformed-v1',
+    })
+    const rejected = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cache: strictCache,
+      summarizers: [malformed],
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140, maxAttempts: 2 },
+      failurePolicy: 'omit',
+    })
+    expect(rejected.summaries[0]?.available).toBe(false)
+    expect(strictCache.size).toBe(0)
+  })
+
+  it('Wave 33: enforces 39 vs 40 non-heading prose-word boundaries, headingless lead support, custom route artifact directories, and unconditional CSS / conditional JS defaults', async () => {
+    const { parseMarkdownBlocks } = await import('@molecule/app-markdown-marked')
+    const words = (count: number): string =>
+      Array.from({ length: count }, (_, i) => `word${i + 1}`).join(' ')
+
+    // 1. 39 non-heading prose words (even with a multi-word H2 heading!) is ineligible; 40 is eligible.
+    const md39 = `## Long Section Heading With Six Words\n\n${words(39)}.\n`
+    const md40 = `## Short Heading\n\n${words(40)}.\n`
+    const parsed39 = parseMarkdownBlocks(md39)
+    const parsed40 = parseMarkdownBlocks(md40)
+    const sec39 = groupBlocksIntoSections(parsed39.blocks)
+    const sec40 = groupBlocksIntoSections(parsed40.blocks)
+    expect(sec39).toHaveLength(1)
+    expect(sec39[0]?.wordCount).toBe(39)
+    expect(sec39[0]?.eligible).toBe(false)
+    expect(sec40).toHaveLength(1)
+    expect(sec40[0]?.wordCount).toBe(40)
+    expect(sec40[0]?.eligible).toBe(true)
+
+    // 2. Headingless documents form a single 'lead' section obeying includeLead: true and minWords: 40.
+    const headingless39 = groupBlocksIntoSections(parseMarkdownBlocks(`${words(39)}.\n`).blocks)
+    expect(headingless39).toHaveLength(1)
+    expect(headingless39[0]).toMatchObject({
+      id: 'lead',
+      isLead: true,
+      wordCount: 39,
+      eligible: false,
+    })
+
+    const headingless40 = groupBlocksIntoSections(parseMarkdownBlocks(`${words(40)}.\n`).blocks)
+    expect(headingless40).toHaveLength(1)
+    expect(headingless40[0]).toMatchObject({
+      id: 'lead',
+      isLead: true,
+      wordCount: 40,
+      eligible: true,
+    })
+
+    // 3. Default kinds match documented contract: summary (defaultOn, follow) + provenance (defaultOff, tap).
+    expect(DEFAULT_MARGIN_NOTE_KINDS).toEqual([
+      { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true, panel: 'follow' },
+      {
+        id: 'provenance',
+        label: 'Provenance',
+        barLabel: 'Origin',
+        defaultOn: false,
+        panel: 'follow',
+      },
+    ])
+    expect(DEFAULT_SECTION_POLICY).toMatchObject({
+      headingLevel: 2,
+      leadSectionId: 'lead',
+      includeLead: true,
+      minWords: 40,
+      maxWords: 25,
+      maxCharacters: 160,
+      format: 'tldr',
+    })
+
+    // 4. Custom routes.postPath derives artifact directories; CSS is unconditional and JS is conditional.
+    const dir = makeTempDir()
+    const transcriptsDir = join(dir, 'transcripts')
+    mkdirSync(transcriptsDir, { recursive: true })
+    writeFileSync(
+      join(transcriptsDir, 'session.md'),
+      [
+        '# Codex conversation',
+        'Model: gpt-test-1',
+        '',
+        '## User',
+        'Write the custom route essay.',
+        '',
+        '## Assistant',
+        `${words(40)}.`,
+      ].join('\n') + '\n',
+      'utf8',
+    )
+
+    const site = resolveSiteConfig({ rootDir: dir, loadDotEnv: false })
+    const customRoutes = {
+      postPath: (slug: string) => `essays/${slug}/`,
+      postMarkdownPath: (slug: string) => `essays/${slug}.md`,
+      tagPath: (tag: string) => `topics/${tag}/`,
+    }
+
+    // 4a. Note-free site (cold keyless summarizers: [], short post with no transcript):
+    // emits margin-notes.css unconditionally and omits margin-notes.js.
+    const plainHooks = createAnnotatedSiteHooks({ summarizers: [] })
+    const plainEnriched = await plainHooks.enrichPosts!(
+      [
+        {
+          slug: 'brief-note',
+          title: 'Brief Note',
+          description: 'Short human note.',
+          tags: ['short'],
+          body: `${words(15)}.\n`,
+        },
+      ],
+      site,
+    )
+    const plainFiles = await plainHooks.extraFiles!({
+      site,
+      posts: plainEnriched,
+      tags: ['short'],
+      routes: customRoutes,
+    })
+    expect(plainFiles['margin-notes.css']).toBeTruthy()
+    expect(plainFiles['margin-notes.js']).toBeUndefined()
+    expect(plainFiles['essays/brief-note/provenance.json']).toBeTruthy()
+    expect(plainFiles['essays/brief-note/summaries.json']).toBeTruthy()
+
+    // 4b. Annotated site with warm cache + custom route + declared transcript:
+    // emits essays/<slug>/{provenance.json,summaries.json,transcripts/session.md} + BOTH CSS and JS.
+    const cache = createMemorySummaryCache()
+    const warmHooks = createAnnotatedSiteHooks({
+      cache,
+      summarizers: [createFixtureSummarizer(['Concise forty word headingless lead summary.'])],
+    })
+    const warmEnriched = await warmHooks.enrichPosts!(
+      [
+        {
+          slug: 'headingless-essay',
+          title: 'Headingless Essay',
+          description: 'Full annotated essay.',
+          tags: ['essays'],
+          body: `${words(40)}.\n`,
+          frontMatter: { transcripts: ['session.md'] },
+        },
+      ],
+      site,
+    )
+    expect(warmEnriched[0]?.annotated?.layout.hasNotes).toBe(true)
+    const warmFiles = await warmHooks.extraFiles!({
+      site,
+      posts: warmEnriched,
+      tags: ['essays'],
+      routes: customRoutes,
+    })
+    expect(warmFiles['margin-notes.css']).toBeTruthy()
+    expect(warmFiles['margin-notes.js']).toBeTruthy()
+    expect(warmFiles['essays/headingless-essay/provenance.json']).toBeTruthy()
+    expect(warmFiles['essays/headingless-essay/summaries.json']).toBeTruthy()
+    expect(warmFiles['essays/headingless-essay/transcripts/session.md']).toBeTruthy()
+
+    // Keyless warm rebuild reuses cached summary with zero summarizers.
+    const keylessWarmHooks = createAnnotatedSiteHooks({ cache, summarizers: [] })
+    const keylessEnriched = await keylessWarmHooks.enrichPosts!(
+      [
+        {
+          slug: 'headingless-essay',
+          title: 'Headingless Essay',
+          description: 'Full annotated essay.',
+          tags: ['essays'],
+          body: `${words(40)}.\n`,
+        },
+      ],
+      site,
+    )
+    expect(keylessEnriched[0]?.annotated?.summaries[0]).toMatchObject({
+      id: 'lead',
+      available: true,
+      cached: true,
+      summary: 'Concise forty word headingless lead summary.',
+    })
+  })
+
+  it('supports per-post sectionPolicy resolver with heterogeneous policies, lead exclusion preserving lead prose, cache reuse/isolation, and scripted fixture retry semantics', async () => {
+    const dir = makeTempDir()
+    const site = resolveSiteConfig({ rootDir: dir, title: 'Engineering Log', loadDotEnv: false })
+    const cache = createMemorySummaryCache()
+
+    const leadText =
+      'Opening lead paragraph explains the deployment topology across three regions with enough words to exceed a ten word threshold cleanly.'
+    const archText =
+      'Storage nodes replicate write-ahead logs across three availability zones for deterministic failover during network partitions.'
+    const subText =
+      'Health probes run every five seconds and fence stale leaders before any client write is acknowledged.'
+
+    const postNoLead: AnnotatablePost = {
+      slug: 'no-lead-post',
+      title: 'No Lead Summary',
+      description: 'Excludes lead from summary but keeps lead prose.',
+      tags: ['ops'],
+      body: `${leadText}\n\n## Architecture\n\n${archText}\n\n### Probes\n\n${subText}\n`,
+    }
+    const postWithLeadAndH3: AnnotatablePost = {
+      slug: 'full-sections-post',
+      title: 'Full Sections Summary',
+      description: 'Includes lead and H3 sections.',
+      tags: ['arch'],
+      body: `${leadText}\n\n## Architecture\n\n${archText}\n\n### Probes\n\n${subText}\n`,
+    }
+    const postSharedPolicy: AnnotatablePost = {
+      slug: 'shared-policy-post',
+      title: 'Shared Policy Clone',
+      description: 'Same body and resolved policy reuses cache.',
+      tags: ['ops'],
+      body: `${leadText}\n\n## Architecture\n\n${archText}\n\n### Probes\n\n${subText}\n`,
+    }
+
+    const summarizer = createFixtureSummarizer(
+      {
+        'Opening lead paragraph': 'Lead summarizes multi-region deployment topology.',
+        'Health probes run': 'Probes fence stale leaders every five seconds.',
+        'Storage nodes replicate':
+          'Replicates write-ahead logs across three zones for deterministic failover.',
+      },
+      { model: 'fixture-v2' },
+    )
+
+    const policyCalls: Array<{ slug: string; siteTitle: string }> = []
+    const hooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cache,
+      summarizers: [summarizer],
+      sectionPolicy: (post, activeSite) => {
+        policyCalls.push({ slug: post.slug, siteTitle: activeSite.title })
+        if (post.slug === 'full-sections-post') {
+          return {
+            headingLevel: [2, 3],
+            includeLead: true,
+            minWords: 10,
+            maxWords: 20,
+            maxCharacters: 140,
+            focus: 'architecture-depth',
+          }
+        }
+        return {
+          headingLevel: 2,
+          includeLead: false,
+          minWords: 10,
+          maxWords: 20,
+          maxCharacters: 140,
+          focus: 'ops-concise',
+        }
+      },
+    })
+
+    const enriched = await hooks.enrichPosts!(
+      [postNoLead, postWithLeadAndH3, postSharedPolicy],
+      site,
+    )
+
+    // Resolver ran once per post with (post, site).
+    expect(policyCalls).toEqual([
+      { slug: 'no-lead-post', siteTitle: 'Engineering Log' },
+      { slug: 'full-sections-post', siteTitle: 'Engineering Log' },
+      { slug: 'shared-policy-post', siteTitle: 'Engineering Log' },
+    ])
+
+    // Post 1 (includeLead: false, headingLevel: 2): lead section is PRESERVED in sections & HTML,
+    // marked eligible: false, and NOT summarized; H2 + H3 merge into one eligible section.
+    const a1 = enriched[0]!.annotated!
+    expect(a1.sections.map((s) => ({ id: s.id, isLead: s.isLead, eligible: s.eligible }))).toEqual([
+      { id: 'lead', isLead: true, eligible: false },
+      { id: 'architecture', isLead: false, eligible: true },
+    ])
+    expect(enriched[0]!.html).toContain('Opening lead paragraph explains the deployment topology')
+    expect(a1.summaries).toHaveLength(1)
+    expect(a1.summaries[0]).toMatchObject({ id: 'architecture', available: true, cached: false })
+
+    // Post 2 (includeLead: true, headingLevel: [2, 3], distinct focus): all 3 sections eligible & summarized
+    // without colliding with Post 1's cache key (different focus + section split).
+    const a2 = enriched[1]!.annotated!
+    expect(a2.sections.map((s) => ({ id: s.id, isLead: s.isLead, eligible: s.eligible }))).toEqual([
+      { id: 'lead', isLead: true, eligible: true },
+      { id: 'architecture', isLead: false, eligible: true },
+      { id: 'probes', isLead: false, eligible: true },
+    ])
+    expect(a2.summaries).toHaveLength(3)
+    expect(a2.summaries.every((s) => s.available && !s.cached)).toBe(true)
+
+    // Post 3 shares identical resolved policy & text with Post 1 -> warm cache hit with zero extra summarizer call!
+    const a3 = enriched[2]!.annotated!
+    expect(a3.summaries).toHaveLength(1)
+    expect(a3.summaries[0]).toMatchObject({ id: 'architecture', available: true, cached: true })
+    // Total upstream calls: 1 (post 1) + 3 (post 2) + 0 (post 3 cache hit) = 4.
+    expect(summarizer.calls).toHaveLength(4)
+
+    // Full second rebuild with keyless summarizers: [] hits cache for every post.
+    const warmHooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cache,
+      summarizers: [],
+      sectionPolicy: (post) =>
+        post.slug === 'full-sections-post'
+          ? {
+              headingLevel: [2, 3],
+              includeLead: true,
+              minWords: 10,
+              maxWords: 20,
+              maxCharacters: 140,
+              focus: 'architecture-depth',
+            }
+          : {
+              headingLevel: 2,
+              includeLead: false,
+              minWords: 10,
+              maxWords: 20,
+              maxCharacters: 140,
+              focus: 'ops-concise',
+            },
+    })
+    const warmEnriched = await warmHooks.enrichPosts!([postNoLead, postWithLeadAndH3], site)
+    expect(warmEnriched[0]!.annotated!.summaries.every((s) => s.available && s.cached)).toBe(true)
+    expect(warmEnriched[1]!.annotated!.summaries.every((s) => s.available && s.cached)).toBe(true)
+
+    // D3 scripted fixture retry semantics:
+    // 1) Invalid-then-valid succeeds on bounded retry.
+    const retryFixture = createFixtureSummarizer([
+      'This intentionally verbose draft exceeds the strict ten word cap by adding far too many filler tokens here.',
+      'Replicates write-ahead logs across three zones cleanly.',
+    ])
+    const retryDoc = await prepareAnnotatedDocument({
+      markdown: `## Architecture\n\n${archText}\n`,
+      cache: createMemorySummaryCache(),
+      summarizers: [retryFixture],
+      sectionPolicy: { minWords: 10, maxWords: 10, maxCharacters: 90, maxAttempts: 3 },
+    })
+    expect(retryFixture.calls).toHaveLength(2)
+    expect(retryDoc.summaries[0]).toMatchObject({
+      available: true,
+      summary: 'Replicates write-ahead logs across three zones cleanly.',
+    })
+
+    // 2) Single repeatedly invalid scripted response stays unavailable (never spontaneously shortens).
+    const exhaustedFixture = createFixtureSummarizer([
+      'This intentionally verbose draft exceeds the strict ten word cap by adding far too many filler tokens here.',
+    ])
+    const exhaustedDoc = await prepareAnnotatedDocument({
+      markdown: `## Architecture\n\n${archText}\n`,
+      cache: createMemorySummaryCache(),
+      summarizers: [exhaustedFixture],
+      sectionPolicy: { minWords: 10, maxWords: 10, maxCharacters: 90, maxAttempts: 3 },
+      failurePolicy: 'omit',
+    })
+    expect(exhaustedDoc.summaries[0]).toMatchObject({
+      available: false,
+      reason: 'cap-exceeded',
+    })
   })
 })

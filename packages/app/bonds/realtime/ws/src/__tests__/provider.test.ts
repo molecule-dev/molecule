@@ -2005,5 +2005,47 @@ describe('@molecule/app-realtime-ws', () => {
       stateHandlers.push(vi.fn())
       expect(conn._getStateChangeHandlers()).toHaveLength(1)
     })
+
+    it('re-sends molecule:join on reconnect and untracks room if re-authorization is denied', async () => {
+      vi.useFakeTimers()
+      try {
+        const { conn, socket: firstSocket } = await createConnection({
+          connectionOptions: {
+            auth: { token: 'short-token' },
+            reconnectDelay: 50,
+            maxRetries: 3,
+          },
+          config: { jitter: 0, webSocketImpl: FakeWebSocket as unknown as WebSocketConstructor },
+        })
+        firstSocket.fireOpen()
+        const joinPromise = conn.joinRoom('live:room-1')
+        firstSocket.fireFrame('molecule:joined', { room: 'live:room-1' })
+        await joinPromise
+        expect(conn._getJoinedRooms().has('live:room-1')).toBe(true)
+
+        // Connection drops -> reconnect opens a fresh socket and re-issues molecule:join
+        firstSocket.fireClose()
+        await vi.advanceTimersByTimeAsync(60)
+        const secondSocket = lastSocket()
+        expect(secondSocket).not.toBe(firstSocket)
+        expect(secondSocket.url).toContain('token=short-token')
+
+        secondSocket.fireOpen()
+        expect(secondSocket.frames()).toContainEqual({
+          event: 'molecule:join',
+          data: { room: 'live:room-1' },
+        })
+
+        // Server revokes membership on reconnect -> room is dropped from rejoin set
+        secondSocket.fireFrame('molecule:join-denied', {
+          room: 'live:room-1',
+          reason: 'membership revoked',
+        })
+        expect(conn._getJoinedRooms().has('live:room-1')).toBe(false)
+        conn.disconnect()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

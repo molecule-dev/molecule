@@ -322,4 +322,44 @@ describe('<ThreadTree>', () => {
     )
     expect(document.querySelector('[data-child="footer"]')?.textContent).toBe('Load more replies')
   })
+
+  it('maps flat paginated roots and bounded direct replies into tree nodes with partial-tail recovery', () => {
+    type FlatRow = { id: string; parentId: string | null; author: string; body: string }
+    const paginatedRoots: FlatRow[] = [
+      { id: 'r1', parentId: null, author: 'alice', body: 'Root one' },
+      { id: 'r2', parentId: null, author: 'bob', body: 'Root two' },
+    ]
+    // Simulate bounded direct-reply fetch where r1 succeeds and r2's tail failed/hit budget.
+    const boundedReplies: FlatRow[] = [
+      { id: 'r1-a', parentId: 'r1', author: 'carol', body: 'Direct reply to root one' },
+    ]
+    const buildTree = (rows: FlatRow[]): Comment[] => {
+      const byId = new Map<string, Comment>()
+      for (const row of rows) {
+        byId.set(row.id, { id: row.id, author: row.author, body: row.body, children: [] })
+      }
+      const roots: Comment[] = []
+      for (const row of rows) {
+        const node = byId.get(row.id)!
+        const parent = row.parentId ? byId.get(row.parentId) : undefined
+        if (parent) parent.children!.push(node)
+        else roots.push(node)
+      }
+      return roots
+    }
+
+    const tree = buildTree([...paginatedRoots, ...boundedReplies])
+    render(
+      <Wrap>
+        <ThreadTree comments={tree}>
+          <li data-mol-id="partial-tail-notice">Load more replies</li>
+        </ThreadTree>
+      </Wrap>,
+    )
+
+    expect(screen.getByText('Root one')).toBeTruthy()
+    expect(screen.getByText('Direct reply to root one')).toBeTruthy()
+    expect(screen.getByText('Root two')).toBeTruthy()
+    expect(document.querySelector('[data-mol-id="partial-tail-notice"]')).toBeTruthy()
+  })
 })

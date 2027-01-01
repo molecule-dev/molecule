@@ -1,13 +1,13 @@
 /**
- * Vue composables for `@molecule/app-query` — the Vue counterpart of
+ * Vue composables for `@molecule/app-query`: the Vue counterpart of
  * `@molecule/app-query-react`, with the same exports, the same props, the same
  * cache behavior and the same DOM for the same input.
  *
  * **Load page data with {@link useQuery}, not `fetch` inside a `watch`.** A hand-written load
  * watcher that cancels its request on cleanup (a `cancelled` flag, or an `AbortController`)
  * re-runs its cleanup on EVERY re-run whenever one of its sources is a function created inline
- * each run — `const { setError } = useApiErrors()` returning arrow functions is the usual
- * source. The watcher's own guard (`if (loaded === slug) return`) then returns without
+ * each run (`const { setError } = useApiErrors()` returning arrow functions is the usual
+ * source). The watcher's own guard (`if (loaded === slug) return`) then returns without
  * refetching, so the response is discarded whenever it arrives after a re-run: always on a
  * remote server, never on localhost, which is why the page passes locally and fails on the
  * live URL. `useQuery` subscribes once per key, keeps its request stable across re-renders,
@@ -98,7 +98,7 @@
  *   setup(props) {
  *     const { t } = useTranslation()
  *     // Options as a getter: a changed `name` (a new route param) moves this same
- *     // observer to the new key — React re-renders `useQuery` with new options instead.
+ *     // observer to the new key (React re-renders `useQuery` with new options instead).
  *     const query = useQuery<PackageDocument | null>(() => packageQuery(props.name))
  *     return () => {
  *       const { data, status } = query.value
@@ -121,7 +121,7 @@
  * A list whose page and filter live in the URL: derive the key from the route and pass
  * `keepPreviousData` with a `principal`, so a page/filter change keeps the rows already on screen
  * until the next page answers. The app's HTTP client sends the session, so the viewer is part of
- * what the answer depends on: key on it and pass the same value as `principal` — an account
+ * what the answer depends on: key on it and pass the same value as `principal`, so an account
  * switch then drops the previous account's rows at once. Pass `null` while the session is still
  * being restored (`status === 'loading'`; the HTTP client holds the request until then anyway),
  * so restoring a session never swaps a key that already rendered rows.
@@ -203,7 +203,7 @@
  * import { useTranslation } from '@molecule/app-vue'
  * import { defineComponent, h } from 'vue'
  *
- * // The key names what the document actually depends on — here the signed-in
+ * // The key names what the document actually depends on: here the signed-in
  * // principal, the filter and the page. Another principal's feed is a
  * // different document, so an invalidation scoped to this one leaves it alone.
  * const feedKey = (principal: string, filter: string, page: number) =>
@@ -312,7 +312,7 @@
  *     })
  *     // While a save is pending the optimistic value leads; when it settles,
  *     // the saved record on the cache leads. That is the Vue composition of the
- *     // same behavior React gets by re-rendering `value: invoice.flagged` —
+ *     // same behavior React gets by re-rendering `value: invoice.flagged`:
  *     // a failed save rolls back to the record the cache still holds.
  *     return () => {
  *       const flagged = flag.pending.value ? flag.value.value : props.invoice.flagged
@@ -372,7 +372,7 @@
  * @remarks
  * - **`useQuery` reads the cache synchronously on the first read.** A
  *   document prefetched from a hovered link, or seeded with `client.set()`
- *   from a server-rendered JSON island, renders at once — no spinner, no
+ *   from a server-rendered JSON island, renders at once: no spinner, no
  *   layout shift. Render loading from `status === 'idle' || status === 'loading'`;
  *   `undefined` data can also accompany a completed error. A completed `null`
  *   response is missing, not pending. The detail example treats only HTTP 404
@@ -395,7 +395,7 @@
  *   left. A completed response (including an empty list) replaces them, and a
  *   changed principal drops them, so an account switch never shows the previous
  *   account's rows. Do not emulate this with a local `ref` mirror of the
- *   query data — that mirror is what serves stale rows under a new page, or
+ *   query data: that mirror is what serves stale rows under a new page, or
  *   blanks the list on a re-render.
  * - **The key names the viewer whenever the answer can depend on it.** The
  *   app's HTTP client sends the session, so the server may filter or
@@ -418,7 +418,7 @@
  *   function (not a composable), so it works inside `.map()` too. The names
  *   are Vue's listener spellings (`onPointerenter`, `onFocus`, `onTouchstart`).
  * - Prefetching respects the browser's data-saver setting and skips 2G
- *   connections (`shouldPrefetch()` in the core) — do not bypass that for
+ *   connections (`shouldPrefetch()` in the core): do not bypass that for
  *   "important" links; the person can still click.
  * - **Refresh a mounted document with `query.refetch()`.** It fetches even a fresh cache
  *   entry and updates every observer of that key. After a mutation whose response is not the
@@ -426,7 +426,7 @@
  *   resulting state (including `status: 'error'` on failure); a disabled query stays idle.
  *   Prefer `client.set(key, response)` when the mutation already returned the whole document.
  * - Errors are not thrown from the composable; read `status === 'error'` and
- *   `error`. `client.invalidate()` does NOT refetch a mounted page — it only
+ *   `error`. `client.invalidate()` does NOT refetch a mounted page: it only
  *   marks documents stale, so the page keeps its error (or its old document)
  *   until the app retries with `client.fetch(options)` or the page subscribes
  *   again (a key change or a re-mount).
@@ -447,10 +447,23 @@
  * a reader that finds the container and reads its paragraph must read the record, not "Loading…".
  *
  * ```ts
- * h(QueryContent, { query: query.value, pending: h('p', { role: 'status' }, loadingLabel) },
- *   // missing: h('p', {}, missingLabel), error: () => h('p', { role: 'alert' }, errorLabel),
- *   { default: ({ data: record }) => [h(RecordActions, { record })] })
+ * h(
+ *   QueryContent,
+ *   {
+ *     query: query.value,
+ *     pending: h('p', { role: 'status' }, loadingLabel),
+ *     missing: h('p', {}, missingLabel),
+ *     error: (err) => h(LoadErrorBanner, { message: err.message, onRetry: query.value.refetch }),
+ *     empty: { when: (rows) => rows.length === 0, render: () => h('p', {}, emptyLabel) },
+ *   },
+ *   { default: ({ data: record }) => [h(RecordActions, { record })] },
+ * )
  * ```
+ *
+ * The 1-argument `error: (err) => h(LoadErrorBanner, { message: err.message, onRetry: query.value.refetch })`
+ * pattern is portable across both current and upgraded minor versions. `error` also receives an
+ * optional second `retry` argument (`(err, retry) => h(LoadErrorBanner, { message: err.message, onRetry: retry })`)
+ * bound to `query.refetch` whenever `query.refetch` is present (omitted when absent).
  *
  * Keep every resource identity in the query key. A boundary cannot correct a query that supplies
  * another record's cached data. For a list, map real rows inside the child; never style a status

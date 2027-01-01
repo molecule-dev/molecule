@@ -177,4 +177,46 @@ describe('LoadErrorBanner', () => {
     mountBanner({ onRetry: () => {}, retryMolId: 'decks-retry' })
     expect(document.body.querySelector('[data-mol-id="decks-retry"]')).toBeTruthy()
   })
+
+  it('composes directly with a query refetch callback returning QueryState without double-firing', async () => {
+    let finishRefetch!: (state: { status: 'success'; data: string[] }) => void
+    const invoicesQuery = {
+      status: 'error' as const,
+      error: new Error('Gateway timeout'),
+      refetch: vi.fn(
+        () =>
+          new Promise<{ status: 'success'; data: string[] }>((resolve) => {
+            finishRefetch = resolve
+          }),
+      ),
+    }
+
+    mountBanner({
+      message: 'Unable to load invoices.',
+      detail: invoicesQuery.error.message,
+      onRetry: invoicesQuery.refetch,
+    })
+
+    const body = within(document.body)
+    expect(body.getByText('Unable to load invoices.')).toBeTruthy()
+    expect(body.getByText('Gateway timeout')).toBeTruthy()
+
+    const retryBtn = body.getByRole('button', { name: 'Retry' }) as HTMLButtonElement
+    retryBtn.click()
+    await nextTick()
+    expect(invoicesQuery.refetch).toHaveBeenCalledTimes(1)
+    const pendingBtn = body.getByRole('button', { name: 'Retrying…' }) as HTMLButtonElement
+    expect(pendingBtn.disabled).toBe(true)
+
+    pendingBtn.click()
+    await nextTick()
+    expect(invoicesQuery.refetch).toHaveBeenCalledTimes(1)
+
+    finishRefetch({ status: 'success', data: ['inv-1'] })
+    await waitFor(() =>
+      expect((body.getByRole('button', { name: 'Retry' }) as HTMLButtonElement).disabled).toBe(
+        false,
+      ),
+    )
+  })
 })

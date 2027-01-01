@@ -6,10 +6,11 @@ import {
   createMultiFileTools,
   MAX_BATCH_WRITE_CHARS,
   MAX_BATCH_WRITE_FILES,
+  MULTI_FILE_TOOL_SCHEMAS,
   type MultiFileBatchResult,
   type MultiFileBatchTarget,
 } from '../multi-file-tools.js'
-import { buildTools } from '../tools.js'
+import { buildTools, computeContentRevision } from '../tools.js'
 import type { ExecutionBackend } from '../types.js'
 
 function makeMemoryBackend(initial: Record<string, string> = {}): {
@@ -391,5 +392,469 @@ describe('multi-file tools (write_files & edit_files)', () => {
     expect(res.results[1]?.error?.message).toContain('new migration file')
     expect(res.results[2]?.status).toBe('blocked')
     expect(res.results[2]?.error?.message).toContain('supplied suite guard')
+  })
+
+  it('overlaps all 8 independent files concurrently and reads them back in one batched read_file call', async () => {
+    const { backend, files } = makeMemoryBackend()
+    const baseTools = buildTools(backend)
+    const singularWrite = baseTools.find((t) => t.name === 'write_file')!
+    const readFile = baseTools.find((t) => t.name === 'read_file')!
+
+    let inFlight = 0
+    let maxInFlight = 0
+    let releaseAll!: () => void
+    const allStarted = new Promise<void>((resolve) => {
+      releaseAll = resolve
+    })
+
+    const gatedWrite: Pick<AITool, 'execute'> = {
+      async execute(input) {
+        inFlight++
+        maxInFlight = Math.max(maxInFlight, inFlight)
+        if (inFlight === MAX_BATCH_WRITE_FILES) releaseAll()
+        await allStarted
+        try {
+          return await singularWrite.execute(input)
+        } finally {
+          inFlight--
+        }
+      },
+    }
+
+    const [writeFiles] = createMultiFileTools({
+      writeFile: gatedWrite,
+      projectRoot: '/workspace',
+    })
+
+    const batch = Array.from({ length: MAX_BATCH_WRITE_FILES }, (_, i) => ({
+      path: `src/mod-${i}.ts`,
+      content: `export const mod${i} = ${i}\n`,
+    }))
+
+    const writeResult = (await writeFiles!.execute({ files: batch })) as MultiFileBatchResult
+    expect(maxInFlight).toBe(MAX_BATCH_WRITE_FILES)
+    expect(writeResult.ok).toBe(true)
+    expect(writeResult.applied).toBe(MAX_BATCH_WRITE_FILES)
+    expect(writeResult.results.map((r) => [r.index, r.path, r.status])).toEqual(
+      batch.map((entry, idx) => [idx, entry.path, 'applied']),
+    )
+
+    const readResult = (await readFile.execute({
+      paths: batch.map((entry) => entry.path),
+    })) as { files: Array<{ path: string; content?: string }> }
+    expect(readResult.files).toHaveLength(MAX_BATCH_WRITE_FILES)
+    for (let i = 0; i < MAX_BATCH_WRITE_FILES; i++) {
+      expect(files.get(`/workspace/src/mod-${i}.ts`)).toBe(`export const mod${i} = ${i}\n`)
+      expect(readResult.files[i]?.content).toContain(`export const mod${i} = ${i}`)
+    }
+  })
+
+  it('executes dependent edits on duplicate canonical paths in order and honors pre-abort cancellation', async () => {
+    const { backend, files } = makeMemoryBackend({
+      '/workspace/src/pipeline.ts': 'export const stage = "draft"\n',
+      '/workspace/src/peer.ts': 'export const peer = 1\n',
+    })
+    const baseTools = buildTools(backend)
+    const singularEdit = baseTools.find((t) => t.name === 'edit_file')!
+    const events: string[] = []
+    const trackedEdit: Pick<AITool, 'execute'> = {
+      async execute(input) {
+        const { path } = input as { path: string }
+        events.push(`start:${path}`)
+        const res = await singularEdit.execute(input)
+        events.push(`end:${path}`)
+        return res
+      },
+    }
+
+    const [editFiles] = createMultiFileTools({
+      editFile: trackedEdit,
+      projectRoot: '/workspace',
+    })
+
+    // Entry 2 depends on the exact string produced by entry 0 on the same canonical path.
+    const editResult = (await editFiles!.execute({
+      files: [
+        {
+          path: 'src/pipeline.ts',
+          replacements: [{ old_string: '"draft"', new_string: '"staged"' }],
+        },
+        {
+          path: 'src/peer.ts',
+          replacements: [{ old_string: 'peer = 1', new_string: 'peer = 2' }],
+        },
+        {
+          path: './src/../src/pipeline.ts',
+          replacements: [{ old_string: '"staged"', new_string: '"published"' }],
+        },
+      ],
+    })) as MultiFileBatchResult
+
+    expect(editResult.ok).toBe(true)
+    expect(editResult.applied).toBe(3)
+    expect(files.get('/workspace/src/pipeline.ts')).toBe('export const stage = "published"\n')
+    expect(files.get('/workspace/src/peer.ts')).toBe('export const peer = 2\n')
+    expect(events.indexOf('end:src/pipeline.ts')).toBeLessThan(
+      events.indexOf('start:./src/../src/pipeline.ts'),
+    )
+
+    // Pre-aborted signal skips every entry without invoking child tools.
+    const controller = new AbortController()
+    controller.abort()
+    const spy = vi.fn().mockResolvedValue({ ok: true })
+    const [cancelledWrite] = createMultiFileTools({
+      writeFile: { execute: spy },
+      projectRoot: '/workspace',
+      getSignal: () => controller.signal,
+    })
+    const cancelRes = (await cancelledWrite!.execute({
+      files: [
+        { path: 'src/x.ts', content: 'x' },
+        { path: 'src/y.ts', content: 'y' },
+      ],
+    })) as MultiFileBatchResult
+    expect(cancelRes.ok).toBe(false)
+    expect(cancelRes.skipped).toBe(2)
+    expect(cancelRes.results.every((r) => r.error?.code === 'CANCELLED')).toBe(true)
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('demonstrates a sequential dependency fixture where uncoordinated batching produces wrong output', async () => {
+    const { backend, files } = makeMemoryBackend()
+    const baseTools = buildTools(backend)
+    const writeFile = baseTools.find((t) => t.name === 'write_file')!
+    const readFile = baseTools.find((t) => t.name === 'read_file')!
+
+    // Step 1 produces a manifest containing a computed export symbol that Step 2 must read
+    // before Step 3 can author a valid consumer module.
+    const generateManifest = async (): Promise<void> => {
+      await new Promise((r) => setTimeout(r, 15))
+      await writeFile.execute({
+        path: 'src/generated-routes.json',
+        content: JSON.stringify({ exportName: 'handleCatalogV2', route: '/api/v2/catalog' }),
+      })
+    }
+
+    // Incorrectly batching the read concurrently with manifest generation fails to observe the file.
+    const [, prematureRead] = await Promise.all([
+      generateManifest(),
+      readFile.execute({ path: 'src/generated-routes.json' }) as Promise<{
+        content?: string
+        error?: string
+      }>,
+    ])
+    expect(prematureRead.error).toBeDefined()
+
+    // Proper sequential dependency order: generate -> read -> write dependent consumer.
+    const afterGenerate = (await readFile.execute({ path: 'src/generated-routes.json' })) as {
+      content?: string
+    }
+    const parsed = JSON.parse(afterGenerate.content!) as { exportName: string; route: string }
+    await writeFile.execute({
+      path: 'src/consumer.ts',
+      content: `import { ${parsed.exportName} } from './handlers.js'\nexport const route = '${parsed.route}'\n`,
+    })
+    expect(files.get('/workspace/src/consumer.ts')).toContain('handleCatalogV2')
+    expect(files.get('/workspace/src/consumer.ts')).toContain('/api/v2/catalog')
+  })
+
+  it('isolates a thrown sibling error while distinct siblings complete and subsequent same-path aliases skip cleanly', async () => {
+    const { backend, files } = makeMemoryBackend()
+    const baseTools = buildTools(backend)
+    const singularWrite = baseTools.find((t) => t.name === 'write_file')!
+    const [writeFiles] = createMultiFileTools({
+      writeFile: {
+        async execute(input) {
+          const { path } = input as { path: string }
+          if (path === 'src/failing.ts') throw new Error('simulated I/O failure')
+          return singularWrite.execute(input)
+        },
+      },
+      projectRoot: '/workspace',
+    })
+
+    const result = (await writeFiles!.execute({
+      files: [
+        { path: 'src/failing.ts', content: 'v1' },
+        { path: 'src/sibling-ok.ts', content: 'export const ok = true\n' },
+        { path: './src/../src/failing.ts', content: 'v2' },
+      ],
+    })) as MultiFileBatchResult
+
+    expect(result.ok).toBe(false)
+    expect(result.applied).toBe(1)
+    expect(result.failed).toBe(1)
+    expect(result.skipped).toBe(1)
+    expect(result.results[0]).toMatchObject({
+      status: 'failed',
+      error: expect.objectContaining({ code: 'THROWN_ERROR' }),
+    })
+    expect(result.results[1]).toMatchObject({ status: 'applied', path: 'src/sibling-ok.ts' })
+    expect(result.results[2]).toMatchObject({
+      status: 'skipped',
+      error: expect.objectContaining({ code: 'PRIOR_PATH_FAILURE' }),
+    })
+    expect(files.get('/workspace/src/sibling-ok.ts')).toBe('export const ok = true\n')
+    expect(files.has('/workspace/src/failing.ts')).toBe(false)
+    expect(JSON.stringify(result)).not.toContain('\u2014')
+  })
+
+  it('returns an immediate nested-files schema correction on malformed top-level path input and keeps examples valid against the strict validator', async () => {
+    const spy = vi.fn().mockResolvedValue({ ok: true, totalLines: 1 })
+    const [writeFiles, editFiles] = createMultiFileTools({
+      writeFile: { execute: spy },
+      editFile: { execute: spy },
+      projectRoot: '/workspace',
+    })
+
+    // Exact Episode 9 malformed shape: top-level `path` beside replacement objects in `files`.
+    const topPathRes = (await editFiles!.execute({
+      path: '/workspace/my-app/.env.example',
+      files: [{ old_string: 'PORT=4173', new_string: 'PORT=5173' }],
+    })) as { error: string }
+    expect(topPathRes.error).toContain('unexpected top-level property "path"')
+    expect(topPathRes.error).toContain(
+      'nest "path" and "replacements" inside each entry of "files"',
+    )
+    expect(topPathRes.error).toContain('"files":[{"path":')
+    expect(topPathRes.error).not.toContain('\u2014')
+
+    // Singular edit_file payload sent to edit_files.
+    const singularRes = (await editFiles!.execute({
+      path: 'src/a.ts',
+      old_string: 'a',
+      new_string: 'b',
+    })) as { error: string }
+    expect(singularRes.error).toContain('unexpected top-level property "path"')
+    expect(singularRes.error).toContain('"replacements":[')
+    expect(singularRes.error).not.toContain('\u2014')
+
+    // old_string placed directly on files[0] instead of nested under replacements.
+    const flatEntryRes = (await editFiles!.execute({
+      files: [{ path: 'src/a.ts', old_string: 'a', new_string: 'b' }],
+    })) as { error: string }
+    expect(flatEntryRes.error).toContain('nest "old_string"/"new_string" inside "replacements"')
+    expect(flatEntryRes.error).not.toContain('\u2014')
+
+    // Symmetric top-level `path` correction on write_files.
+    const writeTopPathRes = (await writeFiles!.execute({
+      path: 'src/a.ts',
+      content: 'export const a = 1\n',
+    })) as { error: string }
+    expect(writeTopPathRes.error).toContain('unexpected top-level property "path"')
+    expect(writeTopPathRes.error).toContain('"files":[{"path":')
+    expect(writeTopPathRes.error).not.toContain('\u2014')
+    expect(spy).not.toHaveBeenCalled()
+
+    // Extract the JSON example from the error hint AND from MULTI_FILE_TOOL_SCHEMAS.edit_files
+    // and execute both against the real strict validator to prove 100% consistency.
+    const errJsonMatch = /(\{"files":\[.*\]\})/.exec(topPathRes.error)
+    expect(errJsonMatch).not.toBeNull()
+    const fromErr = (await editFiles!.execute(
+      JSON.parse(errJsonMatch![1]!),
+    )) as MultiFileBatchResult
+    expect(fromErr.ok).toBe(true)
+    expect(fromErr.applied).toBe(2)
+
+    const descJsonMatch = /`(\{"files":\[.*?\]\})`/.exec(
+      MULTI_FILE_TOOL_SCHEMAS.edit_files.description,
+    )
+    expect(descJsonMatch).not.toBeNull()
+    const fromDesc = (await editFiles!.execute(
+      JSON.parse(descJsonMatch![1]!),
+    )) as MultiFileBatchResult
+    expect(fromDesc.ok).toBe(true)
+    expect(fromDesc.applied).toBe(2)
+  })
+
+  it('propagates post-format excerpts, revisions, and structured failure metadata across formatter-reordered imports, wrapped calls, shifted edits, ambiguous matches, and concurrent mutations with per-file atomicity', async () => {
+    const initialImportsFile = [
+      "import { resilientSummarizer, SUMMARY_MAX_WORDS, validateSummaryText } from '../site-hooks.js'",
+      '',
+      'export const cap = SUMMARY_MAX_WORDS',
+      '',
+    ].join('\n')
+    const initialWrappedFile = [
+      'export function checkAll(slug: string, count: number) {',
+      '  const a = report(slug)',
+      '  const b = report(slug)',
+      '  check(',
+      '    18,',
+      '    `slug=${slug} count=${count}`,',
+      '  )',
+      '  check(',
+      '    21,',
+      '    `index=${count} slug=${slug}`,',
+      '  )',
+      '  return a + b',
+      '}',
+      '',
+    ].join('\n')
+    const initialGoodFile = [
+      "import { z, a } from './order.js'",
+      'export const val = callFn(1, 2)',
+      '',
+    ].join('\n')
+
+    const { backend, files } = makeMemoryBackend({
+      '/workspace/src/imports.ts': initialImportsFile,
+      '/workspace/src/wrapped.ts': initialWrappedFile,
+      '/workspace/src/good.ts': initialGoodFile,
+    })
+
+    const onAfterWrite = async (targetPath: string): Promise<void> => {
+      const text = files.get(targetPath)
+      if (!text) return
+      files.set(
+        targetPath,
+        text
+          .replace("import { z, a } from './order.js'", "import { a, z } from './order.js'")
+          .replace('export const val = callFn(1, 3)', 'export const val = callFn(\n  1,\n  3,\n)'),
+      )
+    }
+
+    const tools = buildTools(backend, { multiFileTools: true, onAfterWrite })
+    const editFiles = tools.find((t) => t.name === 'edit_files')!
+
+    // Batch combining:
+    // [0] healthy file whose post-write formatter sorts imports & wraps the edited call
+    // [1] formatter-reordered import failure (Episode 4)
+    // [2] multiple wrapped-call failures + ambiguous repeated fragment in one file (Episodes 6 & 7)
+    const result = (await editFiles.execute({
+      files: [
+        {
+          path: 'src/good.ts',
+          expected_revision: computeContentRevision(initialGoodFile),
+          replacements: [{ old_string: 'callFn(1, 2)', new_string: 'callFn(1, 3)' }],
+        },
+        {
+          path: 'src/imports.ts',
+          replacements: [
+            {
+              old_string:
+                "import { SUMMARY_MAX_WORDS, resilientSummarizer, validateSummaryText } from '../site-hooks.js'",
+              new_string:
+                "import { SUMMARY_MAX_WORDS, validateSummaryText } from '../site-hooks.js'",
+            },
+            {
+              old_string: 'export const cap = SUMMARY_MAX_WORDS',
+              new_string: 'export const cap = SUMMARY_MAX_WORDS + 1',
+            },
+          ],
+        },
+        {
+          path: 'src/wrapped.ts',
+          replacements: [
+            {
+              old_string: '  return a + b',
+              new_string: '  return a + b + 1',
+            },
+            {
+              old_string: '  check(18, `slug=${slug} count=${count}`)',
+              new_string: '  check(19, `slug=${slug} count=${count}`)',
+            },
+            {
+              old_string: '  check(21, `index=${count} slug=${slug}`)',
+              new_string: '  check(22, `index=${count} slug=${slug}`)',
+            },
+          ],
+        },
+      ],
+    })) as MultiFileBatchResult
+
+    expect(result.ok).toBe(false)
+    expect(result.applied).toBe(1)
+    expect(result.failed).toBe(2)
+
+    // File 0 succeeded and returned post-format revision + formatted flag + exact wrapped excerpt.
+    const goodRes = result.results[0]!
+    expect(goodRes.status).toBe('applied')
+    expect(goodRes.formatted).toBe(true)
+    expect(goodRes.revision).toBe(computeContentRevision(files.get('/workspace/src/good.ts')!))
+    expect(goodRes.excerpt).toContain("1: import { a, z } from './order.js'")
+    expect(goodRes.excerpt).toContain('2: export const val = callFn(')
+
+    // File 1 failed atomically on replacementIndex 0 (reordered import), leaving disk byte-identical.
+    const impRes = result.results[1]!
+    expect(impRes.status).toBe('failed')
+    expect(impRes.revision).toBe(computeContentRevision(initialImportsFile))
+    expect(impRes.error).toMatchObject({
+      code: 'REPLACEMENT_FAILED',
+      replacementIndex: 0,
+      reason: 'not_found',
+      actualLineRange: { start: 1, end: 1 },
+    })
+    expect(impRes.error?.actualSnippet).toContain(
+      "1: import { resilientSummarizer, SUMMARY_MAX_WORDS, validateSummaryText } from '../site-hooks.js'",
+    )
+    expect(files.get('/workspace/src/imports.ts')).toBe(initialImportsFile)
+
+    // File 2 failed atomically on replacementIndex 1 and 2 (wrapped calls); replacement 0 did NOT land.
+    const wrapRes = result.results[2]!
+    expect(wrapRes.status).toBe('failed')
+    expect(wrapRes.revision).toBe(computeContentRevision(initialWrappedFile))
+    expect(wrapRes.error?.replacementIndex).toBe(1)
+    expect(wrapRes.error?.failures).toHaveLength(2)
+    expect(wrapRes.error?.failures?.[0]).toMatchObject({
+      replacementIndex: 1,
+      reason: 'not_found',
+    })
+    expect(wrapRes.error?.failures?.[0]?.actualSnippet).toContain('4:   check(')
+    expect(wrapRes.error?.failures?.[1]).toMatchObject({
+      replacementIndex: 2,
+      reason: 'not_found',
+    })
+    expect(wrapRes.error?.failures?.[1]?.actualSnippet).toContain('8:   check(')
+    expect(files.get('/workspace/src/wrapped.ts')).toBe(initialWrappedFile)
+
+    // Ambiguous repeated fragment + concurrent source mutation via stale expected_revision:
+    const postGoodRev = goodRes.revision!
+    files.set('/workspace/src/good.ts', `${files.get('/workspace/src/good.ts')}// external write\n`)
+    const mutatedGoodContent = files.get('/workspace/src/good.ts')!
+
+    const guardRes = (await editFiles.execute({
+      files: [
+        {
+          path: 'src/wrapped.ts',
+          replacements: [{ old_string: 'report(slug)', new_string: 'report(slug, 1)' }],
+        },
+        {
+          path: 'src/good.ts',
+          expected_revision: postGoodRev,
+          replacements: [{ old_string: '1,', new_string: '10,' }],
+        },
+        {
+          path: './src/good.ts',
+          replacements: [{ old_string: '3,', new_string: '30,' }],
+        },
+      ],
+    })) as MultiFileBatchResult
+
+    expect(guardRes.ok).toBe(false)
+    expect(guardRes.failed).toBe(2)
+    expect(guardRes.skipped).toBe(1)
+    expect(guardRes.results[0]?.error).toMatchObject({
+      code: 'AMBIGUOUS_MATCH',
+      reason: 'ambiguous',
+      replacementIndex: 0,
+      matchCount: 2,
+      matchLines: [2, 3],
+    })
+    expect(guardRes.results[0]?.error?.actualSnippet).toContain('2:   const a = report(slug)')
+    expect(guardRes.results[1]?.error).toMatchObject({
+      code: 'STALE_REVISION',
+      reason: 'stale_revision',
+      expectedRevision: postGoodRev,
+      actualRevision: computeContentRevision(mutatedGoodContent),
+    })
+    expect(guardRes.results[2]).toMatchObject({
+      status: 'skipped',
+      error: expect.objectContaining({ code: 'PRIOR_PATH_FAILURE' }),
+    })
+    // Both files stay byte-identical on disk.
+    expect(files.get('/workspace/src/wrapped.ts')).toBe(initialWrappedFile)
+    expect(files.get('/workspace/src/good.ts')).toBe(mutatedGoodContent)
+    expect(JSON.stringify(result)).not.toContain('\u2014')
+    expect(JSON.stringify(guardRes)).not.toContain('\u2014')
   })
 })

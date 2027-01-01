@@ -287,4 +287,64 @@ describe('Form submission error defaults', () => {
     await waitFor(() => expect(view.queryByRole('alert')).not.toBeNull())
     expect(view.getByRole('alert').textContent).toBe('Passwords do not match.')
   })
+
+  it('supports JS-validated forms with noValidate + onFormSubmit(data, meta) across multiple submitters while preserving native forms', async () => {
+    const submissions: Array<{ title: string; intent: string }> = []
+    mount(() => (
+      <div>
+        <Form
+          noValidate
+          data-testid="js-form"
+          onFormSubmit={async (data, meta) => {
+            const title = String(data.title ?? '').trim()
+            const intent = meta?.submitter?.value ?? 'publish'
+            if (!title) {
+              throw new Error(`Title required for ${intent}.`)
+            }
+            submissions.push({ title, intent })
+          }}
+        >
+          <input name="title" required value="" />
+          <button type="submit" name="intent" value="draft">
+            Save draft
+          </button>
+          <button type="submit" name="intent" value="publish">
+            Publish
+          </button>
+        </Form>
+        <Form action="/catalog/search" method="get" data-testid="native-form">
+          <input name="q" required value="wrench" />
+          <button type="submit">Search</button>
+        </Form>
+      </div>
+    ))
+
+    const view = within(document.body)
+    const jsForm = view.getByTestId('js-form') as HTMLFormElement
+    const nativeForm = view.getByTestId('native-form') as HTMLFormElement
+    expect(jsForm.noValidate).toBe(true)
+    expect(nativeForm.noValidate).toBe(false)
+
+    // Both submitter buttons invoke JS validation even when required input is empty.
+    view.getByRole('button', { name: 'Save draft' }).click()
+    await waitFor(() => expect(view.queryByRole('alert')).not.toBeNull())
+    expect(view.getByRole('alert').textContent).toBe('Title required for draft.')
+
+    view.getByRole('button', { name: 'Publish' }).click()
+    await waitFor(() =>
+      expect(view.getByRole('alert').textContent).toBe('Title required for publish.'),
+    )
+
+    // Filling the input and clicking Save draft submits with the clicked submitter metadata.
+    const titleInput = jsForm.querySelector('input[name="title"]') as HTMLInputElement
+    fireEvent.input(titleInput, { target: { value: 'Quarterly invoice' } })
+    view.getByRole('button', { name: 'Save draft' }).click()
+    await waitFor(() => expect(view.queryByRole('alert')).toBeNull())
+    expect(submissions).toEqual([{ title: 'Quarterly invoice', intent: 'draft' }])
+
+    // Native action/method form retains native submission.
+    expect(nativeForm.action).toMatch(/\/catalog\/search$/)
+    expect(nativeForm.method).toBe('get')
+    expect(fireEvent.submit(nativeForm)).toBe(true)
+  })
 })

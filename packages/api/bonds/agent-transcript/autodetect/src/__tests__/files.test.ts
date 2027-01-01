@@ -1,14 +1,23 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   prepareTranscriptArtifacts,
+  provider as autodetect,
   readTranscriptFiles,
   resolveTranscriptFilePath,
-} from '../files.js'
+} from '../index.js'
 
 const SAMPLE_CHAT = [
   'Model: deepseek-chat',
@@ -318,5 +327,36 @@ describe('readTranscriptFiles', () => {
     expect(() => {
       ;(artifacts[0]!.session as { model?: string }).model = 'mutated'
     }).toThrow(TypeError)
+  })
+
+  it('exposes detect()/read() (never canRead()) and supports custom outputName mapping with zero em-dashes in docs', () => {
+    const dir = makeDir()
+    mkdirSync(join(dir, 'nested'), { recursive: true })
+    writeFileSync(join(dir, 'nested', 'session-a.md'), SAMPLE_CHAT)
+
+    // Reader exposes detect() and read(), not canRead().
+    expect(typeof autodetect.detect).toBe('function')
+    expect(typeof autodetect.read).toBe('function')
+    expect('canRead' in autodetect).toBe(false)
+    expect(autodetect.detect({ text: SAMPLE_CHAT, fileName: 'nested/session-a.md' })).toBe(true)
+    expect(
+      autodetect.read({ text: SAMPLE_CHAT, fileName: 'nested/session-a.md' }).turns,
+    ).toHaveLength(2)
+
+    // Custom outputName flattens nested declared filenames cleanly.
+    const loaded = readTranscriptFiles(dir, ['nested/session-a.md'])
+    const flattened = prepareTranscriptArtifacts(loaded, {
+      outputName: ({ fileName }) => basename(fileName),
+    })
+    expect(flattened.map((a) => a.outputName)).toEqual(['session-a.md'])
+
+    // Top-level JSDoc documents detect/read + outputName with zero em-dashes.
+    const srcDir = join(dirname(__filename), '..')
+    for (const file of ['index.ts', 'files.ts']) {
+      const src = readFileSync(join(srcDir, file), 'utf8')
+      expect(src, file).not.toContain('\u2014')
+      expect(src, file).toContain('detect')
+      expect(src, file).toContain('outputName')
+    }
   })
 })

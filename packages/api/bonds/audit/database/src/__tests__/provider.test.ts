@@ -242,6 +242,106 @@ describe('database audit provider', () => {
       expect(csv).toContain('"')
     })
 
+    it('should neutralize CSV formula injection triggers (CWE-1236) including carriage return and round-trip RFC 4180 cells', async () => {
+      const parseRfc4180 = (input: string): string[][] => {
+        const rows: string[][] = []
+        let row: string[] = []
+        let cell = ''
+        let inQuotes = false
+        for (let i = 0; i < input.length; i += 1) {
+          const ch = input[i]
+          if (inQuotes) {
+            if (ch === '"' && input[i + 1] === '"') {
+              cell += '"'
+              i += 1
+            } else if (ch === '"') {
+              inQuotes = false
+            } else {
+              cell += ch
+            }
+          } else if (ch === '"') {
+            inQuotes = true
+          } else if (ch === ',') {
+            row.push(cell)
+            cell = ''
+          } else if (ch === '\n') {
+            row.push(cell)
+            rows.push(row)
+            row = []
+            cell = ''
+          } else {
+            cell += ch
+          }
+        }
+        row.push(cell)
+        rows.push(row)
+        return rows
+      }
+
+      mockFindMany.mockResolvedValue([
+        {
+          ...sampleRow,
+          actor: '=HYPERLINK("http://evil.example","click")',
+          action: '+cmd|calc',
+          resource: '-1+1',
+          resource_id: '@SUM(A1:A10)',
+          details: '{"note":"comma, \\"quote\\""}',
+          ip: '-42',
+          user_agent: '\t=IMPORTXML("http://evil.example","/")',
+        },
+        {
+          ...sampleRow,
+          id: 'rec-2',
+          actor: '\r=1+1',
+          action: 'export',
+          resource: 'audit',
+          resource_id: null,
+          details: null,
+          ip: '-3.14',
+          user_agent: '\r+cmd|calc',
+        },
+      ])
+
+      const provider = createProvider()
+      const buf = await provider.export({}, 'csv')
+      const csv = buf.toString('utf-8')
+      const parsed = parseRfc4180(csv)
+
+      expect(parsed).toHaveLength(3)
+      expect(parsed[0]).toEqual([
+        'id',
+        'actor',
+        'action',
+        'resource',
+        'resourceId',
+        'details',
+        'ip',
+        'userAgent',
+        'timestamp',
+      ])
+
+      const row1 = parsed[1]
+      expect(row1).toHaveLength(9)
+      expect(row1[1]).toBe(`'=HYPERLINK("http://evil.example","click")`)
+      expect(row1[2]).toBe(`'+cmd|calc`)
+      expect(row1[3]).toBe(`'-1+1`)
+      expect(row1[4]).toBe(`'@SUM(A1:A10)`)
+      expect(row1[5]).toBe('{"note":"comma, \\"quote\\""}')
+      // Plain numeric string is not mangled
+      expect(row1[6]).toBe('-42')
+      expect(row1[7]).toBe(`'\t=IMPORTXML("http://evil.example","/")`)
+      expect(row1[8]).toBe('2025-01-01T00:00:00.000Z')
+
+      // Carriage-return prefix triggers neutralization AND RFC 4180 quoting.
+      const row2 = parsed[2]
+      expect(row2).toHaveLength(9)
+      expect(row2[1]).toBe(`'\r=1+1`)
+      expect(row2[6]).toBe('-3.14')
+      expect(row2[7]).toBe(`'\r+cmd|calc`)
+      expect(csv).toContain(`"'\r=1+1"`)
+      expect(csv).toContain(`"'\r+cmd|calc"`)
+    })
+
     it('should return empty results when no records match', async () => {
       mockFindMany.mockResolvedValue([])
 

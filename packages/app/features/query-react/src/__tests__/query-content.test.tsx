@@ -349,3 +349,117 @@ it('renders static children when the document loads', () => {
   )
   expect(host.textContent).toBe('Loaded static content')
 })
+
+it('passes a retry callback bound to the exact query refetch and isolates pending, error, empty, and loaded states outside item selectors', async () => {
+  let attempt = 0
+  let resolveSecond!: (value: Array<{ id: string; sku: string }>) => void
+  const fetchShipments = vi.fn(async () => {
+    attempt += 1
+    if (attempt === 1) throw new Error('Warehouse API offline')
+    if (attempt === 2) {
+      return new Promise<Array<{ id: string; sku: string }>>((resolve) => {
+        resolveSecond = resolve
+      })
+    }
+    return [{ id: 's-1', sku: 'BOLT-10' }]
+  })
+  const fetchSummary = vi.fn(async () => ({ openCount: 4 }))
+
+  let refetchShipments!: () => Promise<unknown>
+  function WarehouseDashboard() {
+    const shipmentsQuery = useQuery({ key: ['shipments'], fetch: fetchShipments })
+    const summaryQuery = useQuery({ key: ['warehouse-summary'], fetch: fetchSummary })
+    refetchShipments = shipmentsQuery.refetch
+    return h(
+      'main',
+      {},
+      h(QueryContent<{ openCount: number }>, {
+        query: summaryQuery,
+        pending: h('p', { role: 'status' }, 'Loading summary...'),
+        error: (err, retry) =>
+          h(
+            'div',
+            { role: 'alert', 'data-section': 'summary' },
+            err.message,
+            h('button', { type: 'button', onClick: () => void retry?.() }, 'Retry summary'),
+          ),
+        children: (summary) => h('p', { 'data-summary': 'true' }, `Open: ${summary.openCount}`),
+      }),
+      h(QueryContent<Array<{ id: string; sku: string }>>, {
+        query: shipmentsQuery,
+        pending: h('p', { role: 'status', 'data-pending': 'shipments' }, 'Loading shipments...'),
+        error: (err, retry) =>
+          h(
+            'div',
+            { role: 'alert', 'data-section': 'shipments' },
+            h('span', {}, err.message),
+            h(
+              'button',
+              { type: 'button', 'data-retry': 'shipments', onClick: () => void retry?.() },
+              'Retry shipments',
+            ),
+          ),
+        empty: {
+          when: (rows) => rows.length === 0,
+          render: () => h('p', { 'data-empty': 'shipments' }, 'No shipments scheduled.'),
+        },
+        children: (rows) =>
+          h(
+            'ul',
+            { 'data-list': 'shipments' },
+            rows.map((row) => h('li', { key: row.id, className: 'shipment-row' }, row.sku)),
+          ),
+      }),
+    )
+  }
+
+  mount(WarehouseDashboard)
+  await flush()
+
+  // Error branch renders outside item selectors; summary loaded independently.
+  expect(host.querySelector('[data-summary]')?.textContent).toBe('Open: 4')
+  expect(host.querySelector('[data-list="shipments"]')).toBeNull()
+  expect(host.querySelector('.shipment-row')).toBeNull()
+  expect(host.querySelector('[data-section="shipments"]')?.textContent).toContain(
+    'Warehouse API offline',
+  )
+  expect(fetchShipments).toHaveBeenCalledTimes(1)
+  expect(fetchSummary).toHaveBeenCalledTimes(1)
+
+  // Clicking the QueryContent-supplied retry refetches ONLY shipmentsQuery, never summaryQuery.
+  act(() => host.querySelector<HTMLButtonElement>('[data-retry="shipments"]')!.click())
+  expect(fetchShipments).toHaveBeenCalledTimes(2)
+  expect(fetchSummary).toHaveBeenCalledTimes(1)
+
+  // Empty array renders the exclusive empty branch outside item selectors.
+  await act(async () => resolveSecond([]))
+  expect(host.querySelector('[data-empty="shipments"]')?.textContent).toBe(
+    'No shipments scheduled.',
+  )
+  expect(host.querySelector('[data-list="shipments"]')).toBeNull()
+  expect(host.querySelector('.shipment-row')).toBeNull()
+
+  // Subsequent populated refetch renders only real items.
+  await act(async () => {
+    await refetchShipments()
+  })
+  expect(host.querySelector('[data-empty="shipments"]')).toBeNull()
+  expect(host.querySelectorAll('.shipment-row')).toHaveLength(1)
+  expect(host.querySelector('.shipment-row')?.textContent).toBe('BOLT-10')
+})
+
+it('omits the retry argument when a synthetic query state does not provide refetch', () => {
+  const err = new Error('Offline')
+  const errorRender = vi.fn((e: Error, retry?: () => Promise<unknown>) =>
+    h('p', { role: 'alert' }, `${e.message}:${String(retry)}`),
+  )
+  mount(() =>
+    h(QueryContent<string>, {
+      query: { data: undefined, status: 'error', error: err },
+      error: errorRender,
+      children: (value) => h('p', {}, value),
+    }),
+  )
+  expect(errorRender).toHaveBeenCalledExactlyOnceWith(err)
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe('Offline:undefined')
+})

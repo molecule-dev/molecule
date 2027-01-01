@@ -911,3 +911,200 @@ test('a form note offers only disabled on its submit buttons', () => {
   )
   assert.equal(row.message, 'Clicks drop while !body. Add disabled={!body} on line 1.')
 })
+
+test('an in-flight form guard without native submit buttons suggests a legendless fieldset wrapper and passes on re-lint', () => {
+  const untyped = `export function PostForm({saving,save}) {
+    const handleSubmit = (event) => { event.preventDefault(); if (saving) return; save() }
+    return <form onSubmit={handleSubmit}><Fields /><Button type="submit">Save</Button></form>
+  }`
+  const [untypedRow] = dropRows(untyped)
+  assert.equal(
+    untypedRow.message,
+    'Clicks drop while !!saving. While saving, wrap all form children in one <fieldset disabled={!!saving}>...</fieldset> without a legend. Keep onSubmit.',
+  )
+  assert.ok(!untypedRow.message.includes('Unmount this form'))
+  assert.ok(!untypedRow.message.includes('\u2014'))
+  const untypedFixed = untyped.replace(
+    '<Fields /><Button type="submit">Save</Button>',
+    '<fieldset disabled={!!saving}><Fields /><Button type="submit">Save</Button></fieldset>',
+  )
+  assert.deepEqual(dropRows(untypedFixed), [])
+
+  const typed = `import {useState} from 'react'
+  export function PostForm({save}) {
+    const [saving, setSaving] = useState(false)
+    const handleSubmit = async (event) => {
+      event.preventDefault()
+      if (saving) return
+      setSaving(true)
+      try { await save() } finally { setSaving(false) }
+    }
+    return <form onSubmit={handleSubmit}><Fields /><Button type="submit">Save</Button></form>
+  }`
+  const [typedRow] = dropRows(typed)
+  assert.equal(
+    typedRow.message,
+    'Clicks drop while saving. While saving, wrap all form children in one <fieldset disabled={saving}>...</fieldset> without a legend. Keep onSubmit.',
+  )
+  assert.deepEqual(
+    dropRows(
+      typed.replace(
+        '<Fields /><Button type="submit">Save</Button>',
+        '<fieldset disabled={saving}><Fields /><Button type="submit">Save</Button></fieldset>',
+      ),
+    ),
+    [],
+  )
+})
+
+for (const [label, code, expectedGuard, expectedExpr] of [
+  [
+    'submitting boolean prop',
+    `export function Editor({submitting,save}: {submitting: boolean; save: () => void}) {
+      const onSubmit = (e) => { e.preventDefault(); if (submitting) return; save() }
+      return <form onSubmit={onSubmit}><Input /><SubmitButton /></form>
+    }`,
+    'submitting',
+    'submitting',
+  ],
+  [
+    'mutation.isPending member guard',
+    `export function Editor({mutation,save}) {
+      const onSubmit = (e) => { e.preventDefault(); if (mutation.isPending) return; save() }
+      return <form onSubmit={onSubmit}><Input /><SubmitButton /></form>
+    }`,
+    'mutation.isPending',
+    '!!mutation.isPending',
+  ],
+  [
+    'combined in-flight guards (saving || submitting)',
+    `export function Editor({saving,submitting,save}: {saving: boolean; submitting: boolean; save: () => void}) {
+      const onSubmit = (e) => { e.preventDefault(); if (saving || submitting) return; save() }
+      return <form onSubmit={onSubmit}><Input /><SubmitButton /></form>
+    }`,
+    'saving || submitting',
+    'saving || submitting',
+  ],
+  [
+    'status === "submitting" guard',
+    `export function Editor({status,save}) {
+      const onSubmit = (e) => { e.preventDefault(); if (status === 'submitting') return; save() }
+      return <form onSubmit={onSubmit}><Input /><SubmitButton /></form>
+    }`,
+    "status === 'submitting'",
+    "status === 'submitting'",
+  ],
+  [
+    'handler-locked useState(false) with custom name',
+    `import {useState} from 'react'
+    export function Editor({save}) {
+      const [locked, setLocked] = useState(false)
+      const onSubmit = async (e) => {
+        e.preventDefault()
+        if (locked) return
+        setLocked(true)
+        try { await save() } finally { setLocked(false) }
+      }
+      return <form onSubmit={onSubmit}><Input /><SubmitButton /></form>
+    }`,
+    'locked',
+    'locked',
+  ],
+]) {
+  test(`in-flight form guard (${label}) emits fieldset guidance that passes on re-lint`, () => {
+    const [row] = dropRows(code)
+    assert.equal(
+      row.message,
+      `Clicks drop while ${expectedExpr}. While ${expectedGuard}, wrap all form children in one <fieldset disabled={${expectedExpr}}>...</fieldset> without a legend. Keep onSubmit.`,
+    )
+    const fixed = code.replace(
+      '<Input /><SubmitButton />',
+      `<fieldset disabled={${expectedExpr}}><Input /><SubmitButton /></fieldset>`,
+    )
+    assert.deepEqual(dropRows(fixed), [])
+  })
+}
+
+test('an existing legendless fieldset preserves its disabled condition when adding an in-flight guard', () => {
+  const code = `export function Editor({busy,saving,save}: {busy: boolean; saving: boolean; save: () => void}) {
+    const onSubmit = (e) => { e.preventDefault(); if (saving) return; save() }
+    return <form onSubmit={onSubmit}><fieldset disabled={busy}><Input /><SubmitButton /></fieldset></form>
+  }`
+  const [row] = dropRows(code)
+  assert.equal(
+    row.message,
+    'Clicks drop while saving. While saving, wrap all form children in one <fieldset disabled={busy || saving}>...</fieldset> without a legend. Keep onSubmit.',
+  )
+  assert.deepEqual(dropRows(code.replace('disabled={busy}', 'disabled={busy || saving}')), [])
+})
+
+test('editable validation guards without native submit buttons recommend a disabled submit button and keep fields enabled', () => {
+  const code = `export function CommentForm({body,setBody,save}) {
+    const onSubmit = (e) => { e.preventDefault(); if (!body.trim()) return; save(body) }
+    return <form onSubmit={onSubmit}><textarea value={body} onChange={e=>setBody(e.target.value)} /><Button type="submit">Post</Button></form>
+  }`
+  const [row] = dropRows(code)
+  assert.equal(
+    row.message,
+    'Clicks drop while !body.trim(). Add a submit control like <button type="submit" disabled={!body.trim()}> inside this form, keeping editable fields enabled.',
+  )
+  assert.ok(!row.message.includes('fieldset'))
+  assert.ok(!row.message.includes('Unmount this form'))
+  // Applying the suggested native <button type="submit" disabled={...}> passes cleanly on re-lint.
+  assert.deepEqual(
+    dropRows(
+      code.replace(
+        '<Button type="submit">Post</Button>',
+        '<button type="submit" disabled={!body.trim()}>Post</button>',
+      ),
+    ),
+    [],
+  )
+  // Adding disabled={...} directly to the custom <Button type="submit"> also passes cleanly.
+  assert.deepEqual(
+    dropRows(
+      code.replace(
+        '<Button type="submit">Post</Button>',
+        '<Button type="submit" disabled={!body.trim()}>Post</Button>',
+      ),
+    ),
+    [],
+  )
+})
+
+test('a mixed in-flight and editable validation guard recommends a submit control instead of disabling all fields', () => {
+  const code = `export function ArticleForm({saving,title,body,save}: {saving: boolean; title: string; body: string; save: () => void}) {
+    const onSubmit = (e) => { e.preventDefault(); if (saving || !title.trim() || !body.trim()) return; save() }
+    return <form onSubmit={onSubmit}><input value={title} /><textarea value={body} /></form>
+  }`
+  const [row] = dropRows(code)
+  assert.equal(
+    row.message,
+    'Clicks drop while saving || !title.trim() || !body.trim(). Add a submit control like <button type="submit" disabled={saving || !title.trim() || !body.trim()}> inside this form, keeping editable fields enabled.',
+  )
+  assert.ok(!row.message.includes('fieldset'))
+  assert.deepEqual(
+    dropRows(
+      code.replace(
+        '</form>',
+        '<button type="submit" disabled={saving || !title.trim() || !body.trim()}>Publish</button></form>',
+      ),
+    ),
+    [],
+  )
+})
+
+test('forms with existing submit controls retain line-specific disabled fixes and preserve existing disabled conditions', () => {
+  const code = `export function ArticleForm({saving,invalid,save}: {saving: boolean; invalid: boolean; save: () => void}) {
+    const onSubmit = (e) => { e.preventDefault(); if (saving) return; save() }
+    return (
+      <form onSubmit={onSubmit}>
+        <input />
+        <button type="submit" disabled={invalid}>Publish</button>
+      </form>
+    )
+  }`
+  const [row] = dropRows(code)
+  assert.equal(row.message, 'Clicks drop while saving. Add disabled={invalid || saving} on line 6.')
+  assert.deepEqual(dropRows(code.replace('disabled={invalid}', 'disabled={invalid || saving}')), [])
+})

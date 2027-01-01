@@ -25,38 +25,32 @@
  * ```
  *
  * @remarks
- * `close()` releases the bonded provider's resources (timers, queue/worker
- * connections) and is a no-op if the provider doesn't implement it — call
- * it during shutdown instead of reaching for `getProvider().close?.()`
- * directly. `CronOptions.noOverlap` (per-job, default `false`) skips a tick
- * that arrives while the previous run of the same job is still executing;
- * support and cross-process coordination are provider-specific — see each
- * bond's module docs.
+ * ### Behavioral Guarantees
+ *
+ * - **Register once after bonding (never at import time):** call `schedule()` inside an
+ *   explicit startup function invoked once after `setProvider()` (or `bond('cron', provider)`).
+ *   Never call `schedule()` as a module top-level side effect: `getProvider()` throws when
+ *   unbonded, and repeated imports double-register jobs.
+ * - **Explicitly close scheduled work:** call `await close()` on graceful shutdown and test
+ *   teardown to release timers and queue/worker connections. `close()` safely no-ops when
+ *   the bonded provider omits `close`.
+ * - **Overlap and handler safety:** `CronOptions.noOverlap` (default `false`) skips ticks
+ *   arriving while a prior run is still active (cross-process locking is provider-specific).
+ *   Catch and log expected errors inside job callbacks so failures stay visible.
  *
  * @e2e
- * Integration checklist — drive the real flow (no mocks), adapt each item to
- * this app's actual scheduled jobs, and check every box off one by one. A box
- * you can't check is an integration bug to fix — not a skip:
- * - [ ] Every job the app defines is REGISTERED at startup: after bootstrap,
- *   `list()` returns each one (or its `schedule()` call ran without error) — a
- *   job that never registers never fires.
- * - [ ] Each job's REAL side effect happens when it runs — the digest row is
- *   written, the cleanup deletes, the report is generated. Trigger it now with
- *   `runNow(jobId)` (or invoke the handler directly) and assert the effect;
- *   never stub the body. COUNTERPARTY: the sandbox process is short-lived, so a
- *   real timed tick may never arrive — that is expected. Verify by direct
- *   invocation, not by waiting minutes for the schedule to fire.
- * - [ ] Re-running a job is safe: invoke it twice and confirm no double effect
- *   (no double-charge, double-send, or duplicate row) — the handler is
- *   idempotent or guards its own re-entry.
- * - [ ] A failing job is observable, not swallowed: force the handler to throw
- *   and confirm the error is logged/surfaced and the job's `status` reflects it.
- * - [ ] The cadence is correct: read each job's `cron` expression and confirm it
- *   matches the intended schedule (nightly, hourly, …) — verify by reading it,
- *   not by waiting for a tick.
- * - [ ] Any user-facing trigger is locked down: if the app exposes a manual
- *   "run now" or schedule-management endpoint, only an authorized caller can hit
- *   it — an anonymous request can't fire jobs or register arbitrary schedules.
+ * Integration checklist (drive the real flow with no mocks, adapt each item to this app's
+ * actual scheduled jobs, and check every box off one by one; a box you cannot check is an
+ * integration bug to fix, not a skip):
+ * - [ ] Every job the app defines is registered at startup after bonding: `list()` returns
+ *   each job without error.
+ * - [ ] Each job's real side effect executes when triggered via `runNow(jobId)` (or direct
+ *   invocation in short-lived test runs) instead of stubbing the body.
+ * - [ ] Re-running a job is safe: invoking twice produces no duplicate charge, send, or row.
+ * - [ ] A failing job is observable (error logged/surfaced and job `status` updated), not
+ *   silently swallowed.
+ * - [ ] Each job's `cron` expression matches the intended cadence, and any manual trigger
+ *   or schedule-management endpoint enforces authorization.
  *
  * @module
  */

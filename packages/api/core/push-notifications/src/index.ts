@@ -3,72 +3,54 @@
  *
  * Provides an abstract push notification interface that can be backed by any
  * push notification library. Use `setProvider` to bond a concrete implementation
- * such as `@molecule/api-push-notifications-web-push`.
+ * such as `@molecule/api-push-notifications-web-push`, and `setNativeProvider`
+ * for mobile platforms (`'fcm'` / `'apn'`).
  *
  * @remarks
- * - The VAPID **private** key is a server secret — it stays in the API (config/secrets).
- *   Only the **public** key goes to the browser for `subscribe()`: serve
- *   `await fetchPublicKey()`, which works with every bond (the molecule.dev hosted bond
- *   keeps its key behind a service call, so its synchronous {@link getPublicKey} is
- *   `undefined` until that call has run).
- *   Generate the pair ONCE with {@link generateVapidKeys} and persist it in env; do NOT
- *   regenerate per boot — new keys invalidate every existing subscription.
- * - Store each {@link PushSubscription} server-side, scoped to its user, and send from the
- *   server with {@link send}/{@link sendMany}. The browser never sends notifications and
- *   never holds another user's subscription.
- * - Prune dead endpoints: a gone subscription (HTTP 404/410 from the push service) surfaces
- *   as a **failed** send — with the web-push bond the per-subscription `error` in
- *   {@link SendManyResult} (a `WebPushError` carrying `statusCode`), NOT a resolved
- *   {@link SendResult}. Check `r.error` for 404/410 and delete that row so you stop pushing
- *   to it. (`send()` for a single subscription *throws* in that case.)
- * - `configure()` once at startup with your {@link VapidConfig} (email + keys).
- * - For native mobile devices (Capacitor Android/iOS), bond a {@link NativePushProvider}
- *   via {@link setNativeProvider} (e.g. `@molecule/api-push-notifications-fcm`) alongside
- *   Web Push and fan out across all user devices with {@link sendToDevices}.
+ * ### Behavioral Guarantees
+ *
+ * - **Distinguish APNs credentials vs FCM registration tokens:** bond native providers
+ *   by platform (`setNativeProvider('fcm', fcm)` for Android, `setNativeProvider('apn', ...)`
+ *   for iOS) alongside the Web Push singleton (`setProvider(webPush)`), and fan out via
+ *   `sendToDevices()`. Routing `'apn'` through FCM works ONLY when iOS registers via
+ *   Firebase Messaging and stores an FCM registration token (raw APNs tokens fail FCM
+ *   with `INVALID_ARGUMENT`).
+ * - **Prune expired subscriptions independently of authenticated devices:** gone endpoints
+ *   and tokens surface as failed entries in `sendMany()` / `sendToDevices()` carrying
+ *   `error.statusCode` `404` or `410` (FCM `UNREGISTERED` normalizes to `410`), never in
+ *   `result`. Clear ONLY push subscription fields (`pushSubscription: null`,
+ *   `hasPushSubscription: false`) on the `devices` row; NEVER delete the `devices` row
+ *   itself because that row backs the user's active login session.
+ * - **VAPID keys and server-side recipient scoping:** generate VAPID keys once with
+ *   `generateVapidKeys()`, call `configure()` at startup, serve only `await fetchPublicKey()`
+ *   to browsers, and resolve recipient devices server-side (never from a request body).
  *
  * @example
  * ```ts
- * import { configure, fetchPublicKey, sendMany } from '@molecule/api-push-notifications'
+ * import { configure, fetchPublicKey, sendToDevices } from '@molecule/api-push-notifications'
+ *
  * configure({ email: 'ops@app.com', publicKey: VAPID_PUBLIC, privateKey: VAPID_PRIVATE })
  *
- * // Browser subscribes with the PUBLIC key only; the API stores the subscription per user.
- * router.get('/push/public-key', async (_req, res) => {
- *   res.json({ publicKey: await fetchPublicKey() })
- * })
- * router.post('/push/subscribe', async (req, res) => {
- *   await saveSubscription(getUserId(res), req.body.subscription) // scoped to the user
- *   res.json({ ok: true })
- * })
- *
- * // Server sends, then prunes subscriptions the push service reports as gone.
- * // A dead endpoint REJECTS (it lands in r.error with a statusCode), it does not
- * // resolve into r.result — checking r.result for 404/410 would never prune anything.
- * const rows = await subscriptionsFor(userId)
- * const results = await sendMany(rows.map((r) => r.subscription), { title: 'Hi', options: { body: '…' } })
- * results.forEach((r, i) => {
- *   const gone = (r.error as { statusCode?: number } | undefined)?.statusCode
- *   if (gone === 404 || gone === 410) deleteSubscription(rows[i].id)
- * })
+ * const publicKey = await fetchPublicKey()
+ * const results = await sendToDevices(userDevices, { title: 'Hi', options: { body: 'Update' } })
+ * for (const entry of results) {
+ *   const code = (entry.error as { statusCode?: number } | undefined)?.statusCode
+ *   if ((code === 404 || code === 410) && entry.target.id) {
+ *     await clearDevicePushSubscription(entry.target.id) // never delete the auth device row
+ *   }
+ * }
  * ```
  *
  * @e2e
- * Integration checklist — drive the real UI (live preview, no mocks), adapt
- * each item to this app's actual screens/flows, and check every box off one
- * by one. A box you can't check is an integration bug to fix — not a skip:
- * - [ ] The UI offers an enable-notifications control; activating it triggers
- *   the browser permission prompt and, once granted, the subscription is
- *   stored (the UI still shows "enabled" after a full reload).
- * - [ ] An event this app notifies about actually delivers a push to the
- *   subscribed session, with a readable title/body (not raw JSON). The sandbox
- *   CAPTURES outbound pushes instead of delivering — read the captured message
- *   with the `read_activity` tool (filter type 'push'); never mock the flow or
- *   modify production code to expose it.
- * - [ ] Clicking the delivered notification opens/focuses the relevant screen
- *   (when the app claims deep-linking).
- * - [ ] Denying the permission leaves the app fully usable and truthful about
- *   the state (no crash, no false "enabled").
- * - [ ] Disabling/unsubscribing stops deliveries, and the disabled state
- *   persists across a reload.
+ * Integration checklist (drive the real UI against the live preview with no mocks, adapt
+ * each item to this app's actual screens/flows, and check every box off one by one;
+ * a box you cannot check is an integration bug to fix, not a skip):
+ * - [ ] Activating the enable-notifications control requests permission and persists the
+ *   subscription on the caller's device row (still enabled after reload).
+ * - [ ] A notifiable event delivers a readable push (captured via `read_activity` filter
+ *   type `'push'` in sandboxes) with deep-link handling on click when supported.
+ * - [ ] Denying permission stays truthful and usable; disabling clears only push fields
+ *   without signing the device out and stops further deliveries.
  *
  * @module
  */

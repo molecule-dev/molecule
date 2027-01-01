@@ -258,4 +258,59 @@ describe('<ThreadTree>', () => {
     )
     expect(document.querySelector('[data-child="footer"]')?.textContent).toBe('Load more replies')
   })
+
+  it('maps flat paginated roots and bounded direct replies into tree nodes with partial-tail recovery', () => {
+    type FlatRow = { id: string; parentId: string | null; author: string; body: string }
+    const paginatedRoots: FlatRow[] = [
+      { id: 'r1', parentId: null, author: 'alice', body: 'Root one' },
+      { id: 'r2', parentId: null, author: 'bob', body: 'Root two' },
+    ]
+    // Simulate bounded direct-reply fetch where r1 succeeds and r2's tail failed/hit budget.
+    const boundedReplies: FlatRow[] = [
+      { id: 'r1-a', parentId: 'r1', author: 'carol', body: 'Direct reply to root one' },
+    ]
+    const buildTree = (rows: FlatRow[]): Comment[] => {
+      const byId = new Map<string, Comment & { children: Comment[] }>()
+      for (const row of rows) {
+        byId.set(row.id, { id: row.id, author: row.author, body: row.body, children: [] })
+      }
+      const roots: Comment[] = []
+      for (const row of rows) {
+        const node = byId.get(row.id)
+        if (!node) continue
+        const parent = row.parentId ? byId.get(row.parentId) : undefined
+        if (parent) parent.children.push(node)
+        else roots.push(node)
+      }
+      return roots
+    }
+
+    const tree = buildTree([...paginatedRoots, ...boundedReplies])
+    render(
+      { comments: tree },
+      {
+        default: () => [h('li', { 'data-mol-id': 'partial-tail-notice' }, 'Load more replies')],
+      },
+    )
+
+    expect(byText('Root one')).not.toBeNull()
+    expect(byText('Direct reply to root one')).not.toBeNull()
+    expect(byText('Root two')).not.toBeNull()
+    expect(
+      document
+        .querySelector('[data-mol-id="thread-tree-comment-r1"]')
+        ?.getAttribute('data-thread-depth'),
+    ).toBe('0')
+    expect(
+      document
+        .querySelector('[data-mol-id="thread-tree-comment-r1-a"]')
+        ?.getAttribute('data-thread-depth'),
+    ).toBe('1')
+    expect(
+      document
+        .querySelector('[data-mol-id="thread-tree-comment-r2"]')
+        ?.getAttribute('data-thread-depth'),
+    ).toBe('0')
+    expect(document.querySelector('[data-mol-id="partial-tail-notice"]')).not.toBeNull()
+  })
 })

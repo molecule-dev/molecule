@@ -23,6 +23,10 @@
     "./annotated": {
       "types": "./dist/annotated.d.ts",
       "import": "./dist/annotated.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
     }
   },
   "files": [

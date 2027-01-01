@@ -50,8 +50,16 @@ export interface UseQueryResult<T> extends QueryState<T> {
 /** What {@link QueryContentProps.children} (the loaded-data branch) receives: the loaded document, as the snippet argument. */
 export type QueryContentContext<T> = NonNullable<T>
 
-/** What {@link QueryContentProps.error} receives: the error the failed initial read rejected with. */
+/** What {@link QueryContentProps.error} receives as its first argument: the error the failed initial read rejected with. */
 export type QueryContentErrorContext = Error
+
+/**
+ * Optional bound retry action passed as the second argument to {@link QueryContentProps.error}
+ * when `query.refetch` is available (`undefined` when `query.refetch` is absent). Calls the
+ * exact same query's `refetch()`. For portability across minor versions, callers can also use
+ * the 1-argument pattern `{#snippet error(err)}<LoadErrorBanner message={err.message} onRetry={$query.refetch} />{/snippet}`.
+ */
+export type QueryContentErrorRetry = () => Promise<unknown>
 
 /** A loaded document owns its controls; absent documents expose only status content. */
 export interface QueryContentProps<T> {
@@ -67,12 +75,18 @@ export interface QueryContentProps<T> {
   }
 
   /**
-   * State from `useQuery` — as the readable store the hook returns, or as a
-   * compatible observer's plain state object. Both follow the query.
+   * State from `useQuery` / `useListQuery` (including `refetch`), as the readable store
+   * the hook returns or as a compatible observer's plain state object. Both follow the query.
    */
   query:
-    | Readable<Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'>>
-    | Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'>
+    | Readable<
+        Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'> & {
+          refetch?: QueryContentErrorRetry
+        }
+      >
+    | (Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'> & {
+        refetch?: QueryContentErrorRetry
+      })
   /**
    * Stable identity of the requested record, including the principal when needed.
    * Use for record-specific state such as an edit form. Changing the key remounts the
@@ -87,8 +101,16 @@ export interface QueryContentProps<T> {
   pending?: Snippet | null
   /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */
   missing?: Snippet | null
-  /** A failed initial read. Cached data stays visible if its refresh fails. */
-  error?: Snippet<[QueryContentErrorContext]> | null
+  /**
+   * Fallback for a failed initial read. Supports both the portable 1-argument pattern
+   * `{#snippet error(err)}<LoadErrorBanner message={err.message} onRetry={$query.refetch} />{/snippet}`
+   * (compatible across current and upgraded minor versions) and the 2-argument form
+   * `{#snippet error(err, retry)}<LoadErrorBanner message={err.message} onRetry={retry} />{/snippet}`
+   * where `retry` is bound to `query.refetch` when provided (always true for `useQuery`
+   * and `useListQuery`, omitted when `query.refetch` is absent). Cached data stays
+   * visible if a background refresh fails.
+   */
+  error?: Snippet<[QueryContentErrorContext, QueryContentErrorRetry?]> | null
 }
 
 /**

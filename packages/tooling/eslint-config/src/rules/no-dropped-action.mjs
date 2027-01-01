@@ -16,6 +16,10 @@
  */
 const ACTIVATION =
   /^(?:onClick|onDoubleClick|onSubmit|onKeyDown|onKeyUp|onPointerDown|onPointerUp|onMouseDown|onMouseUp)$/
+const IN_FLIGHT_NAME =
+  /^(?:is|has)?(?:saving|submitting|pending|loading|busy|inflight|in_flight|inprogress|in_progress|sending|posting|creating|updating|deleting|removing|uploading|mutating|processing|working|publishing)$/i
+const IN_FLIGHT_STATUS =
+  /^(?:saving|submitting|pending|loading|busy|in[-_]?flight|in[-_]?progress|sending|posting|creating|updating|deleting|removing|uploading|mutating|processing|working|publishing)$/i
 const isFunction = (n) =>
   /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(n?.type)
 const contains = (a, b) => a && b && a.range[0] <= b.range[0] && a.range[1] >= b.range[1]
@@ -799,6 +803,115 @@ export default {
         return expression(test.arguments[0], polarity)
       return guardAtom(test, polarity, fn, labels)
     }
+    const isHandlerInFlightState = (node, fn) => {
+      if (!fn || node.type !== 'Identifier') return false
+      const binding = variable(node)
+      const decl = binding?.defs[0]?.node
+      if (
+        decl?.id?.type !== 'ArrayPattern' ||
+        !reactHook(decl.init?.callee, 'useState') ||
+        decl.id.elements[0] !== binding.defs[0].name ||
+        unwrap(decl.init.arguments[0])?.type !== 'Literal' ||
+        unwrap(decl.init.arguments[0]).value !== false
+      )
+        return false
+      const setter = variable(decl.id.elements[1])
+      if (!setter) return false
+      let locksInHandler = false
+      walk(fn.body, (part) => {
+        if (
+          !locksInHandler &&
+          part.type === 'CallExpression' &&
+          variable(part.callee) === setter &&
+          part.arguments.length === 1 &&
+          unwrap(part.arguments[0])?.type === 'Literal' &&
+          unwrap(part.arguments[0]).value === true
+        )
+          locksInHandler = true
+      })
+      return locksInHandler
+    }
+    const isInFlightExpression = (node, polarity, fn, seen = new Set()) => {
+      node = unwrap(node)
+      if (!node || seen.has(node)) return false
+      const next = new Set(seen).add(node)
+      if (node.type === 'UnaryExpression' && node.operator === '!')
+        return isInFlightExpression(node.argument, !polarity, fn, next)
+      if (
+        node.type === 'CallExpression' &&
+        node.callee.type === 'Identifier' &&
+        node.callee.name === 'Boolean' &&
+        !variable(node.callee)?.defs.length &&
+        node.arguments.length === 1
+      )
+        return isInFlightExpression(node.arguments[0], polarity, fn, next)
+      if (node.type === 'BinaryExpression' && ['===', '==', '!==', '!='].includes(node.operator)) {
+        const positiveEq = (node.operator === '===' || node.operator === '==') === polarity
+        const checkPair = (expr, lit) => {
+          if (lit.type !== 'Literal') return false
+          if (typeof lit.value === 'boolean')
+            return isInFlightExpression(expr, lit.value ? positiveEq : !positiveEq, fn, next)
+          if (typeof lit.value === 'string' && positiveEq) return IN_FLIGHT_STATUS.test(lit.value)
+          return false
+        }
+        return checkPair(node.left, unwrap(node.right)) || checkPair(node.right, unwrap(node.left))
+      }
+      if (node.type === 'LogicalExpression' && ['&&', '||'].includes(node.operator)) {
+        if ((node.operator === '||') === polarity)
+          return (
+            isInFlightExpression(node.left, polarity, fn, next) &&
+            isInFlightExpression(node.right, polarity, fn, next)
+          )
+        return false
+      }
+      if (!polarity) {
+        const alias = node.type === 'Identifier' ? init(node) : null
+        return alias ? isInFlightExpression(alias, polarity, fn, next) : false
+      }
+      if (node.type === 'Identifier') {
+        if (IN_FLIGHT_NAME.test(node.name) || isHandlerInFlightState(node, fn)) return true
+        const alias = init(node)
+        return alias ? isInFlightExpression(alias, polarity, fn, next) : false
+      }
+      if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier')
+        return IN_FLIGHT_NAME.test(node.property.name)
+      return false
+    }
+    const isInFlightGuard = (paths) => {
+      const positiveInFlightKeys = new Set()
+      for (const facts of paths)
+        for (const fact of facts)
+          if (isInFlightExpression(fact.test, fact.polarity, fact.fn))
+            positiveInFlightKeys.add(key(fact.test))
+      if (!positiveInFlightKeys.size) return false
+      return paths.every(
+        (facts) =>
+          facts.some((fact) => isInFlightExpression(fact.test, fact.polarity, fact.fn)) &&
+          facts.every(
+            (fact) =>
+              isInFlightExpression(fact.test, fact.polarity, fact.fn) ||
+              (positiveInFlightKeys.has(key(fact.test)) &&
+                isInFlightExpression(fact.test, !fact.polarity, fact.fn)),
+          ),
+      )
+    }
+    const legendlessFieldset = (formOpening) => {
+      const children = formOpening.parent.children.filter(
+        (c) => c.type !== 'JSXText' || c.value.trim(),
+      )
+      const group =
+        children.length === 1 &&
+        children[0].type === 'JSXElement' &&
+        children[0].openingElement.name.name === 'fieldset'
+          ? children[0]
+          : null
+      return group &&
+        !group.children.some(
+          (c) => c.type === 'JSXElement' && c.openingElement.name.name === 'legend',
+        )
+        ? group
+        : null
+    }
     const conditionFor = (paths, previous) => {
       const labels = new Map()
       const existing = previous ? guardExpression(previous, true, null, labels) : false
@@ -1305,34 +1418,19 @@ export default {
                   ),
                 )
             }
-            if (form) {
-              const children = control.parent.children.filter(
-                (c) => c.type !== 'JSXText' || c.value.trim(),
-              )
-              const group =
-                children.length === 1 &&
-                children[0].type === 'JSXElement' &&
-                children[0].openingElement.name.name === 'fieldset'
-                  ? children[0]
-                  : null
-              if (
-                group &&
-                !group.children.some(
-                  (c) => c.type === 'JSXElement' && c.openingElement.name.name === 'legend',
-                )
-              )
-                availability = and(
-                  availability,
-                  not(
-                    formula(
-                      attribute(group.openingElement, 'disabled') ?? {
-                        type: 'Literal',
-                        value: false,
-                      },
-                    ),
+            const fieldsetGroup = form ? legendlessFieldset(control) : null
+            if (fieldsetGroup)
+              availability = and(
+                availability,
+                not(
+                  formula(
+                    attribute(fieldsetGroup.openingElement, 'disabled') ?? {
+                      type: 'Literal',
+                      value: false,
+                    },
                   ),
-                )
-            }
+                ),
+              )
             const dropped = []
             for (const { fn, condition, guards, empty } of selection(attr.value.expression))
               for (const path of empty
@@ -1416,15 +1514,26 @@ export default {
             // form while `!body.trim()` also hides the field that would make it available. No early
             // render return is offered either, since the guard may be state the page itself changes.
             const whenAble = `only when it can act: {${availableFor(dropped)} && …}.`
+            const formFix = () => {
+              if (buttons.length)
+                return `Add ${buttons
+                  .map(
+                    (button) =>
+                      `disabled={${disabledText(button)}} on line ${button.loc.start.line}`,
+                  )
+                  .join(', ')}.`
+              if (isInFlightGuard(dropped)) {
+                const guard = conditionText.replace(/(^|(?:\|\||&&)\s*)!!/g, '$1')
+                const expr =
+                  fieldsetGroup && attribute(fieldsetGroup.openingElement, 'disabled')
+                    ? disabledText(fieldsetGroup.openingElement)
+                    : conditionText
+                return `While ${guard}, wrap all form children in one <fieldset disabled={${expr}}>...</fieldset> without a legend. Keep onSubmit.`
+              }
+              return `Add a submit control like <button type="submit" disabled={${conditionText}}> inside this form, keeping editable fields enabled.`
+            }
             const fix = form
-              ? buttons.length
-                ? `Add ${buttons
-                    .map(
-                      (button) =>
-                        `disabled={${disabledText(button)}} on line ${button.loc.start.line}`,
-                    )
-                    .join(', ')}.`
-                : `Unmount this form while ${conditionText}.`
+              ? formFix()
               : takesDisabled(control)
                 ? `Add disabled={${disabledText(control)}}, or render it ${whenAble}`
                 : `Render it ${whenAble}`

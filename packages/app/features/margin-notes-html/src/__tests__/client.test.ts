@@ -1855,4 +1855,131 @@ describe('reading-position geometry helpers', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it('compensates downstream --mn-note-offset during desktop sticky scroll, handles whitespace data-mn-notes, and spaces later inner targets inside composite containers', () => {
+    const docLayout = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        {
+          id: 'quote-lead',
+          section: 'sec-quote',
+          targetsInHtml: true,
+          noteIds: ['sum-q', 'prov-q2'],
+          html:
+            '<blockquote><p id="q-first">Opening quote line.</p>' +
+            '<p id="q-second" data-mn-target data-mn-notes="prov-q2\t  prov-q2" tabindex="0">Second quoted line.</p></blockquote>',
+        },
+        { id: 'tall-h', section: 'sec-tall', html: '<h2>Tall Section</h2>', noteIds: ['sum-t'] },
+        {
+          id: 'tall-p1',
+          section: 'sec-tall',
+          html: '<p>Mid-section paragraph.</p>',
+          noteIds: ['sum-t', 'prov-t1'],
+          marked: true,
+        },
+        {
+          id: 'tall-p2',
+          section: 'sec-tall',
+          html: '<p>Lower paragraph.</p>',
+          noteIds: ['sum-t', 'prov-t2'],
+          marked: true,
+        },
+      ],
+      notes: [
+        { id: 'sum-q', kind: 'summary', label: 'TL;DR', html: '<p>Quote summary.</p>' },
+        { id: 'prov-q2', kind: 'prompt', label: 'Prompt', html: '<p>Second quote prompt.</p>' },
+        { id: 'sum-t', kind: 'summary', label: 'TL;DR', html: '<p>Tall summary.</p>' },
+        { id: 'prov-t1', kind: 'prompt', label: 'Prompt 1', html: '<p>Mid prompt.</p>' },
+        { id: 'prov-t2', kind: 'prompt', label: 'Prompt 2', html: '<p>Lower prompt.</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true },
+        { id: 'prompt', label: 'Prompts', defaultOn: true, panel: 'tap' },
+      ],
+    })
+
+    document.body.innerHTML = `<header>${docLayout.switchesHtml}</header>${docLayout.html}`
+    vi.stubGlobal('innerHeight', 900)
+    setViewportWidth(1280)
+
+    const root = $<HTMLElement>('[data-mn-root]')
+    root.style.setProperty('--mn-sticky-top', '16px')
+
+    // Quote section geometry: blockquote at top 0, q-second at top 32 (< minTop = 80 + 12 = 92).
+    const quoteRow = $<HTMLElement>('[data-mn-row="quote-lead"]')
+    const quoteGutter = quoteRow.querySelector<HTMLElement>('[data-mn-gutter]')!
+    const quoteSticky = quoteRow.querySelector<HTMLElement>('[data-mn-sticky]')!
+    const blockquote = quoteRow.querySelector<HTMLElement>('blockquote')!
+    const qSecond = $<HTMLElement>('#q-second')
+    quoteRow.getBoundingClientRect = () => new DOMRect(0, 100, 900, 200)
+    quoteGutter.getBoundingClientRect = () => new DOMRect(600, 100, 280, 200)
+    quoteSticky.getBoundingClientRect = () => new DOMRect(600, 100, 280, 180)
+    blockquote.getBoundingClientRect = () => new DOMRect(0, 100, 560, 120)
+    qSecond.getBoundingClientRect = () => new DOMRect(0, 132, 560, 32)
+    $<HTMLElement>('[data-mn-note="sum-q"]').getBoundingClientRect = () =>
+      new DOMRect(600, 100, 280, 80)
+    $<HTMLElement>('[data-mn-note="prov-q2"]').getBoundingClientRect = () =>
+      new DOMRect(600, 192, 280, 70)
+
+    // Tall section geometry: scrollY variable moves row, gutter, and targets together.
+    let scrollOffset = 0
+    const tallRow = $<HTMLElement>('[data-mn-row="tall-h"]')
+    const tallGutter = tallRow.querySelector<HTMLElement>('[data-mn-gutter]')!
+    const tallSticky = tallRow.querySelector<HTMLElement>('[data-mn-sticky]')!
+    tallSticky.style.top = '16px'
+    tallSticky.style.rowGap = '12px'
+    const tallH2 = tallRow.querySelector<HTMLElement>('h2')!
+    const tallP1 = $<HTMLElement>('#tall-p1 p')
+    const tallP2 = $<HTMLElement>('#tall-p2 p')
+    const sumT = $<HTMLElement>('[data-mn-note="sum-t"]')
+    const provT1 = $<HTMLElement>('[data-mn-note="prov-t1"]')
+    const provT2 = $<HTMLElement>('[data-mn-note="prov-t2"]')
+
+    tallRow.getBoundingClientRect = () => new DOMRect(0, 400 - scrollOffset, 900, 1000)
+    tallGutter.getBoundingClientRect = () => new DOMRect(600, 400 - scrollOffset, 280, 1000)
+    tallSticky.getBoundingClientRect = () =>
+      new DOMRect(600, Math.max(16, 400 - scrollOffset), 280, 880)
+    tallH2.getBoundingClientRect = () => new DOMRect(0, 400 - scrollOffset, 560, 36)
+    tallP1.getBoundingClientRect = () => new DOMRect(0, 800 - scrollOffset, 560, 40)
+    tallP2.getBoundingClientRect = () => new DOMRect(0, 1200 - scrollOffset, 560, 40)
+    sumT.getBoundingClientRect = () => new DOMRect(600, 400 - scrollOffset, 280, 80)
+    provT1.getBoundingClientRect = () => new DOMRect(600, 800 - scrollOffset, 280, 80)
+    provT2.getBoundingClientRect = () => new DOMRect(600, 1200 - scrollOffset, 280, 80)
+
+    const dispose = attachMarginNotes(document)
+    try {
+      // 1. Nested 2nd <p> inside <blockquote> gets spaced down even though <blockquote>.contains(qSecond).
+      expect(qSecond.hasAttribute('data-mn-target-spaced')).toBe(true)
+      expect(
+        parseInt(qSecond.style.getPropertyValue('--mn-target-offset'), 10),
+      ).toBeGreaterThanOrEqual(60)
+
+      // 2. Whitespace-separated tab in data-mn-notes ("sum-q\tprov-q2") triggers hover emphasis on prov-q2.
+      qSecond.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))
+      expect($<HTMLElement>('[data-mn-note="prov-q2"]').hasAttribute('data-mn-emphasis')).toBe(true)
+      qSecond.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }))
+
+      // 3. Unstuck baseline offsets in tall row: prov-t1 at 400 - (80 + 12) = 308px, prov-t2 at 800 - (480 + 12) = 308px.
+      expect(provT1.style.getPropertyValue('--mn-note-offset')).toBe('308px')
+      expect(provT2.style.getPropertyValue('--mn-note-offset')).toBe('308px')
+
+      // 4. Scroll down so gutter.top = -57px vs stickyTop = 16px (exact 73px sticky shift!):
+      //    prov-t1 absorbs the 73px shift (308 - 73 = 235px) so it stays aligned beside tallP1!
+      scrollOffset = 457
+      window.dispatchEvent(new Event('scroll'))
+      expect(sumT.style.getPropertyValue('--mn-note-offset')).toBe('0px')
+      expect(provT1.style.getPropertyValue('--mn-note-offset')).toBe('235px')
+      expect(provT2.style.getPropertyValue('--mn-note-offset')).toBe('308px')
+
+      // 5. Scroll back to top (unstuck): base offsets restore cleanly.
+      scrollOffset = 0
+      window.dispatchEvent(new Event('scroll'))
+      expect(provT1.style.getPropertyValue('--mn-note-offset')).toBe('308px')
+      expect(provT2.style.getPropertyValue('--mn-note-offset')).toBe('308px')
+    } finally {
+      dispose()
+      expect(tallGutter.style.getPropertyValue('min-height')).toBe('')
+      vi.unstubAllGlobals()
+    }
+  })
 })

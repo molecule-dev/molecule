@@ -49,8 +49,16 @@ export interface UseQueryResult<T> extends QueryState<T> {
  */
 export type QueryContentContext<T> = NonNullable<T>
 
-/** What {@link QueryContentProps.error} receives: the error the failed initial read rejected with. */
+/** What {@link QueryContentProps.error} receives as its first argument: the error the failed initial read rejected with. */
 export type QueryContentErrorContext = Error
+
+/**
+ * Optional bound retry action passed as the second argument to {@link QueryContentProps.error}
+ * when `query.refetch` is available (`undefined` when `query.refetch` is absent). Calls the
+ * exact same query's `refetch()`. For portability across minor versions, callers can also use
+ * the 1-argument pattern `error: (err) => h(LoadErrorBanner, { message: err.message, onRetry: query.value.refetch })`.
+ */
+export type QueryContentErrorRetry = () => Promise<unknown>
 
 /**
  * A loaded document owns its controls; absent documents expose only status
@@ -68,8 +76,10 @@ export interface QueryContentProps<T> {
     render: Extract<QueryContentProps<T>['children'], (...args: never[]) => unknown>
   }
 
-  /** State from useQuery, or any compatible query observer. */
-  query: Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'>
+  /** State from `useQuery` / `useListQuery` (including `refetch`), or any compatible query observer. */
+  query: Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'> & {
+    refetch?: QueryContentErrorRetry
+  }
   /**
    * Stable identity of the requested record, including the principal when needed.
    * Use for record-specific state such as an edit form. Changing the key remounts the
@@ -88,8 +98,16 @@ export interface QueryContentProps<T> {
   pending?: VNodeChild
   /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */
   missing?: VNodeChild
-  /** A failed initial read. Cached data stays visible if its refresh fails. */
-  error?: (error: QueryContentErrorContext) => VNodeChild
+  /**
+   * Fallback for a failed initial read. Supports both the portable 1-argument pattern
+   * `error: (err) => h(LoadErrorBanner, { message: err.message, onRetry: query.value.refetch })`
+   * (compatible across current and upgraded minor versions) and the 2-argument form
+   * `error: (err, retry) => h(LoadErrorBanner, { message: err.message, onRetry: retry })`
+   * where `retry` is bound to `query.refetch` when provided (always true for `useQuery`
+   * and `useListQuery`, omitted when `query.refetch` is absent). Cached data stays
+   * visible if a background refresh fails.
+   */
+  error?: (error: QueryContentErrorContext, retry?: QueryContentErrorRetry) => VNodeChild
 }
 
 /**
@@ -109,8 +127,8 @@ export interface QueryRecordContentProps<T, Id extends string | number> extends 
 /**
  * What {@link useQuery} observes: the same options object React's hook takes,
  * or a ref/getter of one. Passing a ref or getter lets one mounted composable
- * follow a changed key on the SAME instance — the Vue counterpart of React
- * re-rendering `useQuery` with a new options object.
+ * follow a changed key on the SAME instance (the Vue counterpart of React
+ * re-rendering `useQuery` with a new options object).
  */
 export type QueryOptionsInput<T> = MaybeRefOrGetter<
   (QueryOptions<T> & { enabled?: boolean }) | null

@@ -289,6 +289,67 @@ describe('GDPR compliance provider', () => {
       expect(result.requestedAt).toBeInstanceOf(Date)
       expect(result.status).not.toBe('completed')
     })
+
+    it('should run delete hooks in dependency order and distinguish deleted, retained, and skipped categories', async () => {
+      const executionOrder: DataCategory[] = []
+      const customProvider = createProvider({
+        categories: ['content', 'billing', 'communications', 'authentication', 'profile'],
+        legalObligationCategories: ['billing'],
+        dataCollectors: [
+          {
+            category: 'profile',
+            collect: async () => ({ id: 'user-1', email: 'u@example.com' }),
+            delete: async () => {
+              executionOrder.push('profile')
+            },
+          },
+          {
+            category: 'authentication',
+            collect: async () => ({ devices: [] }),
+            delete: async () => {
+              executionOrder.push('authentication')
+            },
+          },
+          {
+            category: 'content',
+            collect: async () => ({ posts: [] }),
+            delete: async () => {
+              executionOrder.push('content')
+            },
+          },
+          {
+            category: 'communications',
+            collect: async () => ({ notifications: [] }),
+            // collect-only: intentionally lacks delete hook so it must be reported as skipped
+          },
+          {
+            category: 'billing',
+            collect: async () => ({ orders: [] }),
+          },
+        ],
+      })
+
+      const requested: DataCategory[] = [
+        'content',
+        'communications',
+        'billing',
+        'authentication',
+        'profile',
+      ]
+      const result = await customProvider.deleteUserData('user-1', {
+        categories: requested,
+        retainLegalObligations: true,
+      })
+
+      expect(executionOrder).toEqual(['content', 'authentication', 'profile'])
+      expect(result.status).toBe('partial')
+      expect(result.deletedCategories).toEqual(['content', 'authentication', 'profile'])
+      expect(result.retainedCategories).toEqual(['billing'])
+      const skipped = requested.filter(
+        (c) => !result.deletedCategories.includes(c) && !result.retainedCategories.includes(c),
+      )
+      expect(skipped).toEqual(['communications'])
+    })
   })
 
   describe('getConsent', () => {

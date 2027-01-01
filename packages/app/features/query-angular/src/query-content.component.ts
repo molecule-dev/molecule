@@ -1,5 +1,5 @@
 /**
- * Render resource-dependent content only after its document exists — the
+ * Render resource-dependent content only after its document exists: the
  * Angular counterpart of `QueryContent` in `@molecule/app-query-react`, with
  * the node-valued props as `TemplateRef`s. The component is headless: it owns
  * no translations and no styling, and renders the chosen branch in front of the
@@ -77,8 +77,11 @@ function isNotFoundError(error: unknown): boolean {
  *
  * The templates receive the render arguments as template context: `children`
  * gets the document as `$implicit` and `a0` (`let-data`), the record-bound branch
- * also gets the ID as `a1` (`let-id`), `error` gets the error value
- * (`let-error`), and `pending`/`missing` render without a context.
+ * also gets the ID as `a1` (`let-id`), `error` gets the error value (`let-err`,
+ * compatible with the portable 1-argument pattern passing `[onRetry]="query.refetch"`)
+ * plus an optional bound `retry` action (`let-retry="retry"` or `let-retry="a1"`)
+ * when `query.refetch` is present (omitted when absent), and `pending`/`missing`
+ * render without a context.
  */
 @Component({
   selector: 'mol-query-content',
@@ -213,7 +216,13 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
         }
         if (this.error) {
           const error = query.error ?? new Error('The query failed without an error.')
-          return { template: this.error, context: { $implicit: error, a0: error } }
+          const retry = typeof query.refetch === 'function' ? () => query.refetch!() : undefined
+          return {
+            template: this.error,
+            context: retry
+              ? { $implicit: error, a0: error, retry, a1: retry }
+              : { $implicit: error, a0: error },
+          }
         }
       }
       return { template: this.pending ?? null, context: {} }
@@ -272,8 +281,8 @@ export class QueryContent<T = unknown> implements DoCheck, OnChanges {
   }
 
   /**
-   * Shows the branch the current query state describes: a different template —
-   * or a changed record identity — replaces the mounted view, and a changed
+   * Shows the branch the current query state describes: a different template
+   * (or a changed record identity) replaces the mounted view, and a changed
    * document (or error) is written into the context the mounted view reads.
    * Replacing the view on a `recordKey` or ID change mounts the record's own
    * state (an edit form) fresh, the way React's keyed Fragment does.

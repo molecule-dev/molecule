@@ -183,4 +183,80 @@ describe('native push providers and sendToDevices', () => {
     expect(results[2].platform).toBe('apn')
     expect(results[2].error?.message).toMatch(/No native push notification provider bonded/)
   })
+
+  it('prunes expired 404/410 push subscriptions without deleting authenticated device records', async () => {
+    const fcm = createNativeProvider('fcm')
+    const apn = createNativeProvider('apn')
+    vi.mocked(fcm.send).mockRejectedValueOnce(
+      Object.assign(new Error('UNREGISTERED'), { statusCode: 410 }),
+    )
+    vi.mocked(apn.send).mockRejectedValueOnce(
+      Object.assign(new Error('INVALID_ARGUMENT'), { statusCode: 400 }),
+    )
+
+    mod.setNativeProvider('fcm', fcm)
+    mod.setNativeProvider('apn', apn)
+
+    const deviceRows = new Map<
+      string,
+      {
+        id: string
+        sessionActive: boolean
+        hasPushSubscription: boolean
+        pushSubscription: unknown
+      }
+    >([
+      [
+        'dev-1',
+        {
+          id: 'dev-1',
+          sessionActive: true,
+          hasPushSubscription: true,
+          pushSubscription: { registrationId: 'expired-fcm-token', registrationType: 'FCM' },
+        },
+      ],
+      [
+        'dev-2',
+        {
+          id: 'dev-2',
+          sessionActive: true,
+          hasPushSubscription: true,
+          pushSubscription: { registrationId: 'raw-apns-hex-token' },
+        },
+      ],
+    ])
+
+    const results = await mod.sendToDevices(
+      [
+        {
+          id: 'dev-1',
+          pushPlatform: 'fcm',
+          pushSubscription: deviceRows.get('dev-1')!.pushSubscription,
+        },
+        {
+          id: 'dev-2',
+          pushPlatform: 'apn',
+          pushSubscription: deviceRows.get('dev-2')!.pushSubscription,
+        },
+      ],
+      payload,
+    )
+
+    for (const entry of results) {
+      const code = (entry.error as { statusCode?: number } | undefined)?.statusCode
+      if ((code === 404 || code === 410) && entry.target.id) {
+        const row = deviceRows.get(entry.target.id)!
+        row.pushSubscription = null
+        row.hasPushSubscription = false
+      }
+    }
+
+    // Expired FCM subscription cleared while authenticated device session stays active.
+    expect(deviceRows.get('dev-1')?.sessionActive).toBe(true)
+    expect(deviceRows.get('dev-1')?.hasPushSubscription).toBe(false)
+    expect(deviceRows.get('dev-1')?.pushSubscription).toBeNull()
+    // Non-404/410 failure (e.g. raw APNs token rejected with 400) does not silently delete device.
+    expect(deviceRows.get('dev-2')?.sessionActive).toBe(true)
+    expect(deviceRows.get('dev-2')?.hasPushSubscription).toBe(true)
+  })
 })

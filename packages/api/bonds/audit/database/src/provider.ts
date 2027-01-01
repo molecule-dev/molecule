@@ -98,16 +98,22 @@ const buildQueryOptions = (
 }
 
 /**
- * Escapes a string value for safe inclusion in a CSV field.
+ * Escapes a string value for safe inclusion in a CSV field, neutralizing
+ * spreadsheet formula-injection triggers (CWE-1236) before RFC 4180 quoting.
  *
  * @param value - The value to escape.
  * @returns The escaped CSV field string.
  */
 const escapeCsv = (value: string): string => {
-  if (/[",\r\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`
+  let str = value
+  const isNumeric = /^-?\d+(\.\d+)?$/.test(str)
+  if (!isNumeric && /^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`
   }
-  return value
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`
+  }
+  return str
 }
 
 /**

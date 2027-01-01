@@ -278,4 +278,49 @@ describe('VideoCallControls', () => {
     expect(markup).toContain('Leave')
     expect(markup.indexOf('Participants')).toBeLessThan(markup.indexOf('Leave'))
   })
+
+  it('supports muted video media attachment, avatar fallback, and autoplay audio-recovery action', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    disposers.push(
+      render(
+        () => (
+          <ParticipantTile
+            name="Alice"
+            isLocal
+            audioEnabled
+            videoSlot={<video autoplay playsinline muted prop:muted={true} />}
+          />
+        ),
+        container,
+      ),
+    )
+    const videoEl = container.querySelector('video')
+    expect(videoEl).not.toBeNull()
+    expect(videoEl?.muted).toBe(true)
+
+    const withAvatar = html(() => (
+      <ParticipantTile
+        name="Alice"
+        isLocal
+        audioEnabled
+        avatarSlot={<img data-avatar="" alt="Alice" />}
+      />
+    ))
+    expect(withAvatar).toContain('data-avatar=""')
+
+    const controlsWithAudioRecovery = html(() => (
+      <VideoCallControls
+        {...base}
+        // Screen share omitted on unsupported mobile browsers; autoplay recovery via extraControls
+        extraControls={
+          <button type="button" data-mol-id="enable-call-audio">
+            Enable audio
+          </button>
+        }
+      />
+    ))
+    expect(controlsWithAudioRecovery).toContain('data-mol-id="enable-call-audio"')
+    expect(controlsWithAudioRecovery).toContain('Enable audio')
+  })
 })

@@ -2,33 +2,40 @@
  * Auto-detecting transcript reader and safe declared-file loader for
  * `@molecule/api-agent-transcript`.
  *
- * Tries each bundled harness reader's `detect()` in fixed order (Claude Code,
- * Codex CLI, Molecule IDE, Gemini CLI, Cline/Roo Code, OpenCode, optional Pi
- * peer, GitHub Copilot Chat, Cursor, Aider) and falls back to generic Markdown
- * chat (`'markdown-chat'`) last. Use `readTranscriptFiles()` (with one root or
- * an explicit ordered list of permitted roots), `resolveTranscriptFilePath()`,
- * and `prepareTranscriptArtifacts()` to load and publish ONLY explicitly
- * declared transcript files with per-root symlink containment, independent
- * path resolution across sibling entries, duplicate output-name checks, and
- * deeply frozen immutable artifacts.
+ * - **Reader API (`detect` / `read`):** `provider` implements
+ *   `AgentTranscriptReader` with `provider.detect({ text, fileName? }): boolean`
+ *   and `provider.read({ text, fileName? }): AgentSession` (there is no
+ *   `canRead()` method). Tries each bundled harness reader's `detect()` in
+ *   fixed order (Claude Code, Codex CLI, Molecule IDE, Gemini CLI, Cline/Roo
+ *   Code, OpenCode, optional Pi peer, GitHub Copilot Chat, Cursor, Aider) and
+ *   falls back to generic Markdown chat (`'markdown-chat'`) last.
+ * - **Declared files & `outputName` publication:** load ONLY explicitly
+ *   declared files with `readTranscriptFiles(roots, declaredFiles)` (per-root
+ *   symlink containment; undeclared files stay private), then call
+ *   `prepareTranscriptArtifacts(loaded, { outputName? })` to freeze artifacts
+ *   and control published filenames (`outputName` defaults to `file.fileName`;
+ *   pass e.g. `({ fileName }) => basename(fileName)` for flat output; traversal
+ *   and exact/case-insensitive collisions throw).
  *
  * @example
  * ```typescript
  * import { setProvider as setReader } from '@molecule/api-agent-transcript'
  * import {
- *   readTranscriptFiles,
  *   prepareTranscriptArtifacts,
  *   provider as autodetect,
+ *   readTranscriptFiles,
  * } from '@molecule/api-agent-transcript-autodetect'
  *
  * setReader(autodetect)
+ * // Direct reader API uses detect() + read() (never canRead()):
+ * const sample = { text: '# Codex conversation\n## User\nHi\n## Assistant\nOk\n' }
+ * if (autodetect.detect(sample)) autodetect.read(sample)
  *
- * // Resolve mixed bare & prefixed paths independently against explicit permitted roots.
  * const loaded = readTranscriptFiles(
  *   ['./transcripts/my-post', './transcripts'],
  *   ['session-1.md', 'my-post/session-2.md'],
  * )
- * const artifacts = prepareTranscriptArtifacts(loaded)
+ * const artifacts = prepareTranscriptArtifacts(loaded, { outputName: (f) => f.fileName })
  * console.log(artifacts.map((a) => `${a.outputName}: ${a.session.model ?? 'unknown'}`))
  * ```
  *

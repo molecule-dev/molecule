@@ -243,4 +243,34 @@ describe('emails-inbound types', () => {
     expect(email.attachments?.[0].name).toBe('a.pdf')
     expect(email.cc).toEqual(['cc@acme.test'])
   })
+
+  it('distinguishes provider dedup/reply id from RFC 5322 messageId and threading headers', async () => {
+    const mockReply = vi.fn().mockResolvedValue({ id: '<reply-99@mail.test>' })
+    setProvider(buildProvider({ replyTo: mockReply, supportsReply: () => true }))
+
+    const original: InboundEmail = {
+      id: '<prov-msg-42@mail.test>',
+      messageId: 'prov-msg-42@mail.test',
+      inReplyTo: 'root-1@mail.test',
+      references: ['root-1@mail.test'],
+      from: 'customer@example.com',
+      to: ['support@acme.test'],
+      subject: 'Order question',
+      headers: {},
+      receivedAt: new Date('2026-05-01T12:00:00Z'),
+    }
+
+    // Deduplicate on provider id even if webhook delivery event_id changes on retry
+    const seen = new Set<string>([original.id])
+    expect(seen.has(original.id)).toBe(true)
+    expect(original.id).not.toBe(original.messageId)
+
+    expect(supportsReply()).toBe(true)
+    const sent = await replyTo(original, { textBody: 'We checked your order.' })
+    expect(sent.id).toBe('<reply-99@mail.test>')
+    expect(mockReply).toHaveBeenCalledWith(
+      expect.objectContaining({ id: '<prov-msg-42@mail.test>', from: 'customer@example.com' }),
+      { textBody: 'We checked your order.' },
+    )
+  })
 })

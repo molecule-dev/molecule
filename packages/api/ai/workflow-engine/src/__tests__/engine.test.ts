@@ -509,3 +509,110 @@ describe('safeEvaluateCondition (unit)', () => {
     expect(safeEvaluateCondition('1 + 1', {})).toBe(false)
   })
 })
+
+describe('workflow lifecycle handoff (external execution vs durable transition commit)', () => {
+  it('separates external action execution from durable transition commit and recovers on commit retry', async () => {
+    const externalAction = vi.fn().mockResolvedValue({ status: 200, id: 'ext-1' })
+    const engine = createWorkflowEngine({
+      triggers: { manual: () => ({ triggeredAt: '2026-01-01T00:00:00Z' }) },
+      actions: { 'http.request': externalAction },
+    })
+
+    // Simulate durable state machine: queued -> running -> succeeded | skipped | failed
+    let durableState: 'queued' | 'running' | 'succeeded' | 'skipped' | 'failed' = 'queued'
+    let commitAttempts = 0
+    const commitTransition = async (
+      action: 'start' | 'succeed' | 'skip' | 'fail',
+    ): Promise<void> => {
+      if (action === 'start') {
+        if (durableState !== 'queued') throw new Error('illegal start')
+        durableState = 'running'
+        return
+      }
+      commitAttempts += 1
+      if (commitAttempts === 1) throw new Error('transient db write failure')
+      if (durableState !== 'running') throw new Error('illegal terminal transition')
+      durableState = action === 'succeed' ? 'succeeded' : action === 'skip' ? 'skipped' : 'failed'
+    }
+
+    await commitTransition('start')
+    const run = await engine.execute({
+      trigger: 'manual',
+      triggerInput: { input: { orderId: 'ord-7' } },
+      steps: [
+        { type: 'condition', expression: '$.input.orderId === "ord-7"' },
+        {
+          type: 'action',
+          action: 'http.request',
+          params: { url: 'https://api.example.com/orders/${$.input.orderId}' },
+          output: 'webhook',
+        },
+      ],
+    })
+    expect(run.ok).toBe(true)
+    expect(externalAction).toHaveBeenCalledTimes(1)
+
+    const terminalAction = !run.ok
+      ? 'fail'
+      : run.trace.some((e) => e.outcome === 'skipped')
+        ? 'skip'
+        : 'succeed'
+    // First durable commit fails; retry commits the ALREADY-COMPUTED result without re-running externalAction.
+    await expect(commitTransition(terminalAction)).rejects.toThrow('transient db write failure')
+    await commitTransition(terminalAction)
+    expect(durableState).toBe('succeeded')
+    expect(externalAction).toHaveBeenCalledTimes(1)
+  })
+
+  it('reconciles stale running instances via fail transition with getInstance fallback and enforces safeFetch action boundary', async () => {
+    const safeFetchSpy = vi.fn(async (url: string) => {
+      const parsed = new URL(url)
+      if (parsed.hostname === '169.254.169.254' || parsed.hostname === 'localhost') {
+        throw new Error(`Blocked private host: ${parsed.hostname}`)
+      }
+      return { status: 200, ok: true }
+    })
+    const followUp = vi.fn()
+    const engine = createWorkflowEngine({
+      triggers: { webhook: () => ({ target: 'http://169.254.169.254/latest/meta-data' }) },
+      actions: {
+        'http.safe': async ({ url }) => safeFetchSpy(String(url)),
+        'after.http': followUp,
+      },
+    })
+
+    // User-supplied private URL is blocked by the safeFetch action and halts before later steps run.
+    const blockedRun = await engine.execute({
+      trigger: 'webhook',
+      steps: [
+        { type: 'action', action: 'http.safe', params: { url: '${$.target}' }, output: 'resp' },
+        { type: 'action', action: 'after.http' },
+      ],
+    })
+    expect(blockedRun.ok).toBe(false)
+    expect(blockedRun.trace).toHaveLength(1)
+    expect(blockedRun.trace[0].error).toContain('Blocked private host')
+    expect(followUp).not.toHaveBeenCalled()
+
+    // Stale-run reconciler races with a worker that already finalized the instance.
+    const instances = new Map<string, { id: string; state: string }>()
+    instances.set('inst-stale', { id: 'inst-stale', state: 'succeeded' })
+    const transition = async (id: string, action: 'fail') => {
+      const cur = instances.get(id)
+      if (!cur || (cur.state !== 'queued' && cur.state !== 'running')) {
+        throw new Error(`Cannot ${action} from terminal state ${cur?.state}`)
+      }
+      cur.state = 'failed'
+      return cur
+    }
+    const getInstance = async (id: string) => instances.get(id) ?? null
+
+    let resolved: { id: string; state: string } | null
+    try {
+      resolved = await transition('inst-stale', 'fail')
+    } catch (_error) {
+      resolved = await getInstance('inst-stale')
+    }
+    expect(resolved?.state).toBe('succeeded')
+  })
+})

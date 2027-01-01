@@ -146,15 +146,29 @@ export interface LlmSummarizationConfig {
  *
  * Composes the `ai` chat provider (`@molecule/api-ai`): an AI provider MUST be
  * bonded first (`bond('ai', <provider>)`), or `summarize()` throws, unless
- * `config.aiProvider` supplies one directly (how a hosted handler injects its
- * own provider). The module-level `provider` is this factory with no config.
+ * `config.aiProvider` supplies one directly. The module-level `provider` is
+ * this factory with no config.
  *
- * When hard caps (`maxWords`, `maxCharacters`, or `sentences`) are active, the
- * provider already runs a bounded cap-retry loop up to `input.attempts`
- * (`constraints.maxAttempts`, default `3`) with length-calibrated feedback and
- * whole-sentence prefix checks, so callers do not need nested retry wrappers.
+ * Capped defaults: `1` complete sentence (`constraints.sentences ?? 1`), `3`
+ * attempts (`constraints.maxAttempts ?? 3`). Runs `cleanSummary()` and
+ * `firstSentences()` without mid-sentence slicing, validates caps, and retries.
+ * Checks `meetsCap()` and `validateSummary` with measured feedback, throwing on
+ * exhaustion unless `onCapFailure: 'empty'`.
  *
- * @param config - Optional `ai` provider and default model.
+ * Transport vs provenance metadata:
+ * - `input.text` is sent as the first `user` message in `params.messages`.
+ * - `input.focus` is incorporated into `params.system` (`Focus on: ...`) and
+ *   hashed into `summaryKey()` / `summaryContentKey()`.
+ * - `options.prompt` on `summarizeCachedStrict()` / `createPublishedSummaries()`
+ *   is recorded provenance metadata only (never sent in `params.messages` or
+ *   `params.system`, and not hashed into cache keys).
+ * - `result.prompt` returns the provider's generated system instructions
+ *   (from `format`, active caps ~70% word / ~75% char target, `sentences`, and
+ *   `input.focus`).
+ * - Retry feedback appends additional `assistant` and `user` messages to
+ *   `params.messages` while keeping `params.system` intact.
+ *
+ * @param config - Optional `ai` provider, default model, retry cap, and validator policy.
  * @returns An `AISummarizationProvider` composed over the `ai` bond.
  */
 export function createProvider(config: LlmSummarizationConfig = {}): AISummarizationProvider {
@@ -250,16 +264,18 @@ export function createProvider(config: LlmSummarizationConfig = {}): AISummariza
 export const provider: AISummarizationProvider = createProvider()
 
 /**
- * Strips what models wrap a summary in: reasoning blocks, a "TL;DR:" or
- * "Summary:" label, surrounding quotes or bold, and line breaks.
+ * Cleans and normalizes raw LLM summary output: strips `<think>`/`<thinking>`
+ * blocks, collapses whitespace/line breaks, removes leading `TL;DR:`/`Summary:`
+ * labels, strips outer quotes/bold, and unwraps inline markdown (backticks,
+ * bold, emphasis, `[links](url)`).
  *
  * @param raw - The model's answer.
- * @returns The bare summary text.
+ * @returns The normalized plain-text summary.
  */
 export function cleanSummary(raw: string): string {
   let s = raw.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '')
   s = s.replace(/\s+/g, ' ').trim()
-  s = s.replace(/^(?:\*\*)?(?:tl;?\s?dr|summary)(?:\*\*)?\s*[:\-–—]\s*/i, '')
+  s = s.replace(/^(?:\*\*)?(?:tl;?\s?dr|summary)(?:\*\*)?\s*[:\-\u2013\u2014]\s*/i, '')
   s = s.replace(/^(\*\*|__|["“'‘])+/, '').replace(/(\*\*|__|["”'’])+$/, '')
   // A summary is plain text: markdown the model added (`code`, **bold**, _em_,
   // [links](url)) would show literally wherever the summary is displayed.

@@ -217,3 +217,121 @@ export function Mixed({ slug }: { slug: string }) {
   assert.equal(rows.length, 6)
   assert.ok(rows.every((r) => r.ruleId === 'molecule-resources/prefer-generated-client'))
 })
+
+test('prefer-generated-client exposes pagination hook alternatives (use*Page) for both explicit routes and exported client hooks', () => {
+  const root = mkdtempSync(join(tmpdir(), 'mol-eslint-gen-client-page-'))
+  tempDirs.push(root)
+  mkdirSync(join(root, 'src/resources'), { recursive: true })
+  writeFileSync(
+    join(root, 'src/resources/articles.ts'),
+    [
+      'export function useArticles() { return null }',
+      'export function useArticlesPage() { return null }',
+      'export function useArticle() { return null }',
+      'export async function createArticle() { return null }',
+      '',
+    ].join('\n'),
+  )
+  writeFileSync(
+    join(root, 'src/resources/pages.ts'),
+    [
+      'export function usePages() { return null }',
+      'export function usePagesPage() { return null }',
+      'export function usePage() { return null }',
+      '',
+    ].join('\n'),
+  )
+
+  const configUrl = pathToFileURL(join(root, 'eslint.config.mjs'))
+
+  // Case 1: Explicitly registered route list including useArticlesPage
+  const [explicitRule] = generatedResourceClientConfig(
+    [
+      {
+        args: ['--package', '@molecule/api-resource-article'],
+        clients: [
+          {
+            path: './src/resources/articles.ts',
+            routes: [
+              { path: '/articles', exportName: 'useArticles', methods: 'GET' },
+              { path: '/articles', exportName: 'useArticlesPage', methods: 'GET' },
+              { path: '/articles', exportName: 'createArticle', methods: 'POST' },
+              { path: '/articles/:slug', exportName: 'useArticle', methods: 'GET' },
+            ],
+          },
+        ],
+        uncovered: [],
+      },
+    ],
+    configUrl,
+    '/api',
+  )
+  const linter = new Linter()
+  const explicitRows = linter.verify(
+    `export const load = () => fetch('/api/articles?limit=10&offset=0')\n`,
+    [
+      {
+        files: ['**/*.tsx'],
+        languageOptions: { parser: tseslint.parser },
+        plugins: explicitRule.plugins,
+        rules: explicitRule.rules,
+      },
+    ],
+    { filename: 'src/Home.tsx' },
+  )
+  assert.equal(explicitRows.length, 1)
+  assert.match(
+    explicitRows[0].message,
+    /Import `useArticles` \(GET\) or `useArticlesPage` \(GET, paginated\) or `createArticle` \(POST\) from `\.\/src\/resources\/articles\.ts`/,
+  )
+  assert.equal(explicitRows[0].message.includes('\u2014'), false)
+
+  // Case 2: Pre-existing registration without useArticlesPage still discovers it from the module file
+  const [discoveredRule] = generatedResourceClientConfig(
+    [
+      {
+        args: ['--package', '@molecule/api-resource-article'],
+        clients: [
+          {
+            path: './src/resources/articles.ts',
+            routes: [
+              { path: '/articles', exportName: 'useArticles', methods: 'GET' },
+              { path: '/articles', exportName: 'createArticle', methods: 'POST' },
+            ],
+          },
+          {
+            path: './src/resources/pages.ts',
+            routes: [
+              { path: '/pages', exportName: 'usePages', methods: 'GET' },
+              { path: '/pages/:slug', exportName: 'usePage', methods: 'GET' },
+            ],
+          },
+        ],
+        uncovered: [],
+      },
+    ],
+    configUrl,
+    '/api',
+  )
+  const discoveredRows = linter.verify(
+    `export const load = () => [fetch('/api/articles'), fetch('/api/pages'), fetch('/api/pages/about')]\n`,
+    [
+      {
+        files: ['**/*.tsx'],
+        languageOptions: { parser: tseslint.parser },
+        plugins: discoveredRule.plugins,
+        rules: discoveredRule.rules,
+      },
+    ],
+    { filename: 'src/Home.tsx' },
+  )
+  assert.equal(discoveredRows.length, 3)
+  assert.match(
+    discoveredRows[0].message,
+    /`useArticles` \(GET\) or `useArticlesPage` \(GET, paginated\)/,
+  )
+  assert.match(discoveredRows[1].message, /`usePages` \(GET\) or `usePagesPage` \(GET, paginated\)/)
+  // Detail hook `usePage` on /pages/:slug must NOT be mislabeled as paginated.
+  assert.match(discoveredRows[2].message, /`usePage` \(GET\)/)
+  assert.doesNotMatch(discoveredRows[2].message, /paginated/)
+})

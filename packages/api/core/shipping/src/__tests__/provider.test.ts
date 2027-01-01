@@ -217,6 +217,36 @@ describe('shipping provider', () => {
       expect(res).toBe(label)
       expect(mockProvider.createLabel).toHaveBeenCalledWith('shp_1', rate)
     })
+
+    it('should pass persisted shipmentId and intact rateId through JSON persistence and propagate ambiguous failures', async () => {
+      const quote: ShipmentQuote = {
+        shipmentId: 'shp_persisted',
+        rates: [
+          sampleRate({ rateId: 'rate_persisted_1', amount: { amount: '12.35', currency: 'USD' } }),
+        ],
+      }
+      const createLabelMock = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Upstream carrier timeout after dispatch'))
+      setProvider(
+        createMockProvider({
+          createShipment: vi.fn().mockResolvedValue(quote),
+          createLabel: createLabelMock,
+        }),
+      )
+
+      const quoted = await createShipment(sampleShipment())
+      const persistedShipmentId = quoted.shipmentId
+      const persistedRates = JSON.parse(JSON.stringify(quoted.rates)) as ShippingRate[]
+      const chosen = persistedRates.find((r) => r.rateId === 'rate_persisted_1')!
+
+      expect(chosen.rateId).toBe('rate_persisted_1')
+      expect(chosen.amount.amount).toBe('12.35')
+      await expect(createLabel(persistedShipmentId, chosen)).rejects.toThrow(
+        'Upstream carrier timeout after dispatch',
+      )
+      expect(createLabelMock).toHaveBeenCalledWith('shp_persisted', chosen)
+    })
   })
 
   describe('voidLabel', () => {

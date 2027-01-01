@@ -1,5 +1,5 @@
 /**
- * Solid query observer contracts — the counterparts of the types
+ * Solid query observer contracts: the counterparts of the types
  * `@molecule/app-query-react` exports, with the node-valued props typed as
  * Solid `JSX`.
  * @module
@@ -50,8 +50,16 @@ export interface UseQueryResult<T> extends QueryState<T> {
 /** What {@link QueryContentProps.children} (the loaded-data branch) receives: an accessor of the loaded document. */
 export type QueryContentContext<T> = Accessor<NonNullable<T>>
 
-/** What {@link QueryContentProps.error} receives: the error the failed initial read rejected with. */
+/** What {@link QueryContentProps.error} receives as its first argument: the error the failed initial read rejected with. */
 export type QueryContentErrorContext = Error
+
+/**
+ * Optional bound retry action passed as the second argument to {@link QueryContentProps.error}
+ * when `query.refetch` is available (`undefined` when `query.refetch` is absent). Calls the
+ * exact same query's `refetch()`. For portability across minor versions, callers can also use
+ * the 1-argument pattern `error={(err) => <LoadErrorBanner message={err.message} onRetry={query.refetch} />}`.
+ */
+export type QueryContentErrorRetry = () => Promise<unknown>
 
 /** A loaded document owns its controls; absent documents expose only status content. */
 export interface QueryContentProps<T> {
@@ -66,8 +74,10 @@ export interface QueryContentProps<T> {
     render: Extract<QueryContentProps<T>['children'], (...args: never[]) => unknown>
   }
 
-  /** State from useQuery, or any compatible query observer. */
-  query: Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'>
+  /** State from `useQuery` / `useListQuery` (including `refetch`), or any compatible query observer. */
+  query: Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'> & {
+    refetch?: QueryContentErrorRetry
+  }
   /**
    * Stable identity of the requested record, including the principal when needed.
    * Use for record-specific state such as an edit form. Changing the key remounts the
@@ -87,8 +97,16 @@ export interface QueryContentProps<T> {
   pending?: JSX.Element
   /** Content for a loaded null record or an HTTP 404 error. Distinct from an unfinished request. */
   missing?: JSX.Element
-  /** A failed initial read. Cached data stays visible if its refresh fails. */
-  error?: (error: QueryContentErrorContext) => JSX.Element
+  /**
+   * Fallback for a failed initial read. Supports both the portable 1-argument pattern
+   * `error={(err) => <LoadErrorBanner message={err.message} onRetry={query.refetch} />}`
+   * (compatible across current and upgraded minor versions) and the 2-argument form
+   * `error={(err, retry) => <LoadErrorBanner message={err.message} onRetry={retry} />}`
+   * where `retry` is bound to `query.refetch` when provided (always true for `useQuery`
+   * and `useListQuery`, omitted when `query.refetch` is absent). Cached data stays
+   * visible if a background refresh fails.
+   */
+  error?: (error: QueryContentErrorContext, retry?: QueryContentErrorRetry) => JSX.Element
 }
 
 /**

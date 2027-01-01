@@ -4,8 +4,8 @@
  * **Load page data with {@link useQuery}, not `fetch` inside a `createEffect`.** A hand-written
  * load effect that cancels its request on cleanup (a `cancelled` flag, or an `AbortController`)
  * re-runs its cleanup on EVERY re-run whenever one of its tracked dependencies is a function
- * created inline each run — `const [messages, setError] = useApiErrors()` returning arrow
- * functions is the usual source. The effect's own guard (`if (loaded === slug) return`) then
+ * created inline each run (`const [messages, setError] = useApiErrors()` returning arrow
+ * functions is the usual source). The effect's own guard (`if (loaded === slug) return`) then
  * returns without refetching, so the response is discarded whenever it arrives after a
  * re-run: always on a remote server, never on localhost, which is why the page passes locally
  * and fails on the live URL. `useQuery` subscribes once per key, keeps its request stable
@@ -126,7 +126,7 @@
  * A list whose page and filter live in the URL: derive the key from the route and pass
  * `keepPreviousData` with a `principal`, so a page/filter change keeps the rows already on screen
  * until the next page answers. The app's HTTP client sends the session, so the viewer is part of
- * what the answer depends on: key on it and pass the same value as `principal` — an account
+ * what the answer depends on: key on it and pass the same value as `principal`, so an account
  * switch then drops the previous account's rows at once. Pass `null` while the session is still
  * being restored (`status === 'loading'`; the HTTP client holds the request until then anyway),
  * so restoring a session never swaps a key that already rendered rows.
@@ -209,7 +209,7 @@
  * import { useTranslation } from '@molecule/app-solid'
  * import { getQueryClient } from '@molecule/app-query'
  *
- * // The key names what the document actually depends on — here the signed-in
+ * // The key names what the document actually depends on: here the signed-in
  * // principal, the filter and the page. Another principal's feed is a
  * // different document, so an invalidation scoped to this one leaves it alone.
  * const feedKey = (principal: string, filter: string, page: number) =>
@@ -354,7 +354,7 @@
  * @remarks
  * - **`useQuery` reads the cache synchronously on the first render.** A
  *   document prefetched from a hovered link, or seeded with `client.set()`
- *   from a server-rendered JSON island, renders at once — no spinner, no
+ *   from a server-rendered JSON island, renders at once: no spinner, no
  *   layout shift. Render loading from `status === 'idle' || status === 'loading'`;
  *   `undefined` data can also accompany a completed error. A completed `null`
  *   response is missing, not pending. The detail example treats only HTTP 404
@@ -365,7 +365,7 @@
  *   `useQuery(() => packageQuery(props.name))` follows a changed name (route
  *   param, input, parent state) on the same mounted hook, the way React
  *   re-renders `useQuery` with a new options object. Options built once from
- *   props are read once — a later prop change would not re-key the observer.
+ *   props are read once: a later prop change would not re-key the observer.
  * - **Mount a detail region and its actions only after its initial document arrives.**
  *   A visible container is not a loaded document: a caller may wait for that container and
  *   read its text once, or click its button, while `data` is still undefined. Put the loading
@@ -382,7 +382,7 @@
  *   left. A completed response (including an empty list) replaces them, and a
  *   changed principal drops them, so an account switch never shows the previous
  *   account's rows. Do not emulate this with a local signal mirror of the
- *   query data — that mirror is what serves stale rows under a new page, or
+ *   query data: that mirror is what serves stale rows under a new page, or
  *   blanks the list on an update.
  * - **The key names the viewer whenever the answer can depend on it.** The
  *   app's HTTP client sends the session, so the server may filter or
@@ -405,7 +405,7 @@
  * - `intentPrefetchProps` spreads three handlers onto a link. It is a plain
  *   function (not a primitive), so it works inside `<For>` too.
  * - Prefetching respects the browser's data-saver setting and skips 2G
- *   connections (`shouldPrefetch()` in the core) — do not bypass that for
+ *   connections (`shouldPrefetch()` in the core): do not bypass that for
  *   "important" links; the person can still click.
  * - **Refresh a mounted document with `query.refetch()`.** It fetches even a fresh cache
  *   entry and updates every observer of that key. After a mutation whose response is not the
@@ -413,7 +413,7 @@
  *   resulting state (including `status: 'error'` on failure); a disabled query stays idle.
  *   Prefer `client.set(key, response)` when the mutation already returned the whole document.
  * - Errors are not thrown from the hook; read `status === 'error'` and
- *   `error`. `client.invalidate()` does NOT refetch a mounted page — it only
+ *   `error`. `client.invalidate()` does NOT refetch a mounted page: it only
  *   marks documents stale, so the page keeps its error (or its old document)
  *   until the app retries with `client.fetch(options)` or the page subscribes
  *   again (a key change or a re-mount).
@@ -436,11 +436,21 @@
  * a reader that finds the container and reads its paragraph must read the record, not "Loading…".
  *
  * ```tsx
- * <QueryContent query={query} pending={<p role="status">{loadingLabel}</p>}
- *   missing={<p>{missingLabel}</p>} error={() => <p role="alert">{errorLabel}</p>}>
+ * <QueryContent
+ *   query={query}
+ *   pending={<p role="status">{loadingLabel}</p>}
+ *   missing={<p>{missingLabel}</p>}
+ *   error={(err) => <LoadErrorBanner message={err.message} onRetry={query.refetch} />}
+ *   empty={{ when: (rows) => rows.length === 0, render: () => <p>{emptyLabel}</p> }}
+ * >
  *   {(record) => <RecordActions record={record()} />}
  * </QueryContent>
  * ```
+ *
+ * The 1-argument `error={(err) => <LoadErrorBanner message={err.message} onRetry={query.refetch} />}`
+ * pattern is portable across both current and upgraded minor versions. `error` also receives an
+ * optional second `retry` argument (`(err, retry) => <LoadErrorBanner message={err.message} onRetry={retry} />`)
+ * bound to `query.refetch` whenever `query.refetch` is present (omitted when absent).
  *
  * Keep every resource identity in the query key. A boundary cannot correct a query that supplies
  * another record's cached data. For a list, map real rows inside the child; never style a status

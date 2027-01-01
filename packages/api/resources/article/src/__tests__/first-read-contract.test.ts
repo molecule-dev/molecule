@@ -1,0 +1,480 @@
+/**
+ * Verifies the consolidated first-read contract of `@molecule/api-resource-article`:
+ * - Exact real exports on `@molecule/api-resource-article` and `@molecule/api-resource-article/express`
+ *   with no fake compatibility aliases for invented symbol names.
+ * - First-read import & behavior table and named `## Validation Limits` section in `src/index.ts`
+ *   (compact enough to stay under the 4,000-character README intro budget, zero em-dashes).
+ * - Clean TypeScript compilation of first-read router and service usage against the package source.
+ * - Live HTTP router and direct-service behavior for list envelopes vs bare `TagCount[]`,
+ *   published defaults, draft privacy, author-only edits/deletes, `preserveSlug` defaults,
+ *   and `ARTICLE_LIMITS`.
+ *
+ * @module
+ */
+
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import express from 'express'
+import ts from 'typescript'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { setPool, setStore } from '@molecule/api-database'
+import { createMigrator, createPool, createStore } from '@molecule/api-database-sqlite'
+
+import * as rootExports from '../index.js'
+import {
+  allTags,
+  ARTICLE_LIMITS,
+  createArticle,
+  deleteArticle,
+  getArticleBySlug,
+  listArticles,
+  registerArticleResourceAccess,
+  updateArticle,
+} from '../index.js'
+import * as expressExports from '../router.js'
+import { createArticleRouter, type CreateArticleRouterOptions } from '../router.js'
+
+const SETUP_DIR = fileURLToPath(new URL('../__setup__', import.meta.url))
+const INDEX_PATH = fileURLToPath(new URL('../index.ts', import.meta.url))
+const ROUTER_PATH = fileURLToPath(new URL('../router.ts', import.meta.url))
+
+function moduleDoc(source: string): string {
+  return source.slice(source.indexOf('/**'), source.indexOf('*/')).replace(/^ \* ?/gm, '')
+}
+
+function compileConsumer(code: string): Array<{ code: number; message: string }> {
+  const dir = mkdtempSync(join(tmpdir(), 'article-first-read-'))
+  try {
+    const file = join(dir, 'consumer.mts')
+    writeFileSync(file, code, 'utf8')
+    const program = ts.createProgram([file], {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      types: ['node'],
+    })
+    return ts.getPreEmitDiagnostics(program).map((diagnostic) => ({
+      code: diagnostic.code,
+      message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+    }))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+describe('first-read contract documentation and exports', () => {
+  it('exposes every documented symbol at its exact import path without invented aliases', () => {
+    // /express exports
+    expect(typeof expressExports.createArticleRouter).toBe('function')
+    expect(typeof expressExports.createArticleRouter.follows).toBe('function')
+    expect(typeof expressExports.createArticleRouter.reactions).toBe('function')
+    expect(typeof expressExports.createArticleFollowsRouter).toBe('function')
+    expect(typeof expressExports.createArticleReactionsRouter).toBe('function')
+
+    // Root exports
+    expect(rootExports.registerArticleResourceAccess).toBe(registerArticleResourceAccess)
+    expect(typeof registerArticleResourceAccess).toBe('function')
+    expect(typeof rootExports.getArticleBySlug).toBe('function')
+    expect(typeof rootExports.allTags).toBe('function')
+    expect(typeof rootExports.createArticle).toBe('function')
+    expect(typeof rootExports.updateArticle).toBe('function')
+    expect(typeof rootExports.deleteArticle).toBe('function')
+    expect(typeof rootExports.listArticles).toBe('function')
+    expect(typeof rootExports.createArticleHandlers).toBe('function')
+    expect(rootExports.ARTICLE_LIMITS).toBe(ARTICLE_LIMITS)
+
+    // No fake compatibility aliases for invented names
+    const rootRecord = rootExports as Record<string, unknown>
+    const expressRecord = expressExports as Record<string, unknown>
+    for (const invented of [
+      'ArticleRouterOptions',
+      'registerArticleAccessPolicy',
+      'findArticleBySlug',
+      'getArticle',
+      'initializeSearch',
+    ]) {
+      expect(invented in rootRecord).toBe(false)
+      expect(invented in expressRecord).toBe(false)
+    }
+  })
+
+  it('consolidates the first-read table and named Validation Limits section without em-dashes', () => {
+    const raw = readFileSync(INDEX_PATH, 'utf8')
+    expect(raw.includes('\u2014')).toBe(false)
+
+    const doc = moduleDoc(raw)
+    const beforeFirstH2 = doc.split('\n## ')[0] ?? ''
+
+    // Must fit comfortably under the 4,000-char intro budget even after Prettier table padding.
+    expect(beforeFirstH2.length).toBeLessThan(3_200)
+    expect(beforeFirstH2).toContain('**First-Read Import & Behavior Table:**')
+    expect(beforeFirstH2).toContain('@molecule/api-resource-article/express')
+    expect(beforeFirstH2).toContain('createArticleRouter')
+    expect(beforeFirstH2).toContain('CreateArticleRouterOptions')
+    expect(beforeFirstH2).toContain('registerArticleResourceAccess')
+    expect(beforeFirstH2).toContain('getArticleBySlug')
+    expect(beforeFirstH2).toContain('allTags')
+    expect(beforeFirstH2).toContain('createArticle')
+    expect(beforeFirstH2).toContain('updateArticle')
+    expect(beforeFirstH2).toContain('deleteArticle')
+    expect(beforeFirstH2).toContain('listArticles')
+    expect(beforeFirstH2).toContain('PaginatedArticles')
+    expect(beforeFirstH2).toContain('PaginatedResponse<Article>')
+    expect(beforeFirstH2).toContain('TagCount[]')
+    expect(beforeFirstH2).toContain('preserveSlug')
+
+    // Named validation section listing every real ARTICLE_LIMITS constant and exact value.
+    const validationMatch = doc.match(/## Validation Limits\n([\s\S]*?)(?:\n## |\n@module)/)
+    expect(validationMatch).not.toBeNull()
+    const validationSection = validationMatch![1]!
+    expect(validationSection).toContain('ARTICLE_LIMITS.titleMax')
+    expect(validationSection).toContain('`300`')
+    expect(validationSection).toContain('ARTICLE_LIMITS.descriptionMax')
+    expect(validationSection).toContain('`1_000`')
+    expect(validationSection).toContain('ARTICLE_LIMITS.bodyMax')
+    expect(validationSection).toContain('`200_000`')
+    expect(validationSection).toContain('ARTICLE_LIMITS.tagMaxLength')
+    expect(validationSection).toContain('`50`')
+    expect(validationSection).toContain('ARTICLE_LIMITS.tagMaxCount')
+    expect(validationSection).toContain('`20`')
+    expect(validationSection).toContain('ARTICLE_LIMITS.metadataMaxBytes')
+    expect(validationSection).toContain('`16_384`')
+  })
+
+  it(
+    'compiles first-read router and direct-service examples cleanly under strict TypeScript',
+    { timeout: 20_000 },
+    () => {
+      const rootImport = JSON.stringify(INDEX_PATH.replace(/\.ts$/, '.js'))
+      const expressImport = JSON.stringify(ROUTER_PATH.replace(/\.ts$/, '.js'))
+      const diagnostics = compileConsumer(`
+      import {
+        ARTICLE_LIMITS,
+        allTags,
+        createArticle,
+        deleteArticle,
+        getArticleBySlug,
+        listArticles,
+        registerArticleResourceAccess,
+        updateArticle,
+        type Article,
+        type PaginatedArticles,
+        type TagCount,
+      } from ${rootImport}
+      import {
+        createArticleRouter,
+        type CreateArticleRouterOptions,
+      } from ${expressImport}
+
+      const routerOptions: CreateArticleRouterOptions = {
+        preserveSlug: 'published',
+        enableFeed: false,
+        enableFavorites: false,
+        rateLimit: false,
+        registerAccessPolicy: true,
+      }
+      export const router = createArticleRouter(routerOptions)
+
+      export async function smoke(authorId: string): Promise<{
+        page: PaginatedArticles
+        tags: TagCount[]
+        single: Article | null
+        maxTitle: number
+      }> {
+        registerArticleResourceAccess()
+        const created = await createArticle(authorId, {
+          title: 'First Read',
+          body: 'Markdown body',
+          tagList: ['news'],
+        })
+        await updateArticle(created.slug, authorId, {
+          title: 'First Read Revised',
+          preserveSlug: 'published',
+        })
+        const page = await listArticles({ status: 'published', limit: 20, offset: 0 })
+        const tags = await allTags()
+        const single = await getArticleBySlug(created.slug, authorId)
+        await deleteArticle(created.slug, authorId)
+        return { page, tags, single, maxTitle: ARTICLE_LIMITS.titleMax }
+      }
+    `)
+      expect(diagnostics).toEqual([])
+    },
+  )
+})
+
+describe('documented HTTP and service response shapes, defaults, access, and limits', () => {
+  let directory: string
+  let previousPath: string | undefined
+  let pool: ReturnType<typeof createPool>
+  let closeServer: (() => Promise<void>) | undefined
+  let call: (
+    path: string,
+    method?: string,
+    userId?: string,
+    body?: unknown,
+  ) => Promise<{ status: number; body: unknown }>
+
+  beforeEach(async () => {
+    directory = mkdtempSync(join(tmpdir(), 'article-first-read-http-'))
+    const migrations = join(directory, 'migrations')
+    mkdirSync(migrations)
+    const sqlFiles = readdirSync(SETUP_DIR)
+      .filter((file) => file.endsWith('.sql'))
+      .sort()
+    sqlFiles.forEach((file, index) => {
+      copyFileSync(join(SETUP_DIR, file), join(migrations, `${index + 1}-${file}`))
+    })
+    const dbPath = join(directory, 'test.db')
+    previousPath = process.env.SQLITE_PATH
+    process.env.SQLITE_PATH = dbPath
+    await createMigrator(migrations)()
+    pool = createPool({ path: dbPath })
+    setPool(pool)
+    setStore(createStore(pool))
+
+    const routerOptions: CreateArticleRouterOptions = { rateLimit: false }
+    const app = express()
+    app.use(express.json({ limit: '1mb' }))
+    app.use((req, res, next) => {
+      const userId = req.header('X-Test-User')
+      if (userId) res.locals.session = { userId }
+      next()
+    })
+    app.use(createArticleRouter(routerOptions))
+
+    const server = app.listen(0, '127.0.0.1')
+    await new Promise<void>((resolve, reject) => {
+      server.once('listening', resolve)
+      server.once('error', reject)
+    })
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('HTTP server did not bind')
+    const origin = `http://127.0.0.1:${address.port}`
+    call = async (path, method = 'GET', userId, body) => {
+      const res = await fetch(origin + path, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(userId ? { 'X-Test-User': userId } : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      })
+      const text = await res.text()
+      const isJson = res.headers.get('content-type')?.includes('application/json') ?? false
+      return {
+        status: res.status,
+        body: text && isJson ? (JSON.parse(text) as unknown) : undefined,
+      }
+    }
+    closeServer = () =>
+      new Promise<void>((resolve, reject) => {
+        server.closeAllConnections()
+        server.close((err) => (err ? reject(err) : resolve()))
+      })
+  })
+
+  afterEach(async () => {
+    if (closeServer) {
+      await closeServer()
+      closeServer = undefined
+    }
+    await pool.end()
+    if (previousPath === undefined) delete process.env.SQLITE_PATH
+    else process.env.SQLITE_PATH = previousPath
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  it('returns PaginatedArticles on GET /articles and bare TagCount[] on GET /articles/tags, excluding drafts', async () => {
+    const pub = await call('/articles', 'POST', 'alice', {
+      title: 'Public Release',
+      body: 'Body content',
+      tagList: ['Release', 'TypeScript'],
+    })
+    expect(pub.status).toBe(201)
+    expect((pub.body as { status: string }).status).toBe('published')
+
+    const draft = await call('/articles', 'POST', 'alice', {
+      title: 'Private Draft',
+      body: 'Draft content',
+      tagList: ['SecretTag'],
+      status: 'draft',
+    })
+    expect(draft.status).toBe(201)
+    expect((draft.body as { status: string; publishedAt: string | null }).status).toBe('draft')
+    expect((draft.body as { publishedAt: string | null }).publishedAt).toBeNull()
+
+    // GET /articles returns paginated envelope { data, total, limit, offset } with published only
+    const listRes = await call('/articles')
+    expect(listRes.status).toBe(200)
+    expect(Array.isArray(listRes.body)).toBe(false)
+    expect(listRes.body).toMatchObject({
+      total: 1,
+      limit: 20,
+      offset: 0,
+    })
+    const page = listRes.body as { data: Array<{ slug: string }> }
+    expect(page.data).toHaveLength(1)
+    expect(page.data[0]?.slug).toBe('public-release')
+
+    // GET /articles/tags and allTags() return a bare TagCount[] array excluding draft-only tags
+    const tagsRes = await call('/articles/tags')
+    expect(tagsRes.status).toBe(200)
+    expect(Array.isArray(tagsRes.body)).toBe(true)
+    expect(tagsRes.body).toEqual([
+      { tag: 'Release', count: 1 },
+      { tag: 'TypeScript', count: 1 },
+    ])
+    expect(await allTags()).toEqual(tagsRes.body)
+  })
+
+  it('enforces draft privacy (404/401/403) and author-only published edits/deletes (403)', async () => {
+    const pub = await call('/articles', 'POST', 'alice', {
+      title: 'Published Guide',
+      body: 'Guide body',
+    })
+    const draft = await call('/articles', 'POST', 'alice', {
+      title: 'Hidden Draft',
+      body: 'Draft body',
+      status: 'draft',
+    })
+    const pubSlug = (pub.body as { slug: string }).slug
+    const draftSlug = (draft.body as { slug: string }).slug
+
+    // Draft visibility: non-author gets 404 (no draft-slug oracle), author gets 200
+    expect((await call(`/articles/${draftSlug}`)).status).toBe(404)
+    expect((await call(`/articles/${draftSlug}`, 'GET', 'bob')).status).toBe(404)
+    expect((await call(`/articles/${draftSlug}`, 'PUT', 'bob', { title: 'Hijack' })).status).toBe(
+      404,
+    )
+    expect((await call(`/articles/${draftSlug}`, 'DELETE', 'bob')).status).toBe(404)
+    expect((await call(`/articles/${draftSlug}`, 'GET', 'alice')).status).toBe(200)
+
+    // HTTP status=draft listing requires auth (401) and forbids cross-author (403)
+    expect((await call('/articles?status=draft')).status).toBe(401)
+    expect((await call('/articles?status=draft&authorId=alice', 'GET', 'bob')).status).toBe(403)
+    const ownDrafts = await call('/articles?status=draft', 'GET', 'alice')
+    expect(ownDrafts.status).toBe(200)
+    expect((ownDrafts.body as { total: number }).total).toBe(1)
+
+    // Direct listArticles() never throws 401/403
+    expect(await listArticles({ status: 'draft' })).toMatchObject({ data: [], total: 0 })
+
+    // Published edits/deletes are author-only (403 to signed-in non-author)
+    expect((await call(`/articles/${pubSlug}`, 'PUT', 'bob', { title: 'Nope' })).status).toBe(403)
+    expect((await call(`/articles/${pubSlug}`, 'DELETE', 'bob')).status).toBe(403)
+    expect((await call(`/articles/${pubSlug}`, 'DELETE', 'alice')).status).toBe(204)
+  })
+
+  it('distinguishes router preserveSlug default ("published") from direct updateArticle() re-slugging', async () => {
+    const pub = await createArticle('alice', { title: 'Original Published', body: 'Body' })
+    const draft = await createArticle('alice', {
+      title: 'Original Draft',
+      body: 'Body',
+      status: 'draft',
+    })
+
+    // Router PUT defaults preserveSlug: 'published' -> keeps published slug, re-slugs draft
+    const pubHttpUpdate = await call(`/articles/${pub.slug}`, 'PUT', 'alice', {
+      title: 'Renamed Published Via HTTP',
+    })
+    expect(pubHttpUpdate.status).toBe(200)
+    expect((pubHttpUpdate.body as { slug: string }).slug).toBe('original-published')
+
+    const draftHttpUpdate = await call(`/articles/${draft.slug}`, 'PUT', 'alice', {
+      title: 'Renamed Draft Via HTTP',
+    })
+    expect(draftHttpUpdate.status).toBe(200)
+    expect((draftHttpUpdate.body as { slug: string }).slug).toBe('renamed-draft-via-http')
+
+    // Direct updateArticle() regenerates slug when preserveSlug is omitted
+    const directReslug = await updateArticle('original-published', 'alice', {
+      title: 'Renamed Published Directly',
+    })
+    expect(directReslug.status).toBe('ok')
+    if (directReslug.status === 'ok') {
+      expect(directReslug.article.slug).toBe('renamed-published-directly')
+    }
+
+    // Direct updateArticle() preserves slug when preserveSlug: 'published' is passed
+    const directPreserved = await updateArticle('renamed-published-directly', 'alice', {
+      title: 'Renamed Again Preserved',
+      preserveSlug: 'published',
+    })
+    expect(directPreserved.status).toBe('ok')
+    if (directPreserved.status === 'ok') {
+      expect(directPreserved.article.slug).toBe('renamed-published-directly')
+    }
+  })
+
+  it('enforces ARTICLE_LIMITS at the HTTP router boundary', async () => {
+    expect(
+      (
+        await call('/articles', 'POST', 'alice', {
+          title: 't'.repeat(ARTICLE_LIMITS.titleMax + 1),
+          body: 'Valid body',
+        })
+      ).status,
+    ).toBe(400)
+    expect(
+      (
+        await call('/articles', 'POST', 'alice', {
+          title: 'Valid title',
+          description: 'd'.repeat(ARTICLE_LIMITS.descriptionMax + 1),
+          body: 'Valid body',
+        })
+      ).status,
+    ).toBe(400)
+    expect(
+      (
+        await call('/articles', 'POST', 'alice', {
+          title: 'Valid title',
+          body: 'b'.repeat(ARTICLE_LIMITS.bodyMax + 1),
+        })
+      ).status,
+    ).toBe(400)
+    expect(
+      (
+        await call('/articles', 'POST', 'alice', {
+          title: 'Valid title',
+          body: 'Valid body',
+          tagList: Array.from({ length: ARTICLE_LIMITS.tagMaxCount + 1 }, (_, i) => `tag-${i}`),
+        })
+      ).status,
+    ).toBe(400)
+    expect(
+      (
+        await call('/articles', 'POST', 'alice', {
+          title: 'Valid title',
+          body: 'Valid body',
+          tagList: ['x'.repeat(ARTICLE_LIMITS.tagMaxLength + 1)],
+        })
+      ).status,
+    ).toBe(400)
+
+    // Verify getArticleBySlug & deleteArticle work with exact limits
+    const created = await call('/articles', 'POST', 'alice', {
+      title: 't'.repeat(ARTICLE_LIMITS.titleMax),
+      body: 'Valid body',
+    })
+    expect(created.status).toBe(201)
+    const slug = (created.body as { slug: string }).slug
+    expect((await getArticleBySlug(slug, 'alice'))?.slug).toBe(slug)
+    expect((await deleteArticle(slug, 'alice')).status).toBe('ok')
+  })
+})

@@ -14,7 +14,8 @@ import { getQueryClient, resetQueryClient, setProvider } from '@molecule/app-que
 import { provider } from '@molecule/app-query-memory'
 
 import QueryContent from '../QueryContent.svelte'
-import type { UseQueryResult } from '../types.js'
+import type { QueryContentErrorRetry, UseQueryResult } from '../types.js'
+import ErrorRetryWarehouse from './helpers/ErrorRetryWarehouse.svelte'
 import { deferred, settle } from './helpers/harness.js'
 import Items from './helpers/Items.svelte'
 import RecordRegion from './helpers/Record.svelte'
@@ -417,4 +418,92 @@ it('renders static children when the document loads', () => {
     children: createRawSnippet(() => ({ render: () => '<p>Loaded static content</p>' })),
   })
   expect(container.textContent).toBe('Loaded static content')
+})
+
+it('passes a retry callback bound to the exact query refetch and isolates pending, error, empty, and loaded states outside item selectors', async () => {
+  let attempt = 0
+  const second = deferred<Array<{ id: string; sku: string }>>()
+  const fetchShipments = vi.fn(async () => {
+    attempt += 1
+    if (attempt === 1) throw new Error('Warehouse API offline')
+    if (attempt === 2) return second.promise
+    return [{ id: 's-1', sku: 'BOLT-10' }]
+  })
+  const fetchSummary = vi.fn(async () => ({ openCount: 4 }))
+
+  let refetchShipments!: () => Promise<unknown>
+  const container = track(ErrorRetryWarehouse, {
+    fetchShipments,
+    fetchSummary,
+    captureRefetch: (fn: () => Promise<unknown>) => {
+      refetchShipments = fn
+    },
+  })
+  await settle()
+
+  // Error branch renders outside item selectors; summary loaded independently.
+  expect(container.querySelector('[data-summary]')?.textContent).toBe('Open: 4')
+  expect(container.querySelector('[data-list="shipments"]')).toBeNull()
+  expect(container.querySelector('.shipment-row')).toBeNull()
+  expect(container.querySelector('[data-section="shipments"]')?.textContent).toContain(
+    'Warehouse API offline',
+  )
+  expect(fetchShipments).toHaveBeenCalledTimes(1)
+  expect(fetchSummary).toHaveBeenCalledTimes(1)
+
+  // Clicking the QueryContent-supplied retry refetches ONLY shipmentsQuery, never summaryQuery.
+  container
+    .querySelector<HTMLButtonElement>('[data-retry="shipments"]')!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await settle(1)
+  expect(fetchShipments).toHaveBeenCalledTimes(2)
+  expect(fetchSummary).toHaveBeenCalledTimes(1)
+
+  // Empty array renders the exclusive empty branch outside item selectors.
+  second.resolve([])
+  await settle()
+  expect(container.querySelector('[data-empty="shipments"]')?.textContent).toBe(
+    'No shipments scheduled.',
+  )
+  expect(container.querySelector('[data-list="shipments"]')).toBeNull()
+  expect(container.querySelector('.shipment-row')).toBeNull()
+
+  // Subsequent populated refetch renders only real items.
+  await refetchShipments()
+  await settle()
+  expect(container.querySelector('[data-empty="shipments"]')).toBeNull()
+  expect(container.querySelectorAll('.shipment-row')).toHaveLength(1)
+  expect(container.querySelector('.shipment-row')?.textContent).toBe('BOLT-10')
+})
+
+it('omits the retry argument when a synthetic query state does not provide refetch', () => {
+  const err = new Error('Offline')
+  const errorRender = vi.fn(
+    (e: Error, retry?: QueryContentErrorRetry) => `${e.message}:${String(retry)}`,
+  )
+  const error: Snippet<[Error, QueryContentErrorRetry?]> = createRawSnippet(
+    (getErr: () => Error, getRetry?: () => QueryContentErrorRetry | undefined) => {
+      const value = getErr()
+      const text = getRetry ? errorRender(value, getRetry()) : errorRender(value)
+      return { render: () => `<p role="alert">${text}</p>` }
+    },
+  )
+  const children: Snippet<[unknown]> = createRawSnippet((getValue: () => unknown) => ({
+    render: () => `<p>${String(getValue())}</p>`,
+  }))
+  const container = document.createElement('div')
+  document.body.append(container)
+  containers.push(container)
+  const instance = mount(QueryContent, {
+    target: container,
+    props: {
+      query: { data: undefined as string | undefined, status: 'error', error: err },
+      error,
+      children,
+    },
+  })
+  flushSync()
+  instances.push(() => unmount(instance))
+  expect(errorRender).toHaveBeenCalledExactlyOnceWith(err)
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe('Offline:undefined')
 })

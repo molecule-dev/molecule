@@ -3,11 +3,12 @@
  *
  * Registers a font per role (`sans`, `serif`, `mono`, `icon`) and applies it
  * app-wide: `setFont()` bonds the definition, sets the `--mol-font-{role}` CSS
- * variable, and injects the loading CSS (`<link>` for CDN sources, `@font-face`
- * for local files) into the document head. Font bond packages (e.g.
- * `@molecule/app-fonts-inter`, `@molecule/app-fonts-newsreader`,
- * `@molecule/app-fonts-jetbrains-mono`) export a ready-made `FontDefinition`
- * named `font`.
+ * variable, and loads local `@font-face` rules (plus icon `utilityCss`) via
+ * Constructable Stylesheets (`document.adoptedStyleSheets`), avoiding runtime
+ * inline `<style>` tags so strict production CSP (`style-src 'self'`) passes
+ * with zero violations. Font bond packages (e.g. `@molecule/app-fonts-inter`,
+ * `@molecule/app-fonts-newsreader`, `@molecule/app-fonts-jetbrains-mono`)
+ * export a ready-made `FontDefinition` named `font`.
  *
  * **Before adding a font, check the font bonds: the fleet ships 28 packages.**
  * The providers under `@molecule/app-fonts-*` cover arimo, caveat, dm-mono,
@@ -32,8 +33,9 @@
  * import { font as mono } from '@molecule/app-fonts-jetbrains-mono'
  *
  * // Register multiple font families (one per role) at app startup before first paint.
- * // Each role sets its own --mol-font-{role} CSS variable and <style id="mol-font-{role}">
- * // without clobbering other roles or needing manual @font-face rules in CSS.
+ * // Each role sets its own --mol-font-{role} CSS variable and registers its local
+ * // @font-face rules via document.adoptedStyleSheets (strict-CSP-safe, no inline
+ * // <style> tags) without clobbering other roles or needing manual @font-face CSS.
  * setFont(sans)
  * setFont(serif)
  * setFont(mono)
@@ -51,9 +53,18 @@
  *   browser cache partitioning ~2020). If an imported app loads fonts from a
  *   CDN, localize them: swap to one of these packages, or bundle the file plus
  *   a local `@font-face`.
+ * - **Strict CSP compatibility (`style-src 'self'`):** local fonts register
+ *   `@font-face` (and icon `utilityCss`) via Constructable Stylesheets
+ *   (`document.adoptedStyleSheets`) rather than appending runtime inline
+ *   `<style>` tags, so strict production Content Security Policies never need
+ *   `'unsafe-inline'` on `style-src`. If an older runtime lacks
+ *   `adoptedStyleSheets`, text fonts fall back to the CSS Font Loading API
+ *   (`new FontFace()` + `document.fonts.add()`), and the final `<style>`
+ *   fallback automatically applies `options.nonce` or a page `csp-nonce` meta
+ *   tag when present.
  * - **Multiple font families:** call `setFont(font)` once per distinct role
  *   (`sans`, `serif`, `mono`, `icon`). Each role bonds independently under
- *   `--mol-font-{role}` and `<style id="mol-font-{role}">` without clobbering
+ *   `--mol-font-{role}` and its own adopted stylesheet without clobbering
  *   other roles. Do not write duplicate manual `@font-face` rules in CSS for a
  *   bonded font package; consume it through `var(--mol-font-sans)`,
  *   `var(--mol-font-serif)`, or `var(--mol-font-mono)` instead.
@@ -81,7 +92,7 @@
  *   `import.meta.env.BASE_URL` where the bundler defines it, then `/`; passing
  *   it is what makes the path certain in both dev and the built site.
  * - Call `setFont()` at startup, before first paint, to avoid a font flash; calling
- *   again for the same role replaces the font and its `<style>` tag idempotently.
+ *   again for the same role replaces the font and its registered stylesheet idempotently.
  * - `getFontConfig()` always returns a complete config: roles never explicitly set
  *   fall back to system stacks (`systemSans`/`systemSerif`/`systemMono`).
  * - **Icon fonts (role `icon`, e.g. `@molecule/app-fonts-material-symbols`) are

@@ -13,6 +13,12 @@ import { posix } from 'path'
 
 import type { AITool, JSONSchema } from '@molecule/api-ai'
 
+import type {
+  EditReplacementFailure,
+  EditReplacementFailureReason,
+  LineRange,
+} from './edit-excerpt.js'
+
 /** Maximum number of file entries allowed in a single `write_files` or `edit_files` call. */
 export const MAX_BATCH_WRITE_FILES = 8
 
@@ -42,6 +48,7 @@ export interface EditFileReplacement {
 export interface EditFileEntry {
   path: string
   replacements: EditFileReplacement[]
+  expected_revision?: string
   intentional_redaction_placeholder?: boolean
 }
 
@@ -55,6 +62,15 @@ export interface FileOperationError {
   code: string
   message: string
   replacementIndex?: number
+  reason?: EditReplacementFailureReason
+  matchCount?: number
+  matchLines?: number[]
+  actualLineRange?: LineRange
+  actualSnippet?: string
+  shiftedByReplacementIndex?: number
+  expectedRevision?: string
+  actualRevision?: string
+  failures?: EditReplacementFailure[]
 }
 
 /** Per-file attribution returned by `write_files` and `edit_files`. */
@@ -63,6 +79,8 @@ export interface FileOperationResult {
   path: string
   status: 'applied' | 'failed' | 'blocked' | 'skipped'
   lines?: number
+  revision?: string
+  formatted?: boolean
   excerpt?: string
   alreadyApplied?: boolean
   replacementsApplied?: number
@@ -126,10 +144,13 @@ export const MULTI_FILE_TOOL_SCHEMAS: {
   write_files: {
     name: 'write_files',
     description:
-      'Create or overwrite 1 to 8 files in a single tool call. Use this when creating or ' +
-      'replacing multiple files whose full contents you already know, instead of issuing ' +
-      'separate write_file round trips. Independent files run concurrently; operations ' +
-      'targeting the same canonical path run sequentially in order and stop on error.',
+      'Preferred tool for creating or overwriting 2 to 8 independent files in one call (use ' +
+      '`write_file` for a single file). Example: ' +
+      '`{"files":[{"path":"src/a.ts","content":"..."},{"path":"src/b.ts","content":"..."}]}`. ' +
+      'Independent calls go in ONE response: emit `write_files` alongside unrelated file reads, ' +
+      'package lookups, or non-conflicting edits in the same reply. ' +
+      'Distinct paths run concurrently with per-file results and partial-failure isolation; ' +
+      'duplicate canonical paths run sequentially in order and stop on error.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -138,14 +159,16 @@ export const MULTI_FILE_TOOL_SCHEMAS: {
           type: 'array',
           minItems: 1,
           maxItems: MAX_BATCH_WRITE_FILES,
-          description: '1 to 8 files to write in one call.',
+          description:
+            '1 to 8 files to write in one call, e.g. ' +
+            '`[{"path":"src/a.ts","content":"..."},{"path":"src/b.ts","content":"..."}]`.',
           items: {
             type: 'object',
             additionalProperties: false,
             properties: {
               path: {
                 type: 'string',
-                description: 'Path to the file to write.',
+                description: 'Target file path (relative or absolute).',
               },
               content: {
                 type: 'string',
@@ -167,10 +190,15 @@ export const MULTI_FILE_TOOL_SCHEMAS: {
   edit_files: {
     name: 'edit_files',
     description:
-      'Apply targeted search-and-replace edits across 1 to 8 files in a single tool call. ' +
-      'Each file entry carries a non-empty replacements array applied atomically in order. ' +
-      'Independent files run concurrently; operations targeting the same canonical path run ' +
-      'sequentially in order and skip subsequent entries after a failure or refusal.',
+      'Preferred tool for targeted search-and-replace edits across 2 to 8 independent files in ' +
+      'one call (use `edit_file` for a single file). Example: ' +
+      '`{"files":[{"path":"src/a.ts","replacements":[{"old_string":"a","new_string":"b"}]},' +
+      '{"path":"src/b.ts","replacements":[{"old_string":"x","new_string":"y"}]}]}`. ' +
+      'Independent calls go in ONE response: emit `edit_files` alongside unrelated file reads, ' +
+      'package lookups, or non-conflicting writes in the same reply. ' +
+      'Each file applies its `replacements` atomically in order; distinct paths run concurrently ' +
+      'with partial-failure isolation, and duplicate canonical paths run sequentially and skip ' +
+      'later entries after a failure or refusal.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -179,14 +207,17 @@ export const MULTI_FILE_TOOL_SCHEMAS: {
           type: 'array',
           minItems: 1,
           maxItems: MAX_BATCH_WRITE_FILES,
-          description: '1 to 8 files to edit in one call.',
+          description:
+            '1 to 8 file edit entries in one call, e.g. ' +
+            '`[{"path":"src/a.ts","replacements":[{"old_string":"old","new_string":"new"}]},' +
+            '{"path":"src/b.ts","replacements":[{"old_string":"x","new_string":"y"}]}]`.',
           items: {
             type: 'object',
             additionalProperties: false,
             properties: {
               path: {
                 type: 'string',
-                description: 'Path to the file to edit.',
+                description: 'Target file path (relative or absolute).',
               },
               replacements: {
                 type: 'array',
@@ -212,6 +243,11 @@ export const MULTI_FILE_TOOL_SCHEMAS: {
                   required: ['old_string', 'new_string'],
                 },
               },
+              expected_revision: {
+                type: 'string',
+                description:
+                  'Optional content revision hash from a prior read/write/edit; rejects stale edits without writing when disk has changed.',
+              },
               intentional_redaction_placeholder: {
                 type: 'boolean',
                 description:
@@ -227,10 +263,133 @@ export const MULTI_FILE_TOOL_SCHEMAS: {
   },
 }
 
+const WRITE_FILES_SCHEMA_EXAMPLE =
+  '{"files":[{"path":"src/a.ts","content":"..."},{"path":"src/b.ts","content":"..."}]}'
+const EDIT_FILES_SCHEMA_EXAMPLE =
+  '{"files":[{"path":"src/a.ts","replacements":[{"old_string":"old","new_string":"new"}]},{"path":"src/b.ts","replacements":[{"old_string":"x","new_string":"y"}]}]}'
+
 const WRITE_TOP_KEYS = new Set(['files'])
+const WRITE_SINGLE_TOP_KEYS = new Set(['path', 'content'])
+const EDIT_SINGLE_TOP_KEYS = new Set([
+  'path',
+  'replacements',
+  'old_string',
+  'new_string',
+  'replace_all',
+  'expected_revision',
+])
 const WRITE_ENTRY_KEYS = new Set(['path', 'content', 'intentional_redaction_placeholder'])
-const EDIT_ENTRY_KEYS = new Set(['path', 'replacements', 'intentional_redaction_placeholder'])
+const EDIT_ENTRY_KEYS = new Set([
+  'path',
+  'replacements',
+  'expected_revision',
+  'intentional_redaction_placeholder',
+])
 const REPLACEMENT_KEYS = new Set(['old_string', 'new_string', 'replace_all'])
+const VALID_FAILURE_REASONS = new Set<EditReplacementFailureReason>([
+  'not_found',
+  'ambiguous',
+  'invalid_replacement',
+  'redaction_blocked',
+  'stale_revision',
+])
+
+/**
+ * Type-safe parser for a 1-based inclusive line range object.
+ *
+ * @param value - Untrusted value from a child tool result.
+ * @returns Validated `LineRange` or `undefined`.
+ */
+function parseLineRange(value: unknown): LineRange | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const obj = value as Record<string, unknown>
+  if (
+    typeof obj.start === 'number' &&
+    Number.isInteger(obj.start) &&
+    obj.start >= 1 &&
+    typeof obj.end === 'number' &&
+    Number.isInteger(obj.end) &&
+    obj.end >= obj.start
+  ) {
+    return { start: obj.start, end: obj.end }
+  }
+  return undefined
+}
+
+/**
+ * Type-safe parser for an array of 1-based line numbers.
+ *
+ * @param value - Untrusted value from a child tool result.
+ * @returns Validated non-empty number array or `undefined`.
+ */
+function parseLineNumbers(value: unknown): number[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined
+  const nums = value.filter(
+    (n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1,
+  )
+  return nums.length > 0 ? nums : undefined
+}
+
+/**
+ * Type-safe parser for a structured `EditReplacementFailureReason`.
+ *
+ * @param value - Untrusted value from a child tool result.
+ * @returns Validated failure reason or `undefined`.
+ */
+function parseFailureReason(value: unknown): EditReplacementFailureReason | undefined {
+  return typeof value === 'string' &&
+    VALID_FAILURE_REASONS.has(value as EditReplacementFailureReason)
+    ? (value as EditReplacementFailureReason)
+    : undefined
+}
+
+/**
+ * Type-safe parser for structured per-replacement failures returned by `edit_file`.
+ *
+ * @param value - Untrusted `failures` field from a child tool result.
+ * @returns Validated non-empty array of `EditReplacementFailure` entries or `undefined`.
+ */
+function parseStructuredFailures(value: unknown): EditReplacementFailure[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined
+  const parsed: EditReplacementFailure[] = []
+  for (const item of value) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const obj = item as Record<string, unknown>
+    const reason = parseFailureReason(obj.reason)
+    if (
+      typeof obj.replacementIndex !== 'number' ||
+      !Number.isInteger(obj.replacementIndex) ||
+      obj.replacementIndex < 0 ||
+      !reason ||
+      typeof obj.message !== 'string'
+    ) {
+      continue
+    }
+    const matchLines = parseLineNumbers(obj.matchLines)
+    const actualLineRange = parseLineRange(obj.actualLineRange)
+    parsed.push({
+      replacementIndex: obj.replacementIndex,
+      reason,
+      message: obj.message,
+      ...(typeof obj.matchCount === 'number' &&
+      Number.isInteger(obj.matchCount) &&
+      obj.matchCount >= 0
+        ? { matchCount: obj.matchCount }
+        : {}),
+      ...(matchLines ? { matchLines } : {}),
+      ...(actualLineRange ? { actualLineRange } : {}),
+      ...(typeof obj.actualSnippet === 'string' && obj.actualSnippet
+        ? { actualSnippet: obj.actualSnippet }
+        : {}),
+      ...(typeof obj.shiftedByReplacementIndex === 'number' &&
+      Number.isInteger(obj.shiftedByReplacementIndex) &&
+      obj.shiftedByReplacementIndex >= 0
+        ? { shiftedByReplacementIndex: obj.shiftedByReplacementIndex }
+        : {}),
+    })
+  }
+  return parsed.length > 0 ? parsed : undefined
+}
 
 /**
  * Returns the first unexpected property name on an object, or `null` when all keys are allowed.
@@ -338,26 +497,73 @@ function normalizeChildResult(index: number, path: string, raw: unknown): FileOp
   }
   const obj = raw as Record<string, unknown>
   const hostNotes = extractHostNotes(obj)
+  const revision = typeof obj.revision === 'string' && obj.revision ? obj.revision : undefined
   if (typeof obj.error === 'string' && obj.error.length > 0) {
     const blocked = isBlockedOutcome(obj, obj.error)
-    const replacementIndex = extractReplacementIndex(obj.error)
+    const structuredFailures = parseStructuredFailures(obj.failures)
+    const structuredIdx =
+      typeof obj.replacementIndex === 'number' &&
+      Number.isInteger(obj.replacementIndex) &&
+      obj.replacementIndex >= 0
+        ? obj.replacementIndex
+        : structuredFailures?.[0]?.replacementIndex
+    const replacementIndex =
+      structuredIdx !== undefined ? structuredIdx : extractReplacementIndex(obj.error)
+    const reason = parseFailureReason(obj.reason) ?? structuredFailures?.[0]?.reason
+    const matchCount =
+      typeof obj.matchCount === 'number' && Number.isInteger(obj.matchCount) && obj.matchCount >= 0
+        ? obj.matchCount
+        : structuredFailures?.[0]?.matchCount
+    const matchLines = parseLineNumbers(obj.matchLines) ?? structuredFailures?.[0]?.matchLines
+    const actualLineRange =
+      parseLineRange(obj.actualLineRange) ?? structuredFailures?.[0]?.actualLineRange
+    const actualSnippet =
+      typeof obj.actualSnippet === 'string' && obj.actualSnippet
+        ? obj.actualSnippet
+        : structuredFailures?.[0]?.actualSnippet
+    const shiftedByReplacementIndex =
+      typeof obj.shiftedByReplacementIndex === 'number' &&
+      Number.isInteger(obj.shiftedByReplacementIndex) &&
+      obj.shiftedByReplacementIndex >= 0
+        ? obj.shiftedByReplacementIndex
+        : structuredFailures?.[0]?.shiftedByReplacementIndex
+    const expectedRevision =
+      typeof obj.expectedRevision === 'string' && obj.expectedRevision
+        ? obj.expectedRevision
+        : undefined
+    const actualRevision =
+      typeof obj.actualRevision === 'string' && obj.actualRevision ? obj.actualRevision : undefined
     const code =
       typeof obj.code === 'string' && obj.code
         ? obj.code
         : blocked
           ? 'BLOCKED'
-          : replacementIndex !== undefined
-            ? 'REPLACEMENT_FAILED'
-            : 'OPERATION_FAILED'
+          : reason === 'stale_revision'
+            ? 'STALE_REVISION'
+            : reason === 'ambiguous'
+              ? 'AMBIGUOUS_MATCH'
+              : replacementIndex !== undefined
+                ? 'REPLACEMENT_FAILED'
+                : 'OPERATION_FAILED'
     return {
       index,
       path,
       status: blocked ? 'blocked' : 'failed',
+      ...(revision ? { revision } : {}),
       ...(hostNotes ? { notes: hostNotes } : {}),
       error: {
         code,
         message: obj.error,
         ...(replacementIndex !== undefined ? { replacementIndex } : {}),
+        ...(reason ? { reason } : {}),
+        ...(matchCount !== undefined ? { matchCount } : {}),
+        ...(matchLines ? { matchLines } : {}),
+        ...(actualLineRange ? { actualLineRange } : {}),
+        ...(actualSnippet ? { actualSnippet } : {}),
+        ...(shiftedByReplacementIndex !== undefined ? { shiftedByReplacementIndex } : {}),
+        ...(expectedRevision ? { expectedRevision } : {}),
+        ...(actualRevision ? { actualRevision } : {}),
+        ...(structuredFailures ? { failures: structuredFailures } : {}),
       },
     }
   }
@@ -379,6 +585,7 @@ function normalizeChildResult(index: number, path: string, raw: unknown): FileOp
       index,
       path,
       status: 'blocked',
+      ...(revision ? { revision } : {}),
       ...(hostNotes ? { notes: hostNotes } : {}),
       error: { code: 'BLOCKED', message },
     }
@@ -392,6 +599,7 @@ function normalizeChildResult(index: number, path: string, raw: unknown): FileOp
       index,
       path,
       status: 'failed',
+      ...(revision ? { revision } : {}),
       ...(hostNotes ? { notes: hostNotes } : {}),
       error: { code: 'OPERATION_FAILED', message },
     }
@@ -407,6 +615,8 @@ function normalizeChildResult(index: number, path: string, raw: unknown): FileOp
     path,
     status: 'applied',
     ...(lines !== undefined ? { lines } : {}),
+    ...(revision ? { revision } : {}),
+    ...(obj.formatted === true ? { formatted: true } : {}),
     ...(typeof obj.excerpt === 'string' ? { excerpt: obj.excerpt } : {}),
     ...(typeof obj.alreadyApplied === 'boolean' ? { alreadyApplied: obj.alreadyApplied } : {}),
     ...(typeof obj.replacementsApplied === 'number'
@@ -611,18 +821,28 @@ export function createMultiFileTools(options: MultiFileToolsOptions): AITool[] {
       parameters: MULTI_FILE_TOOL_SCHEMAS.write_files.parameters,
       async execute(rawInput: unknown) {
         if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
-          return { error: 'write_files input must be an object with a "files" array.' }
+          return {
+            error: `write_files input must be an object with a "files" array, for example ${WRITE_FILES_SCHEMA_EXAMPLE}.`,
+          }
         }
         const obj = rawInput as Record<string, unknown>
         const extraTop = findUnexpectedKey(obj, WRITE_TOP_KEYS)
         if (extraTop) {
+          if (WRITE_SINGLE_TOP_KEYS.has(extraTop)) {
+            return {
+              error:
+                `write_files received unexpected top-level property "${extraTop}". ` +
+                `Only "files" is allowed at the top level: nest "path" and "content" inside each entry of "files", ` +
+                `for example ${WRITE_FILES_SCHEMA_EXAMPLE} (or call write_file for a single file).`,
+            }
+          }
           return {
-            error: `write_files received unexpected property "${extraTop}". Only "files" is allowed.`,
+            error: `write_files received unexpected property "${extraTop}". Only "files" is allowed: ${WRITE_FILES_SCHEMA_EXAMPLE}.`,
           }
         }
         if (!Array.isArray(obj.files) || obj.files.length === 0) {
           return {
-            error: `write_files requires "files" to be an array of 1 to ${maxFiles} entries.`,
+            error: `write_files requires "files" to be an array of 1 to ${maxFiles} entries, for example ${WRITE_FILES_SCHEMA_EXAMPLE}.`,
           }
         }
         if (obj.files.length > maxFiles) {
@@ -704,18 +924,28 @@ export function createMultiFileTools(options: MultiFileToolsOptions): AITool[] {
       parameters: MULTI_FILE_TOOL_SCHEMAS.edit_files.parameters,
       async execute(rawInput: unknown) {
         if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
-          return { error: 'edit_files input must be an object with a "files" array.' }
+          return {
+            error: `edit_files input must be an object with a "files" array, for example ${EDIT_FILES_SCHEMA_EXAMPLE}.`,
+          }
         }
         const obj = rawInput as Record<string, unknown>
         const extraTop = findUnexpectedKey(obj, WRITE_TOP_KEYS)
         if (extraTop) {
+          if (EDIT_SINGLE_TOP_KEYS.has(extraTop)) {
+            return {
+              error:
+                `edit_files received unexpected top-level property "${extraTop}". ` +
+                `Only "files" is allowed at the top level: nest "path" and "replacements" inside each entry of "files", ` +
+                `for example ${EDIT_FILES_SCHEMA_EXAMPLE} (or call edit_file for a single file).`,
+            }
+          }
           return {
-            error: `edit_files received unexpected property "${extraTop}". Only "files" is allowed.`,
+            error: `edit_files received unexpected property "${extraTop}". Only "files" is allowed: ${EDIT_FILES_SCHEMA_EXAMPLE}.`,
           }
         }
         if (!Array.isArray(obj.files) || obj.files.length === 0) {
           return {
-            error: `edit_files requires "files" to be an array of 1 to ${maxFiles} entries.`,
+            error: `edit_files requires "files" to be an array of 1 to ${maxFiles} entries, for example ${EDIT_FILES_SCHEMA_EXAMPLE}.`,
           }
         }
         if (obj.files.length > maxFiles) {
@@ -730,22 +960,44 @@ export function createMultiFileTools(options: MultiFileToolsOptions): AITool[] {
           const rawEntry = obj.files[index]
           if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
             return {
-              error: `edit_files.files[${index}] must be an object with "path" and "replacements".`,
+              error: `edit_files.files[${index}] must be an object with "path" and "replacements", for example ${EDIT_FILES_SCHEMA_EXAMPLE}.`,
             }
           }
           const entryObj = rawEntry as Record<string, unknown>
           const extraKey = findUnexpectedKey(entryObj, EDIT_ENTRY_KEYS)
           if (extraKey) {
+            if (
+              extraKey === 'old_string' ||
+              extraKey === 'new_string' ||
+              extraKey === 'replace_all'
+            ) {
+              return {
+                error:
+                  `edit_files.files[${index}] received unexpected property "${extraKey}". ` +
+                  `Put "path" and a "replacements" array on each entry of "files", and nest "old_string"/"new_string" inside "replacements", ` +
+                  `for example ${EDIT_FILES_SCHEMA_EXAMPLE}.`,
+              }
+            }
             return {
               error: `edit_files.files[${index}] received unexpected property "${extraKey}".`,
             }
           }
           if (typeof entryObj.path !== 'string' || !entryObj.path.trim()) {
-            return { error: `edit_files.files[${index}].path must be a non-empty string.` }
+            return {
+              error: `edit_files.files[${index}].path must be a non-empty string, for example ${EDIT_FILES_SCHEMA_EXAMPLE}.`,
+            }
           }
           if (!Array.isArray(entryObj.replacements) || entryObj.replacements.length === 0) {
             return {
-              error: `edit_files.files[${index}].replacements must be a non-empty array.`,
+              error: `edit_files.files[${index}].replacements must be a non-empty array of {"old_string","new_string"} objects, for example ${EDIT_FILES_SCHEMA_EXAMPLE}.`,
+            }
+          }
+          if (
+            entryObj.expected_revision !== undefined &&
+            (typeof entryObj.expected_revision !== 'string' || !entryObj.expected_revision.trim())
+          ) {
+            return {
+              error: `edit_files.files[${index}].expected_revision must be a non-empty string.`,
             }
           }
           if (
@@ -811,6 +1063,9 @@ export function createMultiFileTools(options: MultiFileToolsOptions): AITool[] {
             payload: {
               path: entryObj.path,
               replacements,
+              ...(typeof entryObj.expected_revision === 'string'
+                ? { expected_revision: entryObj.expected_revision.trim() }
+                : {}),
               ...(entryObj.intentional_redaction_placeholder !== undefined
                 ? { intentional_redaction_placeholder: entryObj.intentional_redaction_placeholder }
                 : {}),

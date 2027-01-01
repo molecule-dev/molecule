@@ -23,11 +23,26 @@ import {
 } from './cut-run.js'
 import {
   addChangeSpan,
-  changedSpan,
   type CharSpan,
+  computeContentRevision,
   countLines,
+  diffChangeSpans,
+  type EditReplacementFailure,
+  type EditReplacementFailureReason,
+  expandDeclarationSpans,
+  findFormattedMatchNeighborhood,
+  findImportBlockNeighborhood,
+  type LineRange,
   renderEditExcerpt,
+  renderLineWindow,
+  renderOccurrenceSnippets,
   renderSmallFile,
+} from './edit-excerpt.js'
+export {
+  computeContentRevision,
+  type EditReplacementFailure,
+  type EditReplacementFailureReason,
+  type LineRange,
 } from './edit-excerpt.js'
 import {
   INLINE_SCRIPT_BUDGET_MS,
@@ -1591,7 +1606,7 @@ function batchFailureError(
   return (
     `edit_file (${
       path
-    }): nothing was written — ${failures.length} of the ${total} replacements do not match the file, and the batch is all-or-nothing, so re-send it with every one of these fixed.\n\n` +
+    }): nothing was written: ${failures.length} of the ${total} replacements do not match the file, and the batch is all-or-nothing, so re-send it with every one of these fixed.\n\n` +
     blocks.join('\n\n') +
     (omitted > 0
       ? `\n\n(${omitted} more replacement${omitted === 1 ? '' : 's'} also failed and are not shown.)`
@@ -2464,6 +2479,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         return noted({
           path,
           content: sanitizeFileContent(verdict.content, path),
+          revision: computeContentRevision(verdict.content),
           ...(verdict.content === '' ? { empty: true } : {}),
           ...(verdict.note ? { note: verdict.note } : {}),
         })
@@ -2503,6 +2519,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             // Same redaction every other read goes through: an outline is made of
             // the document's own lines, and a meta tag can carry a key.
             content: sanitizeFileContent(outline, path),
+            revision: computeContentRevision(content),
             outline: true,
             bytes: content.length,
             totalLines,
@@ -2560,6 +2577,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         return noted({
           path,
           content: sanitizeFileContent(content, path),
+          revision: computeContentRevision(content),
           offset: 1,
           lines: small.totalLines,
           totalLines: small.totalLines,
@@ -2575,6 +2593,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         return noted({
           path,
           content: sanitizeFileContent(windowed.text, path),
+          revision: computeContentRevision(content),
           offset: windowed.offset,
           lines: windowed.lines,
           totalLines: windowed.totalLines,
@@ -2603,7 +2622,11 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
       }
       wholeReturned.set(path, content)
       windowedReads.delete(path)
-      return noted({ path, content: sanitizeFileContent(content, path) })
+      return noted({
+        path,
+        content: sanitizeFileContent(content, path),
+        revision: computeContentRevision(content),
+      })
     } catch (e: unknown) {
       // Backends (e.g. the docker provider's `cat`) already prefix "Failed to read <path>: ";
       // strip it so the wrap below doesn't stutter ("Failed to read X: Failed to read X: …").
@@ -2912,15 +2935,28 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
 
         if (onFileChange) onFileChange({ type: oldContent === null ? 'created' : 'modified', path })
 
-        // The line count (and, for a small file, the numbered text) so the next
-        // edit or read does not need a read_file just to learn line numbers.
+        // The line count, content revision identity, and either the numbered small
+        // file or (for a large file rewritten by onAfterWrite) the exact post-format
+        // diff excerpt so subsequent edits never drift against sorted imports or
+        // wrapped calls.
+        const formatted = finalContent !== content
         const echo = renderSmallFile(finalContent)
+        const postFormatExcerpt =
+          echo === null && formatted
+            ? renderEditExcerpt(
+                finalContent,
+                expandDeclarationSpans(finalContent, diffChangeSpans(content, finalContent)),
+              )
+            : ''
+        const excerptText = echo !== null ? echo : postFormatExcerpt || null
         return {
           path,
           ok: true,
           diff,
           totalLines: countLines(finalContent),
-          ...(echo !== null ? { excerpt: sanitizeFileContent(echo, path) } : {}),
+          revision: computeContentRevision(finalContent),
+          ...(formatted ? { formatted: true } : {}),
+          ...(excerptText !== null ? { excerpt: sanitizeFileContent(excerptText, path) } : {}),
           ...(await syntaxErrorAfterWrite(path, checked)),
         }
       } catch (e: unknown) {
@@ -2953,8 +2989,17 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           error:
             'Nothing changed: edit_file received both edit formats' +
             (head ? ` (the top-level edit starts "${head}")` : '') +
-            '. Put EVERY edit, including the top-level old_string/new_string pair, in replacements, in the intended order — or send only the top-level pair with no replacements array. Never mix the two.',
+            '. Put EVERY edit, including the top-level old_string/new_string pair, in replacements, in the intended order, or send only the top-level pair with no replacements array. Never mix the two.',
         }
+      }
+      const rawExpectedRevision =
+        input.expected_revision !== undefined ? input.expected_revision : input.expectedRevision
+      let expectedRevision: string | undefined
+      if (rawExpectedRevision !== undefined) {
+        if (typeof rawExpectedRevision !== 'string' || !rawExpectedRevision.trim()) {
+          return { error: 'edit_file expected_revision must be a non-empty string.' }
+        }
+        expectedRevision = rawExpectedRevision.trim()
       }
       const path = await resolveWrite(input.path as string)
       // Support both formats: { replacements: [...] } (batch) and { old_string, new_string } (single, backwards-compatible)
@@ -3000,6 +3045,48 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           content = verdict.content
         }
         const oldContent = content
+        const diskRevision = computeContentRevision(oldContent)
+        const diskLines = oldContent.split('\n')
+
+        // Strictly reject stale edits when the caller supplies expected_revision and
+        // disk contents have mutated concurrently (formatter or sibling edit).
+        if (expectedRevision !== undefined && expectedRevision !== diskRevision) {
+          const firstOld =
+            typeof replacements[0]?.old_string === 'string' ? replacements[0].old_string : ''
+          const staleImport = firstOld ? findImportBlockNeighborhood(oldContent, firstOld) : null
+          const staleFormatted =
+            !staleImport && firstOld ? findFormattedMatchNeighborhood(oldContent, firstOld) : null
+          const staleNeighborhood = staleImport ?? staleFormatted
+          const actualSnippet = staleNeighborhood?.snippet
+            ? sanitizeFileContent(staleNeighborhood.snippet, path)
+            : undefined
+          const actualLineRange = staleNeighborhood?.lineRange
+          const staleFailure: EditReplacementFailure = {
+            replacementIndex: 0,
+            reason: 'stale_revision',
+            message:
+              `Stale edit rejected for ${path}: expected revision ${expectedRevision}, ` +
+              `but disk is at revision ${diskRevision}. Nothing was written; retry against the latest file content.`,
+            ...(actualLineRange ? { actualLineRange } : {}),
+            ...(actualSnippet ? { actualSnippet } : {}),
+          }
+          return {
+            error:
+              staleFailure.message +
+              (actualSnippet ? `\nCurrent file content near your target:\n${actualSnippet}` : ''),
+            code: 'STALE_REVISION',
+            path,
+            revision: diskRevision,
+            expectedRevision,
+            actualRevision: diskRevision,
+            replacementIndex: 0,
+            reason: 'stale_revision' as EditReplacementFailureReason,
+            ...(actualLineRange ? { actualLineRange } : {}),
+            ...(actualSnippet ? { actualSnippet } : {}),
+            failures: [staleFailure],
+          }
+        }
+
         let alreadyApplied = 0
         // Replacements refused for changing the line break at old_string's boundary and
         // nothing else — reported by position, never applied (see below).
@@ -3008,29 +3095,62 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         // first: a batch is atomic, so the other bad hunks are just as unreported, and
         // one-per-round-trip cost flash-m98 two full re-sends of a six-replacement
         // batch (the second bad hunk was not named until the first was fixed).
-        const failures: Array<{ index: number; start: string; message: string }> = []
+        const failures: Array<{
+          index: number
+          start: string
+          message: string
+          structured: EditReplacementFailure
+        }> = []
+        // Track each applied replacement step so a later failure can tell when an
+        // earlier replacement in the same batch altered or overlapped its target.
+        const appliedSteps: Array<{ replacementIndex: number; before: string; after: string }> = []
         /** How a failure names the replacement it is about: the head of its old_string. */
         const startOf = (text: string): string => text.split('\n')[0].trim().slice(0, 80)
         // Where each applied replacement landed, in the coordinates of the
         // latest content — rendered into the result so the model sees the edit.
         let spans: CharSpan[] = []
 
+        const pushFailure = (
+          zeroBasedIndex: number,
+          start: string,
+          message: string,
+          details: Omit<EditReplacementFailure, 'replacementIndex' | 'message'>,
+        ): void => {
+          failures.push({
+            index: zeroBasedIndex + 1,
+            start,
+            message,
+            structured: {
+              replacementIndex: zeroBasedIndex,
+              message,
+              ...details,
+            },
+          })
+        }
+
         // A replacement whose ONLY effect is the line break at old_string's boundary:
         // `new_string` is `old_string` minus its trailing newline (applying it runs the
         // line after it onto the last line) or `old_string` plus one (applying it moves
-        // the rest of that line down). A weaker model sends the first as an "anchor" — it
-        // repeats a line it means to keep, minus its `\n` — and the join is silent when
-        // it still parses: flash-m28 merged two lines three times in one run, flash-m89
-        // twice in two consecutive calls (comments.ts, then articles.ts), flash-m55,
-        // m62 and m89 all paid a repair round trip for it. A real edit changes some other
-        // character, so this costs nothing.
+        // the rest of that line down).
         const boundaryOnly = (oldText: string, newText: string): 'removed' | 'added' | null => {
           const oldBody = oldText.replace(/\r?\n$/, '')
-          // `newText !== ''` keeps a deletion out of this: `old_string: "\n"` → `""` is a
+          // `newText !== ''` keeps a deletion out of this: `old_string: "\n"` -> `""` is a
           // real request to remove a blank line, and the notes below already cover it.
           if (newText !== '' && oldBody !== oldText && newText === oldBody) return 'removed'
           if (!oldText.endsWith('\n') && newText === `${oldText}\n`) return 'added'
           return null
+        }
+
+        const occurrenceLinesIn = (text: string, needle: string): number[] => {
+          const found: number[] = []
+          for (
+            let at = text.indexOf(needle);
+            at >= 0 && found.length < 10;
+            at = text.indexOf(needle, at + 1)
+          ) {
+            found.push(text.slice(0, at).split('\n').length)
+          }
+          return found
         }
 
         for (const [
@@ -3044,16 +3164,11 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             replaceAll: replaceAllCamel,
           },
         ] of replacements.entries()) {
-          // Validate each replacement is well-formed BEFORE touching content. A
-          // weak model sometimes emits a batch element missing a field or with a
-          // non-string value; left unchecked that either crashes (`undefined`
-          // method access) or silently inserts the literal "undefined" (a missing
-          // new_string). Fail fast with an actionable message instead.
+          // Validate each replacement is well-formed BEFORE touching content.
           if (typeof oldString !== 'string' || oldString === '' || typeof newString !== 'string') {
-            failures.push({
-              index: index + 1,
-              start: typeof oldString === 'string' ? startOf(oldString) : '',
-              message: `each replacement needs a non-empty string old_string and a string new_string (got old_string: ${oldString === '' ? 'empty' : typeof oldString}, new_string: ${typeof newString}). To delete text, pass new_string: "".`,
+            const msg = `each replacement needs a non-empty string old_string and a string new_string (got old_string: ${oldString === '' ? 'empty' : typeof oldString}, new_string: ${typeof newString}). To delete text, pass new_string: "".`
+            pushFailure(index, typeof oldString === 'string' ? startOf(oldString) : '', msg, {
+              reason: 'invalid_replacement',
             })
             continue
           }
@@ -3062,21 +3177,16 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           if (doRedact && input.intentional_redaction_placeholder !== true) {
             const mask = addedRedactionMask(newString, oldString)
             if (mask !== null) {
-              failures.push({
-                index: index + 1,
-                start: startOf(oldString),
-                message: redactionMaskError(path, mask),
+              const msg = redactionMaskError(path, mask)
+              pushFailure(index, startOf(oldString), msg, {
+                reason: 'redaction_blocked',
               })
               continue
             }
           }
           const count = content.split(oldString).length - 1
           // The edit is ALREADY in the file: old_string is gone and a distinctive
-          // new_string is there exactly once. The executor re-sends an edit it
-          // made a few calls ago (it works from its memory of the file), and the
-          // "not found" error cost it a read_file plus a retry each time — 6 to 11
-          // times a build in X0 x30/x34. Report it as applied instead. Short or
-          // repeated new_strings still error: they could be there by coincidence.
+          // new_string is there exactly once.
           if (
             count === 0 &&
             newString !== oldString &&
@@ -3087,87 +3197,145 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             continue
           }
           if (count === 0) {
-            // A bare "old_string not found" gives the model nothing to correct, so
-            // it retries blindly (the #1 edit_file failure mode). Diagnose WHY the
-            // match failed and hand back the file's actual content so it fixes in
-            // one retry instead of many.
             if (oldString.includes('\\n')) {
-              failures.push({
-                index: index + 1,
-                start: startOf(oldString),
-                message: `old_string not found in ${path} (hint: old_string contains literal "\\n" — use actual newlines in JSON strings, not escaped \\n)`,
+              const msg = `old_string not found in ${path} (hint: old_string contains literal "\\n": use actual newlines in JSON strings, not escaped \\n)`
+              pushFailure(index, startOf(oldString), msg, {
+                reason: 'not_found',
+                matchCount: 0,
               })
               continue
             }
-            // Whitespace-only mismatch: the text is there but indentation/spacing
-            // differs (tabs vs spaces, trailing whitespace). If a UNIQUE line-run
-            // matches ignoring per-line whitespace, APPLY it instead of bouncing
-            // the (weak) executor into a re-read/retry loop — the #1 edit_file
-            // churn source. Uniqueness keeps this safe; ambiguous matches error.
+            // Whitespace-only mismatch on the same line count: if a UNIQUE line-run
+            // matches ignoring per-line whitespace, apply it safely.
             const fuzzy = whitespaceTolerantReplace(content, oldString, newString)
             if (fuzzy !== null) {
+              appliedSteps.push({ replacementIndex: index, before: content, after: fuzzy })
               spans = addChangeSpan(spans, content, fuzzy)
               content = fuzzy
               continue
             }
-            const normalize = (s: string): string => s.replace(/\s+/g, ' ').trim()
-            const normOld = normalize(oldString)
-            if (normOld && normalize(content).includes(normOld)) {
-              failures.push({
-                index: index + 1,
-                start: startOf(oldString),
-                message: `old_string not found in ${path} — a match exists but whitespace/indentation differs and is not unique enough to apply automatically. Re-read the file and copy the exact text (tabs vs spaces, trailing spaces, blank lines must match), or include more surrounding context.`,
+
+            // Detect when an earlier replacement in this same batch modified or overlapped
+            // text that WAS present on disk (`oldContent`). Because the batch is atomic,
+            // disk stays unchanged: report exact disk lines plus the earlier index.
+            if (appliedSteps.length > 0 && oldContent.includes(oldString)) {
+              const culprit = appliedSteps.find(
+                (step) => step.before.includes(oldString) && !step.after.includes(oldString),
+              )
+              const culpritIdx = culprit?.replacementIndex ?? appliedSteps[0]!.replacementIndex
+              const diskOccLines = occurrenceLinesIn(oldContent, oldString)
+              const diskMatchEnd =
+                (diskOccLines[0] ?? 1) + Math.max(0, oldString.split('\n').length - 1)
+              const win = renderLineWindow(
+                diskLines,
+                Math.max(1, (diskOccLines[0] ?? 1) - 2),
+                Math.min(diskLines.length, diskMatchEnd + 2),
+              )
+              const redactedSnippet = sanitizeFileContent(win.snippet, path)
+              const msg =
+                `old_string not found in ${path}: earlier replacement ${culpritIdx + 1} in this batch ` +
+                `modified overlapping text (disk was left unchanged). Combine overlapping edits into one ` +
+                `replacement or update this old_string to match the post-replacement text.\n` +
+                `The file's ACTUAL content on disk:\n${redactedSnippet}`
+              pushFailure(index, startOf(oldString), msg, {
+                reason: 'not_found',
+                matchCount: 0,
+                matchLines: diskOccLines,
+                actualLineRange: win.lineRange,
+                actualSnippet: redactedSnippet,
+                shiftedByReplacementIndex: culpritIdx,
               })
               continue
             }
-            // Anchor probe: locate the target region by the most DISTINCTIVE line
-            // of old_string (longest non-trivial line first, requiring a UNIQUE
-            // file match), not just the first line. The first line is often a
-            // generic token (`return (`, `<div>`, `}`) that either matches nowhere
-            // or everywhere; when the model mis-remembers that line but a later,
-            // more specific line (a JSX prop, an identifier) is intact, anchoring
-            // on the distinctive line still finds the region. Show the file's real
-            // content there so the model copies exact text in ONE retry. Only show
-            // a UNIQUE match so the snippet is reliably the right place.
-            const fileLines = content.split('\n')
-            const showSnippet = (idx: number): string => {
-              const start = Math.max(0, idx - 3)
-              const snippet = fileLines
-                .slice(start, idx + 8)
-                .map((l, i) => `${start + i + 1}: ${l}`)
-                .join('\n')
-              return `old_string not found in ${path}. The file's ACTUAL content near your target (copy the exact text from here):\n${snippet}`
+
+            // An import block whose specifier or statement order was sorted by a formatter:
+            // show the exact sorted import block from disk (`oldContent`).
+            const importMatch = findImportBlockNeighborhood(oldContent, oldString)
+            if (importMatch) {
+              const redactedSnippet = sanitizeFileContent(importMatch.snippet, path)
+              const primarySpec = importMatch.specifiers[importMatch.specifiers.length - 1]!
+              const specSummary =
+                importMatch.specifiers.length === 1
+                  ? `from '${primarySpec}'`
+                  : `for ${importMatch.specifiers.map((s) => `'${s}'`).join(', ')}`
+              const msg =
+                `old_string not found in ${path}: it is an import block, and the linter's import ` +
+                `sort decides its order, so do not rebuild it. The file's import ${specSummary} reads:\n` +
+                `${redactedSnippet}\nEdit one line of it, or add your import as a ` +
+                'new line and let the linter sort it.'
+              pushFailure(index, startOf(oldString), msg, {
+                reason: 'not_found',
+                matchCount: 0,
+                matchLines: [importMatch.lineRange.start],
+                actualLineRange: importMatch.lineRange,
+                actualSnippet: redactedSnippet,
+              })
+              continue
             }
-            // An import block the model rebuilt in its own order: the linter's
-            // import sort owns that order, so name it and show the real block. X1
-            // flash-m42 sent the same block three times in three orders.
-            // Only when old_string is import statements and nothing else.
-            const imported = /^(?:\s*import\b[^;]*?\bfrom\s+(['"])([^'"]+)\1;?)+\s*$/.exec(
-              oldString,
-            )?.[2]
-            if (imported) {
-              const at = fileLines.findIndex(
-                (l) => l.includes(`'${imported}'`) || l.includes(`"${imported}"`),
-              )
-              if (at >= 0) {
-                let start = at
-                while (start > 0 && !/^\s*import\b/.test(fileLines[start])) start--
-                const block = fileLines
-                  .slice(start, at + 1)
-                  .map((l, i) => `${start + i + 1}: ${l}`)
-                  .join('\n')
-                failures.push({
-                  index: index + 1,
-                  start: startOf(oldString),
-                  message:
-                    `old_string not found in ${path}: it is an import block, and the linter's import ` +
-                    `sort decides its order, so do not rebuild it. The file's import from ` +
-                    `'${imported}' reads:\n${block}\nEdit one line of it, or add your import as a ` +
-                    'new line and let the linter sort it.',
+
+            // Formatter-wrapped multiline calls, trailing commas, or indentation/quote
+            // differences: locate the exact neighborhood(s) on disk without mutating.
+            const formattedMatch = findFormattedMatchNeighborhood(oldContent, oldString)
+            if (formattedMatch) {
+              const redactedSnippet = sanitizeFileContent(formattedMatch.snippet, path)
+              const matchLines = formattedMatch.matches.map((m) => m.start)
+              if (formattedMatch.kind === 'ambiguous') {
+                const msg =
+                  `old_string not found in ${path}: ${formattedMatch.matches.length} matches exist ` +
+                  `(lines ${matchLines.join(', ')}) where whitespace/indentation differs, so it is ` +
+                  `not unique enough to apply automatically. Include more surrounding context and copy ` +
+                  `the exact text from the file:\n${redactedSnippet}`
+                pushFailure(index, startOf(oldString), msg, {
+                  reason: 'ambiguous',
+                  matchCount: formattedMatch.matches.length,
+                  matchLines,
+                  actualLineRange: formattedMatch.lineRange,
+                  actualSnippet: redactedSnippet,
                 })
                 continue
               }
+              const only = formattedMatch.matches[0]!
+              const rangeLabel =
+                only.start === only.end ? `line ${only.start}` : `lines ${only.start}-${only.end}`
+              const msg =
+                `old_string not found in ${path}: matching code exists at ${rangeLabel} with ` +
+                `different formatting or line wrapping (whitespace, line breaks, trailing commas, or quotes differ). ` +
+                `The file's ACTUAL content near your target (copy the exact text from here):\n${redactedSnippet}`
+              pushFailure(index, startOf(oldString), msg, {
+                reason: 'not_found',
+                matchCount: 0,
+                matchLines,
+                actualLineRange: formattedMatch.lineRange,
+                actualSnippet: redactedSnippet,
+              })
+              continue
             }
+
+            const normalize = (s: string): string => s.replace(/\s+/g, ' ').trim()
+            const normOld = normalize(oldString)
+            if (normOld && normalize(oldContent).includes(normOld)) {
+              const msg = `old_string not found in ${path}: a match exists but whitespace/indentation differs and is not unique enough to apply automatically. Re-read the file and copy the exact text (tabs vs spaces, trailing spaces, blank lines must match), or include more surrounding context.`
+              pushFailure(index, startOf(oldString), msg, {
+                reason: 'ambiguous',
+              })
+              continue
+            }
+
+            // Anchor & divergence probes run against `oldContent` (unchanged disk lines)
+            // so line numbers stay accurate even when an earlier replacement in this batch
+            // added or removed lines in memory.
+            const showSnippet = (
+              idx: number,
+            ): { message: string; snippet: string; lineRange: LineRange } => {
+              const win = renderLineWindow(diskLines, idx - 2, idx + 8)
+              const redactedSnippet = sanitizeFileContent(win.snippet, path)
+              return {
+                snippet: redactedSnippet,
+                lineRange: win.lineRange,
+                message: `old_string not found in ${path}. The file's ACTUAL content near your target (copy the exact text from here):\n${redactedSnippet}`,
+              }
+            }
+
             const distinctiveLines = [
               ...new Set(
                 oldString
@@ -3177,47 +3345,40 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
               ),
             ].sort((a, b) => b.length - a.length)
             const oldLines = oldString.split('\n')
-            // Whitespace is the one difference the model cannot see in its own
-            // text, so make it visible when that is the whole difference.
             const visible = (l: string): string => l.replace(/ /g, '·').replace(/\t/g, '⇥')
-            // Report where old_string and the file STOP agreeing, not where the
-            // match starts. A snippet centred on the anchor is the part the model
-            // already has right, so it re-sends the same old_string and fails the
-            // same way (X0 m89: two failed edits, a whole-file re-read and a
-            // rewrite, 9 s, for a divergence 35 lines below the anchor).
-            const showDivergence = (base: number, k: number): string => {
+            const showDivergence = (
+              base: number,
+              k: number,
+            ): { message: string; snippet: string; lineRange: LineRange } => {
               const expected = oldLines[k]
-              const actual = fileLines[base + k] ?? '(end of file)'
+              const actual = diskLines[base + k] ?? '(end of file)'
               const whitespaceOnly = expected.replace(/\s/g, '') === actual.replace(/\s/g, '')
               let col = 0
               while (col < expected.length && col < actual.length && expected[col] === actual[col])
                 col++
               const howFar = whitespaceOnly
-                ? ' (whitespace only — · is a space, ⇥ a tab)'
+                ? ' (whitespace only: · is a space, ⇥ a tab)'
                 : col > 0
                   ? ` (first character difference at column ${col + 1})`
                   : ''
-              const start = Math.max(0, base + k - 2)
-              const snippet = fileLines
-                .slice(start, base + k + 6)
-                .map((l, i) => `${start + i + 1}: ${l}`)
-                .join('\n')
-              return (
-                `old_string not found in ${path} — it matches the file through line ${base + k}, ` +
-                `then diverges at your line ${k + 1} of ${oldLines.length}${howFar}.\n` +
-                `Your old_string line ${k + 1}: ${whitespaceOnly ? visible(expected) : expected}\n` +
-                `The file's line ${base + k + 1}: ${whitespaceOnly ? visible(actual) : actual}\n` +
-                `The file's ACTUAL content near your target (copy the exact text from here):\n${snippet}`
-              )
+              const win = renderLineWindow(diskLines, base + k - 1, base + k + 6)
+              const redactedSnippet = sanitizeFileContent(win.snippet, path)
+              return {
+                snippet: redactedSnippet,
+                lineRange: win.lineRange,
+                message:
+                  `old_string not found in ${path}: it matches the file through line ${base + k}, ` +
+                  `then diverges at your line ${k + 1} of ${oldLines.length}${howFar}.\n` +
+                  `Your old_string line ${k + 1}: ${whitespaceOnly ? visible(expected) : expected}\n` +
+                  `The file's line ${base + k + 1}: ${whitespaceOnly ? visible(actual) : actual}\n` +
+                  `The file's ACTUAL content near your target (copy the exact text from here):\n${redactedSnippet}`,
+              }
             }
-            // The longest run of old_string lines that IS in the file decides which
-            // alignment to report, so a later distinctive line can beat an earlier
-            // one. k === 0 means nothing beyond the anchor itself lines up; only
-            // then fall back to the old anchor snippet.
+
             let best: { base: number; k: number } | null = null
             let firstUniqueHit: number | null = null
             for (const anchor of distinctiveLines) {
-              const hits = fileLines.reduce<number[]>((acc, l, i) => {
+              const hits = diskLines.reduce<number[]>((acc, l, i) => {
                 if (l.includes(anchor)) acc.push(i)
                 return acc
               }, [])
@@ -3225,114 +3386,117 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
               if (firstUniqueHit === null) firstUniqueHit = hits[0]
               const base = hits[0] - oldLines.findIndex((l) => l.trim() === anchor)
               if (base < 0) continue
-              // Exact comparison: a line that differs only in trailing whitespace
-              // is itself a reason the exact match failed, and it is invisible in
-              // the model's own text — report it as the divergence (the message
-              // renders it with · for space).
               let k = 0
-              while (k < oldLines.length && fileLines[base + k] === oldLines[k]) {
+              while (k < oldLines.length && diskLines[base + k] === oldLines[k]) {
                 k++
               }
               if (k > 0 && k < oldLines.length && (best === null || k > best.k)) best = { base, k }
             }
             if (best) {
-              failures.push({
-                index: index + 1,
-                start: startOf(oldString),
-                message: showDivergence(best.base, best.k),
+              const div = showDivergence(best.base, best.k)
+              pushFailure(index, startOf(oldString), div.message, {
+                reason: 'not_found',
+                matchCount: 0,
+                actualLineRange: div.lineRange,
+                actualSnippet: div.snippet,
               })
               continue
             }
             if (firstUniqueHit !== null) {
-              failures.push({
-                index: index + 1,
-                start: startOf(oldString),
-                message: showSnippet(firstUniqueHit),
+              const near = showSnippet(firstUniqueHit)
+              pushFailure(index, startOf(oldString), near.message, {
+                reason: 'not_found',
+                matchCount: 0,
+                actualLineRange: near.lineRange,
+                actualSnippet: near.snippet,
               })
               continue
             }
-            // Fallback: the first non-blank line, even if not unique (better than a
-            // bare "re-read" when the model just needs to see nearby real content).
             const firstLine = oldString
               .split('\n')
               .find((l) => l.trim().length > 0)
               ?.trim()
             if (firstLine) {
-              const idx = fileLines.findIndex((l) => l.includes(firstLine))
+              const idx = diskLines.findIndex((l) => l.includes(firstLine))
               if (idx >= 0) {
-                failures.push({
-                  index: index + 1,
-                  start: startOf(oldString),
-                  message: showSnippet(idx),
+                const near = showSnippet(idx)
+                pushFailure(index, startOf(oldString), near.message, {
+                  reason: 'not_found',
+                  matchCount: 0,
+                  actualLineRange: near.lineRange,
+                  actualSnippet: near.snippet,
                 })
                 continue
               }
             }
-            // Nothing anchored. Say WHICH of the two situations this is — they
-            // call for different next moves, and the old message implied the
-            // first while being returned for both. Measured across six agent
-            // runs, `old_string not found` was the largest remaining tool-error
-            // class (15 of 64) and every one of these fell through to a bare
-            // "re-read and copy the exact text", which is wrong advice when the
-            // text is not in the file at all.
             const anchorsPresent = distinctiveLines.some((anchor) =>
-              fileLines.some((l) => l.includes(anchor)),
+              diskLines.some((l) => l.includes(anchor)),
             )
-            failures.push({
-              index: index + 1,
-              start: startOf(oldString),
-              message: !anchorsPresent
-                ? `old_string not found in ${path} — and NONE of its lines appear anywhere in ` +
-                  `that file, so this is not a whitespace problem. Either the edit was already ` +
-                  `applied, or this is the wrong file. read_file it and look before trying ` +
-                  `again; do not retry the same old_string.`
-                : `old_string not found in ${path}. Parts of it ARE in the file but no single ` +
-                  `line is distinctive enough to locate the target. read_file the region you ` +
-                  `mean and copy old_string verbatim from what it returns — including ` +
-                  `indentation — or include more surrounding context to make it unique.`,
+            const fallbackMsg = !anchorsPresent
+              ? `old_string not found in ${path}: NONE of its lines appear anywhere in ` +
+                `that file, so this is not a whitespace problem. Either the edit was already ` +
+                `applied, or this is the wrong file. read_file it and look before trying ` +
+                `again; do not retry the same old_string.`
+              : `old_string not found in ${path}. Parts of it ARE in the file but no single ` +
+                `line is distinctive enough to locate the target. read_file the region you ` +
+                `mean and copy old_string verbatim from what it returns (including ` +
+                `indentation), or include more surrounding context to make it unique.`
+            pushFailure(index, startOf(oldString), fallbackMsg, {
+              reason: 'not_found',
+              matchCount: 0,
             })
             continue
           }
           if (count > 1 && (replaceAll === true || replaceAllCamel === true)) {
-            // Every occurrence, by split/join — never String.replace, whose
-            // replacement string treats `          if (count > 1) {
-            // Say WHERE,` and friends as patterns (see below).
             const replaced = content.split(oldString).join(newString)
+            appliedSteps.push({ replacementIndex: index, before: content, after: replaced })
             spans = addChangeSpan(spans, content, replaced)
             content = replaced
             continue
           }
           if (count > 1) {
-            // Say WHERE, so the retry can widen old_string around the one it means.
-            const lines: number[] = []
-            for (
-              let at = content.indexOf(oldString);
-              at >= 0 && lines.length < 10;
-              at = content.indexOf(oldString, at + 1)
+            const diskCount = oldContent.split(oldString).length - 1
+            const culprit =
+              diskCount <= 1 && appliedSteps.length > 0
+                ? appliedSteps.find(
+                    (step) =>
+                      step.before.split(oldString).length - 1 <= 1 &&
+                      step.after.split(oldString).length - 1 > 1,
+                  )
+                : undefined
+            const lines =
+              diskCount > 1
+                ? occurrenceLinesIn(oldContent, oldString)
+                : occurrenceLinesIn(content, oldString)
+            const occSnippets = renderOccurrenceSnippets(
+              diskCount > 1 ? oldContent : content,
+              lines,
+              1,
             )
-              lines.push(content.slice(0, at).split('\n').length)
-            failures.push({
-              index: index + 1,
-              start: startOf(oldString),
-              message: `old_string found ${count} times in ${path} (starting at lines ${lines.join(', ')}${count > lines.length ? ', …' : ''}) — must be unique. Include more surrounding context from the one you mean, or set replace_all: true on this replacement to change every occurrence.`,
+            const redactedSnippet = occSnippets
+              ? sanitizeFileContent(occSnippets.snippet, path)
+              : undefined
+            const msg =
+              `old_string found ${count} times in ${path} (starting at lines ${lines.join(', ')}${count > lines.length ? ', …' : ''}): ` +
+              `must be unique.` +
+              (culprit
+                ? ` Earlier replacement ${culprit.replacementIndex + 1} in this batch created an additional match.`
+                : '') +
+              ` Include more surrounding context from the one you mean, or set replace_all: true on this replacement to change every occurrence.` +
+              (redactedSnippet ? `\nMatching locations on disk:\n${redactedSnippet}` : '')
+            pushFailure(index, startOf(oldString), msg, {
+              reason: 'ambiguous',
+              matchCount: count,
+              matchLines: lines,
+              ...(occSnippets ? { actualLineRange: occSnippets.lineRange } : {}),
+              ...(redactedSnippet ? { actualSnippet: redactedSnippet } : {}),
+              ...(culprit ? { shiftedByReplacementIndex: culprit.replacementIndex } : {}),
             })
             continue
           }
-          // Splice by index rather than `content.replace(oldString, newString)`:
-          // String.replace treats `$&`, `$$`, `` $` ``, `$'` in the REPLACEMENT as
-          // special patterns, so a new_string containing regex-replacement code
-          // (`'$&!'`) or literal dollars (`"$$$"`) would be silently corrupted —
-          // a self-inflicted syntax error written with ok:true that the executor
-          // then can't locate. count === 1 here, so indexOf is the unique site.
+          // Splice by index rather than `content.replace(oldString, newString)` so `$`
+          // patterns in new_string land verbatim. count === 1 here.
           const at = content.indexOf(oldString)
-          // Refuse a replacement whose only effect is the line break at the boundary,
-          // INSTEAD of applying it (flash-m89 +08:32 left `function pageLimit(req): number
-          // {  const raw = …` on one line and +07:25 left a comment handler unparseable,
-          // twice in two calls, and the API was down between the pair). The file's own
-          // next character is the evidence that decides it: text on the same line means
-          // the break is moving across lines (a join, or a split), which the shape of the
-          // replacement says the model did not ask for. At a line boundary — a blank line
-          // after it, or the end of the file — nothing crosses lines and the edit stands.
           const boundary = boundaryOnly(oldString, newString)
           const after = content[at + oldString.length]
           if (boundary !== null && after !== undefined && after !== '\n') {
@@ -3340,41 +3504,56 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             continue
           }
           const spliced = content.slice(0, at) + newString + content.slice(at + oldString.length)
+          appliedSteps.push({ replacementIndex: index, before: content, after: spliced })
           spans = addChangeSpan(spans, content, spliced)
           content = spliced
         }
 
         // Every replacement was checked before this: a batch that refuses ANY of them
-        // writes nothing, so the ones that DID match are just as unreported as the ones
-        // that did not — and naming them one per round trip cost flash-m98 two full
-        // re-sends of a six-replacement batch. Nothing is written here: the file on disk
-        // is the original, and the model fixes all of them in one retry.
-        if (failures.length)
-          return { error: batchFailureError(path, replacements.length, failures) }
+        // writes nothing, leaving disk byte-identical to `oldContent`.
+        if (failures.length) {
+          const primary = failures[0]!.structured
+          const structuredFailures = failures.map((f) => f.structured)
+          const code =
+            primary.reason === 'ambiguous'
+              ? 'AMBIGUOUS_MATCH'
+              : primary.reason === 'redaction_blocked'
+                ? 'BLOCKED'
+                : 'REPLACEMENT_FAILED'
+          return {
+            error: batchFailureError(path, replacements.length, failures),
+            code,
+            path,
+            revision: diskRevision,
+            replacementIndex: primary.replacementIndex,
+            reason: primary.reason,
+            ...(primary.matchCount !== undefined ? { matchCount: primary.matchCount } : {}),
+            ...(primary.matchLines ? { matchLines: primary.matchLines } : {}),
+            ...(primary.actualLineRange ? { actualLineRange: primary.actualLineRange } : {}),
+            ...(primary.actualSnippet ? { actualSnippet: primary.actualSnippet } : {}),
+            ...(primary.shiftedByReplacementIndex !== undefined
+              ? { shiftedByReplacementIndex: primary.shiftedByReplacementIndex }
+              : {}),
+            failures: structuredFailures,
+          }
+        }
 
-        // One line per refused replacement: what it would have done, and the two ways to
-        // say it on purpose. The rest of the batch is applied — the second half of the pair
-        // above (`comments.ts`'s third replacement, `articles.ts`'s own text edit) anchors
-        // on text a joined file no longer has, so applying the join takes the batch down
-        // with it.
         const skippedNote =
           skipped.length === 0
             ? null
             : skipped
                 .map(({ position, shape }) =>
                   shape === 'removed'
-                    ? `replacement ${position} was skipped, nothing was changed for it: its new_string is its old_string minus the trailing newline, so the only thing it changes is the line break between that text and the line after it — applying it would run the two lines together. To join two lines on purpose, include the next line in old_string.`
-                    : `replacement ${position} was skipped, nothing was changed for it: its new_string is its old_string plus a trailing newline, so the only thing it changes is the line break after that text — applying it would move the rest of that line down. To split a line on purpose, include the text that follows it in old_string.`,
+                    ? `replacement ${position} was skipped, nothing was changed for it: its new_string is its old_string minus the trailing newline, so the only thing it changes is the line break between that text and the line after it (applying it would run the two lines together). To join two lines on purpose, include the next line in old_string.`
+                    : `replacement ${position} was skipped, nothing was changed for it: its new_string is its old_string plus a trailing newline, so the only thing it changes is the line break after that text (applying it would move the rest of that line down). To split a line on purpose, include the text that follows it in old_string.`,
                 )
                 .join('\n')
 
         const alreadyNote =
           alreadyApplied > 0
-            ? `${alreadyApplied} of these edits ${alreadyApplied === 1 ? 'was' : 'were'} already in the file (its new_string is there and its old_string is not) — nothing to do for ${alreadyApplied === 1 ? 'it' : 'them'}.`
+            ? `${alreadyApplied} of these edits ${alreadyApplied === 1 ? 'was' : 'were'} already in the file (its new_string is there and its old_string is not): nothing to do for ${alreadyApplied === 1 ? 'it' : 'them'}.`
             : null
         if (content === oldContent) {
-          // A replacement whose new_string IS its old_string changes nothing; `ok` alone read
-          // as a fix applied (X1 flash-m51).
           const identical = replacements.filter(
             (r) => typeof r.old_string === 'string' && r.old_string === r.new_string,
           ).length
@@ -3383,13 +3562,13 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             (identical > 0
               ? `Nothing changed: ${identical === 1 ? 'the replacement’s new_string is' : `${identical} replacements’ new_string are`} identical to old_string, so the file is exactly as it was. Write the text you want in new_string.`
               : 'Nothing changed: the file is exactly as it was.')
-          // A refused boundary-newline replacement is why nothing changed: "the file is
-          // exactly as it was" would read as "your edit landed".
           return {
             path,
             ok: true,
             replacementsApplied: 0,
             alreadyApplied,
+            totalLines: countLines(oldContent),
+            revision: diskRevision,
             note: skippedNote ?? note,
             ...(skippedNote ? { skippedNote } : {}),
           }
@@ -3404,25 +3583,20 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
 
         if (onFileChange) onFileChange({ type: 'modified', path })
 
-        // Show the edited regions as they now read, numbered. Measured: most
-        // re-reads of a just-edited file were to see the result or to find line
-        // numbers for the next edit — a full round-trip each. If an after-write
-        // hook rewrote the file (a formatter), show what is really on disk.
+        // Show the edited regions as they now read, numbered. If an after-write
+        // formatter rewrote the file (sorting imports or wrapping calls), compute
+        // discrete post-format hunks so every affected declaration is visible.
         let finalContent = content
+        let formatted = false
         if (onAfterWrite) {
-          // A failed re-read just means the excerpt shows what was written.
           const reread = await backend.readFile(path).catch((_error) => null)
           if (typeof reread === 'string' && reread !== '' && reread !== content) {
             finalContent = reread
-            const whole = changedSpan(oldContent, reread)
-            spans = whole ? [whole] : []
+            formatted = true
+            spans = diffChangeSpans(oldContent, reread)
           }
         }
-        const excerpt = renderEditExcerpt(finalContent, spans)
-        // A replacement whose old text ended in a newline and whose new text does not
-        // joins the line after it onto its last line. Applied as written, but said:
-        // flash-m28 saw two lines merged only one round trip later. The refused ones
-        // above were never applied, so what the file holds is not their work.
+        const excerpt = renderEditExcerpt(finalContent, expandDeclarationSpans(finalContent, spans))
         const refused = new Set(skipped.map((s) => s.position))
         const dropped = replacements
           .map((r, i) => ({ ...r, position: i + 1 }))
@@ -3436,14 +3610,6 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
               !r.new_string.endsWith('\n'),
           )
         const syntax = await syntaxErrorAfterWrite(path, checked)
-        // A parse error and a dropped line break are two OBSERVATIONS, not one
-        // accident. A join only sometimes breaks the syntax (same-line JSX siblings
-        // parse), and the diagnostic usually comes from something else in the same
-        // edit — flash-l20 +17:26 dropped the boundary while inserting an opening
-        // fragment it never closed; the advisory blamed the join, and restoring only
-        // the newline returned the same unmatched-fragment error. So show where the
-        // lines joined and hand over the parser's own diagnostic, and ask whether the
-        // join was intended instead of prescribing a newline-only repair.
         const which =
           dropped.length === 1
             ? `replacement ${dropped[0].position}`
@@ -3457,9 +3623,6 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         const shownFused = fused
           .map((l) => `  ${l.line}: ${l.text.length > 200 ? `${l.text.slice(0, 200)}…` : l.text}`)
           .join('\n')
-        // Only claim a join the final file proves (`located`), never one inferred from
-        // the replacements alone: a replacement can drop a newline that ended a line
-        // with a BLANK line after it, in which case nothing joined (flash-m62).
         const fusedNote =
           syntax.syntaxError && located.length > 0
             ? 'A replacement removed a line break. Check whether the join was intended; the ' +
@@ -3467,7 +3630,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
               `Joined by ${which}:\n` +
               shownFused +
               (fusedOmitted > 0
-                ? `\n  (${fusedOmitted} more joined line(s) — read_file ${path})`
+                ? `\n  (${fusedOmitted} more joined line(s); read_file ${path})`
                 : '') +
               `\n${syntax.syntaxError}`
             : null
@@ -3476,17 +3639,11 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
           path,
           ok: true,
           replacementsApplied: replacements.length - alreadyApplied - skipped.length,
+          revision: computeContentRevision(finalContent),
+          ...(formatted ? { formatted: true } : {}),
           ...(fusedNote
             ? { syntaxError: fusedNote }
             : {
-                // The evidence for this note is `located`, not `dropped`: a drop joins
-                // two lines only when something other than a newline (or EOF) follows
-                // the replaced text. A weaker model writes one line's change as two
-                // replacements — the line including its trailing newline, then the
-                // line's own text — and the newline it consumed ended that line with a
-                // BLANK line after it, so nothing joined while the model was told it
-                // had: it spent a new round trip putting the blank line back
-                // (flash-m62). Say nothing when nothing was joined.
                 ...(dropped.length > 0 && located.length > 0
                   ? {
                       newlineNote: `${dropped.length === 1 ? 'A replacement' : `${dropped.length} replacements`} removed the line break after the replaced text (old_string ended with a newline, new_string does not), so the next line now continues on the same line. Check the excerpt; add the newline back if that was not intended.`,

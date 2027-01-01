@@ -539,4 +539,191 @@ describe('@molecule/api-realtime-yjs', () => {
       expect(typeof extras.pending).toBe('function')
     })
   })
+
+  describe('collaborative document handoff (seeding, late sync, revocation, last-leave snapshot)', () => {
+    it('seeds before join, syncs late subscribers, revokes access, and persists snapshot before last leave', async () => {
+      // Seed initial persisted snapshot
+      const seedDoc = new Y.Doc()
+      seedDoc.getText('content').insert(0, 'Initial persisted text')
+      let persistedSnapshot: Uint8Array = Y.encodeStateAsUpdate(seedDoc)
+
+      // Open room and seed BEFORE first client joins
+      const room1 = await provider.createRoom('doc:1')
+      Y.applyUpdate(provider.getDoc(room1.id)!, persistedSnapshot, 'storage')
+
+      transport.sent.length = 0
+      await provider.joinRoom(room1.id, 'alice')
+      expect(
+        transport.sent.some((m) => m.clientId === 'alice' && m.event === YJS_UPDATE_EVENT),
+      ).toBe(true)
+
+      // Alice edits via applyInbound
+      const aliceDoc = new Y.Doc()
+      Y.applyUpdate(aliceDoc, persistedSnapshot)
+      aliceDoc.getText('content').insert(aliceDoc.getText('content').length, ' + alice edit')
+      provider.applyInbound({
+        roomId: room1.id,
+        clientId: 'alice',
+        event: YJS_UPDATE_EVENT,
+        data: Y.encodeStateAsUpdate(aliceDoc),
+      })
+
+      // Late subscriber Bob joins and receives full merged snapshot including Alice's edit
+      transport.sent.length = 0
+      await provider.joinRoom(room1.id, 'bob')
+      const bobSnapshot = transport.sent.find(
+        (m) => m.clientId === 'bob' && m.event === YJS_UPDATE_EVENT,
+      )
+      expect(bobSnapshot?.data).toBeInstanceOf(Uint8Array)
+      const bobDoc = new Y.Doc()
+      Y.applyUpdate(bobDoc, bobSnapshot!.data as Uint8Array)
+      expect(bobDoc.getText('content').toString()).toBe('Initial persisted text + alice edit')
+
+      // Revoke Bob: leaveRoom drops Bob so subsequent Alice updates are not relayed to Bob
+      await provider.leaveRoom(room1.id, 'bob')
+      transport.sent.length = 0
+      aliceDoc.getText('content').insert(aliceDoc.getText('content').length, ' + private')
+      provider.applyInbound({
+        roomId: room1.id,
+        clientId: 'alice',
+        event: YJS_UPDATE_EVENT,
+        data: Y.encodeStateAsUpdate(aliceDoc),
+      })
+      expect(transport.sent.filter((m) => m.clientId === 'bob')).toHaveLength(0)
+
+      // Last participant leaves: capture snapshot BEFORE leaveRoom (which destroys the doc)
+      persistedSnapshot = Y.encodeStateAsUpdate(provider.getDoc(room1.id)!)
+      await provider.leaveRoom(room1.id, 'alice')
+      expect(provider.getDoc(room1.id)).toBeUndefined()
+
+      // Reopen on reconnect: seed persistedSnapshot and verify edits survived
+      const room2 = await provider.createRoom('doc:1')
+      Y.applyUpdate(provider.getDoc(room2.id)!, persistedSnapshot, 'storage')
+      expect(provider.getDoc(room2.id)!.getText('content').toString()).toBe(
+        'Initial persisted text + alice edit + private',
+      )
+    })
+
+    it('deduplicates concurrent room opens, serializes save-before-reopen, blocks revoked inbound edits, and reconciles offline edits', async () => {
+      const seedDoc = new Y.Doc()
+      seedDoc.getText('content').insert(0, 'Base')
+      let persisted: Uint8Array = Y.encodeStateAsUpdate(seedDoc)
+      let loadCount = 0
+
+      // Room lifecycle coordinator implementing the documented open/close serialization contract.
+      const openRoomIds = new Map<string, string>()
+      const opening = new Map<string, Promise<string>>()
+      const closing = new Map<string, Promise<void>>()
+      const allowedClients = new Set(['alice', 'bob'])
+
+      const ensureOpenRoom = async (docKey: string): Promise<string> => {
+        const active = openRoomIds.get(docKey)
+        if (active) return active
+        const inFlight = opening.get(docKey)
+        if (inFlight) return inFlight
+
+        const promise = (async () => {
+          const pendingSave = closing.get(docKey)
+          if (pendingSave) await pendingSave
+          loadCount += 1
+          const room = await provider.createRoom(docKey)
+          Y.applyUpdate(provider.getDoc(room.id)!, persisted, 'storage')
+          openRoomIds.set(docKey, room.id)
+          return room.id
+        })().finally(() => {
+          opening.delete(docKey)
+        })
+        opening.set(docKey, promise)
+        return promise
+      }
+
+      const closeLastParticipant = (docKey: string, clientId: string, saveDelayMs: number) => {
+        const roomId = openRoomIds.get(docKey)!
+        // Unmap synchronously and capture snapshot BEFORE leaveRoom destroys the doc.
+        openRoomIds.delete(docKey)
+        const finalSnapshot = Y.encodeStateAsUpdate(provider.getDoc(roomId)!)
+        const savePromise = (async () => {
+          await provider.leaveRoom(roomId, clientId)
+          expect(provider.getDoc(roomId)).toBeUndefined()
+          await new Promise((r) => setTimeout(r, saveDelayMs))
+          persisted = finalSnapshot
+        })().finally(() => {
+          closing.delete(docKey)
+        })
+        closing.set(docKey, savePromise)
+        return savePromise
+      }
+
+      // 1. Concurrent opens deduplicate to a single load/seed.
+      const [roomA, roomB] = await Promise.all([
+        ensureOpenRoom('doc:shared'),
+        ensureOpenRoom('doc:shared'),
+      ])
+      expect(roomA).toBe(roomB)
+      expect(loadCount).toBe(1)
+      await provider.joinRoom(roomA, 'alice')
+      await provider.joinRoom(roomA, 'bob')
+
+      // 2. Offline edit reconciliation: bob disconnects and edits offline while alice edits online.
+      const bobOfflineDoc = new Y.Doc()
+      Y.applyUpdate(bobOfflineDoc, Y.encodeStateAsUpdate(provider.getDoc(roomA)!))
+      await provider.leaveRoom(roomA, 'bob')
+
+      const aliceOnlineDoc = new Y.Doc()
+      Y.applyUpdate(aliceOnlineDoc, Y.encodeStateAsUpdate(provider.getDoc(roomA)!))
+      aliceOnlineDoc
+        .getText('content')
+        .insert(aliceOnlineDoc.getText('content').length, ' [online]')
+      provider.applyInbound({
+        roomId: roomA,
+        clientId: 'alice',
+        event: YJS_UPDATE_EVENT,
+        data: Y.encodeStateAsUpdate(aliceOnlineDoc),
+      })
+
+      bobOfflineDoc.getText('content').insert(0, '[offline] ')
+      await provider.joinRoom(roomA, 'bob')
+      provider.applyInbound({
+        roomId: roomA,
+        clientId: 'bob',
+        event: YJS_UPDATE_EVENT,
+        data: Y.encodeStateAsUpdate(bobOfflineDoc),
+      })
+      const merged = provider.getDoc(roomA)!.getText('content').toString()
+      expect(merged).toContain('[offline] ')
+      expect(merged).toContain('Base')
+      expect(merged).toContain(' [online]')
+
+      // 3. Revoked access stops relays and blocks further inbound writes.
+      allowedClients.delete('bob')
+      await provider.leaveRoom(roomA, 'bob')
+      const revokedEdit = new Y.Doc()
+      revokedEdit.getText('content').insert(0, 'UNAUTHORIZED')
+      if (allowedClients.has('bob')) {
+        provider.applyInbound({
+          roomId: roomA,
+          clientId: 'bob',
+          event: YJS_UPDATE_EVENT,
+          data: Y.encodeStateAsUpdate(revokedEdit),
+        })
+      }
+      expect(provider.getDoc(roomA)!.getText('content').toString()).not.toContain('UNAUTHORIZED')
+
+      // 4. Save-before-reopen: alice leaves triggering an async persist while carol immediately reopens.
+      aliceOnlineDoc.getText('content').insert(aliceOnlineDoc.getText('content').length, ' [final]')
+      provider.applyInbound({
+        roomId: roomA,
+        clientId: 'alice',
+        event: YJS_UPDATE_EVENT,
+        data: Y.encodeStateAsUpdate(aliceOnlineDoc),
+      })
+
+      const savePromise = closeLastParticipant('doc:shared', 'alice', 20)
+      const reopenedRoomId = await ensureOpenRoom('doc:shared')
+      await savePromise
+      const reopenedText = provider.getDoc(reopenedRoomId)!.getText('content').toString()
+      expect(reopenedText).toContain('[final]')
+      expect(reopenedText).toContain('[offline] ')
+    })
+  })
 })

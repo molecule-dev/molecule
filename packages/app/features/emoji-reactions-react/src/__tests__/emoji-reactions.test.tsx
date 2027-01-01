@@ -145,4 +145,29 @@ describe('EmojiReactions', () => {
     expect(markup).toContain('data-child="summary"')
     expect(markup).toContain('4 total')
   })
+
+  it('maps summary counts and viewer reactions into typed EmojiReaction chips and handles removal', () => {
+    type ReactionSummary = { counts: Record<string, number>; userReactions: string[] }
+    const mapSummary = (summary: ReactionSummary) =>
+      Object.entries(summary.counts)
+        .filter(([, count]) => count > 0)
+        .map(([emoji, count]) => ({
+          emoji,
+          count,
+          reactedByMe: summary.userReactions.includes(emoji),
+        }))
+
+    const initial = mapSummary({ counts: { '👍': 2, '❤️': 1 }, userReactions: ['❤️'] })
+    const initialMarkup = html(createElement(EmojiReactions, { reactions: initial }))
+    expect(initialMarkup).toContain('👍')
+    expect(initialMarkup).toContain('❤️')
+    expect(initialMarkup).toContain('aria-pressed="true"')
+
+    // After removing the viewer's sole ❤️ reaction, ❤️ disappears while 👍 remains intact.
+    const afterRemoval = mapSummary({ counts: { '👍': 2, '❤️': 0 }, userReactions: [] })
+    const removedMarkup = html(createElement(EmojiReactions, { reactions: afterRemoval }))
+    expect(removedMarkup).toContain('👍')
+    expect(removedMarkup).not.toContain('❤️')
+    expect(removedMarkup).not.toContain('aria-pressed="true"')
+  })
 })

@@ -300,4 +300,70 @@ describe('answerQuestion (end-to-end RAG)', () => {
     await answerQuestion({ collection: 'docs', question: 'q', topK: 8 })
     expect(mockVectorQuery.mock.calls[0][0].topK).toBe(8)
   })
+
+  it('supports owner-scoped document replacement clearing obsolete chunks when documents shrink', async () => {
+    const store = new Map<
+      string,
+      { id: string; content: string; metadata: Record<string, unknown> }
+    >()
+    mockEmbedDocuments.mockImplementation(async (chunks: string[]) => chunks.map(() => [0.5]))
+    mockEmbedQuery.mockResolvedValue([0.5])
+    mockVectorUpsert.mockImplementation(
+      async (req: {
+        records: Array<{ id: string; content: string; metadata: Record<string, unknown> }>
+      }) => {
+        for (const r of req.records) store.set(r.id, r)
+      },
+    )
+    mockVectorDelete.mockImplementation(async (req: { ids: string[] }) => {
+      for (const id of req.ids) store.delete(id)
+    })
+    mockVectorQuery.mockImplementation(
+      async (req: { filter?: Array<{ field: string; value: unknown }> }) => {
+        const owner = req.filter?.find((f) => f.field === 'user_id')?.value
+        return [...store.values()]
+          .filter((r) => r.metadata.user_id === owner)
+          .map((record) => ({ score: 0.9, record }))
+      },
+    )
+
+    const docId = 'user-a:handbook'
+    // First index: 3 chunks
+    await indexDocument({
+      collection: 'knowledge',
+      documentId: docId,
+      text: 'A'.repeat(2500),
+      metadata: { user_id: 'user-a' },
+    })
+    expect([...store.keys()]).toEqual([
+      'user-a:handbook::0',
+      'user-a:handbook::1',
+      'user-a:handbook::2',
+    ])
+
+    // Replacement shrinks document to 1 chunk: deleteDocument before indexDocument removes ::1 and ::2
+    await deleteDocument({ collection: 'knowledge', documentId: docId, maxChunks: 10 })
+    await indexDocument({
+      collection: 'knowledge',
+      documentId: docId,
+      text: 'Short updated text',
+      metadata: { user_id: 'user-a' },
+    })
+    expect([...store.keys()]).toEqual(['user-a:handbook::0'])
+
+    // Owner-scoped retrieval sees user-a's updated chunk and returns zero hits for user-b
+    const hitsA = await retrieve({
+      collection: 'knowledge',
+      query: 'updated',
+      filter: [{ field: 'user_id', operator: 'eq', value: 'user-a' }],
+    })
+    const hitsB = await retrieve({
+      collection: 'knowledge',
+      query: 'updated',
+      filter: [{ field: 'user_id', operator: 'eq', value: 'user-b' }],
+    })
+    expect(hitsA).toHaveLength(1)
+    expect(hitsA[0].text).toBe('Short updated text')
+    expect(hitsB).toEqual([])
+  })
 })

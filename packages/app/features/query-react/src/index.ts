@@ -67,24 +67,38 @@
  *
  * ### `QueryContent` & Direct Cache Client Contract
  *
- * - **`QueryContent` props:** `query` (`Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'>`), `children` (`ReactNode | ((data: NonNullable<T>) => ReactNode)`, or `(data: NonNullable<T>, id: Id) => ReactNode` when `getRecordId` is passed), `pending?: ReactNode`, `missing?: ReactNode` (loaded `null` or HTTP `404`), `error?: (error: Error) => ReactNode`, `empty?: { when: (data: NonNullable<T>) => boolean; render: (data: NonNullable<T>) => ReactNode }` (exclusive with `children`), `getRecordId?: (data: NonNullable<T>) => Id | null | undefined`, `recordKey?: Key` (remounts branch on change and excludes `isPreviousData`), `className?: string`.
+ * - **`QueryContent` props:** `query` (`Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'> & { refetch?: () => Promise<unknown> }`), `children` (`ReactNode | ((data: NonNullable<T>) => ReactNode)`, or `(data: NonNullable<T>, id: Id) => ReactNode` when `getRecordId` is passed), `pending?: ReactNode`, `missing?: ReactNode` (loaded `null` or HTTP `404`), `error?: (error: Error, retry?: () => Promise<unknown>) => ReactNode` (prefer the portable 1-argument pattern `error={(err) => <LoadErrorBanner message={err.message} onRetry={query.refetch} />}` so code works across both current and upgraded minor versions; an optional second `retry` parameter bound to `query.refetch` is also passed when `query.refetch` is present and omitted when absent), `empty?: { when: (data: NonNullable<T>) => boolean; render: (data: NonNullable<T>) => ReactNode }` (exclusive with `children`, keeping pending/error/empty/loaded states separate and outside item selectors), `getRecordId?: (data: NonNullable<T>) => Id | null | undefined`, `recordKey?: Key` (remounts branch on change and excludes `isPreviousData`), `className?: string`.
+ * - **Pagination beside `QueryContent`:** render `<Pagination>` as a sibling outside `QueryContent`'s loaded `children` (gated on `totalPages > 1 || list.page > 1`) so an empty page 2+ still offers Previous/First navigation.
  * - **`getQueryClient()` (from `@molecule/app-query`):** `getQueryClient().invalidate(prefix)` marks every cached key starting with `prefix` stale for the next `fetch`/`subscribe` (does NOT refetch an already-mounted observer; use `query.refetch()` or `getQueryClient().fetch(options)` to reload mounted pages). Also exposes `get(key)`, `getState(key)`, `set(key, data)`, `fetch(options)`, `prefetch(options)`, and `clear()`.
  *
  * @example
  * ```tsx
  * import { getClient } from '@molecule/app-http'
- * import { useQuery } from '@molecule/app-query-react'
+ * import { QueryContent, useQuery } from '@molecule/app-query-react'
+ *
+ * interface Pkg { name: string; description: string }
  *
  * export function PackageCard({ name }: { name: string }) {
- *   const { data, status, isLoading } = useQuery<{ name: string; description: string }>({
+ *   const query = useQuery<Pkg | null>({
  *     key: ['package', name],
  *     fetch: async (signal: AbortSignal) =>
- *       (await getClient().get<{ name: string; description: string }>(`/api/packages/${name}`, { signal })).data,
+ *       (await getClient().get<Pkg>(`/api/packages/${encodeURIComponent(name)}`, { signal })).data,
  *   })
- *   if (status === 'error') return <p role="alert">Unable to load package.</p>
- *   if (isLoading || status === 'idle') return <p role="status">Loading...</p>
- *   if (!data) return <p>Package not found.</p>
- *   return <article><h1>{data.name}</h1><p>{data.description}</p></article>
+ *   return (
+ *     <QueryContent
+ *       query={query}
+ *       pending={<p role="status">Loading...</p>}
+ *       missing={<p>Package not found.</p>}
+ *       error={(err) => (
+ *         <div role="alert">
+ *           <p>{err.message}</p>
+ *           <button type="button" onClick={() => void query.refetch()}>Retry</button>
+ *         </div>
+ *       )}
+ *     >
+ *       {(pkg) => <article><h1>{pkg.name}</h1><p>{pkg.description}</p></article>}
+ *     </QueryContent>
+ *   )
  * }
  * ```
  *
@@ -119,6 +133,14 @@
  *         }),
  *       ),
  *   }))
+ *   if (query.status === 'error') {
+ *     return (
+ *       <div role="alert">
+ *         <p>Unable to load posts.</p>
+ *         <button type="button" onClick={() => void query.refetch()}>Retry</button>
+ *       </div>
+ *     )
+ *   }
  *   if (query.isLoading) return <p role="status">Loading...</p>
  *   return <ul>{query.data?.map((post) => <li key={post.id}>{post.title}</li>)}</ul>
  * }
@@ -159,9 +181,16 @@
  *
  * function PackagePage({ name }: { name: string }) {
  *   const { t } = useTranslation()
- *   const { data, status } = useQuery(packageQuery(name))
+ *   const { data, status, refetch } = useQuery(packageQuery(name))
  *   if (status === 'error') {
- *     return <p role="alert">{t('packages.loadFailed', undefined, { defaultValue: 'Unable to load package.' })}</p>
+ *     return (
+ *       <div>
+ *         <p role="alert">{t('packages.loadFailed', undefined, { defaultValue: 'Unable to load package.' })}</p>
+ *         <button type="button" onClick={() => void refetch()}>
+ *           {t('common.retry', undefined, { defaultValue: 'Retry' })}
+ *         </button>
+ *       </div>
+ *     )
  *   }
  *   if (status === 'idle' || status === 'loading') {
  *     return <p role="status">{t('common.loading', undefined, { defaultValue: 'Loading…' })}</p>
@@ -224,9 +253,12 @@
  *         <p role="status">{t('common.loading', undefined, { defaultValue: 'Loading…' })}</p>
  *       ) : null}
  *       {query.status === 'error' ? (
- *         <p role="alert">
- *           {t('invoices.loadFailed', undefined, { defaultValue: 'Unable to load invoices.' })}
- *         </p>
+ *         <div role="alert">
+ *           <p>{t('invoices.loadFailed', undefined, { defaultValue: 'Unable to load invoices.' })}</p>
+ *           <button type="button" onClick={() => void query.refetch()}>
+ *             {t('common.retry', undefined, { defaultValue: 'Retry' })}
+ *           </button>
+ *         </div>
  *       ) : null}
  *       <ul>
  *         {query.data?.map((invoice) => (
@@ -473,11 +505,21 @@
  * a reader that finds the container and reads its paragraph must read the record, not "Loading…".
  *
  * ```tsx
- * <QueryContent query={query} pending={<p role="status">{loadingLabel}</p>}
- *   missing={<p>{missingLabel}</p>} error={() => <p role="alert">{errorLabel}</p>}>
+ * <QueryContent
+ *   query={query}
+ *   pending={<p role="status">{loadingLabel}</p>}
+ *   missing={<p>{missingLabel}</p>}
+ *   error={(err) => <LoadErrorBanner message={err.message} onRetry={query.refetch} />}
+ *   empty={{ when: (rows) => rows.length === 0, render: () => <p>{emptyLabel}</p> }}
+ * >
  *   {(record) => <RecordActions record={record} />}
  * </QueryContent>
  * ```
+ *
+ * The 1-argument `error={(err) => <LoadErrorBanner message={err.message} onRetry={query.refetch} />}`
+ * pattern is portable across both current and upgraded minor versions. `error` also receives an
+ * optional second `retry` argument (`(err, retry) => <LoadErrorBanner message={err.message} onRetry={retry} />`)
+ * bound to `query.refetch` whenever `query.refetch` is present (omitted when absent).
  *
  * Keep every resource identity in the query key. A boundary cannot correct a query that supplies
  * another record's cached data. For a list, map real rows inside the child; never style a status

@@ -1,7 +1,8 @@
 /**
  * Reusable static-site build engine, config and URL normalization, feed and
  * sitemap emission, live-reload preview server (`@molecule/api-static-site/dev`),
- * and optional annotated-document publishing (`@molecule/api-static-site/annotated`).
+ * optional annotated-document publishing (`@molecule/api-static-site/annotated`),
+ * and reusable engine conformance/fixture helpers (`@molecule/api-static-site/testing`).
  *
  * Composes `@molecule/api-static-verify` (atomic staging, symlink-safe asset
  * copying, secret scanning, HTML/link verification, rollback swap) and
@@ -10,7 +11,9 @@
  * promotes cached strict summaries, chronology-preserving text provenance,
  * root-contained declared transcripts, margin-notes layout/assets, and
  * deterministic test fixtures without adding hard dependencies to ordinary
- * static sites.
+ * static sites. The `./testing` subpath exports temporary fixture builders and
+ * all 8 static-site engine conformance checks (with separate project-specific
+ * publication policy assertions) with zero test-runner runtime dependency.
  *
  * @example
  * ```typescript
@@ -35,59 +38,18 @@
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **Defaults:** `resolveSiteConfig()`: SITE_URL, BASE_PATH, MOUNT_BASE_PATH,
- *   POSTS_PER_PAGE=10, posts/public/dist; `DEFAULT_SITE_ROUTES`:
- *   posts/<slug>/, posts/<slug>.md, tags/<tag>/.
- * - **Build:** `buildSite()` keeps order (no auto-sort), neighbors, pagination,
- *   draft exclusion; emits sitemap.xml, rss.xml, atom.xml, llms.txt,
- *   posts.json, raw `.md`.
- * - **Dev:** `startStaticDevServer()` (127.0.0.1, PORT 4173, 0 ephemeral,
- *   `watchDirs`, `liveReload: true`, `redirectRoot: true`) vs
- *   `createStaticPreviewServer()` (`liveReload: false`, `redirectRoot: true`
- *   default). When `basePath` is a subpath (for example `'/blog/'`),
- *   `redirectRoot: true` redirects `GET`/`HEAD /` with `302` to
- *   `${basePath}${query}` while keeping `/other/` as `404`, non-`GET`/`HEAD` on
- *   `/` as `404`, missing pages under `basePath` as custom `404.html`, and
- *   traversal/symlink escapes as `403` (pass `redirectRoot: false` to return
- *   `404` on `'/'`).
- * - **Safety:** atomic staging, rollback, secret/link checks via
- *   `publishStagedBuild()`; `assertSafeOutDir()` + lexical/realpath
- *   traversal/symlink `403`.
- * - **Isolation:** per-build state, `.env` map, and SSE sets (no globals);
- *   server-only Node `fs`/`http` (throws in browsers).
- * - **URLs, feeds, hooks, and reload:** `normalizeBasePath()` and
- *   `resolveMountedDir()` come from `@molecule/api-static-verify`;
- *   `normalizeSiteUrl()` enforces `http:`/`https:` origins without credentials,
- *   queries, hashes, or subpaths; `withBase()` and `absoluteUrl()` compose
- *   normalized paths across HTML, RFC 4287 Atom feeds, RSS, and sitemaps.
- *   `BuildSiteHooks` (`routes`, `enrichPosts`, `renderPost`, `extraFiles`,
- *   `watchDirs`, `validateDist`) merge via `mergeBuildSiteHooks()` with
- *   promise-aware `defaultRender()`. The dev server retries atomic-swap reads
- *   (`503` with `Retry-After: 1`), coalesces edits in `createRebuildQueue()`,
- *   and drains in-flight builds on `SIGTERM`/`SIGINT`.
- * - **Annotated publishing (`@molecule/api-static-site/annotated`):**
- *   `prepareAnnotatedDocument()` and `createAnnotatedSiteHooks()` accept real
- *   `AISummarizationProvider` and `SummaryCache` instances with zero casts
- *   while keeping `@molecule/api-static-site` free of hard AI dependencies
- *   (optional lazy collaborators are declared under `peerDependenciesMeta`).
- *   Configure bounded retries (`sectionPolicy.maxAttempts` / `attempts`),
- *   optional caller summary validation (`validateSummary`, `summaryPolicyId`),
- *   and strict terminal failure policies (`failurePolicy: 'omit' |
- *   'throw-on-provider-error' | 'throw'`) directly on the pipeline without
- *   wrapping `createProvider`. `groupBlocksIntoSections()` and
- *   `summarizeDocumentSections()` expose authoritative section counts,
- *   `headingId`, `wordCount`, and `eligible` summary status; section summaries
- *   stay separated in `provenance.auxiliary` while provenance margin notes
- *   deduplicate across the document by exact `(model, prompt)` tuple. Use
- *   `createFixtureSummarizer()` + `createMemorySummaryCache()` for deterministic
- *   tests and `createAnnotatedAssetTags()` for strict-CSP asset tags. Use
- *   `sectionPolicy.focus` for active summary steering that participates in
- *   cache keys; `summaryPrompt` records provenance metadata for newly generated
- *   summaries while cached rows retain their original `prompt` and `model`.
+ * - **Defaults & feeds:** `resolveSiteConfig()` reads `SITE_URL`/`BASE_PATH`/`POSTS_PER_PAGE=10`; `buildSite()` keeps order, excludes drafts, emits `sitemap.xml`/`rss.xml`/`atom.xml`/`llms.txt`/`posts.json`/`.md`.
+ * - **Dev & preview:** `startStaticDevServer()` (`liveReload: true`, `redirectRoot: true`) vs `createStaticPreviewServer()` (`liveReload: false`); subpath `redirectRoot` 302s `/` to `${basePath}${query}` and 403s escapes.
+ * - **Safety & isolation:** `publishStagedBuild()` does atomic staging, rollback, and secret/link checks; `assertSafeOutDir()` blocks traversal; per-build state (no globals); server-only Node `fs`/`http`.
+ * - **URLs (`withBase` vs `published.href`):** use `published.href(relPath)` for emitted files (`margin-notes.css`, `provenance.json`) and `withBase(routes.postPath(slug), site.basePath)` for HTML directory routes.
+ * - **Testing conformance (`./testing`):** `createStaticSiteFixtureManager()` builds isolated temp fixtures; `registerStaticSiteConformanceSuite({ describe, it }, target)` runs all 8 engine checks against project `buildSite`/`loadPosts`/`routes`/`siteHooks` while keeping stricter `localhostProsePolicy` and `publicationPolicies` separate from engine safety defaults.
+ * - **Annotated assets (`./annotated`):** emits `<postDir>/{provenance.json,summaries.json,transcripts/*}`, unconditional `margin-notes.css`, and conditional `margin-notes.js` (only when `layout.hasNotes === true`).
+ * - **Annotated policy (`./annotated`):** H2 grouping, `includeLead: true` (headingless `'lead'`), `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `'tldr'`; kinds `summary` (`follow`) + `provenance` (`tap`).
+ * - **Annotated provenance & cache:** summaries stay in `provenance.auxiliary`; `sectionPolicy.focus` steers LLM + cache keys; test via `createFixtureSummarizer()` + `createMemorySummaryCache()`.
  *
  * @example
  * ```typescript
- * // Executable ./annotated subpath Quick Start with fixtures, strict policy, auxiliary provenance, and CSP asset tags:
+ * // Executable ./annotated subpath Quick Start with transcript session, fixtures, strict policy, and CSP asset tags:
  * import {
  *   createAnnotatedAssetTags,
  *   createFixtureSummarizer,
@@ -102,6 +64,20 @@
  * )
  * const doc = await prepareAnnotatedDocument({
  *   markdown: '## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover.',
+ *   sessions: [
+ *     {
+ *       format: 'markdown',
+ *       turns: [
+ *         { role: 'user', text: 'Draft the architecture failover section.', files: [] },
+ *         {
+ *           role: 'assistant',
+ *           model: 'fixture-model-v1',
+ *           text: 'Storage nodes replicate write-ahead logs across three zones for deterministic failover.',
+ *           files: [],
+ *         },
+ *       ],
+ *     },
+ *   ],
  *   cache,
  *   summarizers: [summarizer],
  *   sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, maxAttempts: 3 },
@@ -109,7 +85,7 @@
  *   failurePolicy: 'throw-on-provider-error',
  * })
  * const tags = createAnnotatedAssetTags({ basePath: '/' }, doc.layout.hasNotes)
- * console.log(doc.summaries.length, doc.provenance.auxiliary.length, Object.keys(doc.assets), tags.headStyles)
+ * console.log(doc.summaries.length, doc.provenance.auxiliary.length, Object.keys(doc.assets), tags.headStyles, doc.provenance.spans.length)
  * ```
  *
  * @module

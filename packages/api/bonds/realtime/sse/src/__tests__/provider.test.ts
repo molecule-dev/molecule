@@ -1082,5 +1082,57 @@ describe('@molecule/api-realtime-sse', () => {
       await instanceA.close()
       await instanceB.close()
     })
+
+    it('authorizes onResume independently, replays bounded frames with stable IDs, and emits reset when cursor is stale', async () => {
+      const sseProvider = createProvider({ deferAttach: true })
+      const validTokens = new Set(['tok-valid'])
+      const history = [
+        { id: 'evt-1', body: 'one' },
+        { id: 'evt-2', body: 'two' },
+        { id: 'evt-3', body: 'three' },
+      ]
+      const REPLAY_LIMIT = 1
+
+      sseProvider.onResume?.(({ lastEventId, auth }) => {
+        if (typeof auth.token !== 'string' || !validTokens.has(auth.token)) return null
+        const idx = history.findIndex((h) => h.id === lastEventId)
+        if (idx === -1) return [{ event: 'feed:reset', data: { reason: 'unknown-cursor' } }]
+        const missed = history.slice(idx + 1)
+        if (missed.length > REPLAY_LIMIT) {
+          return [{ event: 'feed:reset', data: { reason: 'too-far-behind' } }]
+        }
+        return missed.map((item) => ({ id: item.id, event: 'feed:item', data: item }))
+      })
+
+      const handler = createSseHandler(sseProvider)
+
+      // 1. Unauthorized resume receives no replayed frames even with a valid cursor
+      const unauthReq = createMockGetRequest('/api/realtime?lastEventId=evt-2&token=tok-bad')
+      const unauthRes = createMockResponse()
+      handler(unauthReq, unauthRes as unknown as ServerResponse)
+      await vi.waitFor(() => expect(unauthRes._chunks.length).toBeGreaterThan(0))
+      expect(unauthRes._chunks.join('')).not.toContain('feed:item')
+      expect(unauthRes._chunks.join('')).not.toContain('feed:reset')
+
+      // 2. Authorized resume within bound replays missed event with stable SSE id:
+      const okReq = createMockGetRequest('/api/realtime?lastEventId=evt-2&token=tok-valid')
+      const okRes = createMockResponse()
+      handler(okReq, okRes as unknown as ServerResponse)
+      await vi.waitFor(() =>
+        expect(okRes._chunks.join('')).toContain('id: evt-3\nevent: feed:item\n'),
+      )
+
+      // 3. Authorized resume beyond REPLAY_LIMIT emits feed:reset instead of unbounded backlog
+      const staleReq = createMockGetRequest('/api/realtime?lastEventId=evt-1&token=tok-valid')
+      const staleRes = createMockResponse()
+      handler(staleReq, staleRes as unknown as ServerResponse)
+      await vi.waitFor(() =>
+        expect(staleRes._chunks.join('')).toContain(
+          'event: feed:reset\ndata: {"reason":"too-far-behind"}\n\n',
+        ),
+      )
+
+      await sseProvider.close()
+    })
   })
 })

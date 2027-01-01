@@ -25,6 +25,13 @@ export interface ReactKit {
   Alert: ReturnType<typeof createAlert>
   Avatar: ReturnType<typeof createAvatar>
   Checkbox: ReturnType<typeof createCheckbox>
+  /**
+   * Page navigation control with its own `<nav role="navigation" aria-label="Pagination">` landmark.
+   * Default button labels are `"Go to previous page"`, `"Go to next page"`, `"Go to first page"`,
+   * `"Go to last page"`, and `"Go to page {{page}}"` (override via the `labels` prop).
+   * Compose with `useListRoute` via `page={list.page}`, `totalPages={Math.ceil(total / list.pageSize)}`,
+   * and `onChange={list.setPage}` outside `items.length > 0`.
+   */
   Pagination: ReturnType<typeof createPagination>
   RadioGroup: ReturnType<typeof createRadioGroup>
   Select: ReturnType<typeof createSelect>

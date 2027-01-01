@@ -275,4 +275,41 @@ describe('channel types', () => {
     expect(msg.attachments).toBeUndefined()
     expect(msg.payload).toBeUndefined()
   })
+
+  it('routes server-resolved destinations by bonded channel name with channel-specific escaping', async () => {
+    reset()
+    configure({ strict: false, verbose: false })
+    const slack = buildProvider('slack')
+    const discord = buildProvider('discord')
+    setProvider('slack', slack)
+    setProvider('discord', discord)
+
+    const destinations: Record<string, string> = {
+      slack: 'C0123ALERTS',
+      discord: '123456789012345678',
+    }
+    const rawAlert = 'Ping <!channel> and @everyone <https://evil.test|click>'
+    const escapeSlack = (s: string) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const escapeDiscord = (s: string) =>
+      s.replace(/([\\*_~`|>[\]()])/g, '\\$1').replace(/@/g, '@\u200b')
+
+    await requireProviderByName('slack').sendMessage(destinations.slack, {
+      kind: 'text',
+      text: escapeSlack(rawAlert),
+    })
+    await requireProviderByName('discord').sendMessage(destinations.discord, {
+      kind: 'text',
+      text: escapeDiscord(rawAlert),
+    })
+
+    expect(slack.sendMessage).toHaveBeenCalledWith('C0123ALERTS', {
+      kind: 'text',
+      text: 'Ping &lt;!channel&gt; and @everyone &lt;https://evil.test|click&gt;',
+    })
+    expect(discord.sendMessage).toHaveBeenCalledWith('123456789012345678', {
+      kind: 'text',
+      text: 'Ping <!channel\\> and @\u200beveryone <https://evil.test\\|click\\>',
+    })
+  })
 })

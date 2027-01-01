@@ -158,6 +158,35 @@ describe('compliance provider', () => {
       expect(mockFn).toHaveBeenCalledWith('user-1', undefined)
       expect(result).toBe(mockDeletionResult)
     })
+
+    it('should preserve dependency-ordered categories and partial retained outcomes', async () => {
+      const partialResult: DeletionResult = {
+        userId: 'user-1',
+        status: 'partial',
+        deletedCategories: ['content', 'authentication', 'profile'],
+        retainedCategories: ['billing'],
+        requestedAt: new Date('2026-01-01'),
+        completedAt: new Date('2026-01-01'),
+      }
+      const mockFn = vi.fn().mockResolvedValue(partialResult)
+      setProvider(makeMockProvider({ deleteUserData: mockFn }))
+
+      const ordered = {
+        categories: ['content', 'billing', 'authentication', 'profile'] as const,
+        retainLegalObligations: true,
+      }
+      const result = await deleteUserData('user-1', {
+        categories: [...ordered.categories],
+        retainLegalObligations: ordered.retainLegalObligations,
+      })
+
+      expect(mockFn).toHaveBeenCalledWith('user-1', {
+        categories: ['content', 'billing', 'authentication', 'profile'],
+        retainLegalObligations: true,
+      })
+      expect(result.status).toBe('partial')
+      expect(result.retainedCategories).toEqual(['billing'])
+    })
   })
 
   describe('getConsent', () => {

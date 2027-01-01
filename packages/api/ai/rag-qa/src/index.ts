@@ -1,13 +1,11 @@
 /**
- * `@molecule/api-ai-rag-qa` — RAG (retrieval-augmented generation) Q&A
+ * `@molecule/api-ai-rag-qa`: RAG (retrieval-augmented generation) Q&A
  * pipeline. Chunk source documents, embed them, store in the vector
  * bond, then answer questions grounded in retrieved sources.
  *
- * Composes the existing `@molecule/api-ai`, `@molecule/api-ai-embeddings`,
- * and `@molecule/api-ai-vector-store` bonds — works with any provider
- * mix (Anthropic + OpenAI embeddings + pgvector, etc.).
- *
- * Extracted from the rag-knowledge-base flagship.
+ * Composes `@molecule/api-ai`, `@molecule/api-ai-embeddings`,
+ * and `@molecule/api-ai-vector-store` bonds across any provider mix
+ * (Anthropic + OpenAI embeddings + pgvector, etc.).
  *
  * @example
  * ```ts
@@ -27,26 +25,23 @@
  * ```
  *
  * @remarks
- * Wiring — the three composed cores use TWO different mechanisms:
- * - `@molecule/api-ai-embeddings` and `@molecule/api-ai-vector-store` each
- *   keep their OWN singleton: wire each with THAT core's `setProvider(...)`
- *   (e.g. `setProvider(provider)` from `@molecule/api-ai-embeddings-local`).
- *   A generic `bond('ai-embeddings', …)` / `bond('ai-vector-store', …)` call
- *   is never seen by those cores — `indexDocument()` / `retrieve()` then throw
- *   "provider not configured" even though the bond call appeared to succeed.
- * - `@molecule/api-ai` (used by `answerQuestion`) IS registry-based:
- *   `bond('ai', provider)` or named providers work.
+ * ### Behavioral Guarantees
  *
- * Vectors are only comparable within ONE embeddings model + dimension:
- * after switching embeddings providers/models, re-index the collection —
- * `retrieve()` against vectors from a different model returns meaningless
- * similarity scores, not an error.
- *
- * `deleteDocument()` deletes constructed chunk ids (`<documentId>::0..N-1`,
- * default `maxChunks: 1000`) — pass a larger `maxChunks` if a document
- * chunked into more. `answerQuestion()` with zero retrieval hits resolves
- * with the literal "I don't know based on the provided sources." and
- * `sources: []` — no model call is made.
+ * - **Owner-scoped document IDs and retrieval filters:** use one shared collection per
+ *   domain, prefix `documentId` with the authenticated owner (`${userId}:${docId}`), tag
+ *   each chunk with `metadata: { user_id: userId }`, and pass `filter: [{ field: 'user_id',
+ *   operator: 'eq', value: userId }]` on EVERY `retrieve()` and `answerQuestion()` call.
+ * - **Serialize replacements and delete obsolete chunks when documents shrink:**
+ *   `indexDocument()` upserts `${documentId}::<i>` without removing trailing chunks when
+ *   text shrinks. Serialize `deleteDocument()` + `indexDocument()` (and standalone
+ *   `deleteDocument()`) per document ID so concurrent writes never interleave stale chunks.
+ * - **Bound indexing work and embedding consistency:** cap input size, rate-limit per user,
+ *   and pass explicit `maxChunks` to `deleteDocument()` (default `1000`) for large docs.
+ *   Re-index after changing embeddings model/dimensions; zero retrieval hits return
+ *   `"I don't know based on the provided sources."` with `sources: []` (no LLM call).
+ * - **Dual bond wiring:** `@molecule/api-ai-embeddings` and `@molecule/api-ai-vector-store`
+ *   each keep their own singleton (`setProvider(...)` on each core; generic `bond()` is not
+ *   seen); `@molecule/api-ai` reads from the shared bond registry.
  *
  * @module
  */

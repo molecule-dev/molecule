@@ -102,6 +102,14 @@ export interface SetFontOptions {
    * document's `<base href>`, then `import.meta.env.BASE_URL`, then `/` apply.
    */
   basePath?: string
+  /**
+   * Optional CSP nonce applied only when falling back to a `<style>` element in
+   * environments without Constructable Stylesheets (`document.adoptedStyleSheets`)
+   * or the CSS Font Loading API (`FontFace`). Modern browsers load local fonts
+   * via `document.adoptedStyleSheets` without creating inline `<style>` elements
+   * and need no nonce or `'unsafe-inline'`.
+   */
+  nonce?: string
 }
 
 /** Resolved font configuration for all three roles. */

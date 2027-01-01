@@ -287,4 +287,33 @@ describe('VideoCallControls', () => {
     expect(markup).toContain('Leave')
     expect(markup.indexOf('Participants')).toBeLessThan(markup.indexOf('Leave'))
   })
+
+  it('supports muted video media attachment, avatar fallback, and autoplay audio-recovery action', () => {
+    const withMedia = html(ParticipantTile, {
+      name: 'Alice',
+      isLocal: true,
+      audioEnabled: true,
+      videoSlot: raw('<video autoplay="" playsinline="" muted=""></video>'),
+    })
+    expect(withMedia).toContain('<video')
+    expect(withMedia).toContain('muted=""')
+
+    const withAvatar = html(ParticipantTile, {
+      name: 'Alice',
+      isLocal: true,
+      audioEnabled: true,
+      avatarSlot: raw('<img data-avatar="" alt="Alice">'),
+    })
+    expect(withAvatar).toContain('data-avatar=""')
+
+    const controlsWithAudioRecovery = html(VideoCallControls, {
+      ...base,
+      // Screen share omitted on unsupported mobile browsers; autoplay recovery via extraControls
+      extraControls: raw(
+        '<button type="button" data-mol-id="enable-call-audio">Enable audio</button>',
+      ),
+    })
+    expect(controlsWithAudioRecovery).toContain('data-mol-id="enable-call-audio"')
+    expect(controlsWithAudioRecovery).toContain('Enable audio')
+  })
 })

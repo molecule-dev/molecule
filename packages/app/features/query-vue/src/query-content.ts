@@ -47,8 +47,13 @@ export interface QueryContentSlots<T> {
 /**
  * The loaded-data branch receives a non-null document. Pending, failed initial
  * reads and missing records (loaded `null` or HTTP 404 when `missing` is provided)
- * never mount that branch, so its actions cannot
- * swallow an early click. Cached data remains mounted during refresh, including
+ * never mount that branch, so its actions cannot swallow an early click. The
+ * `error` prop supports both the portable 1-argument pattern
+ * `error: (err) => h(LoadErrorBanner, { message: err.message, onRetry: query.value.refetch })`
+ * (works across current and upgraded minor versions) and the 2-argument form
+ * `error: (err, retry) => h(LoadErrorBanner, { message: err.message, onRetry: retry })`
+ * where `retry` is bound to `query.refetch` when present and omitted when absent.
+ * Cached data remains mounted during refresh, including
  * a failed refresh. Status fallbacks belong outside the list or record
  * container rendered by `children`, and so does a refresh line; the default
  * fallbacks render nothing.
@@ -63,7 +68,7 @@ export interface QueryContentSlots<T> {
  * (which receives `{ data }`); `pending` and `missing` are node props or
  * same-named slots. It is the Vue counterpart of `@molecule/app-query-react`'s
  * `QueryContent`: the same props, the same branch rules, and the same DOM for
- * the same input. Use it with `h(QueryContent, { query, children, … })` — the
+ * the same input. Use it with `h(QueryContent, { query, children, … })`: the
  * document's type flows from the `query` prop into `children`.
  *
  * @param props - Query state, loaded content and optional status fallbacks.
@@ -111,8 +116,11 @@ export const QueryContent = Object.assign(
       if (query.status === 'error') {
         if (hasMissingFallback && isNotFoundError(query.error))
           return wrap(missing ?? ctx.slots.missing?.() ?? null)
-        if (error)
-          return wrap(error(query.error ?? new Error('The query failed without an error.')))
+        if (error) {
+          const err = query.error ?? new Error('The query failed without an error.')
+          const retry = typeof query.refetch === 'function' ? () => query.refetch!() : undefined
+          return wrap(retry ? error(err, retry) : error(err))
+        }
       }
       return wrap(pending ?? ctx.slots.pending?.() ?? null)
     }

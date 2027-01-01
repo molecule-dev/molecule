@@ -233,42 +233,13 @@
  *
  * ### Behavioral Guarantees
  *
- * - **Mounting and router wiring:** mount `verifyMiddleware(options?)` once ahead of
- *   API routes and attach declarative `routes` / `handlers` (wrapped with
- *   `createRequestHandler(handler, { mapRequest?, mapResponse? })` from
- *   `@molecule/api-resource`) or call `createAccount()` / `signIn()` in custom
- *   Express routes. `handlers.*` return `{ statusCode, headers?, body }` and never
- *   write directly to `res`.
- * - **Authentication and session schemes:** `verifyMiddleware` verifies the bonded
- *   `@molecule/api-jwt` token AND requires an active `devices` row (`deviceId` cached
- *   for 10 s; call `invalidateDeviceExistsCache()` on custom deletes). Default
- *   `Bearer` allows httpOnly cookies (`allowCookieSession: true`); custom schemes
- *   (`AUTH_SCHEME=Token` or `verifyMiddleware({ scheme: 'Token' })`) default to
- *   header-only (`allowCookieSession: false`) and strip inherited cookie sessions.
- *   Protected routes check `getUserId(res)` (`401` when absent) and `authSelf`
- *   routes restrict `:id` to the session user.
- * - **IDs, tables, and safe projection:** `users.id` and `usersSecrets.id` share the
- *   exact same user UUID. Use `provisionUser()` for trusted server seeds (never
- *   public endpoints). `Props` (`users`) contains safe client fields; `SecretProps`
- *   (`usersSecrets`) is never serialized. `getPublicProfiles(ids)` returns
- *   `Map<string, PublicProfile>` (`{ id, username, name, bio, avatar }` only).
- * - **Query params and request bodies:** core auth routes expect FLAT JSON bodies
- *   (nested `{ user: ... }` bodies return `400` `user.error.bodyNestedUnderUser` /
- *   `user.error.credentialsNested`). Optional OAuth login accepts `?redirect_to=`
- *   (same-origin path only); optional payment verification accepts `subscriptionId`
- *   / `subscription_id` / `token`.
- * - **Exact response shapes:**
- *   - `POST /users` returns `201` `{ props, accessToken, user }`.
- *   - `POST /users/log-in` returns `200` `{ props, accessToken, user }` or `206` `{ twoFactorRequired: true }`.
- *   - `GET /users/me` returns `200` `{ props, user, plan?, twoFactorEnabled?, hasPendingTwoFactor?, accessToken? }` (`accessToken` only for header auth).
- *   - `GET /users/:id` returns `200` `{ props, plan?, twoFactorEnabled?, hasPendingTwoFactor? }`; `PATCH /users/:id` returns `200` `{ props }`; `DELETE /users/:id` returns `200` `{ props: { id } }`; `POST /users/logout` and `PATCH /users/:id/password` return `200` `{ success: true }`.
- * - **HTTP error statuses and access policy:** `400` validation, nested body, invalid
- *   username, or missing `currentPassword` on email/password change; `401` missing or
- *   revoked session; `403` bad credentials (`logIn`), duplicate email/username
- *   (`create`), wrong `currentPassword`, or cross-user `:id` access; `404` missing
- *   resource/billing account; `501` unconfigured email provider on password reset.
- *   Changing email or password on a password account always requires `currentPassword`
- *   (and changing password revokes all other devices while keeping the caller's session).
+ * - **Account deletion (immediate vs grace period):** `handlers.del` hard-deletes `usersSecrets`/`devices`; grace apps run set-based `deleteMany('devices')` + `invalidateAllDeviceExistsCache()` BEFORE `deleted_at`.
+ * - **Grace-period purge & cancellation recheck:** query with `is_not_null` (`deleted_at IS NOT NULL`) + grace cutoff; recheck `findOne('devices')` per user before purge (clear `deleted_at` on login; abort on error).
+ * - **Mounting & handlers:** mount `verifyMiddleware()` once; wrap `handlers.*` with `createRequestHandler` or call `createAccount()`/`signIn()`. Handlers return `{ statusCode, headers?, body }` and never write `res`.
+ * - **Sessions & schemes:** `verifyMiddleware` checks the JWT AND an active `devices` row (10 s cache; evict via `invalidateDeviceExistsCache()`). `AUTH_SCHEME=Token` defaults to header-only and strips cookies.
+ * - **Tables & projection:** `users.id` equals `usersSecrets.id`. Use `provisionUser()` for trusted seeds; `Props` is safe, `SecretProps` is never serialized; `getPublicProfiles()` returns public fields only.
+ * - **Bodies & status codes:** auth routes take flat JSON (nested returns `400`); `401` missing/revoked session, `403` bad login/duplicate/wrong `currentPassword`/cross-user `:id`, `404` missing, `501` no email provider.
+ * - **Step-up reauth:** changing email or password on a password account always requires `currentPassword` (`400`/`403`); password change revokes all OTHER devices while keeping the caller's session.
  *
  * The user record is split across TWO schemas (pick the right one or you leak credentials):
  * - **{@link Props} (`propsSchema`)**: SAFE, client-facing fields (username, name, email,
@@ -387,6 +358,24 @@
  * - `GET    /api/users/me`: the current user `{ props, user }` (session restore), 401 when signed
  *   out; `GET /api/users/:id`: read one
  * The full, authoritative route list is the `routes` export (see `routes.ts`).
+ *
+ * **Account deletion (immediate vs optional grace period).** Built-in `handlers.del`
+ * (`DELETE /users/:id`) performs immediate hard deletion: it deletes the `users` row, deletes
+ * `usersSecrets` (`id` = user id, no `ON DELETE CASCADE`), revokes all `devices`, calls
+ * `invalidateAllDeviceExistsCache()`, removes payment records, and clears auth cookies/headers.
+ * When an app needs an optional grace period (for example 30 days with scheduled hard-delete via
+ * `@molecule/api-cron`), revoke sessions FIRST in a single set-based query
+ * (`deleteMany('devices', [{ field: 'userId', operator: '=', value: userId }])` plus
+ * `invalidateAllDeviceExistsCache()`) BEFORE setting `deleted_at` so a partial failure never
+ * leaves live sessions while the purge clock runs. When selecting due accounts at purge time,
+ * filter with an explicit `{ field: 'deleted_at', operator: 'is_not_null' }` predicate
+ * (`deleted_at IS NOT NULL`) AND the grace cutoff (`{ field: 'deleted_at', operator: '<=', value: cutoffIso }`)
+ * instead of `!= null`. At purge time, recheck cancellation per user
+ * (`findOne('devices', [{ field: 'userId', operator: '=', value: userId }])`) before any destructive
+ * step: never infer absence from a capped batch read or a failed store lookup, and clear `deleted_at`
+ * when a new device row proves the user signed back in. Once committed, purge `usersSecrets`,
+ * app-owned tables (ignoring only missing-table errors, never column or permission errors), and
+ * `devices`, and skip deleting the `users` row if any purge failed so the next run retries cleanly.
  *
  * **Account deletion with comments.** If the application installs
  * `@molecule/api-resource-comment`, copy that package's `sql/<dialect>/user.sql` into

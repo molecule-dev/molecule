@@ -12,7 +12,7 @@ import type { JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { EmojiReactionsProps } from '../types.js'
+import type { EmojiReaction, EmojiReactionsProps } from '../types.js'
 
 // A ClassMap proxy echoing each accessed member back as its token (e.g.
 // `roundedFull`), so tests can assert which cm.* class was applied without a
@@ -172,5 +172,30 @@ describe('EmojiReactions', () => {
     )
     expect(container.innerHTML).toContain('data-child="summary"')
     expect(container.innerHTML).toContain('4 total')
+  })
+
+  it('maps summary counts and viewer reactions into typed EmojiReaction chips and handles removal', () => {
+    type ReactionSummary = { counts: Record<string, number>; userReactions: string[] }
+    const mapSummary = (summary: ReactionSummary): EmojiReaction[] =>
+      Object.entries(summary.counts)
+        .filter(([, count]) => count > 0)
+        .map(([emoji, count]) => ({
+          emoji,
+          count,
+          reactedByMe: summary.userReactions.includes(emoji),
+        }))
+
+    const initial = mapSummary({ counts: { '👍': 2, '❤️': 1 }, userReactions: ['❤️'] })
+    const initialMarkup = html({ reactions: initial })
+    expect(initialMarkup).toContain('👍')
+    expect(initialMarkup).toContain('❤️')
+    expect(initialMarkup).toContain('aria-pressed="true"')
+
+    // After removing the viewer's sole ❤️ reaction, ❤️ disappears while 👍 remains intact.
+    const afterRemoval = mapSummary({ counts: { '👍': 2, '❤️': 0 }, userReactions: [] })
+    const removedMarkup = html({ reactions: afterRemoval })
+    expect(removedMarkup).toContain('👍')
+    expect(removedMarkup).not.toContain('❤️')
+    expect(removedMarkup).not.toContain('aria-pressed="true"')
   })
 })

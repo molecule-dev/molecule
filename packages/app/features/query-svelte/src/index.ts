@@ -1,12 +1,12 @@
 /**
- * Svelte hooks for `@molecule/app-query` — the Svelte counterpart of
+ * Svelte hooks for `@molecule/app-query`: the Svelte counterpart of
  * `@molecule/app-query-react`, with the same props and the same DOM: read a
  * cached document synchronously, observe it, and prefetch on intent.
  *
  * **Load page data with {@link useQuery}, not `fetch` inside an effect.** A hand-written
  * load effect that cancels its request on cleanup re-runs that cleanup whenever one of its
  * dependencies is a function created inline each render, and then discards the response whenever
- * it arrives after one — always on a remote server, never on localhost, which is why the page
+ * it arrives after one: always on a remote server, never on localhost, which is why the page
  * passes locally and fails on the live URL. `useQuery` subscribes once per key, keeps its request
  * stable across updates, and aborts it only when the key changes or the component is destroyed.
  *
@@ -95,7 +95,7 @@
  * A list whose page and filter live in the URL: derive the key from the route and pass
  * `keepPreviousData` with a `principal`, so a page/filter change keeps the rows already on screen
  * until the next page answers. Key the list on the viewer and pass the same value as `principal`
- * — an account switch then drops the previous account's rows at once. Pass `null` while the
+ * so an account switch drops the previous account's rows at once. Pass `null` while the
  * session is still being restored, so restoring a session never swaps a key that already
  * rendered rows. The options arrive as a readable store, so a changed page or filter
  * re-observes on the same component.
@@ -166,7 +166,7 @@
  *   import { getClient } from '@molecule/app-http'
  *   import { getQueryClient } from '@molecule/app-query'
  *
- *   // The key names what the document actually depends on — here the signed-in
+ *   // The key names what the document actually depends on: here the signed-in
  *   // principal, the filter and the page. Another principal's feed is a
  *   // different document, so an invalidation scoped to this one leaves it alone.
  *   const feedKey = (principal: string, filter: string, page: number) =>
@@ -261,14 +261,14 @@
  * @remarks
  * - **`useQuery` reads the cache synchronously on the first read.** A
  *   document prefetched from a hovered link, or seeded with `client.set()`,
- *   renders at once — no spinner, no layout shift. Render loading from
+ *   renders at once: no spinner, no layout shift. Render loading from
  *   `status === 'idle' || status === 'loading'`; `undefined` data can also
  *   accompany a completed error. A completed `null` response is missing, not
  *   pending. The app's bonded HTTP client rejects non-2xx responses. Native
  *   `fetch` resolves them, so a custom fetcher must check `response.ok`
  *   before JSON.
  * - **Pass the options as a readable store when they change on a live
- *   component** — a route param, a session id, a page number:
+ *   component** (a route param, a session id, a page number):
  *   `useQuery(storeOfOptions)` follows a changed key on the same component,
  *   the way React re-renders `useQuery` with new options.
  * - **Mount a detail region and its actions only after its initial document
@@ -292,7 +292,7 @@
  * - `intentPrefetchProps` spreads three Svelte event handlers onto a link. It
  *   is a plain function (not a hook), so it works inside `{#each}` too.
  * - Prefetching respects the browser's data-saver setting and skips 2G
- *   connections (`shouldPrefetch()` in the core) — do not bypass that for
+ *   connections (`shouldPrefetch()` in the core): do not bypass that for
  *   "important" links; the person can still click.
  * - **Refresh a mounted document with `query.refetch()`.** It fetches even a
  *   fresh cache entry and updates every observer of that key. After a mutation
@@ -302,7 +302,7 @@
  *   `client.set(key, response)` when the mutation already returned the whole
  *   document.
  * - Errors are not thrown from the hook; read `status === 'error'` and
- *   `error`. `client.invalidate()` does NOT refetch a mounted page — it only
+ *   `error`. `client.invalidate()` does NOT refetch a mounted page: it only
  *   marks documents stale, so the page keeps its error (or its old document)
  *   until the app retries with `client.fetch(options)` or the page subscribes
  *   again (a key change or a re-mount).
@@ -312,6 +312,11 @@
  * - Keep every resource identity in the query key. A boundary cannot correct a
  *   query that supplies another record's cached data. QueryContent is headless
  *   and owns no translations or styling.
+ *
+ * The 1-argument `{#snippet error(err)}<LoadErrorBanner message={err.message} onRetry={$query.refetch} />{/snippet}`
+ * pattern is portable across both current and upgraded minor versions. `error` also receives an
+ * optional second `retry` argument (`{#snippet error(err, retry)}<LoadErrorBanner message={err.message} onRetry={retry} />{/snippet}`)
+ * bound to `query.refetch` whenever `query.refetch` is present (omitted when absent).
  *
  * For a collection, `QueryContent` also accepts one `empty` branch:
  * `{ when: page => page.rows.length === 0, render: page => selectedEmptyState }`.

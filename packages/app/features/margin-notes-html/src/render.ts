@@ -525,24 +525,16 @@ function renderNote(
 }
 
 /**
- * Renders single-node HTML with `data-mn-root`/`row`/`block`/`target`/`note`/`switch`/`panel`
- * attrs, `align` (`'row'` default or `'first-target'`), `collision`
- * (`'space-targets'` default when `align: 'first-target'`, or `'stack'`), and
- * no-JS fallback.
+ * Renders single-node HTML (`align: 'row' | 'first-target'`, `collision: 'space-targets' | 'stack'`);
+ * accent slots (`data-mn-accent="1".."3"`) follow declared `kinds` order with zero inline `style`,
+ * while explicit `kind.accent` hex or slot `> 3` emits inline `--mn-note-accent`.
  *
- * Every canonical referenced note renders once in the HTML (no duplicate panel
- * copy). Desktop: the prose column (`--mn-measure`) and, beside it, a narrower
- * notes column (`--mn-gutter`, separated by `--mn-gap`); each note lines up
- * with its row or first target (using `'space-targets'` by default so dense
- * notes keep tight alignment with zero overlap, or `'stack'` to leave prose
- * spacing untouched) and stays sticky at `--mn-sticky-top`. Phone without JS:
- * each section's default-on notes read cleanly inline beneath its prose. Phone
- * with {@link marginNotesScript}: a fixed bottom bar holds the switches and
- * moves the active section's single note element(s) into the panel, restoring
- * them to their gutter homes on resize or dismissal.
+ * Targets emit space-separated `data-mn-notes="id1 id2"` (match via `[data-mn-notes~="id"]`);
+ * phones (`< 768px`) move active `[data-mn-note]` nodes from gutter into `[data-mn-panel][data-mn-open]`
+ * (`data-mn-where="panel"`) and restore them to `[data-mn-home]` on dismiss or resize `>= 768px`.
  *
  * @param options - See {@link RenderMarginNotesOptions}.
- * @returns The layout, the desktop switches to place, and whether it has notes.
+ * @returns The layout (`html`, `switchesHtml`, `hasNotes`).
  */
 export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMarginNotes {
   const {

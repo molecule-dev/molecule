@@ -20,9 +20,9 @@
  * protocol room by its name. The managed `createRoom()`/`joinRoom()` API
  * (server-driven, `room_N` ids) is unchanged and coexists.
  *
- * Authorization is pluggable via {@link onJoinRequest} guards: no guards →
- * every join is allowed; multiple guards → ALL must return `true` (AND); a
- * guard that throws → the join is denied (the bond logs the error).
+ * Authorization is pluggable via {@link onJoinRequest} guards: no guards allow
+ * every join; multiple guards require ALL to return `true` (AND); a guard that
+ * throws denies the join (the bond logs the error).
  *
  * @module
  * @example
@@ -51,59 +51,39 @@
  * })
  * ```
  * @remarks
- * - **Pick the provider by your host's server model (read this FIRST).** SSE
- *   (`@molecule/api-realtime-sse`) is HTTP-native: it streams from an ordinary
- *   route/endpoint and needs NO long-lived socket server, so it is the ONLY
- *   realtime that fits a serverless / no-persistent-server host — e.g. **Next.js
- *   App Router** or edge. There, mount its endpoint in a route handler and
- *   publish from server code (Next's `instrumentation.ts` runs at server start).
- *   Reach for WS (`-ws`) or Socket.io (`-socketio`) ONLY where you own a
- *   persistent Node server (a standalone process, or a separate API on its own
- *   port). Do NOT bolt a WS/Socket.io server onto Next.js App Router with a
- *   custom `server.ts` — you give up Next's managed server and fight its
- *   lifecycle. The interface below is identical for every provider; only the
- *   bond and where you attach its transport change.
- * - **A `broadcast(room, event, …)` reaches ONLY clients that already joined
- *   that EXACT room and registered a handler for that EXACT event name.**
- *   Broadcasting is half the feature — the client half is a separate, easy-to-
- *   forget step: wire `@molecule/app-realtime-*` and have the relevant screen
- *   `connect()` → `joinRoom(room)` → `on(event, …)` with the SAME room + event
- *   strings this call uses (usually a template literal like `` `listing:${id}` ``).
- *   A server that broadcasts to a room no client joined — or under an event name
- *   no client listens for — is a SILENT no-op (nothing errors). Verify the live
- *   two-session check below; do NOT assume a compiling broadcast works.
- * - **Without a registered join guard ANY connected client may join ANY room
- *   by name** — apps with private rooms MUST register `onJoinRequest` and
- *   validate the request's `auth` payload (e.g. verify a token grants access
- *   to `request.room`). `auth` is the client's handshake auth (Socket.io:
- *   `socket.handshake.auth`; ws/SSE: connection query params).
- * - `onJoinRequest` (like `onMessage`/`onConnection`) is buffered when called
- *   before a provider is bonded and flushed on `setProvider()` — safe to call
- *   in postBondsSetup.
- * - `molecule:room-send` only dispatches to server `onMessage` handlers —
- *   there is NO automatic relay to the room. Server code decides what (if
- *   anything) to `broadcast` back.
- * - Reserved `molecule:*` events are never dispatched to `onMessage`.
- * - `RealtimeProvider.onJoinRequest` is optional: providers whose transport
- *   has no client-initiated join path (e.g. the yjs bond with its injected
- *   transport) leave it undefined, and guards registered against them are
- *   logged as unenforceable rather than silently dropped.
+ * ### Behavioral Guarantees
+ *
+ * - **Verify active device and room membership before join:** without `onJoinRequest`, any
+ *   connected client can join (and on `ws`, create) any room. Verify handshake `auth.token`
+ *   or `headers.cookie`, confirm the backing device/session is still active (reject logged-out
+ *   tokens), and verify room existence plus membership before returning `true`.
+ * - **Re-establish authorization on reconnect:** each reconnect gets a new `clientId`;
+ *   `onJoinRequest` re-runs on every rejoin. Bind `clientId -> userId` server-side on
+ *   authorized join (never trust `userId` in `onMessage` payloads), clear it in
+ *   `onDisconnection`, and merge room-prefix checks into one guard (multiple guards AND).
+ * - **Host server model:** use `@molecule/api-realtime-sse` on serverless/Next.js App Router
+ *   hosts; use `-ws` or `-socketio` only on persistent Node servers.
+ * - **Exact room and event matching:** `broadcast(room, event, data)` reaches only clients
+ *   joined to that exact room listening for that exact event. `molecule:room-send` dispatches
+ *   only to server `onMessage` handlers (no automatic relay); reserved `molecule:*` events
+ *   never reach `onMessage`.
+ * - **Buffering and optional guards:** `onJoinRequest`, `onMessage`, `onConnection`, and
+ *   `onResume` buffer before `setProvider()` and flush when bonded; providers without
+ *   client-initiated joins omit `onJoinRequest` and log unenforceable guards.
  *
  * @e2e
- * Integration checklist — drive the real UI (live preview, no mocks), adapt
- * each item to this app's actual screens/flows, and check every box off one
- * by one. A box you can't check is an integration bug to fix — not a skip:
- * - [ ] With the app open in TWO sessions (separate browser contexts/users), an
- *   action in one (send a message, update a shared record) appears in the
- *   other WITHOUT a manual reload.
- * - [ ] Updates reach only the sessions in the same room/scope — a session
- *   viewing a different room/record receives nothing.
- * - [ ] Private rooms enforce the join guard: an unauthorized session's join is
- *   denied and no data leaks to it. If ANY client can join any private room,
- *   `onJoinRequest` was never registered — an integration bug.
- * - [ ] Presence (if surfaced) updates when a participant joins and leaves.
- * - [ ] After a dropped connection (offline/online toggle or server restart),
- *   the client reconnects and live events flow again.
+ * Integration checklist (drive the real UI against the live preview with no mocks, adapt
+ * each item to this app's actual screens/flows, and check every box off one by one;
+ * a box you cannot check is an integration bug to fix, not a skip):
+ * - [ ] With the app open in two sessions, an action in one appears in the other without a
+ *   manual reload.
+ * - [ ] Updates reach only sessions in the same room/scope; sessions in other rooms receive
+ *   nothing.
+ * - [ ] Private rooms enforce `onJoinRequest` (active device + membership): unauthorized
+ *   joins are denied and receive no data.
+ * - [ ] Presence updates when participants join and leave.
+ * - [ ] After a dropped connection, the client reconnects, re-authorizes, and resumes live
+ *   updates.
  */
 
 export * from './browser-guard.js'

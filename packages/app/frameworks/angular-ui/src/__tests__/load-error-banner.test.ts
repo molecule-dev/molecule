@@ -147,6 +147,29 @@ const ListRetryHost = Component({
   },
 )
 
+/** Banner bound to a query error message, detail, and refetch callback. */
+const QueryRefetchHost = Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  selector: 'mol-spec-banner-query-refetch',
+  standalone: true,
+  imports: [LoadErrorBanner],
+  template: `<div
+    mol-load-error-banner
+    [message]="message"
+    [detail]="detail"
+    [onRetry]="onRetry"
+  ></div>`,
+})(
+  class QueryRefetchHostComponent {
+    /** Primary error message. */
+    message = ''
+    /** Error detail text. */
+    detail = ''
+    /** Query refetch callback returning a QueryState promise. */
+    onRetry?: () => void | Promise<unknown>
+  },
+)
+
 /**
  * Mounts a spec host, arranging its fields first.
  *
@@ -294,5 +317,49 @@ describe('LoadErrorBanner', () => {
       instance.retryMolId = 'decks-retry'
     })
     expect(retryButton('decks-retry')).toBeTruthy()
+  })
+
+  it('composes directly with a query refetch callback returning QueryState without double-firing', async () => {
+    let finishRefetch!: (state: { status: 'success'; data: string[] }) => void
+    const invoicesQuery = {
+      status: 'error' as const,
+      error: new Error('Gateway timeout'),
+      refetch: vi.fn(
+        () =>
+          new Promise<{ status: 'success'; data: string[] }>((resolve) => {
+            finishRefetch = resolve
+          }),
+      ),
+    }
+
+    const fixture = render(QueryRefetchHost, (instance) => {
+      instance.message = 'Unable to load invoices.'
+      instance.detail = invoicesQuery.error.message
+      instance.onRetry = invoicesQuery.refetch
+    })
+    fixture.detectChanges()
+
+    const view = within(document.body)
+    expect(view.getByText('Unable to load invoices.')).toBeTruthy()
+    expect(view.getByText('Gateway timeout')).toBeTruthy()
+
+    const retryBtn = view.getByRole('button', { name: 'Retry' }) as HTMLButtonElement
+    fireEvent.click(retryBtn)
+    fixture.detectChanges()
+    expect(invoicesQuery.refetch).toHaveBeenCalledTimes(1)
+    expect((view.getByRole('button', { name: 'Retrying…' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+
+    fireEvent.click(view.getByRole('button', { name: 'Retrying…' }))
+    expect(invoicesQuery.refetch).toHaveBeenCalledTimes(1)
+
+    finishRefetch({ status: 'success', data: ['inv-1'] })
+    await vi.waitFor(() => {
+      fixture.detectChanges()
+      expect((view.getByRole('button', { name: 'Retry' }) as HTMLButtonElement).disabled).toBe(
+        false,
+      )
+    })
   })
 })

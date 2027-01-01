@@ -1,10 +1,15 @@
 <!--
   QueryContent: the Svelte counterpart of `@molecule/app-query-react`'s
-  `QueryContent` — renders the children snippet only for a loaded, non-null
+  `QueryContent`. Renders the children snippet only for a loaded, non-null
   document. The loaded-data branch receives a non-null document; pending,
   failed initial reads and missing records (loaded `null` or HTTP 404 when
   `missing` is provided) never mount that branch, so its actions cannot swallow
-  an early click. Cached data remains mounted during refresh, including a failed
+  an early click. The `error` snippet supports both the portable 1-argument
+  pattern `{#snippet error(err)}<LoadErrorBanner message={err.message} onRetry={$query.refetch} />{/snippet}`
+  (works across current and upgraded minor versions) and the 2-argument form
+  `{#snippet error(err, retry)}<LoadErrorBanner message={err.message} onRetry={retry} />{/snippet}`
+  where `retry` is bound to `query.refetch` when present and omitted when absent.
+  Cached data remains mounted during refresh, including a failed
   refresh. Status fallbacks belong outside the list or record container rendered
   by `children`, and so does a refresh line; the default fallbacks render
   nothing. Headless: it owns no translations and no styling. A previous key's
@@ -21,7 +26,7 @@
 
   import type { QueryState } from '@molecule/app-query'
 
-  import type { QueryContentContext, QueryContentProps } from './types.js'
+  import type { QueryContentContext, QueryContentErrorRetry, QueryContentProps } from './types.js'
 
   /** Returns true when a failed query error carries an HTTP 404 status. */
   function isNotFoundError(error: unknown): boolean {
@@ -37,11 +42,13 @@
   }
 
   /** The part of a query state this component renders from. */
-  type QueryView = Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'>
+  type QueryView = Pick<QueryState<T>, 'data' | 'status' | 'error' | 'isPreviousData'> & {
+    refetch?: QueryContentErrorRetry
+  }
   /**
    * The props this component takes: the read-only shape plus the optional
    * identity binder. `children` declares an optional second argument, so one
-   * snippet shape serves both branches — the verified ID is passed only when
+   * snippet shape serves both branches: the verified ID is passed only when
    * `getRecordId` is set. (The record-bound contract itself is
    * `QueryRecordContentProps` in `./types.js`.) The type is inline because
    * svelte2tsx exposes the component's parameter type.
@@ -58,7 +65,7 @@
   /**
    * The state as a readable store, whichever prop form arrived: the store
    * `useQuery` returned is observed as it is, and a plain state object (the
-   * React prop's shape) is wrapped — so both
+   * React prop's shape) is wrapped, so both
    * `<QueryContent query={query}>` and `query={$query}` follow the query.
    */
   const view: Readable<QueryView> = $derived(
@@ -66,6 +73,12 @@
       ? (props.query as Readable<QueryView>)
       : readonly(writable(props.query as QueryView)),
   )
+
+  /** Optional bound retry callback derived from the current query view. */
+  const errorRetry: QueryContentErrorRetry | undefined = $derived.by(() => {
+    const current = $view
+    return typeof current.refetch === 'function' ? () => current.refetch!() : undefined
+  })
 
   /** Whether the props bind the branch to the loaded document's identity. */
   const identified = $derived(typeof props.getRecordId === 'function')
@@ -87,7 +100,14 @@
       {#if props.missing !== undefined && isNotFoundError($view.error)}
         {#if props.missing}{@render props.missing?.()}{/if}
       {:else if props.error}
-        {@render props.error?.($view.error ?? new Error('The query failed without an error.'))}
+        {#if errorRetry}
+          {@render props.error?.(
+            $view.error ?? new Error('The query failed without an error.'),
+            errorRetry,
+          )}
+        {:else}
+          {@render props.error?.($view.error ?? new Error('The query failed without an error.'))}
+        {/if}
       {:else if props.pending}
         {@render props.pending?.()}
       {/if}

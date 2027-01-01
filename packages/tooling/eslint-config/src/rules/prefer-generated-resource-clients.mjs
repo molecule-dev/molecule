@@ -1,5 +1,5 @@
 /** Source literals for a generated API route belong in its resource client. */
-import { statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -736,9 +736,25 @@ const rule = {
       const matches = matchRoutes(value, routes, base)
       if (!matches.length || isNavigation(node, value)) return
       const { client, route } = matches[0]
-      const calls = matches
-        .filter((entry) => entry.client === client)
-        .map(({ route }) => `\`${route.exportName}\` (${route.methods})`)
+      const clientMatches = matches.filter((entry) => entry.client === client)
+      const listHookBases = new Set(
+        clientMatches
+          .filter(
+            ({ route: candidate }) =>
+              candidate.methods === 'GET' && /^use[A-Z]/.test(candidate.exportName),
+          )
+          .map(({ route: candidate }) => candidate.exportName.replace(/Collection$/, '')),
+      )
+      const calls = clientMatches.map(({ route: matchedRoute }) => {
+        const isPaginationVariant =
+          matchedRoute.methods === 'GET' &&
+          matchedRoute.exportName.endsWith('Page') &&
+          listHookBases.has(matchedRoute.exportName.slice(0, -4))
+        const suffix = isPaginationVariant
+          ? `${matchedRoute.methods}, paginated`
+          : matchedRoute.methods
+        return `\`${matchedRoute.exportName}\` (${suffix})`
+      })
       context.report({
         node,
         messageId: 'generatedClient',
@@ -766,13 +782,65 @@ const rule = {
 }
 
 /**
+ * Read exported `use*` hook names from a generated resource client file.
+ *
+ * @param {URL} fileUrl - File URL of the generated resource client.
+ * @returns {Set<string>} Exported hook identifiers.
+ */
+function exportedHookNames(fileUrl) {
+  try {
+    const source = readFileSync(fileUrl, 'utf8')
+    const names = new Set()
+    for (const match of source.matchAll(
+      /\bexport\s+(?:async\s+)?(?:function|const)\s+(use[A-Z][\w$]*)\b/g,
+    )) {
+      names.add(match[1])
+    }
+    return names
+  } catch (_error) {
+    // Missing or unreadable files are handled by the stat check; return no extra exports.
+    return new Set()
+  }
+}
+
+/**
+ * Append `use*Page` pagination hook alternatives next to matching GET collection hooks.
+ *
+ * @param {Array<{ path: string; methods: string; exportName: string }>} routes - Registered routes.
+ * @param {Set<string>} exports - Hook identifiers exported by the generated client file.
+ * @returns {Array<{ path: string; methods: string; exportName: string }>} Enriched route list.
+ */
+function withPaginationRouteAlternatives(routes, exports) {
+  if (!exports.size) return routes
+  const seen = new Set(
+    routes.map((route) => `${route.path}\0${route.methods}\0${route.exportName}`),
+  )
+  const enriched = []
+  for (const route of routes) {
+    enriched.push(route)
+    if (route.methods !== 'GET' || !/^use[A-Z]/.test(route.exportName)) continue
+    if (route.exportName.endsWith('Page')) continue
+    const baseName = route.exportName.replace(/Collection$/, '')
+    const pageHook = `${baseName}Page`
+    const key = `${route.path}\0GET\0${pageHook}`
+    if (exports.has(pageHook) && !seen.has(key)) {
+      seen.add(key)
+      enriched.push({ path: route.path, methods: 'GET', exportName: pageHook })
+    }
+  }
+  return enriched
+}
+
+/**
  * Install the rule only in a workspace that has generated clients. Load this check even when
  * the app never imported a missing client, so a recursive removal cannot make lint pass.
  */
 export function generatedResourceClientConfig(registrations, configUrl, apiBase) {
   if (!registrations.length) return []
-  for (const { args, clients } of registrations) {
-    for (const { path, view } of clients) {
+  const normalizedRegistrations = registrations.map((registration) => {
+    const { args, clients } = registration
+    const normalizedClients = clients.map((client) => {
+      const { path, view } = client
       for (const file of [path, ...(view ? [view] : [])]) {
         if (!statSync(new URL(file, configUrl), { throwIfNoEntry: false })?.isFile()) {
           const command = args.map((arg) => (/^[\w./@-]+$/.test(arg) ? arg : JSON.stringify(arg)))
@@ -781,8 +849,12 @@ export function generatedResourceClientConfig(registrations, configUrl, apiBase)
           )
         }
       }
-    }
-  }
+      const exports = exportedHookNames(new URL(path, configUrl))
+      const routes = withPaginationRouteAlternatives(client.routes, exports)
+      return routes === client.routes ? client : { ...client, routes }
+    })
+    return { ...registration, clients: normalizedClients }
+  })
   return [
     {
       basePath: dirname(fileURLToPath(configUrl)),
@@ -796,7 +868,10 @@ export function generatedResourceClientConfig(registrations, configUrl, apiBase)
       ],
       plugins: { 'molecule-resources': { rules: { 'prefer-generated-client': rule } } },
       rules: {
-        'molecule-resources/prefer-generated-client': ['error', { registrations, apiBase }],
+        'molecule-resources/prefer-generated-client': [
+          'error',
+          { registrations: normalizedRegistrations, apiBase },
+        ],
       },
     },
   ]

@@ -64,6 +64,8 @@ vi.mock('@molecule/app-angular', async (importOriginal) => ({
   }),
 }))
 
+import type { EmojiReaction } from '../types.js'
+
 const { EmojiReactions } = await import('../emoji-reactions.component.js')
 
 /** A mounted spec host: its DOM and a teardown. */
@@ -240,5 +242,30 @@ describe('EmojiReactions', () => {
     const { host } = await render({ reactions }, '<span data-child="summary">4 total</span>')
     expect(host.innerHTML).toContain('data-child="summary"')
     expect(host.innerHTML).toContain('4 total')
+  })
+
+  it('maps summary counts and viewer reactions into typed EmojiReaction chips and handles removal', async () => {
+    type ReactionSummary = { counts: Record<string, number>; userReactions: string[] }
+    const mapSummary = (summary: ReactionSummary): EmojiReaction[] =>
+      Object.entries(summary.counts)
+        .filter(([, count]) => count > 0)
+        .map(([emoji, count]) => ({
+          emoji,
+          count,
+          reactedByMe: summary.userReactions.includes(emoji),
+        }))
+
+    const initial = mapSummary({ counts: { '👍': 2, '❤️': 1 }, userReactions: ['❤️'] })
+    const initialMounted = await render({ reactions: initial })
+    expect(initialMounted.host.innerHTML).toContain('👍')
+    expect(initialMounted.host.innerHTML).toContain('❤️')
+    expect(initialMounted.host.innerHTML).toContain('aria-pressed="true"')
+
+    // After removing the viewer's sole ❤️ reaction, ❤️ disappears while 👍 remains intact.
+    const afterRemoval = mapSummary({ counts: { '👍': 2, '❤️': 0 }, userReactions: [] })
+    const removedMounted = await render({ reactions: afterRemoval })
+    expect(removedMounted.host.innerHTML).toContain('👍')
+    expect(removedMounted.host.innerHTML).not.toContain('❤️')
+    expect(removedMounted.host.innerHTML).not.toContain('aria-pressed="true"')
   })
 })

@@ -58,6 +58,12 @@ describe('parseCSV', () => {
     const rows = parseCSV(csv)
     expect(rows).toEqual([{ a: '1', b: '2', c: '' }])
   })
+
+  it('should strip UTF-8 BOM and enforce maxRows bound', () => {
+    const csv = '\uFEFFname,age\nAlice,30\nBob,25\nCara,40'
+    expect(parseCSV(csv, ',', 3)).toHaveLength(3)
+    expect(() => parseCSV(csv, ',', 2)).toThrow(/more than 2 rows/)
+  })
 })
 
 describe('formatCSV', () => {

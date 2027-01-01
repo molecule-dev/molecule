@@ -303,4 +303,43 @@ describe('VideoCallControls', () => {
     expect(markup).toContain('Leave')
     expect(markup.indexOf('Participants')).toBeLessThan(markup.indexOf('Leave'))
   })
+
+  it('supports muted video media attachment, avatar fallback, and autoplay audio-recovery action', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const app = createApp(
+      defineComponent({
+        render: () =>
+          h(
+            ParticipantTile,
+            { name: 'Alice', isLocal: true, audioEnabled: true },
+            {
+              videoSlot: () => [h('video', { autoplay: true, playsinline: true, muted: true })],
+            },
+          ),
+      }),
+    )
+    app.mount(host)
+    const videoEl = host.querySelector('video')
+    expect(videoEl).not.toBeNull()
+    expect(videoEl?.muted).toBe(true)
+    app.unmount()
+    host.remove()
+
+    const withAvatar = html(
+      ParticipantTile,
+      { name: 'Alice', isLocal: true, audioEnabled: true },
+      { avatarSlot: () => [h('img', { 'data-avatar': '', alt: 'Alice' })] },
+    )
+    expect(withAvatar).toContain('data-avatar=""')
+
+    const controlsWithAudioRecovery = html(VideoCallControls, base, {
+      // Screen share omitted on unsupported mobile browsers; autoplay recovery via extraControls
+      extraControls: () => [
+        h('button', { type: 'button', 'data-mol-id': 'enable-call-audio' }, 'Enable audio'),
+      ],
+    })
+    expect(controlsWithAudioRecovery).toContain('data-mol-id="enable-call-audio"')
+    expect(controlsWithAudioRecovery).toContain('Enable audio')
+  })
 })

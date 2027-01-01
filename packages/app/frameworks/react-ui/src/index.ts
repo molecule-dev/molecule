@@ -15,8 +15,10 @@
  *
  * React overrides framework-neutral `Children` slots from `@molecule/app-ui` to `ReactNode`
  * while preserving the shared field-event and submission contracts:
+ * - **`Form` / `ReactFormProps`:** `children?: ReactNode`, `submitting?: boolean`, `submitError?: unknown`, `onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>` (`data` includes the clicked named submitter via `FormData(form, submitter)`, and `meta?.submitter` carries `{ name?, value? }`), plus native `onSubmit`/`onReset`/`action`/`method`/`noValidate`. For JS-validated forms (especially with per-field errors or multi-submit buttons like Save Draft / Publish), pass `<Form noValidate onFormSubmit={(data, meta) => ...}>` so native HTML constraint popups do not block JS validation. Omit `noValidate` and `onFormSubmit` on native `action`/`method` forms to preserve native browser validation and submission.
+ * - **`LoadErrorBanner` / `LoadErrorBannerProps`:** `message: ReactNode`, `detail?: ReactNode`, `onRetry?: () => void | Promise<unknown>` (pass `query.refetch` directly, or pair with `<QueryContent query={query} error={(err, retry) => <LoadErrorBanner message={...} detail={err.message} onRetry={retry} />} />`; manages pending/disabled state automatically and prevents double-fire), `retryLabel?: ReactNode`, `retryMolId?: string` (default `'load-error-retry'`), `children?: ReactNode`, plus root `HTMLElementProps` (including `data-mol-id`).
+ * - **`Pagination` / `PaginationProps`:** `page: number`, `totalPages: number`, `onChange: (page: number) => void`, `siblings?`, `boundaries?`, `showFirstLast?`, `showPrevNext?` (default `true`), `labels?` (`{ nav?, first?, previous?, next?, last?, goToPage?(page) }`), `disabled?`. Default accessible labels: nav `"Pagination"`, previous `"Go to previous page"`, next `"Go to next page"`, first `"Go to first page"`, last `"Go to last page"`, page `"Go to page {{page}}"` (`aria-current="page"` on active page). Compose with `useListRoute`: `<Pagination page={list.page} totalPages={Math.ceil(total / list.pageSize)} onChange={list.setPage} />` outside `items.length > 0` (gate on `totalPages > 1 || list.page > 1`) so empty page 2+ stays escapable; never wrap `<Pagination>` in another `<nav>`.
  * - **`InputProps`:** `type?`, `size?`, `align?` (`'left'` default), `label?`, `labelPosition?` (`'inside' | 'outside'`), `error?`, `hint?`, `leftElement?: ReactNode`, `rightElement?: ReactNode`, `clearable?`, `onClear?`, `clearLabel?`, `onChange?: EventHandler<KitFieldChangeEvent>` (`e.target.value: string`), `onValueChange?: (value: string) => void`.
- * - **`FormProps` / `ReactFormProps`:** `children?: ReactNode`, `submitting?: boolean`, `submitError?: unknown`, `onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>` (`data` includes the clicked named submitter via `FormData(form, submitter)`, and `meta?.submitter` carries `{ name?, value? }`), plus native `onSubmit`/`onReset`/`action`/`method`/`noValidate`.
  * - **`BadgeProps`:** `children?: ReactNode`, `color?: ColorVariant`, `variant?: 'solid' | 'outline' | 'subtle'`, `size?: Size`, `rounded?: boolean`.
  * - **`PageHeaderProps`:** `title?: string` (`PageHeader` renders `title` as an `<h1>` heading element when `title != null` or when both `title` and `children` are omitted; do not add a duplicate `<h1>`), `description?: string` (rendered as `<p>`), `actions?: ReactNode`, `breadcrumbs?: Array<{ label: string; href?: string }>`, `children?: ReactNode`.
  *
@@ -40,7 +42,7 @@
  * import { Button, Modal, Icon, EmptyState } from '@molecule/app-ui-react'
  * import { useState } from 'react'
  *
- * // Once at startup, before first render — components throw without it:
+ * // Once at startup, before first render (components throw without it):
  * setClassMap(classMap)
  *
  * function ConfirmDelete({ onConfirm }: { onConfirm: () => void }) {
@@ -59,13 +61,79 @@
  * }
  * ```
  *
+ * @example
+ * ```tsx
+ * // JS-validated multi-submit form + LoadErrorBanner retry + Pagination:
+ * import {
+ *   Button,
+ *   Form,
+ *   FormField,
+ *   Input,
+ *   LoadErrorBanner,
+ *   Pagination,
+ *   type FormSubmitMeta,
+ * } from '@molecule/app-ui-react'
+ * import { useState } from 'react'
+ *
+ * export function DocumentControls({
+ *   loadError,
+ *   onRetry,
+ *   page,
+ *   totalPages,
+ *   onPageChange,
+ *   onSave,
+ * }: {
+ *   loadError: Error | null
+ *   onRetry: () => Promise<unknown>
+ *   page: number
+ *   totalPages: number
+ *   onPageChange: (nextPage: number) => void
+ *   onSave: (title: string, intent: string) => Promise<void>
+ * }) {
+ *   const [titleError, setTitleError] = useState<string | undefined>()
+ *
+ *   const handleSubmit = async (data: Record<string, unknown>, meta?: FormSubmitMeta) => {
+ *     const title = String(data.title ?? '').trim()
+ *     const intent = meta?.submitter?.value ?? 'publish'
+ *     if (!title) {
+ *       setTitleError('Title is required.')
+ *       return
+ *     }
+ *     setTitleError(undefined)
+ *     await onSave(title, intent)
+ *   }
+ *
+ *   return (
+ *     <>
+ *       {loadError ? (
+ *         <LoadErrorBanner
+ *           message="Unable to load documents."
+ *           detail={loadError.message}
+ *           onRetry={onRetry}
+ *         />
+ *       ) : null}
+ *       <Form noValidate onFormSubmit={handleSubmit}>
+ *         <FormField label="Title" required error={titleError}>
+ *           <Input name="title" required />
+ *         </FormField>
+ *         <Button type="submit" name="intent" value="draft" variant="outline">Save draft</Button>
+ *         <Button type="submit" name="intent" value="publish">Publish</Button>
+ *       </Form>
+ *       {(totalPages > 1 || page > 1) && (
+ *         <Pagination page={page} totalPages={totalPages} onChange={onPageChange} />
+ *       )}
+ *     </>
+ *   )
+ * }
+ * ```
+ *
  * @remarks
- * Wiring prerequisites — get these right before debugging anything else:
+ * Wiring prerequisites (get these right before debugging anything else):
  *
  * - **A ClassMap bond must be set before first render.** Every component resolves styling via
  *   `getClassMap()` from `@molecule/app-ui`, which THROWS ("No UIClassMap has been set") until
  *   `setClassMap(...)` runs with a bond like `@molecule/app-ui-tailwind`. Scaffolded apps do
- *   this in `bonds/index.ts` — keep that import first in `main.tsx`.
+ *   this in `bonds/index.ts`; keep that import first in `main.tsx`.
  * - **Some components require molecule providers from `@molecule/app-react`** and throw without
  *   them: `UserMenu`, `UserMenuPopover`, `LanguagePicker`, `SidebarUserCard`, `AuthGuard`, and
  *   `ThemeToggle` need `I18nProvider` (via `MoleculeProvider i18n={...}`); `ThemeToggle` also
@@ -78,18 +146,19 @@
  *   (`BrowserRouter` from `@molecule/app-routing-react-router`) above them, and throw an error
  *   naming it without one.
  * - **`UserMenu` panel content is `children`** (rendered inside the popover, with
- *   `PanelClose`/`usePanelClose` available) — there is no `renderPanel` prop.
- * - **`Icon` names are kebab-case `IconName`s from `@molecule/app-icons`** — an unknown name is
+ *   `PanelClose`/`usePanelClose` available); there is no `renderPanel` prop.
+ * - **`Icon` names are kebab-case `IconName`s from `@molecule/app-icons`**: an unknown name is
  *   a runtime error, not a blank. Extend via `CustomIconNames` augmentation, never raw SVG.
- * - **Name collisions with feature packages** — several feature packages export a
+ * - **Name collisions with feature packages**: several feature packages export a
  *   same-named component; import from the package whose props/behavior you want:
- *   - `EmptyState` — also `@molecule/app-empty-state-react` (adds an icon badge,
+ *   - `EmptyState`: also `@molecule/app-empty-state-react` (adds an icon badge,
  *     per-brand `className`/`dataMolId`, and a companion `<CtaCard>`). THIS one is the
  *     primitive icon/title/description/action variant.
- *   - `PageHeader` — also `@molecule/app-page-chrome-react` (adds `subtitle`, `icon`,
+ *   - `PageHeader`: also `@molecule/app-page-chrome-react` (adds `subtitle`, `icon`,
  *     `meta`, `emphasis` + a `<HeroSection>`). THIS one takes
  *     `title`/`description`/`actions`/`breadcrumbs` and renders `title` in an `<h1>` element.
- *   - `Pagination` — the low-level page-window control (no "showing X of Y" text, no
+ *   - `Pagination`: the low-level page-window control with default accessible labels
+ *     `"Go to previous page"` / `"Go to next page"` (no "showing X of Y" text, no
  *     page-size selector); for those use `<PaginationBar>` from
  *     `@molecule/app-pagination-bar-react`.
  *
@@ -100,11 +169,11 @@
  *   focus to the first focusable element inside the dialog (or the dialog
  *   itself when it has none); Tab/Shift+Tab are trapped inside; closing
  *   restores focus to whatever opened it. Stacked dialogs (a confirm above a
- *   drawer) register on a module-level stack — Escape and the Tab trap only
+ *   drawer) register on a module-level stack: Escape and the Tab trap only
  *   act for the TOPMOST dialog, and the body scroll lock is
  *   reference-counted, so closing one of several open dialogs never unlocks
  *   scroll behind the ones still open. `centered={false}` top-anchors the
- *   dialog instead of vertically centering it (an inline-style exception —
+ *   dialog instead of vertically centering it (an inline-style exception:
  *   `UIClassMap` has no `dialogWrapper({ centered })` resolver yet).
  * - **`Dropdown`** implements the WAI-ARIA APG menu-button pattern: the
  *   `trigger` is made a real, keyboard-operable control (cloned with
@@ -115,10 +184,10 @@
  *   `menuitem`s, Escape closes and returns focus to the trigger, and Tab
  *   closes the menu in sync with focus leaving it (native menus don't trap
  *   Tab). `width="trigger"` never renders literal `width: 'trigger'` CSS on
- *   the not-yet-measurable first-open frame — it renders unset instead.
+ *   the not-yet-measurable first-open frame (it renders unset instead).
  * - **`Tooltip`** requires a single element as `children` for its content to
  *   be programmatically associated (`aria-describedby`, injected via
- *   `cloneElement`) with the actually-focused/hovered control — a non-element
+ *   `cloneElement`) with the actually-focused/hovered control; a non-element
  *   `children` still shows visually but without that association.
  *   `hasArrow` renders a small themed pointer at the resolved `placement`.
  * - **`Toast`** pauses its auto-dismiss countdown on hover AND focus (WCAG
@@ -132,11 +201,11 @@
  *   the page's normal (not dynamically-appearing) content.
  * - **`UserMenuPopover*`**: `UserMenuPopoverPanel` is a disclosure region
  *   (`aria-expanded` + `aria-controls` on the trigger, no role on the panel
- *   itself), NOT `role="menu"` — it renders a header plus a `<nav>` of
+ *   itself), NOT `role="menu"`: it renders a header plus a `<nav>` of
  *   arbitrary links, which is invalid content for `role="menu"` (that role
  *   may contain ONLY `menuitem` descendants).
  * - **`Switch`** dispatches a REAL native `change` Event through its hidden
- *   checkbox — `event.preventDefault()`, `event.currentTarget`, and
+ *   checkbox: `event.preventDefault()`, `event.currentTarget`, and
  *   `event.stopPropagation()` all behave like they do for any native input
  *   (previously the handler received a synthesized `{ target: { checked } }`
  *   object that crashed on any of those).
@@ -145,7 +214,7 @@
  *   Home/End moving focus and selection.
  * - **`FormField`** wires `aria-describedby` from its error paragraph onto
  *   the child input automatically (falling back to a `useId()`-derived id
- *   when no `name` prop is given) — don't duplicate the association by hand.
+ *   when no `name` prop is given); do not duplicate the association by hand.
  * - **`Progress`** clamps `aria-valuenow` into `[0, max]` to match the
  *   clamped visual bar, so out-of-range values never announce impossible
  *   percentages.

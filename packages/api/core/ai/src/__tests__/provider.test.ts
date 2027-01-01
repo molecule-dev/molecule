@@ -10,7 +10,7 @@ import {
   requireProvider,
   setProvider,
 } from '../provider.js'
-import type { AIProvider } from '../types.js'
+import type { AIProvider, ChatEvent, TokenUsage } from '../types.js'
 
 // ---------------------------------------------------------------------------
 // Mock AI providers
@@ -245,6 +245,82 @@ describe('AI provider bond', () => {
     it('returns true for singleton after auto-fallback from named registration', () => {
       setProvider('openai', mockOpenAIProvider)
       expect(hasProvider()).toBe(true)
+    })
+  })
+
+  // -------------------------------------------------------------------------
+  // Streaming contract: abort propagation, error vs completion, usage capture
+  // -------------------------------------------------------------------------
+
+  describe('streaming lifecycle contract', () => {
+    it('propagates disconnect AbortSignal and captures mid-stream usage without continuing generation', async () => {
+      const controller = new AbortController()
+      let chunksProduced = 0
+      const streamingProvider: AIProvider = {
+        name: 'streaming',
+        async *chat(params) {
+          yield {
+            type: 'usage',
+            usage: { inputTokens: 120, outputTokens: 15 },
+          }
+          for (const chunk of ['Hello', ' world', ' ignored']) {
+            if (params.signal?.aborted) return
+            chunksProduced += 1
+            yield { type: 'text', content: chunk }
+          }
+          yield { type: 'done', usage: { inputTokens: 120, outputTokens: 45 } }
+        },
+      }
+      setProvider(streamingProvider)
+
+      let text = ''
+      let latestUsage: TokenUsage | null = null
+      let completed = false
+      for await (const event of requireProvider().chat({
+        messages: [{ role: 'user', content: 'Hi' }],
+        signal: controller.signal,
+      })) {
+        if (event.type === 'usage') latestUsage = event.usage
+        if (event.type === 'text') {
+          text += event.content
+          if (chunksProduced === 1) controller.abort()
+        }
+        if (event.type === 'done') {
+          latestUsage = event.usage
+          completed = true
+        }
+      }
+
+      expect(text).toBe('Hello')
+      expect(chunksProduced).toBe(1)
+      expect(completed).toBe(false)
+      expect(latestUsage).toEqual({ inputTokens: 120, outputTokens: 15 })
+    })
+
+    it('distinguishes stream error events from completion', async () => {
+      const failingProvider: AIProvider = {
+        name: 'failing',
+        async *chat(): AsyncIterable<ChatEvent> {
+          yield { type: 'text', content: 'partial' }
+          yield { type: 'error', message: 'upstream rate limit', errorKey: 'rate_limit' }
+        },
+      }
+      setProvider(failingProvider)
+
+      const consume = async (): Promise<{ text: string; usage: TokenUsage | null }> => {
+        let text = ''
+        let usage: TokenUsage | null = null
+        for await (const event of requireProvider().chat({
+          messages: [{ role: 'user', content: 'Hi' }],
+        })) {
+          if (event.type === 'text') text += event.content
+          if (event.type === 'error') throw new Error(event.message)
+          if (event.type === 'done') usage = event.usage
+        }
+        return { text, usage }
+      }
+
+      await expect(consume()).rejects.toThrow('upstream rate limit')
     })
   })
 })

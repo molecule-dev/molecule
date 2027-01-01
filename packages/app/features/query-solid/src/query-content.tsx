@@ -1,5 +1,5 @@
 /**
- * Render resource-dependent content only after its document exists — the Solid
+ * Render resource-dependent content only after its document exists: the Solid
  * counterpart of `QueryContent` in `@molecule/app-query-react`, with the same
  * props and the same DOM. The component is headless: it owns no translations
  * and no styling, and renders exactly the chosen branch.
@@ -30,7 +30,12 @@ function isNotFoundError(error: unknown): boolean {
 /**
  * The loaded-data branch receives a non-null document. Pending, failed initial reads and
  * missing records (loaded `null` or HTTP 404 when `missing` is provided) never mount that
- * branch, so its actions cannot swallow an early click.
+ * branch, so its actions cannot swallow an early click. The `error` prop supports both the
+ * portable 1-argument pattern
+ * `error={(err) => <LoadErrorBanner message={err.message} onRetry={query.refetch} />}`
+ * (works across current and upgraded minor versions) and the 2-argument form
+ * `error={(err, retry) => <LoadErrorBanner message={err.message} onRetry={retry} />}`
+ * where `retry` is bound to `query.refetch` when present and omitted when absent.
  * Cached data remains mounted during refresh, including a failed refresh. Status fallbacks
  * belong outside the list or record container rendered by `children`, and so does a refresh
  * line; the default fallbacks render nothing.
@@ -42,7 +47,7 @@ function isNotFoundError(error: unknown): boolean {
  * key remounts the branch, including a switch to a record already in cache.
  *
  * `children` runs ONCE per loaded stretch and receives the document as an accessor (Solid's
- * `<Show>` idiom), so a new document — a cache publication, a refresh, another key's record —
+ * `<Show>` idiom), so a new document (a cache publication, a refresh, or another key's record)
  * reaches the SAME mounted content, the way React re-renders the same components with it:
  * their local state (an optimistic toggle's pending save, an open menu) survives. Read the
  * accessor where the value is used: `{(invoice) => <FlagButton invoice={invoice()} />}`.
@@ -73,7 +78,7 @@ export const QueryContent: {
   // The record the loaded branch is mounted with. It follows `recordKey` in an
   // effect rather than reading the prop directly: the page's own `useQuery`
   // effect (created before this component) applies the new key's state in the
-  // same flush, so the branch remounts with THAT key's record — the way React
+  // same flush, so the branch remounts with THAT key's record, the way React
   // mounts it in the render where the key and the query's state commit together.
   const [mountedRecord, setMountedRecord] = createSignal(props.recordKey)
   createEffect(() => {
@@ -111,7 +116,9 @@ export const QueryContent: {
           if (missing !== undefined) return missing
         }
         if (props.error) {
-          return props.error(query.error ?? new Error('The query failed without an error.'))
+          const err = query.error ?? new Error('The query failed without an error.')
+          const retry = typeof query.refetch === 'function' ? () => query.refetch!() : undefined
+          return retry ? props.error(err, retry) : props.error(err)
         }
       }
       return props.pending ?? null

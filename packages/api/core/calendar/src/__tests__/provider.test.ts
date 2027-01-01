@@ -181,5 +181,144 @@ describe('calendar provider', () => {
         options,
       )
     })
+
+    it('converts ISO expiry to epoch ms, persists rotated credentials, and retains existing refresh token', async () => {
+      const rotated: CalendarUserCredentials = {
+        accessToken: 'access-v2',
+        refreshToken: 'refresh-v1',
+        expiresAt: Date.parse('2026-05-01T02:00:00.000Z'),
+      }
+      setProvider(
+        createMockProvider({
+          listEvents: vi.fn().mockResolvedValue({
+            data: [
+              {
+                id: 'e1',
+                summary: 'Standup',
+                start: '2026-05-01T09:00:00Z',
+                end: '2026-05-01T09:30:00Z',
+              },
+            ],
+            credentials: rotated,
+          }),
+        }),
+      )
+
+      // Stored row holds ISO expires_at + refresh_token from initial OAuth consent.
+      const stored = {
+        access_token: 'access-v1',
+        refresh_token: 'refresh-v1',
+        token_expires_at: '2026-05-01T01:00:00.000Z' as string | null,
+      }
+
+      // Re-consent omits refreshToken: retain existing refresh_token.
+      const reconsentTokens: { accessToken: string; refreshToken?: string; expiresAt?: string } = {
+        accessToken: 'access-reconsent',
+        expiresAt: '2026-05-01T01:30:00.000Z',
+      }
+      stored.access_token = reconsentTokens.accessToken
+      stored.token_expires_at = reconsentTokens.expiresAt ?? null
+      if (reconsentTokens.refreshToken) stored.refresh_token = reconsentTokens.refreshToken
+      expect(stored.refresh_token).toBe('refresh-v1')
+
+      // Load CalendarUserCredentials with epoch-ms expiresAt and persist rotated output.
+      const loaded: CalendarUserCredentials = {
+        accessToken: stored.access_token,
+        refreshToken: stored.refresh_token,
+        expiresAt: stored.token_expires_at ? Date.parse(stored.token_expires_at) : undefined,
+      }
+      expect(loaded.expiresAt).toBe(Date.parse('2026-05-01T01:30:00.000Z'))
+
+      const result = await listEvents(loaded, 'primary', {
+        timeMin: '2026-05-01T00:00:00Z',
+        timeMax: '2026-05-02T00:00:00Z',
+      })
+      if (result.credentials) {
+        stored.access_token = result.credentials.accessToken
+        stored.refresh_token = result.credentials.refreshToken
+        stored.token_expires_at =
+          result.credentials.expiresAt !== undefined
+            ? new Date(result.credentials.expiresAt).toISOString()
+            : null
+      }
+      expect(result.data).toHaveLength(1)
+      expect(stored).toEqual({
+        access_token: 'access-v2',
+        refresh_token: 'refresh-v1',
+        token_expires_at: '2026-05-01T02:00:00.000Z',
+      })
+    })
+
+    it('rechecks booking-time availability before createEvent and retains stored refresh token when rotation omits it', async () => {
+      const slotStart = '2026-05-02T14:00:00Z'
+      const slotEnd = '2026-05-02T14:30:00Z'
+      const createEventMock = vi.fn().mockResolvedValue({
+        data: { id: 'evt-booked', summary: 'Consult', start: slotStart, end: slotEnd },
+        credentials: {
+          accessToken: 'access-v3',
+          refreshToken: '',
+          expiresAt: Date.parse('2026-05-02T16:00:00.000Z'),
+        },
+      })
+      const findFreeSlotsMock = vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: { busy: [], freeSlots: [{ start: slotStart, end: slotEnd }] },
+        })
+        .mockResolvedValueOnce({
+          data: { busy: [{ start: slotStart, end: slotEnd }], freeSlots: [] },
+        })
+
+      setProvider(
+        createMockProvider({
+          findFreeSlots: findFreeSlotsMock,
+          createEvent: createEventMock,
+        }),
+      )
+
+      const stored = {
+        accessToken: 'access-v2',
+        refreshToken: 'refresh-keep',
+        expiresAt: Date.parse('2026-05-02T15:00:00.000Z'),
+      }
+
+      const bookIfFree = async () => {
+        const availability = await findFreeSlots(stored, ['primary'], {
+          timeMin: slotStart,
+          timeMax: slotEnd,
+          durationMinutes: 30,
+        })
+        const stillFree = availability.data.freeSlots.some(
+          (slot) => slot.start <= slotStart && slot.end >= slotEnd,
+        )
+        if (!stillFree) {
+          throw new Error('slot_unavailable')
+        }
+        const created = await createEvent(stored, 'primary', {
+          summary: 'Consult',
+          start: slotStart,
+          end: slotEnd,
+        })
+        if (created.credentials) {
+          stored.accessToken = created.credentials.accessToken
+          if (created.credentials.refreshToken) {
+            stored.refreshToken = created.credentials.refreshToken
+          }
+          stored.expiresAt = created.credentials.expiresAt ?? stored.expiresAt
+        }
+        return created.data
+      }
+
+      // First booking finds slot free, creates event, and retains existing refreshToken when omitted.
+      const booked = await bookIfFree()
+      expect(booked.id).toBe('evt-booked')
+      expect(createEventMock).toHaveBeenCalledTimes(1)
+      expect(stored.accessToken).toBe('access-v3')
+      expect(stored.refreshToken).toBe('refresh-keep')
+
+      // Second booking rechecks availability, detects conflict, and refuses without calling createEvent.
+      await expect(bookIfFree()).rejects.toThrow('slot_unavailable')
+      expect(createEventMock).toHaveBeenCalledTimes(1)
+    })
   })
 })

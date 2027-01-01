@@ -24,6 +24,7 @@ import {
 } from '../cache.js'
 import { createProvider, decorateSummarizer, withSummaryPolicy } from '../provider.js'
 import { inheritSummarizerIdentity } from '../provider-config.js'
+import { createPublishedSummaries, PublishedSummaryProviderError } from '../publication.js'
 
 const tempCacheFile = (): string =>
   join(mkdtempSync(join(tmpdir(), 'mol-strict-sum-')), 'summaries.json')
@@ -1711,6 +1712,65 @@ describe('summarizeCachedStrict', () => {
       cached: true,
       summary: 'Policy A summary text.',
     })
+
+    // Offline keyless lookup without policyId stays fail-closed when multiple distinct policies disagree.
+    const offlineAmbiguous = await summarizeCachedStrict(input, {
+      cache,
+      summarizers: [],
+    })
+    expect(offlineAmbiguous).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
+
+    // Offline keyless lookup without policyId hits a UNIQUE validated cached entry written by a provider
+    // that configured policyId on createProvider/withSummaryPolicy (common when keyless builds pass summarizers: []).
+    const singlePolicyCache = createFileSummaryCache(tempCacheFile())
+    const singlePolicyAi = makeAiProvider(
+      ['Unique provider policy summary sentence.'],
+      'deepseek-flash',
+      'deepseek',
+    )
+    const singlePolicyProvider = createProvider({
+      aiProvider: singlePolicyAi.ai,
+      model: 'deepseek-flash',
+      policyId: 'provider-only-policy-v1',
+    })
+    const seededSingle = await summarizeCachedStrict(input, {
+      cache: singlePolicyCache,
+      summarizer: singlePolicyProvider,
+      prompt: 'One complete sentence.',
+    })
+    expect(seededSingle).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Unique provider policy summary sentence.',
+    })
+    const keylessSingleHit = await summarizeCachedStrict(input, {
+      cache: singlePolicyCache,
+      summarizers: [],
+      validateSummary: (s) => s.endsWith('.'),
+      prompt: 'One complete sentence.',
+    })
+    expect(keylessSingleHit).toMatchObject({
+      available: true,
+      cached: true,
+      model: 'deepseek-flash',
+      summary: 'Unique provider policy summary sentence.',
+    })
+
+    // Explicit wrong policyId still stays strictly isolated even when only one entry exists.
+    const wrongPolicyMiss = await summarizeCachedStrict(input, {
+      cache: singlePolicyCache,
+      summarizers: [],
+      policyId: 'other-policy-v2',
+    })
+    expect(wrongPolicyMiss).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
   })
 
   it('rejects and regenerates invalid cached rows under validateSummary and never returns rejected content as accepted', async () => {
@@ -1806,5 +1866,352 @@ describe('summarizeCachedStrict', () => {
       cached: false,
     })
     expect(badCache.entries()).toEqual({})
+  })
+
+  it('supports warm and cold keyless builds with createFileSummaryCache while rejecting intentionally malformed outputs under onProviderError: throw', async () => {
+    const cachePath = tempCacheFile()
+    const item = {
+      id: 'sec-cache',
+      input: {
+        text: 'Storage replicas checkpoint snapshots across zones to preserve durability during failover.',
+        format: 'tldr' as const,
+        maxWords: 12,
+        maxCharacters: 90,
+        sentences: 1,
+        attempts: 2,
+      },
+    }
+
+    // 1. Cold keyless build (summarizers: []) returns provider-missing without throwing under onProviderError: 'throw'.
+    const coldCache = createFileSummaryCache(cachePath)
+    const cold = await createPublishedSummaries([item], {
+      cache: coldCache,
+      summarizers: [],
+      prompt: 'section-tldr-v1',
+      requireMetadata: true,
+      onProviderError: 'throw',
+    })
+    expect(cold.items[0]).toMatchObject({
+      id: 'sec-cache',
+      available: false,
+      cached: false,
+      reason: 'provider-missing',
+    })
+
+    // 2. Intentionally malformed provider output is never cached and throws under onProviderError: 'throw'.
+    const malformedAi = makeAiProvider(
+      ['Incomplete fragment without terminal punctuation'],
+      'bad-model-v1',
+      'openai',
+    )
+    const malformedSummarizer = createProvider({ aiProvider: malformedAi.ai, maxAttempts: 2 })
+    await expect(
+      createPublishedSummaries([item], {
+        cache: coldCache,
+        summarizers: [malformedSummarizer],
+        prompt: 'section-tldr-v1',
+        requireMetadata: true,
+        onProviderError: 'throw',
+      }),
+    ).rejects.toBeInstanceOf(PublishedSummaryProviderError)
+    expect(coldCache.entries()).toEqual({})
+
+    // 3. Valid provider output persists to disk and serves warm keyless rebuilds offline with summarizers: [].
+    const goodAi = makeAiProvider(
+      ['Replicas checkpoint snapshots across zones for durable failover.'],
+      'good-model-v1',
+      'openai',
+    )
+    const goodSummarizer = createProvider({ aiProvider: goodAi.ai, maxAttempts: 2 })
+    const seeded = await createPublishedSummaries([item], {
+      cache: coldCache,
+      summarizers: [goodSummarizer],
+      prompt: 'section-tldr-v1',
+      requireMetadata: true,
+      saveCache: true,
+      onProviderError: 'throw',
+    })
+    expect(seeded.items[0]).toMatchObject({
+      available: true,
+      cached: false,
+      model: 'good-model-v1',
+      prompt: 'section-tldr-v1',
+    })
+
+    const warm = await createPublishedSummaries([item], {
+      cache: createFileSummaryCache(cachePath),
+      summarizers: [],
+      prompt: 'section-tldr-v1',
+      requireMetadata: true,
+      onProviderError: 'throw',
+    })
+    expect(warm.items[0]).toMatchObject({
+      available: true,
+      cached: true,
+      model: 'good-model-v1',
+      summary: 'Replicas checkpoint snapshots across zones for durable failover.',
+    })
+  })
+
+  it('Wave 35 C3: verifies transport isolation of input.text, input.focus, options.prompt, result.prompt, retries, warm cache hits, and changed focus', async () => {
+    const SOURCE_TEXT_SENTINEL =
+      'SOURCE_TEXT_SENTINEL_713: Storage nodes rotate encrypted snapshots every six hours.'
+    const FOCUS_SENTINEL_A = 'FOCUS_SENTINEL_ALPHA: encryption key rotation'
+    const FOCUS_SENTINEL_B = 'FOCUS_SENTINEL_BETA: recovery time objectives'
+    const PROVENANCE_PROMPT_1 = 'PROVENANCE_PROMPT_SENTINEL_V1: section-tldr-v1'
+    const PROVENANCE_PROMPT_2 = 'PROVENANCE_PROMPT_SENTINEL_V2: section-tldr-v2'
+
+    const capturedCalls: Array<{
+      system?: string
+      messages: Array<{ role: string; content: unknown }>
+    }> = []
+    let replyIndex = 0
+    const scriptedReplies = [
+      'This initial summary candidate intentionally runs far past the strict eight word ceiling to force a retry.',
+      'Nodes rotate encrypted snapshots every six hours.',
+      'Six-hour snapshot rotation bounds recovery time cleanly.',
+    ]
+    const spyAi: AIProvider = {
+      name: 'transport-spy',
+      async *chat(params) {
+        capturedCalls.push(
+          structuredClone({
+            system: params.system,
+            messages: params.messages,
+          }),
+        )
+        const content = scriptedReplies[Math.min(replyIndex++, scriptedReplies.length - 1)]!
+        yield { type: 'text' as const, content }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 12, outputTokens: 6 },
+          provider: { model: 'spy-model-v1' },
+        }
+      },
+    }
+
+    const cache = createFileSummaryCache(tempCacheFile())
+    const summarizer = createProvider({ aiProvider: spyAi, model: 'spy-model-v1' })
+
+    // 1. Fresh capped request with retry: input.text -> params.messages[0], input.focus -> params.system,
+    //    options.prompt -> provenance metadata only (never in params.messages or params.system).
+    const first = await summarizeCachedStrict(
+      {
+        text: SOURCE_TEXT_SENTINEL,
+        focus: FOCUS_SENTINEL_A,
+        format: 'tldr',
+        maxWords: 8,
+        maxCharacters: 80,
+        sentences: 1,
+        attempts: 3,
+      },
+      { cache, summarizer, prompt: PROVENANCE_PROMPT_1 },
+    )
+
+    expect(first).toMatchObject({
+      available: true,
+      cached: false,
+      attempts: 2,
+      summary: 'Nodes rotate encrypted snapshots every six hours.',
+      model: 'spy-model-v1',
+      prompt: PROVENANCE_PROMPT_1,
+    })
+    expect(capturedCalls).toHaveLength(2)
+    expect(capturedCalls[0]!.messages).toEqual([{ role: 'user', content: SOURCE_TEXT_SENTINEL }])
+    expect(capturedCalls[0]!.system).toContain(`Focus on: ${FOCUS_SENTINEL_A}`)
+    expect(capturedCalls[0]!.system).not.toContain(PROVENANCE_PROMPT_1)
+    expect(capturedCalls[0]!.system).not.toContain(SOURCE_TEXT_SENTINEL)
+    expect(JSON.stringify(capturedCalls[0]!.messages)).not.toContain(PROVENANCE_PROMPT_1)
+    expect(JSON.stringify(capturedCalls[0]!.messages)).not.toContain(FOCUS_SENTINEL_A)
+
+    // Retry attempt keeps system intact, appends assistant + user feedback, and still never sends options.prompt.
+    expect(capturedCalls[1]!.system).toBe(capturedCalls[0]!.system)
+    expect(capturedCalls[1]!.messages).toHaveLength(3)
+    expect(capturedCalls[1]!.messages[0]).toEqual({ role: 'user', content: SOURCE_TEXT_SENTINEL })
+    expect(capturedCalls[1]!.messages[1]!.role).toBe('assistant')
+    expect(capturedCalls[1]!.messages[2]!.role).toBe('user')
+    expect(String(capturedCalls[1]!.messages[2]!.content)).toContain('at most 8 words')
+    expect(JSON.stringify(capturedCalls[1]!)).not.toContain(PROVENANCE_PROMPT_1)
+
+    // 2. Warm cache hit with DIFFERENT options.prompt: zero upstream calls and historical prompt preserved.
+    const warmHit = await summarizeCachedStrict(
+      {
+        text: SOURCE_TEXT_SENTINEL,
+        focus: FOCUS_SENTINEL_A,
+        format: 'tldr',
+        maxWords: 8,
+        maxCharacters: 80,
+        sentences: 1,
+      },
+      { cache, summarizer, prompt: PROVENANCE_PROMPT_2 },
+    )
+    expect(capturedCalls).toHaveLength(2)
+    expect(warmHit).toMatchObject({
+      available: true,
+      cached: true,
+      key: first.key,
+      summary: 'Nodes rotate encrypted snapshots every six hours.',
+      model: 'spy-model-v1',
+      prompt: PROVENANCE_PROMPT_1,
+    })
+
+    // 3. Changing input.focus changes both summaryKey and summaryContentKey, triggers a cache miss,
+    //    sends the new focus in params.system, and falls back to provider result.prompt when options.prompt is omitted.
+    const keyFocusA = summaryKey({
+      text: SOURCE_TEXT_SENTINEL,
+      focus: FOCUS_SENTINEL_A,
+      format: 'tldr',
+      maxWords: 8,
+      maxCharacters: 80,
+      sentences: 1,
+      model: 'spy-model-v1',
+      provider: 'transport-spy',
+    })
+    const keyFocusB = summaryKey({
+      text: SOURCE_TEXT_SENTINEL,
+      focus: FOCUS_SENTINEL_B,
+      format: 'tldr',
+      maxWords: 8,
+      maxCharacters: 80,
+      sentences: 1,
+      model: 'spy-model-v1',
+      provider: 'transport-spy',
+    })
+    expect(keyFocusB).not.toBe(keyFocusA)
+    expect(
+      summaryContentKey({
+        text: SOURCE_TEXT_SENTINEL,
+        focus: FOCUS_SENTINEL_B,
+        format: 'tldr',
+        maxWords: 8,
+        maxCharacters: 80,
+        sentences: 1,
+      }),
+    ).not.toBe(
+      summaryContentKey({
+        text: SOURCE_TEXT_SENTINEL,
+        focus: FOCUS_SENTINEL_A,
+        format: 'tldr',
+        maxWords: 8,
+        maxCharacters: 80,
+        sentences: 1,
+      }),
+    )
+
+    const changedFocus = await summarizeCachedStrict(
+      {
+        text: SOURCE_TEXT_SENTINEL,
+        focus: FOCUS_SENTINEL_B,
+        format: 'tldr',
+        maxWords: 8,
+        maxCharacters: 80,
+        sentences: 1,
+      },
+      { cache, summarizer },
+    )
+    expect(capturedCalls).toHaveLength(3)
+    expect(capturedCalls[2]!.messages).toEqual([{ role: 'user', content: SOURCE_TEXT_SENTINEL }])
+    expect(capturedCalls[2]!.system).toContain(`Focus on: ${FOCUS_SENTINEL_B}`)
+    expect(capturedCalls[2]!.system).not.toContain(FOCUS_SENTINEL_A)
+    expect(changedFocus).toMatchObject({
+      available: true,
+      cached: false,
+      key: keyFocusB,
+      summary: 'Six-hour snapshot rotation bounds recovery time cleanly.',
+      prompt: capturedCalls[2]!.system,
+    })
+
+    // 4. Uncapped summarizeCached also isolates options.prompt from transport and caches by focus.
+    const uncappedCalls: Array<{
+      system?: string
+      messages: Array<{ role: string; content: unknown }>
+    }> = []
+    const uncappedAi: AIProvider = {
+      name: 'uncapped-spy',
+      async *chat(params) {
+        uncappedCalls.push(structuredClone({ system: params.system, messages: params.messages }))
+        yield { type: 'text' as const, content: 'Uncapped summary output.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 8, outputTokens: 4 },
+          provider: { model: 'uncapped-v1' },
+        }
+      },
+    }
+    const uncappedCache = createFileSummaryCache(tempCacheFile())
+    const uncappedSummarizer = createProvider({ aiProvider: uncappedAi, model: 'uncapped-v1' })
+    const uncappedRes = await summarizeCached(
+      { text: SOURCE_TEXT_SENTINEL, focus: FOCUS_SENTINEL_A, format: 'paragraph' },
+      { cache: uncappedCache, summarizer: uncappedSummarizer, prompt: PROVENANCE_PROMPT_1 },
+    )
+    expect(uncappedCalls).toHaveLength(1)
+    expect(uncappedCalls[0]!.messages).toEqual([{ role: 'user', content: SOURCE_TEXT_SENTINEL }])
+    expect(uncappedCalls[0]!.system).toContain(`Focus on: ${FOCUS_SENTINEL_A}`)
+    expect(uncappedCalls[0]!.system).not.toContain(PROVENANCE_PROMPT_1)
+    expect(uncappedRes).toMatchObject({
+      summary: 'Uncapped summary output.',
+      cached: false,
+      prompt: PROVENANCE_PROMPT_1,
+    })
+  })
+
+  it('resolves unique specific-provider offline cache hit when a thin wrapper also cached under generic llm for the same model and policy', async () => {
+    const cache = createFileSummaryCache(tempCacheFile())
+    const input = { text: 'Wrapped provider section body.', format: 'tldr' as const, maxWords: 12 }
+    const contentKey = summaryContentKey(input)
+
+    // 1. Direct provider wrote under specific vendor identity ('deepseek') + model ('deepseek-flash'),
+    //    then a thin caller wrapper copying `name: 'llm'` wrote a second entry for the same model/policy.
+    cache.set(summaryKey({ ...input, model: 'deepseek-flash', provider: 'deepseek' }), {
+      summary: 'Direct vendor summary for section.',
+      withinCap: true,
+      model: 'deepseek-flash',
+      provider: 'deepseek',
+      prompt: 'section-tldr',
+      contentKey,
+    })
+    cache.set(summaryKey({ ...input, model: 'deepseek-flash', provider: 'llm' }), {
+      summary: 'Thin wrapper summary for section.',
+      withinCap: true,
+      model: 'deepseek-flash',
+      provider: 'llm',
+      prompt: 'section-tldr',
+      contentKey,
+    })
+
+    const hit = await summarizeCachedStrict(input, { cache, summarizers: [] })
+    expect(hit).toMatchObject({
+      available: true,
+      cached: true,
+      summary: 'Direct vendor summary for section.',
+      model: 'deepseek-flash',
+      prompt: 'section-tldr',
+    })
+
+    // 2. Two distinct named vendors for the same model remain strictly ambiguous (fail-closed).
+    const twoVendorCache = createFileSummaryCache(tempCacheFile())
+    twoVendorCache.set(summaryKey({ ...input, model: 'shared-model', provider: 'alpha' }), {
+      summary: 'Alpha vendor summary.',
+      withinCap: true,
+      model: 'shared-model',
+      provider: 'alpha',
+      contentKey,
+    })
+    twoVendorCache.set(summaryKey({ ...input, model: 'shared-model', provider: 'beta' }), {
+      summary: 'Beta vendor summary.',
+      withinCap: true,
+      model: 'shared-model',
+      provider: 'beta',
+      contentKey,
+    })
+    const twoVendorRes = await summarizeCachedStrict(input, {
+      cache: twoVendorCache,
+      summarizers: [],
+    })
+    expect(twoVendorRes).toMatchObject({
+      available: false,
+      reason: 'provider-missing',
+      cached: false,
+    })
   })
 })

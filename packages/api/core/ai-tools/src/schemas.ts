@@ -1,5 +1,5 @@
 /**
- * Pure tool schema definitions — name, description, and JSON Schema parameters.
+ * Pure tool schema definitions: name, description, and JSON Schema parameters.
  * No execution logic, no imports beyond types.
  *
  * @module
@@ -20,65 +20,42 @@ export interface ToolSchema {
  * Canonical tool schemas shared by the agent runtime and documentation.
  */
 export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
-  list_files: {
-    name: 'list_files',
-    description:
-      'List files and directories at a given path. Returns entry names with type indicators.',
-    parameters: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          description:
-            "Directory path to list. Omit or use '/' for project root. Supports relative or absolute paths.",
-        },
-      },
-      required: [],
-    },
-  },
-
   read_file: {
     name: 'read_file',
     description:
-      'Read the full content of one file, or of SEVERAL files in a single call. Always read a ' +
-      'file before editing it. When you need more than one file — surveying a project, ' +
-      'gathering the files behind one feature — pass them all as `paths` in ONE call rather ' +
-      'than calling this tool once per file: same content, a fraction of the time. ' +
-      'Independent calls go in ONE response: read every file you need together (one `paths` ' +
-      'call, or several `read_file` calls in the same response) — they run at once. Only a call ' +
-      'that needs another call’s result waits for it. ' +
-      'For a @molecule package\u2019s docs call read_molecule_doc instead — one call, the whole ' +
-      'document. A file that fits one read result comes back whole; do not page through it with ' +
-      'offset/limit.',
+      'Read multiple files in one call via `paths` (preferred for 2+ files, e.g. ' +
+      '`{"paths":["src/a.ts","src/b.ts"]}`) or a single file via `path`. Independent calls go ' +
+      'in ONE response: emit `read_file` alongside independent package lookups ' +
+      '(`read_molecule_doc`, `find_package`), searches, or unrelated inspections in the same ' +
+      'reply. Skip re-reading files whose current contents are already in context. ' +
+      'For `@molecule/*` package docs call `read_molecule_doc` instead. Whole files return in ' +
+      'one call; pass `offset`/`limit` only for a slice of a large file.',
     parameters: {
       type: 'object',
       properties: {
-        path: {
-          type: 'string',
-          description: 'Path to a single file to read (relative or absolute).',
-        },
         paths: {
           type: 'array',
           items: { type: 'string' },
           description:
-            'Paths to SEVERAL files to read in one call — preferred whenever you want more ' +
-            'than one file. Returns `files`, one entry per path in the order given, each ' +
-            "with that file's content or its own error. Whole files are returned up to what one " +
-            'read result carries; every path past that comes back in the same list marked ' +
-            '`not returned` — read those next, in their own calls. No file is ever returned in part.',
+            'Preferred for 2+ files: paths to read together in one call (e.g. ' +
+            '`["src/a.ts","src/b.ts"]`). Returns `files` in order with whole contents or per-file ' +
+            'errors up to the single-result size limit; overflow entries are marked `not returned`.',
+        },
+        path: {
+          type: 'string',
+          description: 'Single file path to read (relative or absolute). Use `paths` for 2+ files.',
         },
         offset: {
           type: 'number',
           description:
-            'First line to return, 1-based. NEGATIVE counts from the end, so `offset: -30` ' +
-            'is the last 30 lines. Use with `limit` to read PART of a large file instead of ' +
-            'all of it — never pipe a file through head/tail in the shell.',
+            '1-based start line for a partial read (negative counts from end, e.g. `offset: -30` ' +
+            'for the last 30 lines). Pair with `limit` instead of piping through head/tail.',
         },
         limit: {
           type: 'number',
           description:
-            'How many lines to return from `offset`. The result reports `offset`, `lines` ' +
-            'and `totalLines` so you can ask for the next window.',
+            'How many lines to return from `offset`. Result reports `offset`, `lines`, and ' +
+            '`totalLines`.',
         },
       },
       required: [],
@@ -88,7 +65,13 @@ export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
   write_file: {
     name: 'write_file',
     description:
-      "Create or overwrite a file with full content. Use edit_file for small targeted changes instead. The result gives the file's line count (and a small file's numbered lines). Independent calls go in ONE response: write every file you already know the content of together — one write_file call per file, different paths, in the same response — instead of one file per round trip. Only a call that needs another call's result waits for it.",
+      'Create or overwrite a single file with full content (prefer `write_files` for 2 to 8 ' +
+      'independent files, e.g. ' +
+      '`{"files":[{"path":"src/a.ts","content":"..."},{"path":"src/b.ts","content":"..."}]}`). ' +
+      'Use `edit_file` (or `edit_files`) for small targeted changes. Independent calls go in ONE ' +
+      'response (different paths or unrelated reads/lookups in parallel); only a call that needs ' +
+      "another call's result waits for it. Returns the file's line count (and numbered lines for " +
+      'small files).',
     parameters: {
       type: 'object',
       properties: {
@@ -113,7 +96,16 @@ export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
   edit_file: {
     name: 'edit_file',
     description:
-      'Make targeted search-and-replace edits to a file. Preferred over write_file for small changes. Send exactly ONE edit form: either a nonempty replacements array (every edit, in order) or a single top-level old_string/new_string pair — never both, and the two forms are not merged. Each old_string must match exactly once in the file, unless that replacement sets replace_all to change every occurrence (a rename, a repeated call). The result shows each edited region as it now reads, with line numbers, so there is no need to re-read the file to check an edit. Independent calls go in ONE response: edits to different files you already know how to make go together in the same response, one edit_file call per file. Only a call that needs another call’s result waits for it.',
+      'Make targeted search-and-replace edits to a single file (prefer `edit_files` for 2 to 8 ' +
+      'independent files, e.g. ' +
+      '`{"files":[{"path":"src/a.ts","replacements":[{"old_string":"a","new_string":"b"}]},' +
+      '{"path":"src/b.ts","replacements":[{"old_string":"x","new_string":"y"}]}]}`). ' +
+      'Send exactly ONE edit form: either a nonempty `replacements` array ' +
+      '(every edit, in order) or a single top-level `old_string`/`new_string` pair (never both; ' +
+      'the two forms are not merged). Each `old_string` must match exactly once unless ' +
+      '`replace_all` is true. Returns edited regions with line numbers so no re-read is needed. ' +
+      'Independent calls go in ONE response (different paths or unrelated reads/lookups in ' +
+      'parallel); only dependent calls wait.',
     parameters: {
       type: 'object',
       properties: {
@@ -170,6 +162,23 @@ export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
     },
   },
 
+  list_files: {
+    name: 'list_files',
+    description:
+      'List files and directories at a given path. Returns entry names with type indicators.',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: {
+          type: 'string',
+          description:
+            "Directory path to list. Omit or use '/' for project root. Supports relative or absolute paths.",
+        },
+      },
+      required: [],
+    },
+  },
+
   search_files: {
     name: 'search_files',
     description:
@@ -207,7 +216,7 @@ export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
   find_files: {
     name: 'find_files',
     description:
-      "Find files by name or glob pattern recursively. Excludes node_modules and .git. Use for discovering files by name (e.g. '*.tsx', 'Dashboard*', 'index.*'). A pattern containing '/' matches the path instead: 'e2e/*.spec.ts', 'src/**/App.tsx', '**/SELECTORS.md'. Several extensions go in one brace group: '*.{ts,tsx}'.",
+      "Find files by name or glob pattern recursively. Excludes node_modules and .git. Use for discovering files by name (e.g. '*.tsx', 'Dashboard*', 'index.*'). A pattern containing '/' matches the path instead: 'e2e/*.spec.ts', 'src/**/App.tsx', '**/README.md'. Several extensions go in one brace group: '*.{ts,tsx}'.",
     parameters: {
       type: 'object',
       properties: {
@@ -279,7 +288,10 @@ export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
     description:
       'Run a shell command and return its output. Use for build checks, npm commands, verification, etc. ' +
       'Pass `run_in_background` for anything long-running: it returns a handle at once instead of ' +
-      'being cut off at the time limit.',
+      'being cut off at the time limit. ' +
+      'Never run unbounded recursive `grep -r` across `node_modules`: use `read_molecule_doc` with ' +
+      '`view: "types"` or `view: "search"` to inspect `@molecule/*` packages (platform static ' +
+      'quality findings are generated by `check`, not inside `node_modules`).',
     parameters: {
       type: 'object',
       properties: {
@@ -299,14 +311,14 @@ export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
         timeout: {
           type: 'number',
           description:
-            "Optional time budget in milliseconds. Clamped to this tool's ceiling — ask for more and the ceiling applies and is reported, so split the work into smaller commands instead of re-running the same long one.",
+            "Optional time budget in milliseconds. Clamped to this tool's ceiling: asking for more applies and reports the ceiling, so split work into smaller commands instead of re-running the same long one.",
         },
         run_in_background: {
           type: 'boolean',
           description:
             'Start the command DETACHED and return immediately with a handle instead of waiting. ' +
-            'Use it for anything that may outrun the ceiling — a full test suite, a production ' +
-            'build, a long install. The result gives a log path to read with read_file and an ' +
+            'Use it for anything that may outrun the ceiling (a full test suite, a production ' +
+            'build, a long install). The result gives a log path to read with read_file and an ' +
             'exit-code file that appears when it finishes. Do the next piece of work while it ' +
             'runs; when you need its result, call wait_for_task (one call, no polling).',
         },
@@ -319,11 +331,11 @@ export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
     name: 'wait_for_task',
     description:
       'Wait for a command started with `run_in_background` and return its output and exit ' +
-      'code. Blocks until it finishes or the time budget runs out, then returns — one call, ' +
-      'no polling. Use it the moment you need that result to continue; never `sleep` and ' +
+      'code. Blocks until it finishes or the time budget runs out, then returns (one call, ' +
+      'no polling). Use it the moment you need that result to continue; never `sleep` and ' +
       'read the log by hand. If it is still running when the budget ends, the result says so ' +
       'and you can call it again. A suite whose failures keep repeating one cause comes back ' +
-      'EARLY with that cause named and the tests it hit — start fixing it, and still LET THE RUN ' +
+      'EARLY with that cause named and the tests it hit: start fixing it, and still LET THE RUN ' +
       'FINISH, because the run is what names its other causes; the note says so, and names the ' +
       'command that stops the run only when that one cause is failing every test. A finished ' +
       'run with failures comes back with a note grouping them by cause, so one round of fixes ' +
@@ -409,7 +421,7 @@ export const TOOL_SCHEMAS: Record<string, ToolSchema> = {
       properties: {
         name: {
           type: 'string',
-          description: 'Skill name (e.g. "api-patterns", "styling") or relative path to SKILL.md.',
+          description: 'Skill name (e.g. "database", "security") or relative path to SKILL.md.',
         },
       },
       required: ['name'],

@@ -8,49 +8,24 @@
  * replay protection, normalizes the JSON payload, hydrates through the
  * AgentMail API what the webhook leaves out (attachment bytes; bodies over
  * the 1 MB cap), and replies through AgentMail's own reply endpoint. Built
- * on the global `fetch` — no SDK.
+ * on the global `fetch` with no vendor SDK.
  *
  * @remarks
- * - **The webhook route is PUBLIC and needs the RAW body.** Mount it outside
- *   any auth middleware and hand `verifySignature()` the exact bytes
- *   received — `express.raw({ type: 'application/json' })` on that route, or
- *   the body-parser bond's `req.rawBody`. A body that went through
- *   `express.json()` and was re-stringified will NOT verify.
- * - **Nothing arrives until BOTH exist at AgentMail: the inbox
- *   (`POST /v0/inboxes`) and a webhook registered for it
- *   (`POST /v0/webhooks` with `url` + `event_types: ['message.received']`,
- *   optionally scoped by `inbox_ids`).** The create-webhook response's
- *   `secret` IS `AGENTMAIL_WEBHOOK_SECRET`. Subscribe this URL to
- *   `message.received*` only — any other event type (`message.sent`,
- *   `message.bounced`, …) makes `parseWebhookPayload()` throw.
- * - `verifySignature()` THROWS the tagged `config.notConfigured` error
- *   (→ 503 via the API error middleware) when `AGENTMAIL_WEBHOOK_SECRET` is
- *   unset, and resolves `false` for a missing/stale/forged signature. Let the
- *   throw propagate — mapping it to the same 401 as a forged webhook hides a
- *   misconfigured server behind "invalid signature".
- * - **`parseWebhookPayload()` may call the AgentMail API.** Attachments
- *   arrive as metadata only and are downloaded (metadata → presigned
- *   `download_url` → bytes); when both `text` and `html` are missing (the
- *   1 MB payload cap) the message is fetched. Both need
- *   `AGENTMAIL_API_KEY` (tagged config error if unset) and count against
- *   AgentMail's per-key rate limit. A `429` surfaces as an
- *   `AgentMailApiError` with `retryAfterSeconds` — let it propagate as a
- *   5xx so AgentMail redelivers later; never swallow it into a 200, which
- *   loses the mail. A message with bodies and no attachments makes no
- *   network call.
- * - **Replies use AgentMail's reply endpoint, not `@molecule/api-emails`.**
- *   The reply is sent from the inbox that received the message and AgentMail
- *   threads it itself, so `reply.subject` and `reply.from` are ignored. The
- *   inbox is resolved from `AGENTMAIL_INBOX_ID`, else from the in-process
- *   record `parseWebhookPayload()` kept — set `AGENTMAIL_INBOX_ID` whenever
- *   a reply is sent from a later request or after a restart. When set it
- *   also makes `parseWebhookPayload()` reject events for any other inbox.
- * - `InboundEmail.id` is AgentMail's `message_id` verbatim — the Message-ID
- *   INCLUDING angle brackets, which is also the path parameter of every
- *   per-message endpoint; `messageId` is the same value without brackets.
- *   Dedupe on `id`.
- * - The sender field is documented under two spellings (`from` in the API
- *   reference, `from_` in the webhooks guide); both are read.
+ * ### Behavioral Guarantees
+ *
+ * - **Distinguish event, message, dedup, and reply IDs + real reply API:** `event_id` and
+ *   `svix-id` identify one delivery (not dedup keys). `InboundEmail.id` is AgentMail's
+ *   verbatim bracketed `message_id` (`<...>`) used for BOTH retry deduplication AND
+ *   `replyTo(email, reply)` (`POST /v0/inboxes/{inbox_id}/messages/{message_id}/reply`, not
+ *   `@molecule/api-emails`); `InboundEmail.messageId` is unwrapped for threading. Set
+ *   `AGENTMAIL_INBOX_ID` for cross-request/post-restart replies.
+ * - **Public webhook and raw body:** mount outside auth middleware and pass exact raw
+ *   bytes (`req.rawBody` or `express.raw({ type: 'application/json' })`) to
+ *   `verifySignature()` (throws `config.notConfigured` 503 if `AGENTMAIL_WEBHOOK_SECRET` is
+ *   unset; resolves `false` 401 on bad/stale signatures). Subscribe to `message.received*` only.
+ * - **Hydration and rate limits:** `parseWebhookPayload()` fetches bodies (>1 MB) and
+ *   attachments via `AGENTMAIL_API_KEY` (reading both `from` and `from_`). Let
+ *   `AgentMailApiError` (429/5xx) propagate as 5xx so AgentMail redelivers instead of dropping.
  *
  * @example
  * ```typescript

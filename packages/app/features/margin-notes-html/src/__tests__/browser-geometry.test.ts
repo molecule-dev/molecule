@@ -34,11 +34,19 @@ import { marginNotesCss, marginNotesStyleTag } from '../styles.js'
 import {
   assertMarginNotesDesktopGeometry,
   assertMarginNotesHoverFocus,
+  assertMarginNotesLinksAndAssets,
   assertMarginNotesPhonePanel,
   assertMarginNotesPlainDocument,
+  assertMarginNotesRelationships,
+  assertMarginNotesScrollBehavior,
   assertMarginNotesSwitches,
   assertMarginNotesSwitchToggle,
   assertMarginNotesTapTargets,
+  type MarginNotesTestInfoLike,
+  observeMarginNotesState,
+  verifyMarginNotesDesktopPage,
+  verifyMarginNotesPhonePage,
+  verifyMarginNotesPlainPage,
 } from '../testing.js'
 import type { RenderMarginNotesOptions } from '../types.js'
 
@@ -3414,6 +3422,1360 @@ describe('margin-notes-html real browser computed geometry', () => {
         await expect(assertMarginNotesPhonePanel(phone, { requireTapKind: true })).rejects.toThrow(
           /exceeds 30vh cap/,
         )
+      } finally {
+        await phone.close()
+        await phoneCtx.close()
+      }
+    },
+  )
+
+  it(
+    'runs composed desktop, plain, and touch-phone verifiers over real HTTP with link/artifact integrity, mol-check measurements, and negative controls',
+    { timeout: 30_000 },
+    async () => {
+      const handbookAnnotated = renderMarginNotes({
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'collector-pipeline',
+            section: 'collector-pipeline',
+            html: '<h2 id="collector-pipeline">Collector Pipeline</h2>',
+            noteIds: ['sum-collector'],
+          },
+          {
+            id: 'b-batching',
+            section: 'collector-pipeline',
+            html: '<p>Telemetry collectors batch span envelopes into compressed frames before flushing across regional ingress gateways with deterministic retry backoff windows.</p>',
+            noteIds: ['sum-collector', 'prov-batching'],
+            marked: true,
+          },
+          {
+            id: 'b-failover',
+            section: 'failover',
+            html: '<h2 id="failover">Regional Failover</h2>',
+            noteIds: ['sum-failover'],
+          },
+          {
+            id: 'b-quorum',
+            section: 'failover',
+            html: '<p>Standby collectors drain buffered queues in arrival order so dashboards stay continuous throughout planned region switches.</p>',
+            noteIds: ['sum-failover', 'prov-quorum'],
+            marked: true,
+          },
+        ],
+        notes: [
+          {
+            id: 'sum-collector',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Collectors compress span batches before regional ingress flushes.</p>',
+          },
+          {
+            id: 'prov-batching',
+            kind: 'provenance',
+            label: 'Prompt (handbook-v1)',
+            html: '<p>Document regional telemetry batching and retry backoff.</p>',
+          },
+          {
+            id: 'sum-failover',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Standby queues preserve ordering across regional failover.</p>',
+          },
+          {
+            id: 'prov-quorum',
+            kind: 'provenance',
+            label: 'Prompt (handbook-v1)',
+            html: '<p>Describe ordered standby queue draining during failover.</p>',
+          },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          {
+            id: 'provenance',
+            label: 'Provenance',
+            barLabel: 'Origin',
+            defaultOn: false,
+            panel: 'tap',
+          },
+        ],
+        markLabel: 'Drafted with AI assistance',
+      })
+
+      const handbookPlain = renderMarginNotes({
+        blocks: [
+          {
+            id: 'quick-ref',
+            section: 'quick-ref',
+            html: '<h2 id="quick-ref">Quick Reference</h2>',
+          },
+          {
+            id: 'plain-p1',
+            section: 'quick-ref',
+            html: '<p>Inspect collector health endpoints before draining any ingress pool.</p>',
+          },
+        ],
+        notes: [],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          {
+            id: 'provenance',
+            label: 'Provenance',
+            barLabel: 'Origin',
+            defaultOn: false,
+            panel: 'tap',
+          },
+        ],
+      })
+
+      const siteCss =
+        'body{margin:0;padding:24px;font-family:system-ui,sans-serif;}h2{margin:0 0 16px;}p{margin:0 0 16px;}'
+      const annotatedPageHtml = (
+        extraBody = '',
+        opts?: { omitSwitches?: boolean; breakCss?: boolean },
+      ) =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        `<link rel="stylesheet" href="${opts?.breakCss ? '/ops/missing-margin-notes.css' : '/ops/margin-notes.css'}" />` +
+        '<link rel="stylesheet" href="/ops/site.css" />' +
+        '</head><body>' +
+        '<nav aria-label="Primary"><a href="/ops/">Home</a> <a href="/ops/handbook/quick-reference/">Plain</a> <a href="#failover">Failover</a></nav>' +
+        `<header>${opts?.omitSwitches ? '' : handbookAnnotated.switchesHtml}</header>` +
+        `<main>${handbookAnnotated.html}` +
+        '<p><a href="/ops/handbook/collector-pipeline/provenance.json">Provenance</a> ' +
+        '<a href="/ops/handbook/collector-pipeline/summaries.json">Summaries</a> ' +
+        '<a href="/ops/handbook/collector-pipeline/transcripts/session.md">Transcript</a></p>' +
+        `${extraBody}</main>` +
+        '<script src="/ops/margin-notes.js" defer></script>' +
+        '</body></html>'
+
+      const plainPageHtml = (extraScript = '') =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<link rel="stylesheet" href="/ops/margin-notes.css" />' +
+        '<link rel="stylesheet" href="/ops/site.css" />' +
+        '</head><body>' +
+        '<nav aria-label="Primary"><a href="/ops/">Home</a> <a href="/ops/handbook/collector-pipeline/#failover">Annotated</a></nav>' +
+        `<main>${handbookPlain.html}</main>${extraScript}</body></html>`
+
+      let corruptProvenanceJson = false
+      let dropSummariesArtifact = false
+      const routes: Record<string, { contentType: string; body: () => string | null }> = {
+        '/ops/': {
+          contentType: 'text/html; charset=utf-8',
+          body: () =>
+            '<!doctype html><html><head><link rel="stylesheet" href="/ops/site.css" /></head><body><h1>Telemetry Handbook</h1></body></html>',
+        },
+        '/ops/margin-notes.css': {
+          contentType: 'text/css; charset=utf-8',
+          body: () => marginNotesCss,
+        },
+        '/ops/site.css': { contentType: 'text/css; charset=utf-8', body: () => siteCss },
+        '/ops/margin-notes.js': {
+          contentType: 'application/javascript; charset=utf-8',
+          body: () => marginNotesScript,
+        },
+        '/ops/handbook/collector-pipeline/': {
+          contentType: 'text/html; charset=utf-8',
+          body: () => annotatedPageHtml(),
+        },
+        '/ops/handbook/collector-pipeline/broken-link/': {
+          contentType: 'text/html; charset=utf-8',
+          body: () => annotatedPageHtml('<a href="/ops/handbook/does-not-exist/">Broken</a>'),
+        },
+        '/ops/handbook/collector-pipeline/broken-fragment/': {
+          contentType: 'text/html; charset=utf-8',
+          body: () => annotatedPageHtml('<a href="#missing-section">Broken Fragment</a>'),
+        },
+        '/ops/handbook/collector-pipeline/missing-switches/': {
+          contentType: 'text/html; charset=utf-8',
+          body: () => annotatedPageHtml('', { omitSwitches: true }),
+        },
+        '/ops/handbook/collector-pipeline/missing-css/': {
+          contentType: 'text/html; charset=utf-8',
+          body: () => annotatedPageHtml('', { breakCss: true }),
+        },
+        '/ops/handbook/collector-pipeline/provenance.json': {
+          contentType: 'application/json; charset=utf-8',
+          body: () =>
+            corruptProvenanceJson
+              ? '{ broken json'
+              : JSON.stringify({ version: 1, words: 42, aiWords: 20, spans: [], auxiliary: [] }),
+        },
+        '/ops/handbook/collector-pipeline/summaries.json': {
+          contentType: 'application/json; charset=utf-8',
+          body: () =>
+            dropSummariesArtifact
+              ? null
+              : JSON.stringify([
+                  { id: 'collector-pipeline', available: true, summary: 'Concise.' },
+                ]),
+        },
+        '/ops/handbook/collector-pipeline/transcripts/session.md': {
+          contentType: 'text/markdown; charset=utf-8',
+          body: () => '# Session\n\n## User\nDocument batching.\n',
+        },
+        '/ops/handbook/quick-reference/': {
+          contentType: 'text/html; charset=utf-8',
+          body: () => plainPageHtml(),
+        },
+        '/ops/handbook/quick-reference-bad-js/': {
+          contentType: 'text/html; charset=utf-8',
+          body: () => plainPageHtml('<script src="/ops/margin-notes.js" defer></script>'),
+        },
+      }
+
+      const server: Server = createServer((req, res) => {
+        const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
+        const entry = routes[pathname]
+        const payload = entry?.body()
+        if (!entry || payload === null || payload === undefined) {
+          res.statusCode = 404
+          res.end('Not found')
+          return
+        }
+        res.statusCode = 200
+        res.setHeader('content-type', entry.contentType)
+        res.end(payload)
+      })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const address = server.address()
+      const baseUrl = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`
+
+      try {
+        // 1. Desktop annotated + plain composed verifiers over real HTTP + mol-check annotations.
+        const desktop = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+        try {
+          await desktop.goto(`${baseUrl}/ops/handbook/collector-pipeline/`, { waitUntil: 'load' })
+          await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+          const desktopTestInfo: MarginNotesTestInfoLike = { annotations: [] }
+          const desktopRes = await verifyMarginNotesDesktopPage(desktop, {
+            testInfo: desktopTestInfo,
+            assets: {
+              requiredResources: [
+                '/ops/margin-notes.css',
+                '/ops/margin-notes.js',
+                '/ops/handbook/collector-pipeline/provenance.json',
+                '/ops/handbook/collector-pipeline/summaries.json',
+                '/ops/handbook/collector-pipeline/transcripts/session.md',
+              ],
+            },
+          })
+          expect(desktopRes.geometry.checkedNoteCount).toBe(2)
+          expect(desktopRes.hoverFocus?.cleanedUp).toBe(true)
+          expect(desktopRes.switches?.kindIds).toEqual(['summary', 'provenance'])
+          expect(desktopRes.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
+          expect(desktopRes.assets?.failedCount).toBe(0)
+          expect(desktopRes.assets?.jsonLinkCount).toBe(2)
+          expect(desktopRes.measurements).toHaveLength(5)
+          expect(desktopTestInfo.annotations).toHaveLength(5)
+          for (const ann of desktopTestInfo.annotations) {
+            expect(ann.type).toBe('mol-check')
+            const payload = JSON.parse(ann.description!) as { measured: string; status: string }
+            expect(payload.status).toBe('pass')
+            expect(payload.measured).toMatch(/\d/)
+          }
+
+          // Plain page verifier confirms shared scale, zero chrome, and zero margin-notes.js.
+          await desktop.goto(`${baseUrl}/ops/handbook/quick-reference/`, { waitUntil: 'load' })
+          const plainTestInfo: MarginNotesTestInfoLike = { annotations: [] }
+          const plainRes = await verifyMarginNotesPlainPage(desktop, {
+            testInfo: plainTestInfo,
+            expectedProseFontSizePx: desktopRes.geometry.typography.proseFontSizePx,
+            assets: {
+              requiredResources: ['/ops/margin-notes.css'],
+              forbiddenResources: ['/ops/margin-notes.js'],
+            },
+          })
+          expect(plainRes.proseScaleMatched).toBe(true)
+          expect(plainRes.plain.gutterCount).toBe(0)
+          expect(plainRes.assets?.failedCount).toBe(0)
+          expect(plainTestInfo.annotations).toHaveLength(2)
+
+          // Negative control (broken positioning): missing side switches fails desktop geometry loudly.
+          await desktop.goto(`${baseUrl}/ops/handbook/collector-pipeline/missing-switches/`, {
+            waitUntil: 'load',
+          })
+          await expect(assertMarginNotesDesktopGeometry(desktop)).rejects.toThrow(
+            /data-mn-switches="side"/,
+          )
+
+          // Negative control (broken interaction): sabotaged switch fails switches verification.
+          await desktop.goto(`${baseUrl}/ops/handbook/collector-pipeline/`, { waitUntil: 'load' })
+          await desktop.evaluate(() => {
+            const sw = document.querySelector<HTMLElement>(
+              '[data-mn-switches="side"] [data-mn-switch][data-mn-kind="provenance"]',
+            )
+            sw?.addEventListener(
+              'click',
+              (e) => {
+                e.stopImmediatePropagation()
+                e.preventDefault()
+              },
+              true,
+            )
+          })
+          await expect(assertMarginNotesSwitches(desktop)).rejects.toThrow(/out of sync/)
+
+          // Negative control (broken links): 404 link fails assertMarginNotesLinksAndAssets.
+          await desktop.goto(`${baseUrl}/ops/handbook/collector-pipeline/broken-link/`, {
+            waitUntil: 'load',
+          })
+          await expect(assertMarginNotesLinksAndAssets(desktop)).rejects.toThrow(
+            /Broken link.*does-not-exist.*HTTP 404/,
+          )
+
+          // Negative control (broken links): missing #fragment fails assertMarginNotesLinksAndAssets.
+          await desktop.goto(`${baseUrl}/ops/handbook/collector-pipeline/broken-fragment/`, {
+            waitUntil: 'load',
+          })
+          await expect(assertMarginNotesLinksAndAssets(desktop)).rejects.toThrow(
+            /Broken same-page fragment link "#missing-section"/,
+          )
+
+          // Negative control (broken artifact emission): invalid JSON payload fails loudly.
+          corruptProvenanceJson = true
+          await desktop.goto(`${baseUrl}/ops/handbook/collector-pipeline/`, { waitUntil: 'load' })
+          await expect(assertMarginNotesLinksAndAssets(desktop)).rejects.toThrow(
+            /Invalid JSON payload.*provenance\.json/,
+          )
+          corruptProvenanceJson = false
+
+          // Negative control (broken artifact emission): 404 summaries.json fails loudly.
+          dropSummariesArtifact = true
+          await desktop.goto(`${baseUrl}/ops/handbook/collector-pipeline/`, { waitUntil: 'load' })
+          await expect(assertMarginNotesLinksAndAssets(desktop)).rejects.toThrow(
+            /Broken link.*summaries\.json.*HTTP 404/,
+          )
+          dropSummariesArtifact = false
+
+          // Negative control (broken artifact emission): 404 margin-notes.css fails loudly.
+          await desktop.goto(`${baseUrl}/ops/handbook/collector-pipeline/missing-css/`, {
+            waitUntil: 'load',
+          })
+          await expect(assertMarginNotesLinksAndAssets(desktop)).rejects.toThrow(
+            /Broken stylesheet.*missing-margin-notes\.css.*HTTP 404/,
+          )
+
+          // Negative control (broken artifact emission): plain page loading margin-notes.js fails loudly.
+          await desktop.goto(`${baseUrl}/ops/handbook/quick-reference-bad-js/`, {
+            waitUntil: 'load',
+          })
+          await expect(assertMarginNotesLinksAndAssets(desktop)).rejects.toThrow(
+            /Plain note-free page must not load margin-notes\.js/,
+          )
+        } finally {
+          await desktop.close()
+        }
+
+        // 2. Touch phone composed verifier over real HTTP + negative controls.
+        const phoneCtx = await browser!.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        })
+        const phone = await phoneCtx.newPage()
+        try {
+          await phone.goto(`${baseUrl}/ops/handbook/collector-pipeline/`, { waitUntil: 'load' })
+          await phone.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+          const phoneTestInfo: MarginNotesTestInfoLike = { annotations: [] }
+          const phoneRes = await verifyMarginNotesPhonePage(phone, {
+            testInfo: phoneTestInfo,
+            panel: { requireTapKind: true },
+            assets: {
+              requiredResources: ['/ops/margin-notes.css', '/ops/margin-notes.js'],
+            },
+          })
+          expect(phoneRes.panel.canonicalNoteCount).toBe(4)
+          expect(phoneRes.panel.dismissVerified).toEqual({
+            secondTap: true,
+            escape: true,
+            dismissButton: true,
+          })
+          expect(phoneRes.switches?.placement).toBe('bar')
+          expect(phoneRes.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
+          expect(phoneRes.assets?.failedCount).toBe(0)
+          expect(phoneRes.measurements).toHaveLength(4)
+          expect(phoneTestInfo.annotations).toHaveLength(4)
+
+          // Negative control (broken phone interaction): blocking dismiss button fails phone verifier.
+          await phone.evaluate(() => {
+            const btn = document.querySelector<HTMLElement>('[data-mn-dismiss]')
+            btn?.addEventListener(
+              'click',
+              (e) => {
+                e.stopImmediatePropagation()
+                e.preventDefault()
+              },
+              true,
+            )
+          })
+          await expect(
+            verifyMarginNotesPhonePage(phone, { panel: { requireTapKind: true } }),
+          ).rejects.toThrow(/did not dismiss revealed note/)
+        } finally {
+          await phone.close()
+          await phoneCtx.close()
+        }
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+      }
+    },
+  )
+
+  it(
+    'measures composed desktop, human-only plain, and touch phone pages on an unrelated technical note and rejects a missing asset',
+    { timeout: 30_000 },
+    async () => {
+      const annotated = renderMarginNotes({
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'b0',
+            section: 'overview',
+            html: '<h2>Field Calibration</h2>',
+            noteIds: ['sum-overview'],
+          },
+          {
+            id: 'b1',
+            section: 'overview',
+            html: '<p>Sensors recalibrate every hour against a stable thermal baseline to prevent drift across field deployments.</p>',
+            noteIds: ['sum-overview', 'prov-b1'],
+            marked: true,
+          },
+        ],
+        notes: [
+          {
+            id: 'sum-overview',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Sensors recalibrate hourly against a thermal baseline.</p>',
+          },
+          {
+            id: 'prov-b1',
+            kind: 'provenance',
+            label: 'Prompt (author-model)',
+            html: '<p>Summarize the calibration schedule.</p>',
+          },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          {
+            id: 'provenance',
+            label: 'Provenance',
+            barLabel: 'Origin',
+            defaultOn: false,
+            panel: 'tap',
+          },
+        ],
+      })
+      const plain = renderMarginNotes({
+        blocks: [
+          { id: 'p0', html: '<h2>Human Field Log</h2>' },
+          { id: 'p1', html: '<p>Authored entirely by hand with zero margin notes attached.</p>' },
+        ],
+      })
+
+      const pageShell = (
+        title: string,
+        body: string,
+        switchesHtml: string,
+        includeScript: boolean,
+        extraHead = '',
+      ): string =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8" />' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1" />' +
+        `<title>${title}</title>` +
+        '<link rel="stylesheet" href="/margin-notes.css" />' +
+        `${extraHead}` +
+        '<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;}</style></head><body>' +
+        `<header>${switchesHtml}</header><main>${body}</main>` +
+        `${includeScript ? '<script src="/margin-notes.js" defer></script>' : ''}` +
+        '</body></html>'
+
+      const server: Server = createServer((req, res) => {
+        const url = (req.url ?? '/').split('?')[0]
+        if (url === '/margin-notes.css') {
+          res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' })
+          res.end(marginNotesCss)
+          return
+        }
+        if (url === '/margin-notes.js') {
+          res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
+          res.end(marginNotesScript)
+          return
+        }
+        if (url === '/annotated/') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+          res.end(pageShell('Calibration', annotated.html, annotated.switchesHtml, true))
+          return
+        }
+        if (url === '/plain/') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+          res.end(pageShell('Field Log', plain.html, plain.switchesHtml, false))
+          return
+        }
+        if (url === '/missing-asset/') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+          res.end(
+            pageShell(
+              'Missing Asset',
+              annotated.html,
+              annotated.switchesHtml,
+              true,
+              '<link rel="stylesheet" href="/missing-theme.css" />',
+            ),
+          )
+          return
+        }
+        res.writeHead(404)
+        res.end('Not Found')
+      })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+      const addr = server.address()
+      if (!addr || typeof addr === 'string') throw new Error('Expected TCP port')
+      const baseUrl = `http://127.0.0.1:${addr.port}`
+
+      try {
+        const desktop = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+        try {
+          await desktop.goto(`${baseUrl}/annotated/`, { waitUntil: 'load' })
+          await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+          const desktopInfo: MarginNotesTestInfoLike = { annotations: [] }
+          const desktopRes = await verifyMarginNotesDesktopPage(desktop, {
+            testInfo: desktopInfo,
+            assets: { requiredResources: ['/margin-notes.css', '/margin-notes.js'] },
+          })
+          expect(desktopRes.geometry.typography.notesSmallerThanProse).toBe(true)
+          expect(desktopRes.assets?.failedCount).toBe(0)
+          expect(desktopInfo.annotations.length).toBeGreaterThanOrEqual(4)
+
+          await desktop.goto(`${baseUrl}/plain/`, { waitUntil: 'load' })
+          const plainInfo: MarginNotesTestInfoLike = { annotations: [] }
+          const plainRes = await verifyMarginNotesPlainPage(desktop, {
+            testInfo: plainInfo,
+            expectedProseFontSizePx: desktopRes.geometry.typography.proseFontSizePx,
+            assets: {
+              requiredResources: ['/margin-notes.css'],
+              forbiddenResources: ['/margin-notes.js'],
+            },
+          })
+          expect(plainRes.plain.gutterCount).toBe(0)
+          expect(plainRes.proseScaleMatched).toBe(true)
+          expect(plainRes.assets?.failedCount).toBe(0)
+
+          await desktop.goto(`${baseUrl}/missing-asset/`, { waitUntil: 'load' })
+          await expect(verifyMarginNotesDesktopPage(desktop)).rejects.toThrow(
+            /Broken stylesheet.*missing-theme\.css.*HTTP 404/,
+          )
+        } finally {
+          await desktop.close()
+        }
+
+        const phoneCtx = await browser!.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        })
+        const phone = await phoneCtx.newPage()
+        try {
+          await phone.goto(`${baseUrl}/annotated/`, { waitUntil: 'load' })
+          await phone.locator('[data-mn-root][data-mn-attached]').waitFor()
+          const phoneInfo: MarginNotesTestInfoLike = { annotations: [] }
+          const phoneRes = await verifyMarginNotesPhonePage(phone, {
+            testInfo: phoneInfo,
+            panel: { requireTapKind: true },
+            assets: { requiredResources: ['/margin-notes.css', '/margin-notes.js'] },
+          })
+          expect(phoneRes.panel.dismissVerified).toEqual({
+            secondTap: true,
+            escape: true,
+            dismissButton: true,
+          })
+          expect(phoneRes.assets?.failedCount).toBe(0)
+          expect(phoneInfo.annotations.length).toBeGreaterThanOrEqual(3)
+        } finally {
+          await phone.close()
+          await phoneCtx.close()
+        }
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+      }
+    },
+  )
+
+  it(
+    'binds explicit CHECK IDs in composed verifiers, waits cleanly for delayed CSS switch and phone-panel transitions, and fails loudly on deliberately broken mobile and knob controls',
+    { timeout: 35_000 },
+    async () => {
+      const annotated = renderMarginNotes({
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'b0',
+            section: 's0',
+            html: '<h2>Delayed Transition Spec</h2>',
+            noteIds: ['sum-0'],
+          },
+          {
+            id: 'b1',
+            section: 's0',
+            html: '<p>Condition polling verifies real settled switch knob movement and mobile panel expansion without hardcoded sleeps.</p>',
+            noteIds: ['sum-0', 'prov-1'],
+            marked: true,
+          },
+        ],
+        notes: [
+          {
+            id: 'sum-0',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Condition polling waits for CSS transitions to settle.</p>',
+          },
+          {
+            id: 'prov-1',
+            kind: 'provenance',
+            label: 'Prompt (spec-model)',
+            html: '<p>Explain why polling beats fixed transition sleeps.</p>',
+          },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          {
+            id: 'provenance',
+            label: 'Provenance',
+            barLabel: 'Origin',
+            defaultOn: false,
+            panel: 'tap',
+          },
+        ],
+      })
+      const plain = renderMarginNotes({
+        blocks: [
+          { id: 'p0', html: '<h2>Plain Note-Free Page</h2>' },
+          { id: 'p1', html: '<p>Shares typography scale with zero margin notes chrome.</p>' },
+        ],
+      })
+
+      // Deliberately slow CSS transitions (550ms) on both switch knobs and the mobile panel
+      // so any fixed 40ms/240ms sleep would measure mid-transition, whereas condition polling waits cleanly.
+      const slowTransitionCss =
+        '[data-mn-knob] { transition: transform 0.55s linear !important; }' +
+        '[data-mn-panel] { transition: max-height 0.55s linear !important; }'
+
+      const htmlDoc = (
+        body: string,
+        switchesHtml: string,
+        includeScript: boolean,
+        extraStyle = '',
+      ): string =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8" />' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1" />' +
+        '<link rel="stylesheet" href="/margin-notes.css" />' +
+        `<style>body{margin:0;padding:24px;font-family:system-ui,sans-serif;}${extraStyle}</style></head><body>` +
+        `<header>${switchesHtml}</header><main>${body}</main>` +
+        `${includeScript ? '<script src="/margin-notes.js" defer></script>' : ''}` +
+        '</body></html>'
+
+      const server: Server = createServer((req, res) => {
+        const pathname = (req.url ?? '/').split('?')[0]
+        if (pathname === '/margin-notes.css') {
+          res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' })
+          res.end(marginNotesCss)
+          return
+        }
+        if (pathname === '/margin-notes.js') {
+          res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' })
+          res.end(marginNotesScript)
+          return
+        }
+        if (pathname === '/annotated-slow/') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+          res.end(htmlDoc(annotated.html, annotated.switchesHtml, true, slowTransitionCss))
+          return
+        }
+        if (pathname === '/plain/') {
+          res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+          res.end(htmlDoc(plain.html, plain.switchesHtml, false))
+          return
+        }
+        res.writeHead(404)
+        res.end('Not Found')
+      })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+      const addr = server.address()
+      if (!addr || typeof addr === 'string') throw new Error('Expected TCP port')
+      const baseUrl = `http://127.0.0.1:${addr.port}`
+
+      try {
+        // 1. Desktop with delayed 550ms switch knob transition + explicit checkIds binding.
+        const desktop = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+        try {
+          await desktop.goto(`${baseUrl}/annotated-slow/`, { waitUntil: 'load' })
+          await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+          const desktopInfo: MarginNotesTestInfoLike = { annotations: [] }
+          const desktopRes = await verifyMarginNotesDesktopPage(desktop, {
+            testInfo: desktopInfo,
+            emitStdout: false,
+            checkIds: {
+              geometry: ['CHECK 1 [chk-1111aaaa]', 'CHECK 2 [chk-2222bbbb]'],
+              hoverFocus: 'CHECK 3 [chk-3333cccc]',
+              switches: 'CHECK 4 [chk-4444dddd]',
+              tapTargets: 'CHECK 5 [chk-5555eeee]',
+              links: 'CHECK 6 [chk-6666ffff]',
+            },
+            assets: { requiredResources: ['/margin-notes.css', '/margin-notes.js'] },
+          })
+          expect(desktopRes.switches?.results).toHaveLength(2)
+          expect(desktopInfo.annotations).toHaveLength(6)
+          const desktopIds = desktopInfo.annotations.map(
+            (ann) => (JSON.parse(ann.description!) as { checkId: string }).checkId,
+          )
+          expect(desktopIds).toEqual([
+            'CHECK 1 [chk-1111aaaa]',
+            'CHECK 2 [chk-2222bbbb]',
+            'CHECK 3 [chk-3333cccc]',
+            'CHECK 4 [chk-4444dddd]',
+            'CHECK 5 [chk-5555eeee]',
+            'CHECK 6 [chk-6666ffff]',
+          ])
+          const firstDesktopSummary = (
+            JSON.parse(desktopInfo.annotations[0]!.description!) as { summary: string }
+          ).summary
+          expect(firstDesktopSummary).toMatch(/^CHECK 1 \[chk-1111aaaa\]: viewport=1280px .* PASS$/)
+
+          // Plain page with explicit checkIds (`plain` + `links`).
+          await desktop.goto(`${baseUrl}/plain/`, { waitUntil: 'load' })
+          const plainInfo: MarginNotesTestInfoLike = { annotations: [] }
+          await verifyMarginNotesPlainPage(desktop, {
+            testInfo: plainInfo,
+            emitStdout: false,
+            expectedProseFontSizePx: desktopRes.geometry.typography.proseFontSizePx,
+            checkIds: {
+              plain: 'CHECK 7 [chk-7777aaaa]',
+              links: 'chk-8888bbbb',
+            },
+            assets: {
+              requiredResources: ['/margin-notes.css'],
+              forbiddenResources: ['/margin-notes.js'],
+            },
+          })
+          expect(
+            plainInfo.annotations.map(
+              (ann) => (JSON.parse(ann.description!) as { checkId: string }).checkId,
+            ),
+          ).toEqual(['CHECK 7 [chk-7777aaaa]', 'chk-8888bbbb'])
+
+          // Negative control: broken switch knob CSS (knob never slides even when aria-checked flips) fails loudly.
+          await desktop.goto(`${baseUrl}/annotated-slow/`, { waitUntil: 'load' })
+          await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+          await desktop.addStyleTag({
+            content:
+              '[data-mn-switch][aria-checked="true"] [data-mn-knob] { transform: none !important; }',
+          })
+          await expect(
+            assertMarginNotesSwitchToggle(desktop, 'provenance', {
+              restore: false,
+              transitionTimeoutMs: 400,
+            }),
+          ).rejects.toThrow(/Switch knob for kind "provenance" did not move/)
+        } finally {
+          await desktop.close()
+        }
+
+        // 2. Touch phone with delayed 550ms panel & knob transitions + explicit checkIds + broken mobile control negative control.
+        const phoneCtx = await browser!.newContext({
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+        })
+        const phone = await phoneCtx.newPage()
+        try {
+          await phone.goto(`${baseUrl}/annotated-slow/`, { waitUntil: 'load' })
+          await phone.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+          const phoneInfo: MarginNotesTestInfoLike = { annotations: [] }
+          const phoneRes = await verifyMarginNotesPhonePage(phone, {
+            testInfo: phoneInfo,
+            emitStdout: false,
+            panel: { requireTapKind: true, transitionTimeoutMs: 2_000 },
+            switches: { transitionTimeoutMs: 2_000 },
+            checkIds: {
+              phonePanel: 'CHECK 9 [chk-9999cccc]',
+              switches: 'CHECK 10 [chk-aaaa0000]',
+              tapTargets: 'CHECK 11 [chk-bbbb1111]',
+              links: 'CHECK 12 [chk-cccc2222]',
+            },
+            assets: { requiredResources: ['/margin-notes.css', '/margin-notes.js'] },
+          })
+          expect(phoneRes.panel.dismissVerified).toEqual({
+            secondTap: true,
+            escape: true,
+            dismissButton: true,
+          })
+          expect(
+            phoneInfo.annotations.map(
+              (ann) => (JSON.parse(ann.description!) as { checkId: string }).checkId,
+            ),
+          ).toEqual([
+            'CHECK 9 [chk-9999cccc]',
+            'CHECK 10 [chk-aaaa0000]',
+            'CHECK 11 [chk-bbbb1111]',
+            'CHECK 12 [chk-cccc2222]',
+          ])
+
+          // Negative control (deliberately broken mobile control): phone bar tap-kind switch click blocked.
+          await phone.evaluate(() => {
+            const barSwitch = document.querySelector<HTMLElement>(
+              '[data-mn-switches="bar"] [data-mn-switch][data-mn-kind="provenance"]',
+            )
+            barSwitch?.addEventListener(
+              'click',
+              (e) => {
+                e.stopImmediatePropagation()
+                e.preventDefault()
+              },
+              true,
+            )
+          })
+          await expect(
+            assertMarginNotesPhonePanel(phone, {
+              requireTapKind: true,
+              transitionTimeoutMs: 400,
+            }),
+          ).rejects.toThrow(/Phone bar switch for "provenance" did not change aria-checked/)
+        } finally {
+          await phone.close()
+          await phoneCtx.close()
+        }
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+      }
+    },
+  )
+
+  it(
+    'Wave 33: observes and verifies multi-ID data-mn-notes, hidden default-off notes, phone panel relocation, plain pages, and rejects deliberately broken relationships in real Chromium',
+    { timeout: 30_000 },
+    async () => {
+      const mixedOptions: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          { id: 'b0', section: 'sec-1', html: '<h2>Overview</h2>', noteIds: ['s1'] },
+          {
+            id: 'b1',
+            section: 'sec-1',
+            html: '<p>Shared paragraph carrying both summary and provenance notes.</p>',
+            noteIds: ['s1', 'p1'],
+            marked: true,
+          },
+        ],
+        notes: [
+          { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Concise section summary.</p>' },
+          {
+            id: 'p1',
+            kind: 'provenance',
+            label: 'Prompt',
+            html: '<p>Draft provenance prompt.</p>',
+          },
+        ],
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
+          { id: 'provenance', label: 'Provenance', defaultOn: false, panel: 'tap' },
+        ],
+        markLabel: 'Drafted with AI assistance',
+      }
+
+      // 1. Desktop: multi-ID target `data-mn-notes="s1 p1"`, hidden default-off note `p1`, all notes in gutter.
+      const desktopPage = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await desktopPage.setContent(buildPageHtml(mixedOptions), { waitUntil: 'load' })
+        await desktopPage.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+        const desktopState = await assertMarginNotesRelationships(desktopPage, {
+          requireMultiNoteTarget: true,
+          requireHiddenNotes: true,
+          expectPanelOpen: false,
+          requireAllInGutter: true,
+        })
+        expect(desktopState.canonicalNoteCount).toBe(2)
+        expect(desktopState.gutterNoteIds).toEqual(['s1', 'p1'])
+        expect(desktopState.panelNoteIds).toEqual([])
+        expect(desktopState.visibleNoteIds).toEqual(['s1'])
+        expect(desktopState.hiddenNoteIds).toEqual(['p1'])
+        expect(desktopState.multiNoteTargets[0]?.noteIds).toEqual(['s1', 'p1'])
+
+        // Negative control 1: dangling ID appended to space-separated data-mn-notes must fail.
+        await desktopPage.evaluate(() => {
+          const b1 = document.querySelector<HTMLElement>('#b1')
+          b1?.setAttribute('data-mn-notes', 's1 p1 ghost-note')
+        })
+        await expect(assertMarginNotesRelationships(desktopPage)).rejects.toThrow(
+          /Dangling data-mn-notes references.*ghost-note/,
+        )
+
+        // Negative control 2: duplicate canonical [data-mn-note="s1"] must fail.
+        await desktopPage.setContent(buildPageHtml(mixedOptions), { waitUntil: 'load' })
+        await desktopPage.evaluate(() => {
+          const sticky = document.querySelector('[data-mn-sticky]')
+          const orig = document.querySelector('[data-mn-note="s1"]')
+          if (sticky && orig) sticky.appendChild(orig.cloneNode(true))
+        })
+        await expect(assertMarginNotesRelationships(desktopPage)).rejects.toThrow(
+          /Duplicate canonical \[data-mn-note\] IDs.*s1/,
+        )
+      } finally {
+        await desktopPage.close()
+      }
+
+      // 2. Phone touch viewport: active note relocates from gutter into [data-mn-panel][data-mn-open]
+      //    (canonicalNoteCount stays 2 even while gutter holds only 1!); tapping moves hidden p1 into panel;
+      //    dismissing restores p1 to gutter; broken panel placement fails.
+      const phoneCtx = await browser!.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const phonePage = await phoneCtx.newPage()
+      try {
+        await phonePage.setContent(buildPageHtml(mixedOptions), { waitUntil: 'load' })
+        await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+        const initialPhone = await assertMarginNotesRelationships(phonePage, {
+          requireMultiNoteTarget: true,
+          requireHiddenNotes: true,
+          expectPanelOpen: true,
+          requirePanelNotes: true,
+        })
+        expect(initialPhone.canonicalNoteCount).toBe(2)
+        expect(initialPhone.panelNoteIds).toEqual(['s1'])
+        expect(initialPhone.gutterNoteIds).toEqual(['p1'])
+
+        // Tap multi-ID target #b1: hidden tap note p1 relocates into open panel alongside s1.
+        await phonePage.locator('#b1').tap()
+        const tappedPhone = await assertMarginNotesRelationships(phonePage, {
+          expectPanelOpen: true,
+          requirePanelNotes: true,
+        })
+        expect(tappedPhone.canonicalNoteCount).toBe(2)
+        expect(tappedPhone.panelNoteIds).toEqual(['s1', 'p1'])
+        expect(tappedPhone.gutterNoteIds).toEqual([])
+        expect(tappedPhone.hiddenNoteIds).toEqual([])
+
+        // Dismiss via Escape: p1 returns to gutter hidden; s1 stays active in panel.
+        await phonePage.keyboard.press('Escape')
+        const afterDismiss = await assertMarginNotesRelationships(phonePage, {
+          expectPanelOpen: true,
+          requireHiddenNotes: true,
+        })
+        expect(afterDismiss.canonicalNoteCount).toBe(2)
+        expect(afterDismiss.gutterNoteIds).toEqual(['p1'])
+        expect(afterDismiss.panelNoteIds).toEqual(['s1'])
+
+        // Negative control 3: corrupted data-mn-where on relocated panel note must fail.
+        await phonePage.evaluate(() => {
+          const panelNote = document.querySelector<HTMLElement>('[data-mn-panel] [data-mn-note]')
+          panelNote?.setAttribute('data-mn-where', 'gutter')
+        })
+        await expect(assertMarginNotesRelationships(phonePage)).rejects.toThrow(
+          /mismatched data-mn-where/,
+        )
+      } finally {
+        await phonePage.close()
+        await phoneCtx.close()
+      }
+
+      // 3. Plain note-free page: zero notes, zero targets, panel closed, not attached.
+      const plainPage = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await plainPage.setContent(
+          buildPageHtml({ blocks: [{ id: 'p0', html: '<p>Plain document without notes.</p>' }] }),
+          { waitUntil: 'load' },
+        )
+        const plainObserved = await observeMarginNotesState(plainPage)
+        expect(plainObserved).toMatchObject({
+          found: true,
+          attached: false,
+          hasNotes: false,
+          panelOpen: false,
+          canonicalNoteCount: 0,
+          targets: [],
+          danglingTargetLinks: [],
+        })
+        await assertMarginNotesRelationships(plainPage, {
+          expectPanelOpen: false,
+          requireAllInGutter: true,
+        })
+      } finally {
+        await plainPage.close()
+      }
+    },
+  )
+
+  it(
+    'Wave 35: eliminates scrolled multi-note 73px alignment drift on tall desktop rows, verifies painted emphasis/tint and real desktop+phone scroll outcomes, and fails loudly on broken alignment, missing CSS, disconnected notes, and missing interactions',
+    { timeout: 35_000 },
+    async () => {
+      const filler = (label: string): string =>
+        `<p>${label} ${'Long technical prose to give this reading section generous vertical height for real desktop sticky scrolling and mobile section transitions. '.repeat(10)}</p>`
+
+      const richOptions: RenderMarginNotesOptions = {
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'lead-quote',
+            section: 'lead',
+            targetsInHtml: true,
+            noteIds: ['sum-lead', 'prov-lead-2'],
+            html:
+              '<blockquote><p id="lead-q1">Opening lead quote before the first section heading.</p>' +
+              `<p id="lead-q2" ${marginNotesTargetAttrs({ noteIds: ['prov-lead-2'], marked: true })}>Second quoted paragraph inside the lead blockquote.</p></blockquote>`,
+          },
+          {
+            id: 'sec1-h',
+            section: 'sec-1',
+            html: '<h2>Tall Multi-Note Section</h2>',
+            noteIds: ['sum-1'],
+          },
+          { id: 'sec1-p0', section: 'sec-1', html: filler('Intro context.'), noteIds: ['sum-1'] },
+          {
+            id: 'sec1-p1',
+            section: 'sec-1',
+            html: filler('First AI-attributed paragraph.'),
+            noteIds: ['sum-1', 'prov-1'],
+            marked: true,
+          },
+          {
+            id: 'sec1-p2',
+            section: 'sec-1',
+            html: filler('Middle human paragraph.'),
+            noteIds: ['sum-1'],
+          },
+          {
+            id: 'sec1-p3',
+            section: 'sec-1',
+            html: filler('Second AI-attributed paragraph.'),
+            noteIds: ['sum-1', 'prov-2'],
+            marked: true,
+          },
+          {
+            id: 'sec1-p4',
+            section: 'sec-1',
+            html: filler('Closing section paragraph.'),
+            noteIds: ['sum-1'],
+          },
+          {
+            id: 'sec2-h',
+            section: 'sec-2',
+            html: '<h2>Final Short Section</h2>',
+            noteIds: ['sum-2'],
+          },
+          {
+            id: 'sec2-p1',
+            section: 'sec-2',
+            html: '<p>Concise closing paragraph verified at bottom-of-page scroll.</p>',
+            noteIds: ['sum-2', 'prov-3'],
+            marked: true,
+          },
+        ],
+        notes: [
+          {
+            id: 'sum-lead',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Lead summary covering the opening quotation.</p>',
+          },
+          {
+            id: 'prov-lead-2',
+            kind: 'provenance',
+            label: 'Prompt (m1)',
+            html: '<p>Second quote provenance prompt.</p>',
+          },
+          {
+            id: 'sum-1',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Summarizes the tall section across both AI passages.</p>',
+          },
+          {
+            id: 'prov-1',
+            kind: 'provenance',
+            label: 'Prompt (m1)',
+            html: '<p>Draft the first AI-attributed paragraph.</p>',
+          },
+          {
+            id: 'prov-2',
+            kind: 'provenance',
+            label: 'Prompt (m1)',
+            html: '<p>Draft the second AI-attributed paragraph.</p>',
+          },
+          {
+            id: 'sum-2',
+            kind: 'summary',
+            label: 'TL;DR',
+            html: '<p>Final short section summary.</p>',
+          },
+          {
+            id: 'prov-3',
+            kind: 'provenance',
+            label: 'Prompt (m1)',
+            html: '<p>Draft the closing paragraph.</p>',
+          },
+          {
+            id: 'extra-1',
+            kind: 'extra',
+            label: 'Extra',
+            html: '<p>Hidden default-off extra note.</p>',
+          },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          {
+            id: 'provenance',
+            label: 'Provenance',
+            barLabel: 'Origin',
+            defaultOn: false,
+            panel: 'tap',
+          },
+          { id: 'extra', label: 'Extras', barLabel: 'Extra', defaultOn: false, panel: 'tap' },
+        ],
+        markLabel: 'Drafted with AI assistance',
+      }
+
+      const layout = renderMarginNotes(richOptions)
+      const buildStickyPage = (includeCss: boolean, extraCss = ''): string =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        `${includeCss ? marginNotesStyleTag() : ''}` +
+        '<style>' +
+        ':root{--header-height:57px;--mn-sticky-top:calc(var(--header-height) + 1rem);}' +
+        'body{margin:0;font-family:system-ui,sans-serif;}' +
+        '.site-header{position:sticky;top:0;z-index:30;height:var(--header-height);display:flex;align-items:center;padding:0 24px;background:#fff;border-bottom:1px solid #ddd;}' +
+        'main{padding:24px;}' +
+        'h2{margin:24px 0 12px;}p{margin:0 0 16px;}blockquote{margin:0 0 16px;padding-left:16px;border-left:2px solid #ccc;}' +
+        `${extraCss}</style></head><body>` +
+        `<header class="site-header">${layout.switchesHtml}</header>` +
+        `<main>${layout.html}</main>` +
+        `${marginNotesScriptTag()}</body></html>`
+
+      // 1. Desktop: enable Provenance (multi-note tall row + lead composite blockquote) under 73px sticky header offset.
+      const desktop = await browser!.newPage({ viewport: { width: 1280, height: 900 } })
+      try {
+        await desktop.setContent(buildStickyPage(true), { waitUntil: 'load' })
+        await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+        await desktop.click('[data-mn-switches="side"] [data-mn-kind="provenance"]')
+
+        // Verify unstuck lead blockquote 2nd <p> aligns tightly (no >4px drift).
+        const leadQuoteDrift = await desktop.evaluate(() => {
+          const note = document.querySelector<HTMLElement>('[data-mn-note="prov-lead-2"]')!
+          const target = document.querySelector<HTMLElement>('#lead-q2')!
+          return Math.abs(note.getBoundingClientRect().top - target.getBoundingClientRect().top)
+        })
+        expect(leadQuoteDrift).toBeLessThanOrEqual(2)
+
+        // Scroll partway into sec-1 so gutter.top is 73px ABOVE --mn-sticky-top (73px sticky shift!).
+        // Without scroll-compensated offsets, prov-1 and prov-2 would drift 73px below their visible targets.
+        const scrolledMetrics = await desktop.evaluate(() => {
+          const sec1 =
+            document.querySelector<HTMLElement>('[data-mn-row="sec-1"]') ??
+            document.querySelector<HTMLElement>('[data-mn-row="sec1-h"]')!
+          const gutter = sec1.querySelector<HTMLElement>('[data-mn-gutter]')!
+          const sticky = sec1.querySelector<HTMLElement>('[data-mn-sticky]')!
+          const stickyTop = parseFloat(getComputedStyle(sticky).top)
+          const gutterDocTop = window.scrollY + gutter.getBoundingClientRect().top
+          window.scrollTo(0, Math.round(gutterDocTop - stickyTop + 73))
+          window.dispatchEvent(new Event('scroll'))
+          const sum1 = document.querySelector<HTMLElement>('[data-mn-note="sum-1"]')!
+          const prov1 = document.querySelector<HTMLElement>('[data-mn-note="prov-1"]')!
+          const prov2 = document.querySelector<HTMLElement>('[data-mn-note="prov-2"]')!
+          const p1 = document.querySelector<HTMLElement>('#sec1-p1 p')!
+          const p3 = document.querySelector<HTMLElement>('#sec1-p3 p')!
+          return {
+            stickyTop,
+            stickyShift: Math.round(
+              sticky.getBoundingClientRect().top - gutter.getBoundingClientRect().top,
+            ),
+            sum1Top: Math.round(sum1.getBoundingClientRect().top),
+            prov1Drift: Math.abs(
+              prov1.getBoundingClientRect().top - p1.getBoundingClientRect().top,
+            ),
+            prov2Drift: Math.abs(
+              prov2.getBoundingClientRect().top - p3.getBoundingClientRect().top,
+            ),
+          }
+        })
+        expect(scrolledMetrics.stickyShift).toBeGreaterThanOrEqual(70)
+        expect(Math.abs(scrolledMetrics.sum1Top - scrolledMetrics.stickyTop)).toBeLessThanOrEqual(2)
+        expect(scrolledMetrics.prov1Drift).toBeLessThanOrEqual(2)
+        expect(scrolledMetrics.prov2Drift).toBeLessThanOrEqual(2)
+
+        // assertMarginNotesDesktopGeometry passes WHILE actively scrolled with default strict 4px tolerance.
+        const scrolledGeom = await assertMarginNotesDesktopGeometry(desktop, {
+          minCheckedNoteCount: 6,
+        })
+        expect(scrolledGeom.maxAlignmentDriftPx).toBeLessThanOrEqual(4)
+
+        // Composed desktop verifier with scroll: true + painted emphasis/tint verification.
+        await desktop.evaluate(() => window.scrollTo(0, 0))
+        const desktopInfo: MarginNotesTestInfoLike = { annotations: [] }
+        const composedDesktop = await verifyMarginNotesDesktopPage(desktop, {
+          testInfo: desktopInfo,
+          emitStdout: false,
+          geometry: { minCheckedNoteCount: 6 },
+          assets: false,
+          scroll: { requireScrollable: true, requireStickyTravel: true },
+          checkIds: { scroll: 'CHECK 35' },
+        })
+        expect(composedDesktop.hoverFocus?.paintedStyles?.noteEmphasisChanged).toBe(true)
+        expect(composedDesktop.hoverFocus?.paintedStyles?.targetTintChanged).toBe(true)
+        expect(composedDesktop.hoverFocus?.paintedStyles?.restoredToBaseline).toBe(true)
+        expect(composedDesktop.scroll?.stickyRowsVerified).toBeGreaterThanOrEqual(1)
+        expect(composedDesktop.scroll?.maxScrolledAlignmentDriftPx).toBeLessThanOrEqual(4)
+        expect(composedDesktop.scroll?.restoredScrollY).toBe(0)
+
+        // NEGATIVE CONTROL 1 (broken alignment): 73px forced note offset fails BOTH geometry AND scroll helpers.
+        await desktop.addStyleTag({
+          content: '[data-mn-note="prov-1"] { margin-top: 73px !important; }',
+        })
+        await expect(assertMarginNotesDesktopGeometry(desktop)).rejects.toThrow(/drifted .*px/)
+        await expect(assertMarginNotesScrollBehavior(desktop)).rejects.toThrow(/drifted .*px/)
+
+        // NEGATIVE CONTROL 2 (missing CSS): page without marginNotesCss fails geometry loudly.
+        await desktop.setContent(buildStickyPage(false), { waitUntil: 'load' })
+        await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+        await expect(assertMarginNotesDesktopGeometry(desktop)).rejects.toThrow(
+          /Expected mobile \[data-mn-bar\] to be hidden|display: grid/,
+        )
+
+        // NEGATIVE CONTROL 3 (missing painted emphasis/tint styles): suppressing CSS rules fails assertMarginNotesHoverFocus.
+        await desktop.setContent(
+          buildStickyPage(
+            true,
+            '[data-mn-note][data-mn-emphasis]{background:color-mix(in srgb,var(--mn-note-accent,var(--mn-accent-1)) 7%,transparent)!important;box-shadow:none!important;}',
+          ),
+          { waitUntil: 'load' },
+        )
+        await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+        await expect(
+          assertMarginNotesHoverFocus(desktop, { transitionTimeoutMs: 250 }),
+        ).rejects.toThrow(/painted style did not change/)
+
+        await desktop.setContent(
+          buildStickyPage(
+            true,
+            '[data-mn-block][data-mn-tint],[data-mn-target][data-mn-tint]{background:transparent!important;}',
+          ),
+          { waitUntil: 'load' },
+        )
+        await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+        await expect(
+          assertMarginNotesHoverFocus(desktop, { transitionTimeoutMs: 250 }),
+        ).rejects.toThrow(/painted backgroundColor did not change/)
+
+        // NEGATIVE CONTROL 4 (disconnected notes): dangling data-mn-notes reference fails assertMarginNotesRelationships.
+        await desktop.evaluate(() => {
+          document
+            .querySelector('#sec1-p1')
+            ?.setAttribute('data-mn-notes', 'sum-1 prov-1 disconnected-id')
+        })
+        await expect(assertMarginNotesRelationships(desktop)).rejects.toThrow(
+          /Dangling data-mn-notes references.*disconnected-id/,
+        )
+
+        // NEGATIVE CONTROL 5 (blocked scroll): non-scrollable overflow:hidden fails assertMarginNotesScrollBehavior.
+        await desktop.setContent(
+          buildStickyPage(true, 'html,body{height:100vh!important;overflow:hidden!important;}'),
+          { waitUntil: 'load' },
+        )
+        await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+        await expect(
+          assertMarginNotesScrollBehavior(desktop, { requireScrollable: true }),
+        ).rejects.toThrow(/Expected a scrollable page|window\.scrollY could not advance/)
+      } finally {
+        await desktop.close()
+      }
+
+      // 2. Touch phone: real multi-section scrolling + bottom-of-page activation via verifyMarginNotesPhonePage({ scroll }).
+      const phoneCtx = await browser!.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const phone = await phoneCtx.newPage()
+      try {
+        await phone.setContent(buildStickyPage(true), { waitUntil: 'load' })
+        await phone.locator('[data-mn-root][data-mn-attached]').waitFor()
+        const phoneInfo: MarginNotesTestInfoLike = { annotations: [] }
+        const phoneRes = await verifyMarginNotesPhonePage(phone, {
+          testInfo: phoneInfo,
+          emitStdout: false,
+          panel: { requireTapKind: true },
+          assets: false,
+          scroll: { requireScrollable: true, requireSectionTransition: true },
+          checkIds: { scroll: 'CHECK 36' },
+        })
+        expect(phoneRes.scroll?.placement).toBe('phone')
+        expect(phoneRes.scroll?.sectionTransitionsVerified).toBeGreaterThanOrEqual(2)
+        expect(phoneRes.scroll?.bottomSectionActivated).toBe(true)
+        expect(phoneRes.scroll?.maxScrollYPx).toBeGreaterThan(200)
+        expect(phoneInfo.annotations.some((a) => a.description?.includes('CHECK 36'))).toBe(true)
+
+        // Direct scroll verification from top (scrollY = 0) restores scrollY = 0 cleanly.
+        await phone.evaluate(() => window.scrollTo(0, 0))
+        const directPhoneScroll = await assertMarginNotesScrollBehavior(phone, {
+          requireScrollable: true,
+          requireSectionTransition: true,
+        })
+        expect(directPhoneScroll.restoredScrollY).toBe(0)
+        expect(directPhoneScroll.bottomSectionActivated).toBe(true)
+
+        // NEGATIVE CONTROL 6 (missing phone interaction): blocking target tap fails assertMarginNotesPhonePanel.
+        await phone.evaluate(() => {
+          document.querySelector('#lead-q2')?.addEventListener(
+            'click',
+            (e) => {
+              e.stopImmediatePropagation()
+              e.preventDefault()
+            },
+            true,
+          )
+        })
+        await expect(
+          assertMarginNotesPhonePanel(phone, { requireTapKind: true, transitionTimeoutMs: 250 }),
+        ).rejects.toThrow(/Tapping target did not reveal note/)
       } finally {
         await phone.close()
         await phoneCtx.close()

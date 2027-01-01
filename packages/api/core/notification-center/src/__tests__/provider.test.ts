@@ -256,6 +256,65 @@ describe('notification center types', () => {
     }
     expect(result.total).toBe(0)
   })
+
+  it('supports persist-before-push, snapshot/live merging, and unread-count deduplication', async () => {
+    const persisted: Notification[] = []
+    const pushedEvents: Array<{ room: string; id: string }> = []
+    setProvider(
+      createMockProvider({
+        send: vi.fn(async (userId, input) => {
+          const item = createMockNotification({
+            id: `notif-${persisted.length + 1}`,
+            userId,
+            title: input.title,
+            body: input.body,
+          })
+          persisted.push(item)
+          return item
+        }),
+        getAll: vi.fn(async (userId) => {
+          const items = persisted.filter((n) => n.userId === userId)
+          return { items, total: items.length, offset: 0, limit: 20 }
+        }),
+        markRead: vi.fn(async (userId, id) => {
+          const item = persisted.find((n) => n.userId === userId && n.id === id)
+          if (!item) return false
+          item.read = true
+          return true
+        }),
+      }),
+    )
+
+    // Persist before live push to session-specific user room
+    const created = await send('user-1', { type: 'comment', title: 'New', body: 'Hello' })
+    expect(persisted).toHaveLength(1)
+    pushedEvents.push({ room: `user:${created.userId}`, id: created.id })
+
+    // Snapshot + live merge preserves unique IDs and deduplicates unread-count transitions
+    const snapshot = await getAll('user-1')
+    const mergedById = new Map<string, Notification>()
+    for (const item of snapshot.items) mergedById.set(item.id, { ...item })
+    mergedById.set(created.id, { ...created }) // live echo of same persisted id
+    expect(mergedById.size).toBe(1)
+
+    const countedReads = new Set<string>()
+    let unread = [...mergedById.values()].filter((n) => !n.read).length
+    const applyReadOnce = (id: string): void => {
+      if (countedReads.has(id)) return
+      const row = mergedById.get(id)
+      if (!row || row.read) return
+      countedReads.add(id)
+      row.read = true
+      unread = Math.max(0, unread - 1)
+    }
+
+    expect(await markRead('user-2', created.id)).toBe(false)
+    expect(await markRead('user-1', created.id)).toBe(true)
+    applyReadOnce(created.id)
+    applyReadOnce(created.id) // duplicate SSE echo does not double-decrement
+    expect(unread).toBe(0)
+    expect(pushedEvents).toEqual([{ room: 'user:user-1', id: 'notif-1' }])
+  })
 })
 
 function createMockNotification(overrides?: Partial<Notification>): Notification {

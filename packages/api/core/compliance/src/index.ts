@@ -27,37 +27,38 @@
  * ```
  *
  * @remarks
- * Compliance endpoints are attack surface — the rules a generator gets wrong:
+ * ### Behavioral Guarantees
  *
- * - **Act on the AUTHENTICATED user's id, never a client-supplied one.** An
- *   endpoint that exports or deletes data for whatever `userId` the request
- *   names lets any user exfiltrate or erase another user's data. Derive the id
- *   from the session; an admin-facing variant needs an explicit admin
- *   authorizer.
- * - **Deletion is destructive — gate it.** Require an explicit confirmation
- *   step in the UI (there is no undo), check `DeletionResult.status`
- *   (`'partial'` and `'failed'` are real outcomes), and surface retained
- *   categories (`retainLegalObligations`) instead of claiming everything was
- *   deleted.
- * - **Enforce consent SERVER-SIDE.** Before running consent-scoped processing
- *   (marketing sends, analytics), check `getConsent()` in the handler/job that
- *   does the processing — a client-side flag is not consent enforcement.
- * - Wire the provider once at startup (`setProvider(provider)` in the app's
- *   bond setup); every convenience function throws until then.
+ * - **Authenticated subject only:** derive `userId` strictly from the verified session.
+ *   Never export or delete data for a client-supplied `userId` without an explicit admin
+ *   authorization check.
+ * - **Real collectors and output field allowlists:** bond a provider wired with real data
+ *   collectors (not an unconfigured empty default), page full reads past default limits,
+ *   and return explicit field allowlists (never export password hashes, 2FA secrets, OAuth
+ *   tokens, or push keys).
+ * - **Dependency-ordered erasures:** pass `DeletionOptions.categories` in child-to-parent
+ *   order (app content tables first, then `'authentication'` credentials/devices, then
+ *   `'profile'` last) so foreign keys and active sessions clear before the user record.
+ * - **Explicit skipped and retained reporting:** require explicit UI confirmation before
+ *   calling `deleteUserData()`, inspect `DeletionResult.status` (`'completed' | 'partial' |
+ *   'failed'`), and report `deletedCategories`, `retainedCategories`, and any skipped
+ *   requested categories absent from `deletedCategories`.
+ * - **Server-side consent enforcement:** check `getConsent(userId)` server-side before
+ *   running consent-scoped processing (marketing sends, analytics); wire `setProvider()`
+ *   once at startup before calling convenience functions.
  *
  * @e2e
- * Integration checklist — drive the real UI (live preview, no mocks), adapt
- * each item to this app's actual screens/flows, and check every box off one
- * by one. A box you can't check is an integration bug to fix — not a skip:
- * - [ ] A logged-in user can export their own data from the UI and the export
- *   contains their data — and only theirs.
- * - [ ] Requesting an export or deletion for a DIFFERENT user's id (e.g. by
- *   editing the request) is rejected server-side — not merely hidden in the UI.
- * - [ ] The deletion flow requires an explicit confirmation, completes, and the
- *   user's content is gone after a full reload; any retained categories are
- *   stated in the UI.
- * - [ ] Toggling a consent purpose off persists (survives reload) and the
- *   consent-scoped behavior actually stops.
+ * Integration checklist (drive the real UI against the live preview with no mocks, adapt
+ * each item to this app's actual screens/flows, and check every box off one by one;
+ * a box you cannot check is an integration bug to fix, not a skip):
+ * - [ ] A logged-in user can export their own data from the UI and the export contains
+ *   their data (and only theirs, with no credentials or secrets).
+ * - [ ] Requesting an export or deletion for a different user's id is rejected server-side,
+ *   not merely hidden in the UI.
+ * - [ ] The deletion flow requires an explicit confirmation, completes, and removes the
+ *   user's content after a full reload; retained or skipped categories are stated explicitly.
+ * - [ ] Toggling a consent purpose off persists across reload and stops the consent-scoped
+ *   behavior server-side.
  */
 
 export * from './browser-guard.js'

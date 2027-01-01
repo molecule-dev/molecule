@@ -1,8 +1,22 @@
 /**
- * Plain CSS string (include BEFORE site CSS, 768px breakpoint) selecting exclusively on `data-mn-*` attributes.
+ * Plain CSS string (include BEFORE site CSS on all pages, `768px` breakpoint)
+ * selecting exclusively on `data-mn-*` attributes.
  *
- * Serve as an external stylesheet (for example `/margin-notes.css`) for strict CSP, or inline via {@link marginNotesStyleTag}.
- * Customize via `:root` / `[data-mn-root]` custom properties (`--mn-measure`, `--mn-gutter`, `--mn-gap`, `--mn-prose-size`, `--mn-prose-size-phone`, `--mn-line-height`, `--mn-note-scale`, `--mn-panel-scale`, `--mn-accent-1`..`3`, `--mn-sticky-top`, `--mn-surface`). Runtime offsets (`--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, `--mn-bar-space`) are maintained by `attachMarginNotes()`.
+ * Layout defaults: `--mn-measure: 36rem`, `--mn-gutter: 18rem`,
+ * `--mn-gap: 2.5rem`, `--mn-prose-size: 1.25rem`,
+ * `--mn-prose-size-phone: 1.125rem`, `--mn-line-height: 1.6`,
+ * `--mn-note-scale: 0.75`, `--mn-panel-scale: 0.8`, `--mn-sticky-top: 1rem`,
+ * `--mn-surface: Canvas`.
+ *
+ * Theme-controlled accent variables: `--mn-accent-1: #2563eb`,
+ * `--mn-accent-2: #b45309`, `--mn-accent-3: #047857` (dark palette `#60a5fa`,
+ * `#f59e0b`, `#34d399` under `@media (prefers-color-scheme: dark)` unless
+ * `[data-theme="light"]`/`.light`, or under `:root[data-theme="dark"]`/`.dark`).
+ * `[data-mn-accent="1"|"2"|"3"]` map to `var(--mn-accent-1..3)` without inline
+ * `style`. Serve as an external stylesheet (for example `/margin-notes.css`)
+ * for strict CSP, or inline via {@link marginNotesStyleTag}. Runtime offsets
+ * (`--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, `--mn-bar-space`)
+ * are maintained by `attachMarginNotes()`.
  */
 export const marginNotesCss: string = `
 :where(:root) {

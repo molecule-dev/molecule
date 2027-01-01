@@ -4,112 +4,159 @@
  * `@molecule/api-static-site/annotated`.
  *
  * Keeps `@molecule/api-static-site` free of hard AI, transcript, provenance, or
- * margin-notes dependencies by defining self-contained structural interfaces
- * and lazily loading installed optional `@molecule/*` packages on demand (or
- * using caller-supplied adapters). Real `AISummarizationProvider` and
- * `SummaryCache` instances from `@molecule/api-ai-summarization` and
- * `@molecule/api-ai-summarization-llm` are directly assignable with zero casts.
+ * margin-notes dependencies by lazily loading installed optional `@molecule/*`
+ * packages on demand (or using caller-supplied adapters). Real
+ * `AISummarizationProvider` and `SummaryCache` instances from
+ * `@molecule/api-ai-summarization` and `@molecule/api-ai-summarization-llm` are
+ * directly assignable with zero casts.
  *
- * **Summary cache identity, retries, and validation:** `sectionPolicy.focus`
- * controls the active steering instruction and participates in summary cache
- * and content keys (changing `focus` causes a cache miss consistently online
- * and offline). `summaryPrompt` records safe provenance metadata for newly
- * generated summaries; warm and keyless cache hits retain the historical
- * `prompt` and `model` that originally produced the cached row. Configure
- * bounded retries (`sectionPolicy.maxAttempts` / `attempts`), optional caller
- * validation (`validateSummary`, `summaryPolicyId`), and `failurePolicy`
- * directly on the pipeline options without wrapping `createProvider`.
+ * ### Key Contracts
+ *
+ * - **Emitted files & defaults (`createAnnotatedSiteHooks`):** automatically emits `<postRoute>/summaries.json`, `<postRoute>/provenance.json`, declared transcript downloads, `margin-notes.css`, and conditional `margin-notes.js` (`hasNotes === true`) via `extraFiles`, defaulting `cacheFilePath` to `<rootDir>/.cache/summaries.json` and `transcriptsDir` to `<rootDir>/transcripts` (`watchDirs`).
+ * - **Keyless warm/cold rebuilds (`summarizers: []`):** verify warm and cold keyless rebuilds directly in fast unit tests by passing `summarizers: []` (warm cache file vs empty temp cache path); never spawn a separate temp harness.
+ * - **Already-mounted public hrefs vs relative routes:** `published.href(relPath)` and every href on `resolveAnnotatedPageRender()` (`page.assets.*`, `page.links.*`) are already base-prefixed public URLs (never re-wrap them with `withBase`). Pass site-relative HTML directory routes through `withBase(routes.postPath(slug), site.basePath)`.
+ * - **CSS on every relevant page & conditional JS:** render `page.headStyles` (`margin-notes.css`) BEFORE site CSS on every reading page (annotated AND plain note-free) so prose measure and typography match; render `page.bodyEndExtra` (`margin-notes.js` defer) only when `page.hasNotes === true`.
+ * - **Sections, eligibility, per-post policy, and lead preservation (`groupBlocksIntoSections`, `summarizeDocumentSections`, `DEFAULT_SECTION_POLICY`):** defaults to H2 (`headingLevel: 2`), `includeLead: true` (headingless `'lead'` supported), `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `format: 'tldr'`. Setting `includeLead: false` still preserves all leading blocks in the returned `'lead'` section (`isLead: true`, `eligible: false`) and in rendered HTML, excluding only lead summarization. `createAnnotatedSiteHooks` accepts `sectionPolicy` as either a fixed object or `(post, site) => DocumentSectionPolicy`.
+ * - **Default kinds & keyless fallback (`DEFAULT_MARGIN_NOTE_KINDS`):** `'summary'` (`defaultOn: true`, `panel: 'follow'`) and `'provenance'` (`defaultOn: false`, `panel: 'follow'`). Cold runs with `summarizers: []` and no warm cache skip loading `@molecule/api-ai-summarization-llm` and mark eligible sections `{ available: false, reason: 'provider-missing' | 'offline-cache-miss' }`. Compose with `composeBuildSiteHooks` to add project `extraFiles` or extra `watchDirs`.
+ * - **Strict provenance, cache keys & scripted fixture retries:** summaries stay in `provenance.auxiliary` (never altering authorship spans); `sectionPolicy.focus` steers LLM output and cache keys while `summaryPrompt` records provenance metadata. `createFixtureSummarizer` replays scripted responses without modifying text: invalid-then-valid exercises successful retry, exhausted invalid responses exercise unavailable-summary behavior, and transport-level cap enforcement requires a real summarizer provider with a controlled AI dependency.
  *
  * @example
  * ```typescript
+ * // createAnnotatedSiteHooks automatically emits <postRoute>/summaries.json, <postRoute>/provenance.json,
+ * // and declared transcript downloads via extraFiles (defaults: cacheFilePath <rootDir>/.cache/summaries.json,
+ * // transcriptsDir <rootDir>/transcripts). Verify keyless warm/cold rebuilds directly in unit tests with summarizers: [].
+ * import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+ * import { tmpdir } from 'node:os'
+ * import { basename, join } from 'node:path'
+ *
  * import {
- *   createAnnotatedAssetTags,
+ *   buildSite,
+ *   composeBuildSiteHooks,
+ *   resolveSiteConfig,
+ *   withBase,
+ * } from '@molecule/api-static-site'
+ * import {
+ *   type AnnotatablePost,
+ *   createAnnotatedSiteHooks,
  *   createFixtureSummarizer,
  *   createMemorySummaryCache,
- *   prepareAnnotatedDocument,
+ *   resolveAnnotatedPageRender,
  * } from '@molecule/api-static-site/annotated'
  *
- * const cache = createMemorySummaryCache()
- * const summarizer = createFixtureSummarizer(
- *   ['Replicates write-ahead logs across zones for deterministic failover.'],
- *   { model: 'fixture-model-v1' },
- * )
- * const doc = await prepareAnnotatedDocument({
- *   markdown:
- *     '## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover during network partitions.',
- *   cache,
- *   summarizers: [summarizer],
- *   sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, maxAttempts: 3 },
- *   validateSummary: (text) => !text.includes('TBD'),
- *   failurePolicy: 'throw-on-provider-error',
- * })
- * const tags = createAnnotatedAssetTags({ basePath: '/' }, doc.layout.hasNotes)
- * console.log(
- *   doc.summaries.length,
- *   doc.provenance.auxiliary.length,
- *   Object.keys(doc.assets),
- *   tags.headStyles,
- * )
- * ```
- *
- * @example
- * ```typescript
- * // Production site hooks with persistent file cache, optional live provider, and strict-CSP asset tags:
- * import { createProvider as createOpenai } from '@molecule/api-ai-openai'
- * import {
- *   createFileSummaryCache,
- *   createProvider as createSummarizer,
- * } from '@molecule/api-ai-summarization-llm'
- * import { buildSite, resolveSiteConfig } from '@molecule/api-static-site'
- * import {
- *   createAnnotatedAssetTags,
- *   createAnnotatedSiteHooks,
- * } from '@molecule/api-static-site/annotated'
- *
- * const apiKey = process.env.OPENAI_API_KEY?.trim()
- * const summarizers = apiKey ? [createSummarizer({ aiProvider: createOpenai({ apiKey }) })] : []
- * const hooks = createAnnotatedSiteHooks({
- *   cache: createFileSummaryCache('.cache/summaries.json'),
- *   summarizers,
- *   sectionPolicy: { minWords: 40, maxWords: 25, maxCharacters: 160, maxAttempts: 3 },
- *   summaryPrompt: 'section-tldr-v1',
- *   failurePolicy: 'throw-on-provider-error',
- * })
- * const site = resolveSiteConfig({ rootDir: process.cwd(), title: 'Docs' })
- * await buildSite({
- *   site,
- *   hooks,
- *   loadPosts: () => [
- *     { slug: 'intro', title: 'Intro', description: 'Overview.', tags: [], body: '## Intro\n\nBody.' },
- *   ],
- *   render: {
- *     homePage: () => '<!doctype html><html><body><h1>Docs</h1></body></html>',
- *     postPage: (s, post) => {
- *       const tags = createAnnotatedAssetTags(s, Boolean(post.annotated?.layout.hasNotes))
- *       return `<!doctype html><html><head>${tags.headStyles}</head><body>${post.html}${tags.bodyEndExtra}</body></html>`
+ * const rootDir = mkdtempSync(join(tmpdir(), 'annotated-docs-'))
+ * try {
+ *   mkdirSync(join(rootDir, 'transcripts'), { recursive: true })
+ *   writeFileSync(
+ *     join(rootDir, 'transcripts', 'wal-session.md'),
+ *     '# Codex conversation\nModel: gpt-example-1\n\n## User\nDraft WAL failover.\n\n## Assistant\nStorage nodes replicate write-ahead logs across three zones for deterministic failover.\n',
+ *   )
+ *   const hooks = composeBuildSiteHooks<AnnotatablePost>(
+ *     createAnnotatedSiteHooks<AnnotatablePost>({
+ *       cache: createMemorySummaryCache(),
+ *       summarizers: [
+ *         createFixtureSummarizer(
+ *           ['Replicates write-ahead logs across three zones for deterministic failover.'],
+ *           { model: 'fixture-model-v1' },
+ *         ),
+ *       ],
+ *       transcriptsDir: 'transcripts',
+ *       transcriptOutputName: (file) => basename(file.fileName),
+ *       sectionPolicy: (post) => ({
+ *         minWords: 10,
+ *         maxWords: 25,
+ *         maxCharacters: 160,
+ *         maxAttempts: 3,
+ *         includeLead: post.slug !== 'wal-failover',
+ *       }),
+ *       validateSummary: (text) => !text.includes('TBD'),
+ *       summaryPrompt: 'section-tldr-v1',
+ *       failurePolicy: 'throw-on-provider-error',
+ *     }),
+ *     {
+ *       extraFiles: () => ({ 'site.css': 'body { margin: 0; }\n', 'manifest.json': '{"ok":true}\n' }),
+ *       watchDirs: (s) => [join(s.rootDir, 'posts')],
  *     },
- *   },
- * })
+ *   )
+ *   const site = resolveSiteConfig({ rootDir, title: 'Docs', basePath: '/docs/' })
+ *   const summary = await buildSite<AnnotatablePost>({
+ *     site,
+ *     hooks,
+ *     loadPosts: () => [
+ *       {
+ *         slug: 'wal-failover',
+ *         title: 'WAL Failover',
+ *         description: 'Failover design.',
+ *         tags: ['storage'],
+ *         frontMatter: { transcripts: ['wal-session.md'] },
+ *         body: 'Short lead preserved in HTML.\n\n## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover.',
+ *       },
+ *       {
+ *         slug: 'plain-note',
+ *         title: 'Plain Note',
+ *         description: 'No margin notes.',
+ *         tags: [],
+ *         body: 'Brief unannotated release note.',
+ *       },
+ *     ],
+ *     render: {
+ *       homePage: (s, posts, _p, _t, routes, published) => {
+ *         const page = resolveAnnotatedPageRender({ site: s, published })
+ *         const siteCssHref = published?.href('site.css')
+ *         const links = posts
+ *           .map((p) => `<a href="${withBase(routes.postPath(p.slug), s.basePath)}">${p.title}</a>`)
+ *           .join('')
+ *         return `<!doctype html><html><head>${page.headStyles}${siteCssHref ? `<link rel="stylesheet" href="${siteCssHref}" />` : ''}</head><body><h1>Docs</h1>${links}${page.bodyEndExtra}</body></html>`
+ *       },
+ *       postPage: (s, post, _n, routes, published) => {
+ *         // createAnnotatedSiteHooks enriches post.html and post.annotated (summaries, provenance, sections, layout).
+ *         const page = resolveAnnotatedPageRender({ site: s, post, routes, published })
+ *         const siteCssHref = published?.href('site.css')
+ *         const summaryCount = post.annotated?.summaries.length ?? 0
+ *         const prov = page.links.provenance
+ *           ? `<a href="${page.links.provenance.escapedHref}">Provenance</a>`
+ *           : ''
+ *         const transcripts = page.links.transcripts
+ *           .map((t) => `<a href="${t.escapedHref}">${t.outputName}</a>`)
+ *           .join('')
+ *         return `<!doctype html><html><head>${page.headStyles}${siteCssHref ? `<link rel="stylesheet" href="${siteCssHref}" />` : ''}</head><body data-summaries="${summaryCount}">${page.switchesHtml}${page.bodyHtml}${prov}${transcripts}${page.bodyEndExtra}</body></html>`
+ *       },
+ *     },
+ *   })
+ *   console.log(summary.postCount, hooks.watchDirs?.(site).length)
+ * } finally {
+ *   rmSync(rootDir, { recursive: true, force: true })
+ * }
  * ```
  *
  * @module
  */
 
+import { createHash } from 'node:crypto'
 import { existsSync, realpathSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 
 import './browser-guard.js'
 
 import { defineSiteHooks } from './build.js'
-import { canonicalizePath, withBase } from './config.js'
-import type { BuildSiteHooks, SiteConfig, StaticSitePost } from './types.js'
+import { canonicalizePath, DEFAULT_SITE_ROUTES, toSafeRelPath, withBase } from './config.js'
+import type {
+  BuildSiteHooks,
+  PublishedSiteAssets,
+  SiteConfig,
+  SiteRoutePolicy,
+  StaticSitePost,
+} from './types.js'
 
 /** Default reusable prompt identifier recorded as summary provenance metadata. */
 export const DEFAULT_SUMMARY_PROMPT = 'section-tldr-v1'
 /** Default accessible label applied to AI-assisted margin marks. */
 export const DEFAULT_MARK_LABEL = 'Drafted with AI assistance'
 
-/** Default heading and word/character thresholds for section grouping and summarization. */
+/**
+ * Default section policy: H2 grouping (`headingLevel: 2`), `includeLead: true`
+ * (headingless `'lead'` supported), `minWords: 40`, `maxWords: 25`,
+ * `maxCharacters: 160`, `format: 'tldr'`.
+ */
 export const DEFAULT_SECTION_POLICY = {
   headingLevel: 2 as number | readonly number[],
   leadSectionId: 'lead',
@@ -120,10 +167,13 @@ export const DEFAULT_SECTION_POLICY = {
   format: 'tldr' as AnnotatedSummaryFormat,
 } as const
 
-/** Default desktop and mobile margin-notes kinds (Summaries + Provenance). */
+/**
+ * Default margin-note kinds: `'summary'` (`defaultOn: true`, `panel: 'follow'`)
+ * and `'provenance'` (`defaultOn: false`, `panel: 'follow'`).
+ */
 export const DEFAULT_MARGIN_NOTE_KINDS: readonly AnnotatedMarginNoteKind[] = [
   { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true, panel: 'follow' },
-  { id: 'provenance', label: 'Provenance', barLabel: 'Origin', defaultOn: false, panel: 'tap' },
+  { id: 'provenance', label: 'Provenance', barLabel: 'Origin', defaultOn: false, panel: 'follow' },
 ]
 
 /** Summary format supported by `@molecule/api-ai-summarization`. */
@@ -598,7 +648,12 @@ export interface DocumentSectionPolicy {
   readonly headingLevel?: number | readonly number[]
   /** Section id assigned to blocks appearing before the first section heading. Defaults to `'lead'`. */
   readonly leadSectionId?: string
-  /** Whether leading prose before the first section heading is eligible for summarization. Defaults to `true`. */
+  /**
+   * Whether leading prose before the first section heading is eligible for summarization.
+   * Defaults to `true`. Setting `false` preserves all leading blocks in the returned
+   * lead section (`isLead: true`, `eligible: false`) and in rendered HTML while
+   * excluding only lead summarization.
+   */
   readonly includeLead?: boolean
   /** Minimum prose word count required for a section to be summarized. Defaults to `40`. */
   readonly minWords?: number
@@ -823,6 +878,88 @@ export interface AnnotatablePost extends StaticSitePost {
   annotated?: PreparedAnnotatedDocument
 }
 
+/** Input for {@link resolveAnnotatedPageRender}. */
+export interface AnnotatedPageRenderInput<TPost extends AnnotatablePost = AnnotatablePost> {
+  /** Resolved site config subset containing `basePath`. */
+  readonly site: Pick<SiteConfig, 'basePath'>
+  /** Active publication manifest passed by `buildSite()` to page renderers and `renderPost`. */
+  readonly published?: PublishedSiteAssets
+  /** Optional post being rendered (omit for non-post pages such as home, tags, about, or 404). */
+  readonly post?: TPost
+  /** Active route policy used to resolve post-scoped artifact paths (`provenance.json`, `summaries.json`, `transcripts/*`). */
+  readonly routes?: SiteRoutePolicy
+}
+
+/** One verified link to an emitted artifact in the active build. */
+export interface AnnotatedPublishedArtifactLink {
+  /** Normalized site-relative output path inside `emitRoot`. */
+  readonly relPath: string
+  /** Base-prefixed, segment-encoded public URL path. */
+  readonly href: string
+  /** HTML-escaped `href` string safe for direct interpolation into `href="..."` or `src="..."`. */
+  readonly escapedHref: string
+}
+
+/** One verified link to a published transcript artifact for a post. */
+export interface AnnotatedPublishedTranscriptLink extends AnnotatedPublishedArtifactLink {
+  /** Original transcript filename declared on the post. */
+  readonly fileName: string
+  /** Published output filename inside `<postDir>/transcripts/`. */
+  readonly outputName: string
+}
+
+/** Post-scoped data and transcript links actually emitted by the active build. */
+export interface AnnotatedPublishedPageLinks {
+  /** Emitted `<postDir>/provenance.json` link, or `undefined` when not emitted. */
+  readonly provenance?: AnnotatedPublishedArtifactLink
+  /** Emitted `<postDir>/summaries.json` link, or `undefined` when not emitted. */
+  readonly summaries?: AnnotatedPublishedArtifactLink
+  /** Emitted `<postDir>/transcripts/<outputName>` links (only artifacts actually emitted). */
+  readonly transcripts: readonly AnnotatedPublishedTranscriptLink[]
+}
+
+/** Stylesheet and script assets actually emitted by the active build. */
+export interface AnnotatedPublishedPageAssets {
+  /** Emitted `margin-notes.css` link, or `undefined` when not emitted. */
+  readonly stylesheet?: AnnotatedPublishedArtifactLink
+  /** Emitted `margin-notes.js` link (only when the page has notes AND the script was emitted). */
+  readonly script?: AnnotatedPublishedArtifactLink
+  /** Strict-CSP `<link rel="stylesheet" ... />` tag for `<head>` before `site.css` (`''` when unavailable). */
+  readonly headStyles: string
+  /** Strict-CSP `<script src="..." defer></script>` tag for `<body>` end (`''` when unavailable or note-free). */
+  readonly bodyEndExtra: string
+}
+
+/**
+ * Typed page-rendering result derived from the active publication pipeline.
+ *
+ * Carries ONLY stylesheets, scripts, interactive switches, and post-scoped
+ * data/transcript links backed by artifacts actually emitted by the active
+ * `buildSite()` run, preventing broken links under overridden hooks, partial
+ * enrichment, empty sites, or seeded offline fixtures.
+ */
+export interface AnnotatedPageRenderResult {
+  /** `true` when `post.annotated` was produced for this page. */
+  readonly isAnnotated: boolean
+  /** `true` when this page has placed margin notes in its layout. */
+  readonly hasNotes: boolean
+  /** Rendered article body HTML (`post.annotated.layout.html` when available, else `post.html ?? ''`). */
+  readonly bodyHtml: string
+  /**
+   * Desktop margin-notes switches HTML. Non-empty only when the page has notes
+   * AND both `margin-notes.css` and `margin-notes.js` were emitted by the active pipeline.
+   */
+  readonly switchesHtml: string
+  /** Verified stylesheet and script links plus strict-CSP HTML tags. */
+  readonly assets: AnnotatedPublishedPageAssets
+  /** Verified post-scoped `provenance.json`, `summaries.json`, and `transcripts/*` links. */
+  readonly links: AnnotatedPublishedPageLinks
+  /** Convenience shorthand equal to `assets.headStyles`. */
+  readonly headStyles: string
+  /** Convenience shorthand equal to `assets.bodyEndExtra`. */
+  readonly bodyEndExtra: string
+}
+
 /** Options for {@link createAnnotatedSiteHooks}. */
 export interface AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = AnnotatablePost> {
   /**
@@ -855,8 +992,14 @@ export interface AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = Annot
   /** Force cache-only offline summary lookup. */
   readonly offline?:
     boolean | ((site: SiteConfig, env: Readonly<Record<string, string | undefined>>) => boolean)
-  /** Configurable heading level and word/character thresholds. */
-  readonly sectionPolicy?: DocumentSectionPolicy
+  /**
+   * Configurable heading level and word/character thresholds, supplied either as
+   * one shared {@link DocumentSectionPolicy} or as a per-post resolver
+   * `(post, site) => DocumentSectionPolicy` evaluated once per post before
+   * {@link prepareAnnotatedDocument}. Preserves validation and cache-key semantics.
+   */
+  readonly sectionPolicy?:
+    DocumentSectionPolicy | ((post: TPost, site: SiteConfig) => DocumentSectionPolicy)
   /**
    * Safe reusable prompt id or instruction recorded as provenance metadata for
    * newly generated summaries. Cached rows retain the historical `prompt` and
@@ -926,7 +1069,14 @@ export type FixtureSummaryStep =
       attemptIndex: number,
     ) => FixtureSummaryValue | Promise<FixtureSummaryValue>)
 
-/** Response schedule accepted by {@link createFixtureSummarizer}. */
+/**
+ * Response schedule accepted by {@link createFixtureSummarizer}.
+ *
+ * Responses are replayed as scripted without shortening or rewriting text:
+ * script an invalid response followed by a valid response to exercise
+ * successful bounded retry, or exhaust invalid responses (or supply a single
+ * invalid response) to exercise unavailable-summary behavior.
+ */
 export type FixtureSummaryResponses =
   | readonly FixtureSummaryStep[]
   | Readonly<Record<string, FixtureSummaryStep | readonly FixtureSummaryStep[]>>
@@ -941,7 +1091,11 @@ export interface CreateFixtureSummarizerOptions {
   readonly name?: string
   /** Default model id attached to fixture responses (defaults to `'fixture-summary-model'`). */
   readonly model?: string
-  /** Retry bounded attempts when a scripted response exceeds `maxWords`/`maxCharacters`/`sentences` (defaults to `true`). */
+  /**
+   * Retry up to `input.attempts` (default `3`) across subsequent scripted steps
+   * when a response exceeds `maxWords`/`maxCharacters`/`sentences` or fails
+   * `validateSummary` (defaults to `true`). Does not mutate scripted text.
+   */
   readonly retryOnCap?: boolean
 }
 
@@ -1215,11 +1369,39 @@ export function createChronologicalProvenanceProvider(): AnnotatedProvenanceProv
   }
 }
 
+/**
+ * Computes the deterministic SHA-256 content key matching
+ * `@molecule/api-ai-summarization-llm`'s `summaryContentKey()` without
+ * requiring the optional summarization peer to be installed.
+ */
+function computeSummaryContentKey(input: AnnotatedSummarizeInput): string {
+  const maxCharacters =
+    typeof input.maxCharacters === 'number' &&
+    Number.isFinite(input.maxCharacters) &&
+    input.maxCharacters > 0
+      ? Math.floor(input.maxCharacters)
+      : undefined
+  const policyId =
+    typeof input.policyId === 'string' ? input.policyId.trim() || undefined : undefined
+  const tuple: Array<string | number | null | Record<string, string>> = [
+    input.text.replace(/\s+/g, ' ').trim(),
+    input.maxWords ?? null,
+    input.sentences ?? null,
+    input.maxLength ?? null,
+    input.format ?? null,
+    input.focus ?? null,
+  ]
+  if (maxCharacters !== undefined) tuple.push(maxCharacters)
+  if (policyId !== undefined) tuple.push({ policyId })
+  return createHash('sha256').update(JSON.stringify(tuple)).digest('hex')
+}
+
 /** Lazily loads an optional peer package and throws an actionable install error when absent. */
 async function loadOptionalPackage<T>(
   specifier: string,
   purpose: string,
   customLoader?: (specifier: string) => Promise<unknown>,
+  hint?: string,
 ): Promise<T> {
   try {
     const loaded = customLoader ? await customLoader(specifier) : await import(specifier)
@@ -1233,7 +1415,8 @@ async function loadOptionalPackage<T>(
     ) {
       throw new Error(
         `Cannot ${purpose}: optional package "${specifier}" is not installed. ` +
-          `Install it with "npm install ${specifier}" or pass an explicit adapter option.`,
+          `Install it with "npm install ${specifier}" or pass an explicit adapter option` +
+          `${hint ? ` (${hint})` : ''}.`,
         { cause: error },
       )
     }
@@ -1349,14 +1532,16 @@ export async function resolveDeclaredTranscripts(input: DeclaredTranscriptsInput
 }
 
 /**
- * Group parsed Markdown blocks into logical reading sections anchored by the
- * configured heading level(s), with an optional leading section before the
- * first matching heading.
+ * Groups parsed Markdown blocks into reading sections by heading depth
+ * (default H2, `headingLevel: 2`) while preserving any headingless leading
+ * blocks as the `'lead'` section (`leadSectionId`).
  *
- * Computes authoritative section IDs, heading IDs, block counts, prose word
- * counts (`wordCount` and `proseWords`), and summary eligibility (`eligible`)
- * from the active policy so consumers never recreate heading, slug, or word
- * counting locally.
+ * Counts non-heading prose words (`wordCount` / `proseWords`) and marks a
+ * section `eligible: true` when `wordCount >= minWords` (default `40`: 39
+ * ineligible, 40 eligible) and either `!section.isLead` or `includeLead !== false`.
+ * Setting `includeLead: false` never drops leading blocks: they remain in the
+ * returned `'lead'` section (with `isLead: true`, `eligible: false`) and in
+ * rendered HTML, and are simply excluded from summarization.
  *
  * @param blocks - Parsed Markdown blocks in document order.
  * @param policy - Optional heading level(s), lead section id, `includeLead`, and `minWords` thresholds.
@@ -1517,23 +1702,149 @@ function enforceSummaryFailurePolicy(
 
 /**
  * Builds strict-CSP asset tags for a reading page layout: `headStyles` loads
- * `margin-notes.css` BEFORE `site.css` on every reading page, and
- * `bodyEndExtra` loads `margin-notes.js` with `defer` only when `hasNotes` is
- * `true`.
+ * `margin-notes.css` BEFORE `site.css`, and `bodyEndExtra` loads
+ * `margin-notes.js` with `defer` only when `hasNotes` is `true`.
+ *
+ * When `published` (passed by `buildSite()` to page renderers and `renderPost`)
+ * is provided, each tag is emitted ONLY when its target file was actually
+ * emitted by the active publication pipeline. Prefer
+ * {@link resolveAnnotatedPageRender} when rendering complete pages with
+ * switches, provenance, summaries, and transcript links.
  *
  * @param site - Site config subset containing `basePath`.
  * @param hasNotes - Whether the page contains any placed margin notes.
+ * @param published - Optional active build manifest to guard against un-emitted assets.
  * @returns HTML `<link>` and optional `<script defer>` tags.
  */
 export function createAnnotatedAssetTags(
   site: Pick<SiteConfig, 'basePath'>,
   hasNotes: boolean,
+  published?: PublishedSiteAssets,
 ): { readonly headStyles: string; readonly bodyEndExtra: string } {
-  const cssHref = escapeHtml(withBase('margin-notes.css', site.basePath))
-  const jsHref = escapeHtml(withBase('margin-notes.js', site.basePath))
+  const cssHref = published
+    ? published.href('margin-notes.css')
+    : withBase('margin-notes.css', site.basePath)
+  const jsHref = hasNotes
+    ? published
+      ? published.href('margin-notes.js')
+      : withBase('margin-notes.js', site.basePath)
+    : undefined
   return {
-    headStyles: `<link rel="stylesheet" href="${cssHref}" />`,
-    bodyEndExtra: hasNotes ? `<script src="${jsHref}" defer></script>` : '',
+    headStyles:
+      cssHref !== undefined ? `<link rel="stylesheet" href="${escapeHtml(cssHref)}" />` : '',
+    bodyEndExtra: jsHref !== undefined ? `<script src="${escapeHtml(jsHref)}" defer></script>` : '',
+  }
+}
+
+/** Creates a verified {@link AnnotatedPublishedArtifactLink} from a relative path and resolved href. */
+function toPublishedArtifactLink(relPath: string, href: string): AnnotatedPublishedArtifactLink {
+  return {
+    relPath,
+    href,
+    escapedHref: escapeHtml(href),
+  }
+}
+
+/**
+ * Derives a typed {@link AnnotatedPageRenderResult} from the active publication
+ * pipeline containing ONLY stylesheets, scripts, switches, and post-scoped data
+ * or transcript links backed by actually emitted artifacts.
+ *
+ * When `published` (supplied by `buildSite()` to every page renderer and
+ * `renderPost` hook) is passed, every link and tag resolves strictly against
+ * the active build's emitted files so overridden hooks, partial enrichment,
+ * empty sites, and seeded offline fixtures never emit dangling links.
+ *
+ * When `published` is omitted (for example during standalone unit rendering),
+ * assets and links derive strictly from `post.annotated` (yielding empty tags
+ * and links when `post` is absent or un-enriched).
+ *
+ * @param input - Site config, optional post, active routes, and optional `published` manifest.
+ * @returns Typed {@link AnnotatedPageRenderResult} carrying only available assets and links.
+ */
+export function resolveAnnotatedPageRender<TPost extends AnnotatablePost = AnnotatablePost>(
+  input: AnnotatedPageRenderInput<TPost>,
+): AnnotatedPageRenderResult {
+  const { site, post, published } = input
+  const routes = input.routes ?? DEFAULT_SITE_ROUTES
+  const annotated = post?.annotated
+  const isAnnotated = annotated !== undefined
+  const hasNotes = Boolean(annotated?.layout.hasNotes)
+  const bodyHtml = annotated ? annotated.layout.html : (post?.html ?? '')
+
+  const resolveFile = (
+    relPath: string,
+    availableWithoutPublished: boolean,
+  ): AnnotatedPublishedArtifactLink | undefined => {
+    if (published) {
+      const href = published.href(relPath)
+      return href !== undefined ? toPublishedArtifactLink(relPath, href) : undefined
+    }
+    if (!availableWithoutPublished) return undefined
+    const encoded = relPath
+      .split('/')
+      .map((segment) => encodeURIComponent(segment))
+      .join('/')
+    return toPublishedArtifactLink(relPath, withBase(encoded, site.basePath))
+  }
+
+  const stylesheet = resolveFile('margin-notes.css', Boolean(annotated?.assets['margin-notes.css']))
+  const script = hasNotes
+    ? resolveFile('margin-notes.js', Boolean(annotated?.assets['margin-notes.js']))
+    : undefined
+
+  const headStyles = stylesheet ? `<link rel="stylesheet" href="${stylesheet.escapedHref}" />` : ''
+  const bodyEndExtra = script ? `<script src="${script.escapedHref}" defer></script>` : ''
+  const switchesHtml =
+    hasNotes && stylesheet !== undefined && script !== undefined
+      ? annotated!.layout.switchesHtml
+      : ''
+
+  let provenance: AnnotatedPublishedArtifactLink | undefined
+  let summaries: AnnotatedPublishedArtifactLink | undefined
+  const transcripts: AnnotatedPublishedTranscriptLink[] = []
+
+  if (post) {
+    const postDir = toSafeRelPath(routes.postPath(post.slug))
+    const prefix = postDir ? `${postDir}/` : ''
+    provenance = resolveFile(`${prefix}provenance.json`, isAnnotated)
+    summaries = resolveFile(`${prefix}summaries.json`, isAnnotated)
+    if (annotated) {
+      for (const artifact of annotated.transcriptArtifacts) {
+        const relPath = `${prefix}transcripts/${artifact.outputName}`
+        const resolved = resolveFile(relPath, true)
+        if (resolved) {
+          transcripts.push({
+            ...resolved,
+            fileName: artifact.fileName,
+            outputName: artifact.outputName,
+          })
+        }
+      }
+    }
+  }
+
+  const assets: AnnotatedPublishedPageAssets = {
+    ...(stylesheet !== undefined ? { stylesheet } : {}),
+    ...(script !== undefined ? { script } : {}),
+    headStyles,
+    bodyEndExtra,
+  }
+  const links: AnnotatedPublishedPageLinks = {
+    ...(provenance !== undefined ? { provenance } : {}),
+    ...(summaries !== undefined ? { summaries } : {}),
+    transcripts,
+  }
+
+  return {
+    isAnnotated,
+    hasNotes,
+    bodyHtml,
+    switchesHtml,
+    assets,
+    links,
+    headStyles,
+    bodyEndExtra,
   }
 }
 
@@ -1707,13 +2018,28 @@ function fixtureSatisfiesCaps(summary: string, input: AnnotatedSummarizeInput): 
 
 /**
  * Creates a deterministic fixture summarizer for testing warm cache hits, cold
- * misses, bounded cap retries, and provider failures without network calls.
+ * misses, bounded cap/validation retries, and unavailable-summary failures
+ * without network calls.
  *
  * Accepts:
- * - an array of scripted steps (consumed sequentially across attempts, ideal
- *   for testing cap retries),
+ * - an array of scripted steps (consumed sequentially across attempts),
  * - a record mapping input substrings (or `'*'`) to steps or step arrays, or
  * - a function `(input, callIndex) => step`.
+ *
+ * ### Scripted Retry Semantics
+ *
+ * `createFixtureSummarizer` replays caller-scripted text verbatim and never
+ * shortens or rewrites a response on its own:
+ * - **Invalid followed by valid** (for example `['Overlong draft ...', 'Concise valid summary.']`)
+ *   exercises successful bounded retry (`attempts > 1`, `withinCap: true`).
+ * - **Exhausted invalid responses** (all scripted steps invalid, or a single
+ *   invalid response replayed across attempts) exercises unavailable-summary
+ *   and cap/validation failure behavior (`withinCap: false`,
+ *   `{ available: false, reason: 'cap-exceeded' | 'invalid-output' }`).
+ * - **Transport-level cap enforcement** (verifying system constraints and retry
+ *   messages sent to an AI provider) requires a real summarizer provider
+ *   (`createProvider` from `@molecule/api-ai-summarization-llm`) backed by a
+ *   controlled `AIProvider` dependency rather than a scripted fixture.
  *
  * @param responses - Scripted fixture response sequence, substring map, or callback.
  * @param options - Optional provider name, default model id, and retry behavior.
@@ -1929,20 +2255,27 @@ function isCompositeInnerBlock(block: AnnotatedMarkdownBlock): boolean {
  * provenance over explicitly declared transcripts, and render-time AST margin
  * notes with strict-CSP external assets for one static Markdown document.
  *
+ * Defaults: H2 grouping (`headingLevel: 2`), `includeLead: true` (headingless
+ * documents supported as `'lead'`), `minWords: 40` non-heading prose words,
+ * `maxWords: 25`, `maxCharacters: 160`, `format: 'tldr'`, and default kinds
+ * `'summary'` (`defaultOn: true`, `panel: 'follow'`) + `'provenance'`
+ * (`defaultOn: false`, `panel: 'follow'`). Emits `assets['margin-notes.css']`
+ * unconditionally and `assets['margin-notes.js']` conditionally only when
+ * `layout.hasNotes` is `true`.
+ *
  * Reuses pre-parsed `blocks` directly with zero redundant parsing when no
  * composite block requires inner piece attributes, deduplicates provenance
  * margin notes across the entire document by exact `(model, prompt)` tuple
  * while preserving every individual span in `provenance.spans`, validates
- * prompts structurally from turn role (never rejecting legitimate prompts
- * starting with words like `"AI"` or `"User"`), preserves chronology when later
- * human prompts quote earlier assistant paragraphs, and passes `summarizers`
+ * prompts structurally from turn role, preserves chronology when later human
+ * prompts quote earlier assistant paragraphs, and passes `summarizers`
  * straight through (including `[]`) for keyless offline cache reuse.
  *
- * Note on summary configuration: `sectionPolicy.focus` controls the active
- * steering instruction and participates in cache identity, whereas
- * `summaryPrompt` records provenance metadata for newly generated summaries
- * (warm and keyless cache hits retain the historical `prompt` and `model` that
- * originally produced the cached row).
+ * Summary prompt vs metadata: `sectionPolicy.focus` steers the LLM system
+ * prompt and participates in cache keys, whereas `summaryPrompt` (default
+ * `'section-tldr-v1'`) records provenance metadata for newly generated
+ * summaries (warm and keyless cache hits retain the original `prompt` and
+ * `model`).
  *
  * @param options - Markdown/blocks, section policy, transcripts/sessions, cache/summarizers, and presentation options.
  * @returns Prepared provenance, summaries, transcript artifacts, margin-notes layout, sections, section summary, and assets.
@@ -2061,88 +2394,132 @@ export async function prepareAnnotatedDocument(
 
   let summaryItems: readonly AnnotatedPublishedSummary[] = []
   if (summaryCandidates.length > 0) {
-    let publishSummaries = adapters?.createPublishedSummaries
-    let openFileCache = adapters?.createFileSummaryCache
-    if (!publishSummaries || (!options.cache && options.cacheFilePath && !openFileCache)) {
-      const mod = await loadOptionalPackage<{
-        createPublishedSummaries: NonNullable<AnnotatedPipelineAdapters['createPublishedSummaries']>
-        createFileSummaryCache: NonNullable<AnnotatedPipelineAdapters['createFileSummaryCache']>
-      }>(
-        '@molecule/api-ai-summarization-llm',
-        'compute cached strict section summaries',
-        adapters?.loadModule,
-      )
-      publishSummaries ??= mod.createPublishedSummaries
-      openFileCache ??= mod.createFileSummaryCache
-    }
+    const explicitlyEmptySummarizers =
+      options.summarizer === undefined &&
+      Array.isArray(options.summarizers) &&
+      options.summarizers.length === 0
+    const hasWarmCacheInput = Boolean(
+      (options.cache && Object.keys(options.cache.entries()).length > 0) ||
+      (options.cacheFilePath && existsSync(options.cacheFilePath)),
+    )
 
-    const cache: AnnotatedSummaryCache =
-      options.cache ??
-      (options.cacheFilePath ? openFileCache!(options.cacheFilePath) : createMemorySummaryCache())
-    const summaryPrompt = options.summaryPrompt ?? DEFAULT_SUMMARY_PROMPT
-    const namedSummarizers = (options.summarizers ?? []).map(ensureNamedSummaryProvider)
-    const namedSummarizer =
-      options.summarizer !== undefined ? ensureNamedSummaryProvider(options.summarizer) : undefined
-
-    const bundle = await publishSummaries(summaryCandidates, {
-      cache,
-      ...(namedSummarizer !== undefined ? { summarizer: namedSummarizer } : {}),
-      summarizers: namedSummarizers,
-      ...(options.offline !== undefined ? { offline: options.offline } : {}),
-      ...(options.concurrency !== undefined ? { concurrency: options.concurrency } : {}),
-      prompt: summaryPrompt,
-      requireMetadata: options.requireSummaryMetadata ?? true,
-      saveCache: options.saveCache ?? Boolean(options.cacheFilePath && !options.cache),
-      ...(options.onSummaryFailure ? { onFailure: options.onSummaryFailure } : {}),
-      ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
-      ...(effectivePolicyId !== undefined ? { policyId: effectivePolicyId } : {}),
-    })
-    if (effectiveValidator) {
-      const candidateById = new Map(summaryCandidates.map((entry) => [entry.id, entry.input]))
-      summaryItems = bundle.items.map((row) => {
-        if (!row.available) return row
-        const candidateInput = candidateById.get(row.id)
-        const checked = evaluateAnnotatedValidator(
-          effectiveValidator,
-          row.summary.trim().replace(/\s+/g, ' '),
-          {
-            constraints: {
-              maxWords,
-              maxCharacters,
-              sentences: sectionPolicy?.sentences ?? 1,
-              maxAttempts: maxAttempts ?? 3,
-            },
-            text: candidateInput?.text ?? '',
-            format,
-            focus: sectionPolicy?.focus,
-            model: row.model,
-            policyId: effectivePolicyId,
-            source: row.cached ? 'cached' : 'fresh',
-          },
-        )
-        if (checked.valid) return row
-        const rejected: AnnotatedPublishedSummaryUnavailable = Object.freeze({
-          id: row.id,
-          available: false as const,
-          contentKey: row.contentKey,
-          cached: false as const,
-          reason: 'invalid-output',
-          ...(checked.reason ? { error: checked.reason } : {}),
-          ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
-        })
-        if (options.onSummaryFailure) {
-          options.onSummaryFailure({
-            id: rejected.id,
-            contentKey: rejected.contentKey,
-            reason: rejected.reason,
-            ...(rejected.error !== undefined ? { error: rejected.error } : {}),
-            ...(rejected.cacheKey !== undefined ? { cacheKey: rejected.cacheKey } : {}),
+    if (explicitlyEmptySummarizers && !hasWarmCacheInput && !adapters?.createPublishedSummaries) {
+      // No summarization providers and no cached entries to consult: skip importing
+      // the optional @molecule/api-ai-summarization-llm peer completely.
+      summaryItems = Object.freeze(
+        summaryCandidates.map((candidate) => {
+          const contentKey = computeSummaryContentKey(candidate.input)
+          const reason = !candidate.input.text.trim()
+            ? 'empty-input'
+            : options.offline === true
+              ? 'offline-cache-miss'
+              : 'provider-missing'
+          const row: AnnotatedPublishedSummaryUnavailable = Object.freeze({
+            id: candidate.id,
+            available: false as const,
+            contentKey,
+            cached: false as const,
+            reason,
           })
-        }
-        return rejected
-      })
+          if (options.onSummaryFailure) {
+            options.onSummaryFailure({
+              id: row.id,
+              contentKey: row.contentKey,
+              reason: row.reason,
+            })
+          }
+          return row
+        }),
+      )
     } else {
-      summaryItems = bundle.items
+      let publishSummaries = adapters?.createPublishedSummaries
+      let openFileCache = adapters?.createFileSummaryCache
+      if (!publishSummaries || (!options.cache && options.cacheFilePath && !openFileCache)) {
+        const mod = await loadOptionalPackage<{
+          createPublishedSummaries: NonNullable<
+            AnnotatedPipelineAdapters['createPublishedSummaries']
+          >
+          createFileSummaryCache: NonNullable<AnnotatedPipelineAdapters['createFileSummaryCache']>
+        }>(
+          '@molecule/api-ai-summarization-llm',
+          'compute cached strict section summaries',
+          adapters?.loadModule,
+          'or pass "summarizers: []" without a cache to skip summarization',
+        )
+        publishSummaries ??= mod.createPublishedSummaries
+        openFileCache ??= mod.createFileSummaryCache
+      }
+
+      const cache: AnnotatedSummaryCache =
+        options.cache ??
+        (options.cacheFilePath ? openFileCache!(options.cacheFilePath) : createMemorySummaryCache())
+      const summaryPrompt = options.summaryPrompt ?? DEFAULT_SUMMARY_PROMPT
+      const namedSummarizers = (options.summarizers ?? []).map(ensureNamedSummaryProvider)
+      const namedSummarizer =
+        options.summarizer !== undefined
+          ? ensureNamedSummaryProvider(options.summarizer)
+          : undefined
+
+      const bundle = await publishSummaries(summaryCandidates, {
+        cache,
+        ...(namedSummarizer !== undefined ? { summarizer: namedSummarizer } : {}),
+        summarizers: namedSummarizers,
+        ...(options.offline !== undefined ? { offline: options.offline } : {}),
+        ...(options.concurrency !== undefined ? { concurrency: options.concurrency } : {}),
+        prompt: summaryPrompt,
+        requireMetadata: options.requireSummaryMetadata ?? true,
+        saveCache: options.saveCache ?? Boolean(options.cacheFilePath && !options.cache),
+        ...(options.onSummaryFailure ? { onFailure: options.onSummaryFailure } : {}),
+        ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
+        ...(effectivePolicyId !== undefined ? { policyId: effectivePolicyId } : {}),
+      })
+      if (effectiveValidator) {
+        const candidateById = new Map(summaryCandidates.map((entry) => [entry.id, entry.input]))
+        summaryItems = bundle.items.map((row) => {
+          if (!row.available) return row
+          const candidateInput = candidateById.get(row.id)
+          const checked = evaluateAnnotatedValidator(
+            effectiveValidator,
+            row.summary.trim().replace(/\s+/g, ' '),
+            {
+              constraints: {
+                maxWords,
+                maxCharacters,
+                sentences: sectionPolicy?.sentences ?? 1,
+                maxAttempts: maxAttempts ?? 3,
+              },
+              text: candidateInput?.text ?? '',
+              format,
+              focus: sectionPolicy?.focus,
+              model: row.model,
+              policyId: effectivePolicyId,
+              source: row.cached ? 'cached' : 'fresh',
+            },
+          )
+          if (checked.valid) return row
+          const rejected: AnnotatedPublishedSummaryUnavailable = Object.freeze({
+            id: row.id,
+            available: false as const,
+            contentKey: row.contentKey,
+            cached: false as const,
+            reason: 'invalid-output',
+            ...(checked.reason ? { error: checked.reason } : {}),
+            ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
+          })
+          if (options.onSummaryFailure) {
+            options.onSummaryFailure({
+              id: rejected.id,
+              contentKey: rejected.contentKey,
+              reason: rejected.reason,
+              ...(rejected.error !== undefined ? { error: rejected.error } : {}),
+              ...(rejected.cacheKey !== undefined ? { cacheKey: rejected.cacheKey } : {}),
+            })
+          }
+          return rejected
+        })
+      } else {
+        summaryItems = bundle.items
+      }
     }
   }
 
@@ -2381,13 +2758,14 @@ function defaultDeclaredTranscripts(post: AnnotatablePost): readonly string[] {
 }
 
 /**
- * Composes {@link prepareAnnotatedDocument} inside `BuildSiteHooks`
- * (`enrichPosts`, `extraFiles`, and `watchDirs`).
+ * Emits `<postRoute>/{summaries.json,provenance.json,transcripts/*}`,
+ * `margin-notes.css`, conditional `margin-notes.js` via `extraFiles`
+ * (`.cache/summaries.json`, `transcripts`).
  *
- * Resolves all configuration from the injected `env` and `site` objects (zero
- * hidden `process.env` reads), validates that `transcriptsDir` stays strictly
- * contained inside `site.rootDir`, and anchors all declared transcripts
- * strictly to `transcriptsDir`.
+ * Verify keyless warm and cold rebuilds directly in fast unit tests by passing
+ * `summarizers: []` (warm cache file vs empty temp cache path) without spawning
+ * a separate temp harness; use `published.href(relPath)` for emitted files and
+ * `withBase(routes.postPath(slug), site.basePath)` for HTML directory routes.
  *
  * @param options - Cache, transcript, summarizer, section policy, and presentation options.
  * @returns Typed {@link BuildSiteHooks} ready to pass to `buildSite()`.
@@ -2454,17 +2832,25 @@ export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = Annotat
         return cache
       }
 
+      const cachePath = resolveCachePath(site)
       const enriched: TPost[] = []
       for (const post of posts) {
         const declaredFiles = getDeclaredTranscripts(post)
         const activeCache =
-          cache ?? (posts.length > 0 ? await openFileCacheIfNeeded() : createMemorySummaryCache())
+          cache ??
+          (posts.length > 0 && (summarizers.length > 0 || existsSync(cachePath))
+            ? await openFileCacheIfNeeded()
+            : undefined)
         const markdownSource = post.body ?? post.rawMarkdown
+        const resolvedSectionPolicy =
+          typeof options.sectionPolicy === 'function'
+            ? options.sectionPolicy(post, site)
+            : options.sectionPolicy
         const prepared = await prepareAnnotatedDocument({
           ...(markdownSource !== undefined ? { markdown: markdownSource } : {}),
           ...(post.blocks !== undefined ? { blocks: post.blocks } : {}),
           basePath: site.basePath,
-          sectionPolicy: options.sectionPolicy,
+          sectionPolicy: resolvedSectionPolicy,
           transcripts: {
             rootDir: site.rootDir,
             dir: transcriptsDir,
@@ -2473,7 +2859,7 @@ export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = Annotat
             ...(options.transcriptOutputName ? { outputName: options.transcriptOutputName } : {}),
             adapters: options.adapters,
           },
-          cache: activeCache,
+          ...(activeCache !== undefined ? { cache: activeCache } : {}),
           summarizers,
           ...(offline !== undefined ? { offline } : {}),
           saveCache: false,
@@ -2527,7 +2913,7 @@ export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = Annotat
             js = annotated.assets['margin-notes.js']
           }
         }
-        const postDir = routes.postPath(post.slug).replace(/^\/+|\/+$/g, '')
+        const postDir = toSafeRelPath(routes.postPath(post.slug))
         const prefix = postDir ? `${postDir}/` : ''
         files[`${prefix}provenance.json`] = `${JSON.stringify(annotated.provenance, null, 2)}\n`
         files[`${prefix}summaries.json`] = `${JSON.stringify(annotated.summaries, null, 2)}\n`

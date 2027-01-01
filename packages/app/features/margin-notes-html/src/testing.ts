@@ -2,75 +2,86 @@
  * Framework-free, dependency-free Playwright-compatible assertions for
  * `@molecule/app-margin-notes-html`.
  *
- * Uses structural `MarginNotesPageLike` / `MarginNotesLocatorLike` interfaces
- * directly assignable from Playwright `Page` and `Locator` without adding a
- * runtime dependency on Playwright. Every assertion returns a structured
- * measurement object (typography, placement, reading-line alignment, two-way
- * hover/focus emphasis and tint, synchronized switches, tap targets, and phone
- * panel/tap dismissal) so Playwright specs verify full desktop and phone
- * behavior concisely without writing custom geometry probe boilerplate.
+ * **Use the 3 short composed page verifiers first** (every call returns
+ * structured measurements AND records `mol-check` annotations onto `testInfo`
+ * directly):
+ *
+ * | Verifier | Checks run in one call | Key returned fields |
+ * |---|---|---|
+ * | `verifyMarginNotesDesktopPage(page, { testInfo, checkIds?, assets? })` | Desktop geometry & typography, two-way hover/focus emphasis + tint, synchronized switches, `>= 44px` tap targets, links/assets/JSON | `geometry`, `hoverFocus`, `switches`, `tapTargets`, `assets`, `measurements` |
+ * | `verifyMarginNotesPlainPage(page, { testInfo, checkIds?, expectedProseFontSizePx?, assets? })` | Centered `[data-mn-root]` without `[data-mn-attached]`, zero gutter/bar/switches, prose font-size parity, no `margin-notes.js` | `plain`, `proseScaleMatched`, `assets`, `measurements` |
+ * | `verifyMarginNotesPhonePage(page, { testInfo, checkIds?, panel?: { requireTapKind: true }, assets? })` | Touch bottom bar, `30vh` panel, tap reveal + 3 dismiss paths (`secondTap`, `escape`, `dismissButton`), switches, tap targets, assets | `panel`, `switches`, `tapTargets`, `assets`, `measurements` |
+ *
+ * Uses structural `MarginNotesPageLike` / `MarginNotesLocatorLike` /
+ * `MarginNotesTestInfoLike` interfaces directly assignable from Playwright
+ * `Page`, `Locator`, and `TestInfo` with zero runtime Playwright dependency.
+ * Also exports `observeMarginNotesState`, `assertMarginNotesRelationships`, and
+ * `assertMarginNotesScrollBehavior` to inspect space-separated multi-ID
+ * `data-mn-notes` targets, hidden default-off notes, phone
+ * `[data-mn-panel][data-mn-open]` DOM node relocation (`data-mn-where="panel"`
+ * vs `"gutter"`), and real desktop/phone scrolling outcomes across the root.
+ * Atomic helpers (`assertMarginNotesDesktopGeometry`, `assertMarginNotesHoverFocus`,
+ * `assertMarginNotesSwitches`, `assertMarginNotesSwitchToggle`,
+ * `assertMarginNotesPhonePanel`, `assertMarginNotesTapTargets`,
+ * `assertMarginNotesPlainDocument`, `assertMarginNotesLinksAndAssets`,
+ * `assertMarginNotesScrollBehavior`) and formatters
+ * (`formatMarginNotesMeasurement`, `recordMarginNotesMeasurement`) are also
+ * exported for custom specs.
  *
  * @example
  * ```typescript
  * import { expect, test } from '@playwright/test'
  * import {
- *   assertMarginNotesDesktopGeometry,
- *   assertMarginNotesHoverFocus,
- *   assertMarginNotesPhonePanel,
- *   assertMarginNotesPlainDocument,
- *   assertMarginNotesSwitches,
- *   assertMarginNotesTapTargets,
+ *   verifyMarginNotesDesktopPage,
+ *   verifyMarginNotesPhonePage,
+ *   verifyMarginNotesPlainPage,
  * } from '@molecule/app-margin-notes-html/testing'
  *
  * test('verifies annotated desktop, plain page, and phone touch margin-notes behavior', async ({ browser }, testInfo) => {
- *   // 1. Desktop annotated page: geometry, typography, placement, reading line, hover/focus, switches, tap targets
- *   const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } })
- *   await desktop.goto('/posts/annotated/')
- *   await desktop.locator('[data-mn-root][data-mn-attached]').waitFor()
+ *   // 1. Desktop annotated page: geometry, hover/focus, switches, tap targets, links/assets, and mol-check annotations
+ *   const desktopPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+ *   await desktopPage.goto('/posts/annotated/')
+ *   await desktopPage.locator('[data-mn-root][data-mn-attached]').waitFor()
  *
- *   const geom = await assertMarginNotesDesktopGeometry(desktop)
- *   const hover = await assertMarginNotesHoverFocus(desktop)
- *   const switches = await assertMarginNotesSwitches(desktop)
- *   const desktopTargets = await assertMarginNotesTapTargets(desktop)
- *
- *   testInfo.annotations.push({
- *     type: 'mol-check',
- *     description: JSON.stringify({
- *       checkId: 'margin-notes-desktop',
- *       measured:
- *         `prose=${geom.proseWidthPx}px/${geom.typography.proseFontSizePx}px ` +
- *         `gutter=${geom.gutterWidthPx}px note=${geom.typography.noteFontSizePx}px ` +
- *         `drift=${geom.maxAlignmentDriftPx}px readingLine=${geom.readingLineTopPx}px`,
- *       assertion: 'desktop geometry, typography scale, reading-line alignment, hover/focus, switches, and 44px targets pass',
- *     }),
+ *   const desktop = await verifyMarginNotesDesktopPage(desktopPage, {
+ *     testInfo,
+ *     assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
  *   })
- *   expect(geom.typography.notesSmallerThanProse).toBe(true)
- *   expect(hover.cleanedUp).toBe(true)
- *   expect(switches.kindIds.length).toBeGreaterThan(0)
- *   expect(desktopTargets.minHeightPx).toBeGreaterThanOrEqual(44)
+ *   expect(desktop.geometry.typography.notesSmallerThanProse).toBe(true)
+ *   expect(desktop.hoverFocus?.cleanedUp).toBe(true)
+ *   expect(desktop.switches?.kindIds.length).toBeGreaterThan(0)
+ *   expect(desktop.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
+ *   expect(desktop.assets?.failedCount).toBe(0)
  *
- *   // 2. Plain note-free page: never wait for [data-mn-attached]; verifies shared scale and zero chrome
- *   await desktop.goto('/posts/plain/')
- *   const plain = await assertMarginNotesPlainDocument(desktop)
- *   expect(plain.gutterCount).toBe(0)
- *   expect(plain.proseFontSizePx).toBeCloseTo(geom.typography.proseFontSizePx, 1)
- *   await desktop.close()
+ *   // 2. Plain note-free page: never wait for [data-mn-attached]; verifies shared scale, zero chrome, and no margin-notes.js
+ *   await desktopPage.goto('/posts/plain/')
+ *   const plain = await verifyMarginNotesPlainPage(desktopPage, {
+ *     testInfo,
+ *     expectedProseFontSizePx: desktop.geometry.typography.proseFontSizePx,
+ *     assets: { requiredResources: ['margin-notes.css'], forbiddenResources: ['margin-notes.js'] },
+ *   })
+ *   expect(plain.plain.gutterCount).toBe(0)
+ *   expect(plain.proseScaleMatched).toBe(true)
+ *   await desktopPage.close()
  *
- *   // 3. Phone touch viewport: bottom bar, 30vh panel, tap reveal, all 3 dismiss paths, tap targets
+ *   // 3. Phone touch viewport: bottom bar, 30vh panel, tap reveal, all 3 dismiss paths, switches, tap targets, and assets
  *   const phoneCtx = await browser.newContext({
  *     viewport: { width: 390, height: 844 },
  *     hasTouch: true,
  *     isMobile: true,
  *   })
- *   const phone = await phoneCtx.newPage()
- *   await phone.goto('/posts/annotated/')
- *   await phone.locator('[data-mn-root][data-mn-attached]').waitFor()
+ *   const phonePage = await phoneCtx.newPage()
+ *   await phonePage.goto('/posts/annotated/')
+ *   await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
  *
- *   const panel = await assertMarginNotesPhonePanel(phone, { requireTapKind: true })
- *   const phoneTargets = await assertMarginNotesTapTargets(phone)
- *   expect(panel.canonicalNoteCount).toBeGreaterThan(0)
- *   expect(panel.dismissVerified).toEqual({ secondTap: true, escape: true, dismissButton: true })
- *   expect(phoneTargets.minHeightPx).toBeGreaterThanOrEqual(44)
+ *   const phone = await verifyMarginNotesPhonePage(phonePage, {
+ *     testInfo,
+ *     panel: { requireTapKind: true },
+ *     assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
+ *   })
+ *   expect(phone.panel.canonicalNoteCount).toBeGreaterThan(0)
+ *   expect(phone.panel.dismissVerified).toEqual({ secondTap: true, escape: true, dismissButton: true })
+ *   expect(phone.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
  *   await phoneCtx.close()
  * })
  * ```
@@ -124,8 +135,91 @@ export interface MarginNotesPageLike {
   waitForTimeout?(timeout: number): Promise<void>
 }
 
+/** Minimal structural test-info interface assignable from Playwright `TestInfo`. */
+export interface MarginNotesTestInfoLike {
+  readonly annotations: Array<{ readonly type: string; readonly description?: string }>
+}
+
+/** Single check identifier or list of check identifiers bound to one measurement (e.g. `'CHECK 12'`, `'chk-a1b2c3d4'`, `'CHECK 12 [chk-a1b2c3d4]'`). */
+export type MarginNotesCheckIdInput = string | readonly string[]
+
+/** Optional per-assertion check recording options accepted by atomic `assertMarginNotes*` helpers. */
+export interface MarginNotesCheckRecordingOptions {
+  /** Optional Playwright `TestInfo` onto which a structured `mol-check` annotation is pushed when the assertion passes. */
+  readonly testInfo?: MarginNotesTestInfoLike
+  /** Explicit CHECK number or stable manifest ID(s) (e.g. `'CHECK 12'`, `'chk-a1b2c3d4'`, `'CHECK 12 [chk-a1b2c3d4]'`) bound to this measurement. */
+  readonly checkId?: MarginNotesCheckIdInput
+  /** Emit a compact `CHECK ... PASS` stdout line when recording explicit CHECK refs (defaults to `true` when `checkId` is explicitly supplied or when `testInfo` receives an explicit CHECK ref). */
+  readonly emitStdout?: boolean
+}
+
+/** Structured measured check record derived from any margin-notes browser assertion. */
+export interface MarginNotesMeasurementRecord {
+  readonly checkId: string
+  readonly status: 'pass' | 'fail'
+  readonly measured: string
+  readonly assertion: string
+  /** Single-line `CHECK <N> [<id>]: <measured> PASS` summary for logs and reports. */
+  readonly summary: string
+  readonly metrics: Readonly<Record<string, number | boolean | string | null>>
+}
+
+/** Playwright annotation envelope assignable directly to `testInfo.annotations.push(...)`. */
+export interface MarginNotesTestAnnotation {
+  readonly type: 'mol-check'
+  readonly description: string
+}
+
+/** One verified browser resource fetched by {@link assertMarginNotesLinksAndAssets}. */
+export interface MarginNotesVerifiedResource {
+  readonly kind: 'stylesheet' | 'script' | 'link'
+  readonly url: string
+  readonly status: number
+  readonly contentType: string
+  readonly byteLength: number
+  readonly validJson?: boolean
+}
+
+/** Options for {@link assertMarginNotesLinksAndAssets}. */
+export interface MarginNotesLinksAndAssetsOptions extends MarginNotesCheckRecordingOptions {
+  /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
+  readonly rootSelector?: string
+  /** Verify all same-origin `<a href>` links return HTTP 2xx with non-empty bodies (defaults to `true`). */
+  readonly checkLinks?: boolean
+  /** Verify all same-origin `<link rel="stylesheet">` and `<script src>` assets return HTTP 2xx (defaults to `true`). */
+  readonly checkAssets?: boolean
+  /** Require zero executable inline `<script>` tags without a `src` attribute (defaults to `true`). */
+  readonly requireNoInlineScripts?: boolean
+  /** Verify `#fragment` targets on same-page and same-origin HTML links exist (defaults to `true`). */
+  readonly checkFragments?: boolean
+  /** Parse `.json` and `application/json` link responses as valid JSON (defaults to `true`). */
+  readonly validateJsonLinks?: boolean
+  /** Verify margin-notes CSS/JS loading matches `[data-mn-root]` and `data-mn-has-notes` (defaults to `true`). */
+  readonly checkMarginNotesAssets?: boolean
+  /** Resource URL substrings or RegExps that must appear among verified stylesheets, scripts, or links. */
+  readonly requiredResources?: readonly (string | RegExp)[]
+  /** Resource URL substrings or RegExps that must NOT appear among stylesheets, scripts, or links. */
+  readonly forbiddenResources?: readonly (string | RegExp)[]
+}
+
+/** Measurements returned by {@link assertMarginNotesLinksAndAssets}. */
+export interface MarginNotesLinksAndAssetsResult {
+  readonly pageUrl: string
+  readonly stylesheetCount: number
+  readonly scriptCount: number
+  readonly inlineScriptCount: number
+  readonly checkedLinkCount: number
+  readonly jsonLinkCount: number
+  readonly fragmentLinkCount: number
+  readonly failedCount: number
+  readonly hasNotes: boolean | null
+  readonly marginNotesCssLoaded: boolean
+  readonly marginNotesJsLoaded: boolean
+  readonly resources: readonly MarginNotesVerifiedResource[]
+}
+
 /** Options for {@link assertMarginNotesDesktopGeometry}. */
-export interface MarginNotesDesktopGeometryOptions {
+export interface MarginNotesDesktopGeometryOptions extends MarginNotesCheckRecordingOptions {
   /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
   readonly rootSelector?: string
   /** Maximum allowed vertical drift in pixels between a note and its target (defaults to `4`). */
@@ -134,6 +228,8 @@ export interface MarginNotesDesktopGeometryOptions {
   readonly minProseWidthPx?: number
   /** Minimum gutter column width in pixels (defaults to `120`). */
   readonly minGutterWidthPx?: number
+  /** Minimum number of visible desktop notes required (defaults to `0`). */
+  readonly minCheckedNoteCount?: number
   /** Maximum allowed horizontal page overflow in pixels (defaults to `1`). */
   readonly maxHorizontalOverflowPx?: number
   /** Minimum readable note font size in pixels (defaults to `11`). */
@@ -148,6 +244,8 @@ export interface MarginNotesDesktopGeometryOptions {
   readonly requireDistinctNoteFontFamily?: boolean
   /** Also run {@link assertMarginNotesHoverFocus} and include `hoverFocus` in the returned result (defaults to `false`). */
   readonly verifyHoverFocus?: boolean
+  /** Optional explicit CHECK identifier(s) recorded when `verifyHoverFocus` is true and `testInfo` is provided. */
+  readonly hoverFocusCheckId?: MarginNotesCheckIdInput
 }
 
 /** Per-note alignment drift measurement recorded by {@link assertMarginNotesDesktopGeometry}. */
@@ -192,13 +290,30 @@ export interface MarginNotesDesktopPlacementMeasurement {
 }
 
 /** Options for {@link assertMarginNotesHoverFocus}. */
-export interface MarginNotesHoverFocusOptions {
+export interface MarginNotesHoverFocusOptions extends MarginNotesCheckRecordingOptions {
   /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
   readonly rootSelector?: string
   /** Optional explicit note id whose linked block/target and gutter note to verify. */
   readonly noteId?: string
   /** Optional explicit target selector to hover and focus (auto-detected when omitted). */
   readonly targetSelector?: string
+  /** Maximum milliseconds to poll for hover/focus state updates (defaults to `1500`). */
+  readonly transitionTimeoutMs?: number
+  /** Require computed painted styles (backgroundColor / boxShadow) to visibly change on emphasis and tint and return to baseline on blur (defaults to `true` when computed styles are available). */
+  readonly requirePaintedStyles?: boolean
+}
+
+/** Painted computed-style changes measured during {@link assertMarginNotesHoverFocus}. */
+export interface MarginNotesHoverFocusPaintedStyles {
+  readonly noteBackgroundBefore: string
+  readonly noteBackgroundEmphasized: string
+  readonly noteBoxShadowBefore: string
+  readonly noteBoxShadowEmphasized: string
+  readonly noteEmphasisChanged: boolean
+  readonly targetBackgroundBefore: string
+  readonly targetBackgroundTinted: string
+  readonly targetTintChanged: boolean
+  readonly restoredToBaseline: boolean
 }
 
 /** Two-way hover and keyboard focus verification result returned by {@link assertMarginNotesHoverFocus}. */
@@ -212,6 +327,8 @@ export interface MarginNotesHoverFocusResult {
   readonly noteFocusTintsBlock: boolean
   readonly tintColor: string
   readonly cleanedUp: boolean
+  /** Computed painted-style measurements when inspected in a styled browser DOM. */
+  readonly paintedStyles?: MarginNotesHoverFocusPaintedStyles
 }
 
 /** Measurements returned by {@link assertMarginNotesDesktopGeometry}. */
@@ -236,11 +353,13 @@ export interface MarginNotesDesktopGeometryResult {
 }
 
 /** Options for {@link assertMarginNotesSwitchToggle}. */
-export interface MarginNotesSwitchToggleOptions {
+export interface MarginNotesSwitchToggleOptions extends MarginNotesCheckRecordingOptions {
   /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
   readonly rootSelector?: string
   /** Restore the switch to its initial state after verifying toggle ON/OFF (defaults to `true`). */
   readonly restore?: boolean
+  /** Maximum milliseconds to poll for switch toggle and CSS transition settlement (defaults to `1500`). */
+  readonly transitionTimeoutMs?: number
 }
 
 /** Result returned by {@link assertMarginNotesSwitchToggle}. */
@@ -258,13 +377,15 @@ export interface MarginNotesSwitchToggleResult {
 }
 
 /** Options for {@link assertMarginNotesSwitches}. */
-export interface MarginNotesSwitchesOptions {
+export interface MarginNotesSwitchesOptions extends MarginNotesCheckRecordingOptions {
   /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
   readonly rootSelector?: string
   /** Explicit kind ids to verify (defaults to every active kind in `data-mn-kinds`). */
   readonly kindIds?: readonly string[]
   /** Restore every switch to its initial state after verifying toggle ON/OFF (defaults to `true`). */
   readonly restore?: boolean
+  /** Maximum milliseconds to poll for each switch toggle and CSS transition settlement (defaults to `1500`). */
+  readonly transitionTimeoutMs?: number
 }
 
 /** Aggregate result returned by {@link assertMarginNotesSwitches}. */
@@ -276,7 +397,7 @@ export interface MarginNotesSwitchesResult {
 }
 
 /** Options for {@link assertMarginNotesPhonePanel}. */
-export interface MarginNotesPhonePanelOptions {
+export interface MarginNotesPhonePanelOptions extends MarginNotesCheckRecordingOptions {
   /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
   readonly rootSelector?: string
   /** Explicit `panel: 'tap'` kind id to exercise (auto-detected from `data-mn-tap-kinds` when omitted). */
@@ -291,6 +412,8 @@ export interface MarginNotesPhonePanelOptions {
   readonly minNoteFontSizePx?: number
   /** Require phone panel notes to render smaller than phone prose text (defaults to `true`). */
   readonly requireNotesSmallerThanProse?: boolean
+  /** Maximum milliseconds to poll for panel open/close, scroll, and CSS transition settlement (defaults to `1500`). */
+  readonly transitionTimeoutMs?: number
 }
 
 /** Dismissal paths verified during {@link assertMarginNotesPhonePanel}. */
@@ -331,7 +454,7 @@ export interface MarginNotesPhonePanelResult {
 }
 
 /** Options for {@link assertMarginNotesTapTargets}. */
-export interface MarginNotesTapTargetsOptions {
+export interface MarginNotesTapTargetsOptions extends MarginNotesCheckRecordingOptions {
   /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
   readonly rootSelector?: string
   /** Minimum accessible touch target width and height in pixels (defaults to `44`). */
@@ -358,7 +481,7 @@ export interface MarginNotesTapTargetsResult {
 }
 
 /** Options for {@link assertMarginNotesPlainDocument}. */
-export interface MarginNotesPlainDocumentOptions {
+export interface MarginNotesPlainDocumentOptions extends MarginNotesCheckRecordingOptions {
   /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
   readonly rootSelector?: string
   /** Maximum allowed horizontal page overflow in pixels (defaults to `1`). */
@@ -403,11 +526,11 @@ function normalizeFontFamily(raw: string): string {
   return raw.replace(/\s+/g, ' ').replace(/["']/g, '').trim().toLowerCase()
 }
 
-/** Waits for optional transition delay plus two animation frames so DOM geometry settles. */
-async function waitForSettle(page: MarginNotesPageLike, delayMs = 0): Promise<void> {
-  if (delayMs > 0 && typeof page.waitForTimeout === 'function') {
-    await page.waitForTimeout(delayMs)
-  }
+const DEFAULT_TRANSITION_TIMEOUT_MS = 1_500
+const DEFAULT_POLL_INTERVAL_MS = 25
+
+/** Waits two browser animation frames so synchronous layout and IntersectionObserver callbacks flush. */
+async function waitForAnimationFrames(page: MarginNotesPageLike): Promise<void> {
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -418,6 +541,76 @@ async function waitForSettle(page: MarginNotesPageLike, delayMs = 0): Promise<vo
         }
       }),
   )
+}
+
+/**
+ * Polls `read()` until `predicate(latest)` returns `true` or `timeoutMs` elapses,
+ * returning the final observed snapshot for authoritative assertion reporting.
+ */
+async function pollUntil<T>(
+  read: () => Promise<T>,
+  predicate: (value: T) => boolean,
+  options?: { readonly timeoutMs?: number; readonly intervalMs?: number },
+): Promise<T> {
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_TRANSITION_TIMEOUT_MS
+  const intervalMs = options?.intervalMs ?? DEFAULT_POLL_INTERVAL_MS
+  const deadline = Date.now() + Math.max(0, timeoutMs)
+  let latest = await read()
+  while (!predicate(latest) && Date.now() < deadline) {
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) break
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, Math.min(intervalMs, remaining))
+    })
+    latest = await read()
+  }
+  return latest
+}
+
+/** Whether `checkId` carries an explicit CHECK number or stable manifest identifier (`chk-<hex>`). */
+function isExplicitMarginNotesCheckRef(checkId: string): boolean {
+  const trimmed = checkId.trim()
+  if (!trimmed) return false
+  return (
+    /^(?:CHECK\s*#?\s*|#)?[1-9]\d*(?:\s*[[(]\s*(?:chk-[a-f0-9]{8,16}|[a-f0-9]{16})\s*[\])])?$/i.test(
+      trimmed,
+    ) || /^[[(]?\s*(?:chk-[a-f0-9]{8,16}|[a-f0-9]{16})\s*[\])]?$/i.test(trimmed)
+  )
+}
+
+/** Normalizes one or more explicit check ID inputs, falling back to `defaultCheckId` when omitted. */
+function resolveMarginNotesCheckIds(
+  primary: MarginNotesCheckIdInput | undefined,
+  alias: MarginNotesCheckIdInput | undefined,
+  defaultCheckId: string,
+): { readonly ids: readonly string[]; readonly explicit: boolean } {
+  const out: string[] = []
+  for (const input of [primary, alias]) {
+    if (!input) continue
+    const items = typeof input === 'string' ? [input] : input
+    for (const raw of items) {
+      const trimmed = raw.trim()
+      if (trimmed && !out.includes(trimmed)) out.push(trimmed)
+    }
+  }
+  if (out.length > 0) return { ids: out, explicit: true }
+  return { ids: [defaultCheckId], explicit: false }
+}
+
+/** Records one assertion result under every resolved check ID when `testInfo` or explicit `checkId` is supplied. */
+function recordOptionalHelperMeasurements(
+  options: MarginNotesCheckRecordingOptions,
+  defaultCheckId: string,
+  result: MarginNotesAssertionResult,
+): void {
+  if (!options.testInfo && !options.checkId) return
+  const resolved = resolveMarginNotesCheckIds(options.checkId, undefined, defaultCheckId)
+  const shouldEmitStdout = options.emitStdout ?? resolved.explicit
+  for (const id of resolved.ids) {
+    recordMarginNotesMeasurement(options.testInfo, id, result, undefined, {
+      emitStdout: shouldEmitStdout,
+    })
+  }
 }
 
 /** Taps a control when touch is enabled and falls back to click otherwise. */
@@ -453,6 +646,7 @@ export async function assertMarginNotesDesktopGeometry(
   const maxAlignmentDriftPx = options.maxAlignmentDriftPx ?? 4
   const minProseWidthPx = options.minProseWidthPx ?? 240
   const minGutterWidthPx = options.minGutterWidthPx ?? 120
+  const minCheckedNoteCount = options.minCheckedNoteCount ?? 0
   const maxHorizontalOverflowPx = options.maxHorizontalOverflowPx ?? 1
   const minNoteFontSizePx = options.minNoteFontSizePx ?? 11
   const requireNotesSmallerThanProse = options.requireNotesSmallerThanProse ?? true
@@ -550,14 +744,38 @@ export async function assertMarginNotesDesktopGeometry(
       }> = []
       let checkedNoteCount = 0
 
+      const isHiddenOrIgnored = (el: HTMLElement, ancestorStop?: HTMLElement | null): boolean => {
+        if (el.hasAttribute('data-mn-mark') || el.hasAttribute('data-mn-pin')) return true
+        const molId = el.getAttribute('data-mol-id')
+        if (molId?.startsWith('margin-notes-mark-') || molId?.startsWith('margin-notes-pin-')) {
+          return true
+        }
+        if (el.style.position === 'absolute') return true
+        let cur: HTMLElement | null = el
+        while (cur && cur !== ancestorStop && cur !== root) {
+          if (cur.hidden || cur.hasAttribute('hidden')) return true
+          if (cur.getAttribute('aria-hidden') === 'true') return true
+          const cs = getComputedStyle(cur)
+          if (cs.display === 'none' || cs.visibility === 'hidden') return true
+          if (!ancestorStop) break
+          cur = cur.parentElement
+        }
+        return false
+      }
+
       const unwrapTarget = (el: HTMLElement): HTMLElement => {
         let cur: HTMLElement = el
         const pickFirstChild = (parent: HTMLElement): HTMLElement | null => {
-          for (const child of Array.from(parent.children) as HTMLElement[]) {
-            if (child.hasAttribute('data-mn-mark') || child.hidden) continue
-            const cs = getComputedStyle(child)
-            if (cs.display === 'none' || cs.visibility === 'hidden') continue
-            return child
+          for (const node of Array.from(parent.childNodes)) {
+            if (node.nodeType === 3) {
+              if ((node.nodeValue ?? '').trim().length > 0) return null
+              continue
+            }
+            if (node.nodeType === 1) {
+              const child = node as HTMLElement
+              if (isHiddenOrIgnored(child)) continue
+              return child
+            }
           }
           return null
         }
@@ -575,6 +793,24 @@ export async function assertMarginNotesDesktopGeometry(
         return cur
       }
 
+      const parseGapPx = (raw: string | undefined, base: number): number | null => {
+        const token = (raw ?? '').trim().split(/\s+/)[0] ?? ''
+        if (!token || token === 'normal') return null
+        if (token === '0') return 0
+        if (token.endsWith('px')) {
+          const n = parseFloat(token)
+          return Number.isFinite(n) && n >= 0 ? n : null
+        }
+        if (token.endsWith('rem')) {
+          const n = parseFloat(token)
+          return Number.isFinite(n) && n >= 0 ? n * base : null
+        }
+        return null
+      }
+
+      const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      const resolvedReadingLineTopPx = resolveStickyTopPx(root)
+
       for (const row of rows) {
         const prose = row.querySelector<HTMLElement>('[data-mn-prose]')
         const gutter = row.querySelector<HTMLElement>('[data-mn-gutter]')
@@ -584,6 +820,8 @@ export async function assertMarginNotesDesktopGeometry(
         rowDisplayValues.push(getComputedStyle(row).display)
         const proseRect = prose.getBoundingClientRect()
         const gutterRect = gutter.getBoundingClientRect()
+        const stickyRect = sticky.getBoundingClientRect()
+        const stickyStyle = getComputedStyle(sticky)
         if (proseRect.width > proseWidthPx) proseWidthPx = proseRect.width
         if (gutterRect.width > gutterWidthPx) gutterWidthPx = gutterRect.width
         if (gutterRect.width > 0 && proseRect.width > 0) {
@@ -600,7 +838,6 @@ export async function assertMarginNotesDesktopGeometry(
 
         if (!stickyChecked) {
           stickyChecked = true
-          const stickyStyle = getComputedStyle(sticky)
           stickyPositions.push(stickyStyle.position)
           let cur = sticky.parentElement
           while (cur && cur !== document.documentElement) {
@@ -623,14 +860,44 @@ export async function assertMarginNotesDesktopGeometry(
           ),
         )
         const firstBlock = row.querySelector<HTMLElement>('[data-mn-block]')
+        const findFirstTarget = (noteId: string): HTMLElement | null => {
+          const matches = rowTargets.filter((el) =>
+            (el.getAttribute('data-mn-notes') ?? '').trim().split(/\s+/).includes(noteId),
+          )
+          const matched = matches.find((el) => !isHiddenOrIgnored(el, row))
+          if (matched) {
+            if (matched.hasAttribute('data-mn-block')) {
+              const innerMatches = Array.from(
+                matched.querySelectorAll<HTMLElement>('[data-mn-target][data-mn-notes]'),
+              ).filter((el) =>
+                (el.getAttribute('data-mn-notes') ?? '').trim().split(/\s+/).includes(noteId),
+              )
+              const innerTarget = innerMatches.find((el) => !isHiddenOrIgnored(el, matched))
+              if (innerTarget) return unwrapTarget(innerTarget)
+            }
+            return unwrapTarget(matched)
+          }
+          if (firstBlock && !isHiddenOrIgnored(firstBlock, row)) return unwrapTarget(firstBlock)
+          return matches[0] ? unwrapTarget(matches[0]) : null
+        }
+
+        const cssGap =
+          parseGapPx(stickyStyle.rowGap, rootFontSize) ?? parseGapPx(stickyStyle.gap, rootFontSize)
+        const minGap = cssGap !== null && cssGap > 0 ? cssGap : 12
+        const stickyCssTop = parseGapPx(stickyStyle.top, rootFontSize)
+        const stickyTopThreshold = stickyCssTop ?? resolvedReadingLineTopPx
+        const stickyShift = stickyRect.top - gutterRect.top
+        const rowStickyStuck = stickyShift > 0.5
+
         const noteBoxes = visibleNotes.map((note) => ({
           id: note.getAttribute('data-mn-note') ?? '',
           kindId: note.getAttribute('data-mn-kind') ?? '',
           note,
           rect: note.getBoundingClientRect(),
+          marginBottom: parseGapPx(getComputedStyle(note).marginBottom, rootFontSize) ?? 0,
         }))
 
-        const seenTargets = new Set<HTMLElement>()
+        const seenTargets: Array<{ el: HTMLElement; top: number }> = []
         for (let i = 0; i < noteBoxes.length; i += 1) {
           const cur = noteBoxes[i]!
           checkedNoteCount += 1
@@ -673,26 +940,67 @@ export async function assertMarginNotesDesktopGeometry(
           }
 
           if (alignMode === 'first-target' && collisionMode !== 'stack') {
-            const matched = rowTargets.find((el) =>
-              (el.getAttribute('data-mn-notes') ?? '').split(' ').includes(cur.id),
-            )
-            const rawTarget = matched ?? firstBlock
-            if (rawTarget) {
-              const target = unwrapTarget(rawTarget)
-              if (!seenTargets.has(target)) {
-                seenTargets.add(target)
-                const drift = Math.abs(cur.rect.top - target.getBoundingClientRect().top)
-                alignmentDrifts.push({ noteId: cur.id, drift })
+            const target = findFirstTarget(cur.id)
+            if (target) {
+              const targetTop = target.getBoundingClientRect().top
+              const sharesSeenStart = seenTargets.some(
+                (seen) =>
+                  seen.el === target ||
+                  ((seen.el.contains(target) || target.contains(seen.el)) &&
+                    Math.abs(targetTop - seen.top) <= 1),
+              )
+              if (!sharesSeenStart) {
+                seenTargets.push({ el: target, top: targetTop })
+                if (!rowStickyStuck) {
+                  const drift = Math.abs(cur.rect.top - targetTop)
+                  alignmentDrifts.push({ noteId: cur.id, drift })
+                } else if (i === 0) {
+                  const gutterDrift = Math.abs(gutterRect.top - targetTop)
+                  const expectedStickyTop = Math.max(
+                    gutterRect.top,
+                    Math.min(stickyTopThreshold, gutterRect.bottom - stickyRect.height),
+                  )
+                  const stickyDrift = Math.abs(cur.rect.top - expectedStickyTop)
+                  alignmentDrifts.push({
+                    noteId: cur.id,
+                    drift: Math.max(gutterDrift, stickyDrift),
+                  })
+                } else {
+                  const prev = noteBoxes[i - 1]!
+                  const stackFloor = prev.rect.bottom + prev.marginBottom + minGap
+                  const expectedTop = targetTop >= stackFloor - 1 ? targetTop : stackFloor
+                  alignmentDrifts.push({
+                    noteId: cur.id,
+                    drift: Math.abs(cur.rect.top - expectedTop),
+                  })
+                }
               }
             }
           } else if (alignMode === 'row' && i === 0 && firstBlock) {
             const target = unwrapTarget(firstBlock)
-            const drift = Math.abs(cur.rect.top - target.getBoundingClientRect().top)
-            alignmentDrifts.push({ noteId: cur.id, drift })
+            const targetTop = target.getBoundingClientRect().top
+            if (!rowStickyStuck) {
+              alignmentDrifts.push({ noteId: cur.id, drift: Math.abs(cur.rect.top - targetTop) })
+            } else {
+              const gutterDrift = Math.abs(gutterRect.top - targetTop)
+              const expectedStickyTop = Math.max(
+                gutterRect.top,
+                Math.min(stickyTopThreshold, gutterRect.bottom - stickyRect.height),
+              )
+              const stickyDrift = Math.abs(cur.rect.top - expectedStickyTop)
+              alignmentDrifts.push({
+                noteId: cur.id,
+                drift: Math.max(gutterDrift, stickyDrift),
+              })
+            }
           }
         }
       }
 
+      const activeKinds = (root.getAttribute('data-mn-kinds') ?? '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
       return {
         found: true as const,
         viewportWidth: window.innerWidth,
@@ -702,7 +1010,7 @@ export async function assertMarginNotesDesktopGeometry(
         hasNotes: root.hasAttribute('data-mn-has-notes'),
         attached: root.hasAttribute('data-mn-attached'),
         barHidden: !bar || getComputedStyle(bar).display === 'none',
-        sideVisible: !side || getComputedStyle(side).display !== 'none',
+        sideVisible: side ? getComputedStyle(side).display !== 'none' : activeKinds.length === 0,
         proseWidthPx: Math.round(proseWidthPx),
         gutterWidthPx: Math.round(gutterWidthPx),
         gutterSide,
@@ -768,6 +1076,10 @@ export async function assertMarginNotesDesktopGeometry(
   assertCondition(
     data.clippedNotes.length === 0,
     `Desktop notes clip text vertically: ${data.clippedNotes.join(', ')}`,
+  )
+  assertCondition(
+    data.checkedNoteCount >= minCheckedNoteCount,
+    `Expected at least ${minCheckedNoteCount} visible desktop note(s), found ${data.checkedNoteCount}`,
   )
 
   let worstDrift = 0
@@ -873,10 +1185,19 @@ export async function assertMarginNotesDesktopGeometry(
 
   const readingLineTopPx = data.readingLineTopPx ?? 0
   const hoverFocus = options.verifyHoverFocus
-    ? await assertMarginNotesHoverFocus(page, { rootSelector })
+    ? await assertMarginNotesHoverFocus(page, {
+        rootSelector,
+        ...(options.hoverFocusCheckId
+          ? {
+              testInfo: options.testInfo,
+              checkId: options.hoverFocusCheckId,
+              emitStdout: options.emitStdout,
+            }
+          : {}),
+      })
     : undefined
 
-  return {
+  const result: MarginNotesDesktopGeometryResult = {
     viewportWidth: data.viewportWidth,
     proseWidthPx: data.proseWidthPx,
     gutterWidthPx: data.gutterWidthPx,
@@ -918,6 +1239,8 @@ export async function assertMarginNotesDesktopGeometry(
     },
     ...(hoverFocus ? { hoverFocus } : {}),
   }
+  recordOptionalHelperMeasurements(options, 'margin-notes-desktop-geometry', result)
+  return result
 }
 
 /**
@@ -969,7 +1292,7 @@ export async function assertMarginNotesHoverFocus(
         const id = note.getAttribute('data-mn-note') ?? ''
         if (!id) continue
         const target = targets.find((el) =>
-          (el.getAttribute('data-mn-notes') ?? '').split(' ').includes(id),
+          (el.getAttribute('data-mn-notes') ?? '').trim().split(/\s+/).includes(id),
         )
         if (!target) continue
         matchedNoteId = id
@@ -1039,6 +1362,11 @@ export async function assertMarginNotesHoverFocus(
     readonly noteEmphasized: boolean
     readonly blockTinted: boolean
     readonly tintColor: string
+    readonly noteBackgroundColor?: string
+    readonly noteBoxShadow?: string
+    readonly targetBackgroundColor?: string
+    readonly noteTransitioning?: boolean
+    readonly targetTransitioning?: boolean
   }
 
   const readState = (): Promise<HoverFocusState> =>
@@ -1047,12 +1375,27 @@ export async function assertMarginNotesHoverFocus(
         const r = document.querySelector<HTMLElement>(arg.rootSelector)
         const target = r?.querySelector<HTMLElement>(arg.targetSelector)
         const note = r?.querySelector<HTMLElement>(arg.noteSelector)
+        const hasRunningTransition = (el: HTMLElement | null | undefined): boolean => {
+          if (!el || typeof el.getAnimations !== 'function') return false
+          return el
+            .getAnimations()
+            .some((anim) => anim.playState === 'running' && 'transitionProperty' in anim)
+        }
         const tintProp = target?.style.getPropertyValue('--mn-tint-color').trim() ?? ''
-        const tintBg = target ? getComputedStyle(target).backgroundColor.trim() : ''
+        const targetStyle = target ? getComputedStyle(target) : null
+        const noteStyle = note ? getComputedStyle(note) : null
+        const targetBackgroundColor = targetStyle ? targetStyle.backgroundColor.trim() : ''
+        const noteBackgroundColor = noteStyle ? noteStyle.backgroundColor.trim() : ''
+        const noteBoxShadow = noteStyle ? noteStyle.boxShadow.trim() : ''
         return {
           noteEmphasized: Boolean(note?.hasAttribute('data-mn-emphasis')),
           blockTinted: Boolean(target?.hasAttribute('data-mn-tint')),
-          tintColor: tintProp || tintBg,
+          tintColor: tintProp || targetBackgroundColor,
+          noteBackgroundColor,
+          noteBoxShadow,
+          targetBackgroundColor,
+          noteTransitioning: hasRunningTransition(note),
+          targetTransitioning: hasRunningTransition(target),
         }
       },
       { rootSelector, targetSelector, noteSelector },
@@ -1111,24 +1454,69 @@ export async function assertMarginNotesHoverFocus(
     await dispatchMouse(selector, 'mouseleave')
   }
 
-  // 1. Target hover emphasizes its linked gutter note.
+  const transitionTimeoutMs = options.transitionTimeoutMs ?? DEFAULT_TRANSITION_TIMEOUT_MS
+  const requirePaintedStyles = options.requirePaintedStyles ?? true
+  const isPaintedBg = (value: string | undefined): boolean =>
+    Boolean(value && value !== 'rgba(0, 0, 0, 0)' && value !== 'transparent')
+
+  // Capture resting baseline styles before triggering hover/focus interactions.
+  const baseline = await readState()
+  const hasPaintedStyles =
+    baseline.noteBackgroundColor !== undefined || baseline.targetBackgroundColor !== undefined
+  const baseNoteBg = baseline.noteBackgroundColor ?? ''
+  const baseNoteShadow = baseline.noteBoxShadow ?? ''
+  const baseTargetBg = baseline.targetBackgroundColor ?? ''
+  const noteStyleChanged = (state: HoverFocusState): boolean =>
+    (state.noteBackgroundColor ?? '') !== baseNoteBg ||
+    (state.noteBoxShadow ?? '') !== baseNoteShadow
+  const targetStyleChanged = (state: HoverFocusState): boolean =>
+    (state.targetBackgroundColor ?? '') !== baseTargetBg && isPaintedBg(state.targetBackgroundColor)
+
+  // 1. Target hover emphasizes its linked gutter note (attribute + painted computed style).
   await hoverEl(targetLoc, targetSelector)
-  await waitForSettle(page)
-  const afterBlockHover = await readState()
+  await waitForAnimationFrames(page)
+  const afterBlockHover = await pollUntil(
+    readState,
+    (state) =>
+      state.noteEmphasized &&
+      (!hasPaintedStyles ||
+        !requirePaintedStyles ||
+        (!state.noteTransitioning && noteStyleChanged(state))),
+    { timeoutMs: transitionTimeoutMs },
+  )
   assertCondition(
     afterBlockHover.noteEmphasized,
     `Hovering target "${targetSelector}" did not set data-mn-emphasis on note "${noteId}"`,
   )
+  if (hasPaintedStyles && requirePaintedStyles) {
+    assertCondition(
+      noteStyleChanged(afterBlockHover),
+      `Hovering target "${targetSelector}" set data-mn-emphasis on note "${noteId}" but painted style did not change (bg="${afterBlockHover.noteBackgroundColor ?? ''}", shadow="${afterBlockHover.noteBoxShadow ?? ''}")`,
+    )
+  }
 
   // 2. Target keyboard focus keeps note emphasized even when pointer moves onto the gutter note,
-  //    while hovering the gutter note independently tints the linked target.
+  //    while hovering the gutter note independently tints the linked target (attribute + painted bg).
   await focusEl(targetLoc, targetSelector)
   await hoverEl(noteLoc, noteSelector)
   if (!page.mouse) {
     await dispatchMouse(targetSelector, 'mouseleave')
   }
-  await waitForSettle(page)
-  const afterBlockFocusAndNoteHover = await readState()
+  await waitForAnimationFrames(page)
+  const afterBlockFocusAndNoteHover = await pollUntil(
+    readState,
+    (state) =>
+      state.noteEmphasized &&
+      state.blockTinted &&
+      state.tintColor.length > 0 &&
+      (!hasPaintedStyles ||
+        !requirePaintedStyles ||
+        (!state.noteTransitioning &&
+          !state.targetTransitioning &&
+          noteStyleChanged(state) &&
+          targetStyleChanged(state))),
+    { timeoutMs: transitionTimeoutMs },
+  )
   assertCondition(
     afterBlockFocusAndNoteHover.noteEmphasized,
     `Focusing target "${targetSelector}" did not preserve data-mn-emphasis on note "${noteId}" after pointer left the target`,
@@ -1141,6 +1529,12 @@ export async function assertMarginNotesHoverFocus(
     afterBlockFocusAndNoteHover.tintColor.length > 0,
     `Hovering note "${noteId}" did not apply --mn-tint-color on target "${targetSelector}"`,
   )
+  if (hasPaintedStyles && requirePaintedStyles) {
+    assertCondition(
+      targetStyleChanged(afterBlockFocusAndNoteHover),
+      `Hovering note "${noteId}" set data-mn-tint on target "${targetSelector}" but painted backgroundColor did not change (before="${baseTargetBg}", after="${afterBlockFocusAndNoteHover.targetBackgroundColor ?? ''}")`,
+    )
+  }
 
   // 3. Blurring the target clears note emphasis.
   if (typeof targetLoc.blur === 'function') {
@@ -1148,8 +1542,10 @@ export async function assertMarginNotesHoverFocus(
   } else {
     await blurActive(targetSelector)
   }
-  await waitForSettle(page)
-  const afterBlockBlur = await readState()
+  await waitForAnimationFrames(page)
+  const afterBlockBlur = await pollUntil(readState, (state) => !state.noteEmphasized, {
+    timeoutMs: transitionTimeoutMs,
+  })
   assertCondition(
     !afterBlockBlur.noteEmphasized,
     `Blurring target "${targetSelector}" did not clear data-mn-emphasis on note "${noteId}"`,
@@ -1158,28 +1554,80 @@ export async function assertMarginNotesHoverFocus(
   // 4. Focusing the gutter note keeps the prose target tinted after pointer leaves the note.
   await focusEl(noteLoc, noteSelector)
   await movePointerAway(noteSelector)
-  await waitForSettle(page)
-  const afterNoteFocus = await readState()
+  await waitForAnimationFrames(page)
+  const afterNoteFocus = await pollUntil(
+    readState,
+    (state) =>
+      state.blockTinted &&
+      (!hasPaintedStyles ||
+        !requirePaintedStyles ||
+        (!state.targetTransitioning && targetStyleChanged(state))),
+    { timeoutMs: transitionTimeoutMs },
+  )
   assertCondition(
     afterNoteFocus.blockTinted,
     `Focusing note "${noteId}" did not preserve data-mn-tint on target "${targetSelector}" after pointer left the note`,
   )
+  if (hasPaintedStyles && requirePaintedStyles) {
+    assertCondition(
+      targetStyleChanged(afterNoteFocus),
+      `Focusing note "${noteId}" did not preserve painted backgroundColor on target "${targetSelector}" (before="${baseTargetBg}", after="${afterNoteFocus.targetBackgroundColor ?? ''}")`,
+    )
+  }
 
-  // 5. Blurring the note clears all hover/focus emphasis and tint states cleanly.
+  // 5. Blurring the note clears all hover/focus emphasis and tint states cleanly and restores baseline styles.
   if (typeof noteLoc.blur === 'function') {
     await noteLoc.blur()
   } else {
     await blurActive(noteSelector)
   }
-  await waitForSettle(page)
-  const afterCleanup = await readState()
+  await waitForAnimationFrames(page)
+  const afterCleanup = await pollUntil(
+    readState,
+    (state) =>
+      !state.noteEmphasized &&
+      !state.blockTinted &&
+      (!hasPaintedStyles ||
+        !requirePaintedStyles ||
+        (!state.noteTransitioning &&
+          !state.targetTransitioning &&
+          (state.noteBackgroundColor ?? '') === baseNoteBg &&
+          (state.noteBoxShadow ?? '') === baseNoteShadow &&
+          (state.targetBackgroundColor ?? '') === baseTargetBg)),
+    { timeoutMs: transitionTimeoutMs },
+  )
   const cleanedUp = !afterCleanup.noteEmphasized && !afterCleanup.blockTinted
   assertCondition(
     cleanedUp,
     `Expected hover/focus states to clear after blur for note "${noteId}" (emphasized=${String(afterCleanup.noteEmphasized)}, tinted=${String(afterCleanup.blockTinted)})`,
   )
+  const restoredToBaseline =
+    !hasPaintedStyles ||
+    ((afterCleanup.noteBackgroundColor ?? '') === baseNoteBg &&
+      (afterCleanup.noteBoxShadow ?? '') === baseNoteShadow &&
+      (afterCleanup.targetBackgroundColor ?? '') === baseTargetBg)
+  if (hasPaintedStyles && requirePaintedStyles) {
+    assertCondition(
+      restoredToBaseline,
+      `Expected painted styles to restore to baseline after blur for note "${noteId}" (noteBg="${afterCleanup.noteBackgroundColor ?? ''}" vs "${baseNoteBg}", targetBg="${afterCleanup.targetBackgroundColor ?? ''}" vs "${baseTargetBg}")`,
+    )
+  }
 
-  return {
+  const paintedStyles: MarginNotesHoverFocusPaintedStyles | undefined = hasPaintedStyles
+    ? {
+        noteBackgroundBefore: baseNoteBg,
+        noteBackgroundEmphasized: afterBlockHover.noteBackgroundColor ?? '',
+        noteBoxShadowBefore: baseNoteShadow,
+        noteBoxShadowEmphasized: afterBlockHover.noteBoxShadow ?? '',
+        noteEmphasisChanged: noteStyleChanged(afterBlockHover),
+        targetBackgroundBefore: baseTargetBg,
+        targetBackgroundTinted: afterBlockFocusAndNoteHover.targetBackgroundColor ?? '',
+        targetTintChanged: targetStyleChanged(afterBlockFocusAndNoteHover),
+        restoredToBaseline,
+      }
+    : undefined
+
+  const result: MarginNotesHoverFocusResult = {
     noteId,
     kindId: located.kindId,
     targetSelector,
@@ -1189,7 +1637,10 @@ export async function assertMarginNotesHoverFocus(
     noteFocusTintsBlock: afterNoteFocus.blockTinted,
     tintColor: afterBlockFocusAndNoteHover.tintColor,
     cleanedUp,
+    ...(paintedStyles ? { paintedStyles } : {}),
   }
+  recordOptionalHelperMeasurements(options, 'margin-notes-desktop-hover-focus', result)
+  return result
 }
 
 /**
@@ -1209,6 +1660,7 @@ export async function assertMarginNotesSwitchToggle(
 ): Promise<MarginNotesSwitchToggleResult> {
   const rootSelector = options.rootSelector ?? '[data-mn-root]'
   const restore = options.restore ?? true
+  const transitionTimeoutMs = options.transitionTimeoutMs ?? DEFAULT_TRANSITION_TIMEOUT_MS
 
   interface SwitchInspection {
     readonly found: true
@@ -1224,6 +1676,8 @@ export async function assertMarginNotesSwitchToggle(
     readonly noteCount: number
     readonly visibleNotes: number
     readonly panelNotes: number
+    readonly knobOffsetPx?: number | null
+    readonly switchTransitioning?: boolean
   }
 
   const inspect = (): Promise<{ readonly found: false } | SwitchInspection> =>
@@ -1233,6 +1687,7 @@ export async function assertMarginNotesSwitchToggle(
         if (!root) return { found: false as const }
         const rootId = root.id || 'margin-notes'
         const isPhone = window.innerWidth < 768
+        const activePlacement = isPhone ? 'bar' : 'side'
         const switches = Array.from(
           document.querySelectorAll<HTMLElement>(
             `[data-mn-switch][data-mn-kind=${JSON.stringify(arg.kindId)}][data-mn-for=${JSON.stringify(rootId)}]`,
@@ -1243,6 +1698,29 @@ export async function assertMarginNotesSwitchToggle(
           role: sw.getAttribute('role') ?? '',
           checked: sw.getAttribute('aria-checked'),
         }))
+        const activeSwitchEl =
+          switches.find(
+            (sw) =>
+              sw.closest('[data-mn-switches]')?.getAttribute('data-mn-switches') ===
+              activePlacement,
+          ) ?? switches[0]
+        const trackEl = activeSwitchEl?.querySelector<HTMLElement>('[data-mn-track]') ?? null
+        const knobEl = activeSwitchEl?.querySelector<HTMLElement>('[data-mn-knob]') ?? null
+        const hasRunningTransition = (el: HTMLElement | null): boolean => {
+          if (!el || typeof el.getAnimations !== 'function') return false
+          return el
+            .getAnimations()
+            .some((anim) => anim.playState === 'running' && 'transitionProperty' in anim)
+        }
+        let knobOffsetPx: number | null = null
+        if (trackEl && knobEl) {
+          const trackRect = trackEl.getBoundingClientRect()
+          const knobRect = knobEl.getBoundingClientRect()
+          if (trackRect.width > 0 && knobRect.width > 0) {
+            knobOffsetPx = Math.round((knobRect.left - trackRect.left) * 10) / 10
+          }
+        }
+        const switchTransitioning = hasRunningTransition(knobEl) || hasRunningTransition(trackEl)
         const notes = Array.from(
           root.querySelectorAll<HTMLElement>(
             `[data-mn-note][data-mn-kind=${JSON.stringify(arg.kindId)}]`,
@@ -1267,6 +1745,8 @@ export async function assertMarginNotesSwitchToggle(
           noteCount: notes.length,
           visibleNotes,
           panelNotes,
+          knobOffsetPx,
+          switchTransitioning,
         }
       },
       { rootSelector, kindId },
@@ -1306,10 +1786,35 @@ export async function assertMarginNotesSwitchToggle(
     )
     .first()
 
+  const initialKnobOffsetPx = typeof before.knobOffsetPx === 'number' ? before.knobOffsetPx : null
+
+  const matchesSwitchState = (
+    snap: { readonly found: false } | SwitchInspection,
+    expectedOn: boolean,
+    knobRule?: { readonly mode: 'moved' | 'restored'; readonly baselinePx: number },
+  ): boolean => {
+    if (!snap.found) return false
+    if (!snap.switchStates.every((st) => st.checked === String(expectedOn))) return false
+    if (!snap.isPhone) {
+      if (expectedOn && snap.visibleNotes !== snap.noteCount) return false
+      if (!expectedOn && snap.visibleNotes !== 0) return false
+    } else if (!expectedOn && snap.panelNotes !== 0) {
+      return false
+    }
+    if (snap.switchTransitioning) return false
+    if (knobRule && typeof snap.knobOffsetPx === 'number') {
+      const delta = Math.abs(snap.knobOffsetPx - knobRule.baselinePx)
+      if (knobRule.mode === 'moved' && delta < 4) return false
+      if (knobRule.mode === 'restored' && delta > 2) return false
+    }
+    return true
+  }
+
   const verifyNotesForState = (
-    snap: Extract<Awaited<ReturnType<typeof inspect>>, { found: true }>,
+    snap: SwitchInspection,
     expectedOn: boolean,
     phase: string,
+    knobRule?: { readonly mode: 'moved' | 'restored'; readonly baselinePx: number },
   ): void => {
     assertCondition(
       snap.switchStates.every((st) => st.checked === String(expectedOn)),
@@ -1333,30 +1838,60 @@ export async function assertMarginNotesSwitchToggle(
         `Expected 0 "${kindId}" notes in phone panel when OFF ${phase}, got ${snap.panelNotes}`,
       )
     }
+    if (knobRule && typeof snap.knobOffsetPx === 'number') {
+      const delta = Math.abs(snap.knobOffsetPx - knobRule.baselinePx)
+      if (knobRule.mode === 'moved') {
+        assertCondition(
+          delta >= 4,
+          `Switch knob for kind "${kindId}" did not move ${phase} (offset remained ${snap.knobOffsetPx}px vs ${knobRule.baselinePx}px)`,
+        )
+      } else {
+        assertCondition(
+          delta <= 2,
+          `Switch knob for kind "${kindId}" did not return to initial position ${phase} (${snap.knobOffsetPx}px vs ${knobRule.baselinePx}px)`,
+        )
+      }
+    }
   }
 
   verifyNotesForState(before, initialChecked, 'before toggle')
 
   await activateControl(activeSwitch, before.isPhone)
-  await waitForSettle(page, before.isPhone ? 240 : 40)
+  await waitForAnimationFrames(page)
 
-  const toggled = await inspect()
+  const toggleKnobRule =
+    initialKnobOffsetPx !== null
+      ? ({ mode: 'moved', baselinePx: initialKnobOffsetPx } as const)
+      : undefined
+  const toggled = await pollUntil(
+    inspect,
+    (snap) => matchesSwitchState(snap, !initialChecked, toggleKnobRule),
+    { timeoutMs: transitionTimeoutMs },
+  )
   assertCondition(toggled.found, `Margin-notes root "${rootSelector}" disappeared after toggle`)
-  verifyNotesForState(toggled, !initialChecked, 'after toggle')
+  verifyNotesForState(toggled, !initialChecked, 'after toggle', toggleKnobRule)
 
   let finalSnap = toggled
   let finalChecked = !initialChecked
   if (restore) {
     await activateControl(activeSwitch, before.isPhone)
-    await waitForSettle(page, before.isPhone ? 240 : 40)
-    const restored = await inspect()
+    await waitForAnimationFrames(page)
+    const restoreKnobRule =
+      initialKnobOffsetPx !== null
+        ? ({ mode: 'restored', baselinePx: initialKnobOffsetPx } as const)
+        : undefined
+    const restored = await pollUntil(
+      inspect,
+      (snap) => matchesSwitchState(snap, initialChecked, restoreKnobRule),
+      { timeoutMs: transitionTimeoutMs },
+    )
     assertCondition(restored.found, `Margin-notes root "${rootSelector}" disappeared after restore`)
-    verifyNotesForState(restored, initialChecked, 'after restore')
+    verifyNotesForState(restored, initialChecked, 'after restore', restoreKnobRule)
     finalSnap = restored
     finalChecked = initialChecked
   }
 
-  return {
+  const result: MarginNotesSwitchToggleResult = {
     kindId,
     placement: activePlacement,
     initialChecked,
@@ -1368,6 +1903,8 @@ export async function assertMarginNotesSwitchToggle(
     visibleNotesAfterToggle: toggled.isPhone ? toggled.panelNotes : toggled.visibleNotes,
     visibleNotesFinal: finalSnap.isPhone ? finalSnap.panelNotes : finalSnap.visibleNotes,
   }
+  recordOptionalHelperMeasurements(options, `margin-notes-switch-${kindId}`, result)
+  return result
 }
 
 /**
@@ -1390,7 +1927,7 @@ export async function assertMarginNotesSwitches(
       const root = document.querySelector<HTMLElement>(arg.rootSelector)
       if (!root) return { found: false as const }
       const rootId = root.id || 'margin-notes'
-      const kinds = (root.getAttribute('data-mn-kinds') ?? '').split(' ').filter(Boolean)
+      const kinds = (root.getAttribute('data-mn-kinds') ?? '').trim().split(/\s+/).filter(Boolean)
       return {
         found: true as const,
         rootId,
@@ -1417,16 +1954,23 @@ export async function assertMarginNotesSwitches(
       await assertMarginNotesSwitchToggle(page, kindId, {
         rootSelector,
         restore: options.restore,
+        transitionTimeoutMs: options.transitionTimeoutMs,
       }),
     )
   }
 
-  return {
+  const result: MarginNotesSwitchesResult = {
     rootId: meta.rootId,
     placement: meta.isPhone ? 'bar' : 'side',
     kindIds,
     results,
   }
+  recordOptionalHelperMeasurements(
+    options,
+    `margin-notes-${meta.isPhone ? 'phone' : 'desktop'}-switches`,
+    result,
+  )
+  return result
 }
 
 /**
@@ -1541,7 +2085,10 @@ export async function assertMarginNotesPhonePanel(
             ? Math.round(barRect.height + 16)
             : 0
 
-      const tapKinds = (root.getAttribute('data-mn-tap-kinds') ?? '').split(' ').filter(Boolean)
+      const tapKinds = (root.getAttribute('data-mn-tap-kinds') ?? '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
       const chosenTapKind = arg.tapKindId ?? tapKinds[0] ?? null
       let targetNoteId: string | null = null
       let resolvedTargetSelector: string | null = arg.targetSelector ?? null
@@ -1556,7 +2103,8 @@ export async function assertMarginNotesPhonePanel(
             )
         for (const el of candidates) {
           const noteId = (el.getAttribute('data-mn-notes') ?? '')
-            .split(' ')
+            .trim()
+            .split(/\s+/)
             .find((id) => kindByNote.get(id) === chosenTapKind)
           if (noteId) {
             targetNoteId = noteId
@@ -1700,7 +2248,7 @@ export async function assertMarginNotesPhonePanel(
         `Open phone panel height ${openHeight}px exceeds 30vh cap (${maxOpenPanelHeightPx}px)`,
       )
     }
-    return {
+    const result: MarginNotesPhonePanelResult = {
       viewportWidth: initial.viewportWidth,
       viewportHeight,
       horizontalOverflowPx: initial.horizontalOverflowPx,
@@ -1725,11 +2273,14 @@ export async function assertMarginNotesPhonePanel(
         initial.initialPanelNoteFontFamily ?? null,
       ),
     }
+    recordOptionalHelperMeasurements(options, 'margin-notes-phone-panel', result)
+    return result
   }
 
   const tapKindId = initial.chosenTapKind
   const targetNoteId = initial.targetNoteId
   const targetSelector = initial.resolvedTargetSelector
+  const transitionTimeoutMs = options.transitionTimeoutMs ?? DEFAULT_TRANSITION_TIMEOUT_MS
 
   const root = page.locator(rootSelector).first()
   const barSwitch = root
@@ -1749,16 +2300,37 @@ export async function assertMarginNotesPhonePanel(
     readonly noteFontFamily?: string | null
     readonly pinnedTargetAboveBar?: boolean | null
     readonly dismissHidden: boolean
+    readonly panelTransitioning?: boolean
+    readonly barSwitchChecked?: boolean
+    readonly barSwitchTransitioning?: boolean
   }
 
   const measureNoteInPanel = (noteId: string): Promise<PanelNoteMeasure> =>
     page.evaluate(
-      (arg: { rootSelector: string; noteId: string; targetSelector: string }) => {
+      (arg: {
+        rootSelector: string
+        noteId: string
+        targetSelector: string
+        tapKindId: string
+      }) => {
         const r = document.querySelector<HTMLElement>(arg.rootSelector)
         const panel = r?.querySelector<HTMLElement>('[data-mn-panel]')
         const bar = r?.querySelector<HTMLElement>('[data-mn-bar]')
         const note = r?.querySelector<HTMLElement>(`[data-mn-note=${JSON.stringify(arg.noteId)}]`)
         const targetEl = r?.querySelector<HTMLElement>(arg.targetSelector)
+        const barSw = r?.querySelector<HTMLElement>(
+          `[data-mn-switches="bar"] [data-mn-switch][data-mn-kind=${JSON.stringify(arg.tapKindId)}]`,
+        )
+        const hasRunningTransition = (el: HTMLElement | null): boolean => {
+          if (!el || typeof el.getAnimations !== 'function') return false
+          return el
+            .getAnimations()
+            .some((anim) => anim.playState === 'running' && 'transitionProperty' in anim)
+        }
+        const barSwitchChecked = barSw ? barSw.getAttribute('aria-checked') === 'true' : undefined
+        const barSwitchTransitioning =
+          hasRunningTransition(barSw?.querySelector<HTMLElement>('[data-mn-knob]') ?? null) ||
+          hasRunningTransition(barSw?.querySelector<HTMLElement>('[data-mn-track]') ?? null)
         if (!panel || !note) {
           return {
             open: false,
@@ -1771,6 +2343,9 @@ export async function assertMarginNotesPhonePanel(
             noteFontFamily: null,
             pinnedTargetAboveBar: null,
             dismissHidden: true,
+            panelTransitioning: false,
+            ...(barSwitchChecked !== undefined ? { barSwitchChecked } : {}),
+            barSwitchTransitioning,
           }
         }
         const dismiss = r?.querySelector<HTMLElement>('[data-mn-dismiss]')
@@ -1804,10 +2379,16 @@ export async function assertMarginNotesPhonePanel(
           noteFontFamily: noteStyle ? noteStyle.fontFamily || '' : null,
           pinnedTargetAboveBar,
           dismissHidden: dismiss ? Boolean(dismiss.hidden) : true,
+          panelTransitioning: hasRunningTransition(panel),
+          ...(barSwitchChecked !== undefined ? { barSwitchChecked } : {}),
+          barSwitchTransitioning,
         }
       },
-      { rootSelector, noteId, targetSelector },
+      { rootSelector, noteId, targetSelector, tapKindId },
     )
+
+  const minRequiredVisiblePx = (m: PanelNoteMeasure): number =>
+    Math.min(32, Math.max(8, m.noteHeight - 2))
 
   const scrollTargetIntoView = async (): Promise<void> => {
     await page.evaluate(
@@ -1835,15 +2416,29 @@ export async function assertMarginNotesPhonePanel(
       },
       { rootSelector, targetSelector, readingLineTopPx },
     )
-    await waitForSettle(page, 260)
+    await waitForAnimationFrames(page)
   }
 
   let currentlyChecked = initial.barSwitchChecked
-  const setTapSwitch = async (on: boolean): Promise<void> => {
+  const setTapSwitch = async (on: boolean, strict = true): Promise<void> => {
     if (currentlyChecked === on) return
     await activateControl(barSwitch, true)
-    await waitForSettle(page, 260)
-    currentlyChecked = on
+    await waitForAnimationFrames(page)
+    const afterSwitch = await pollUntil(
+      () => measureNoteInPanel(targetNoteId),
+      (m) =>
+        (m.barSwitchChecked === undefined || m.barSwitchChecked === on) &&
+        !m.barSwitchTransitioning &&
+        !m.panelTransitioning,
+      { timeoutMs: strict ? transitionTimeoutMs : Math.min(400, transitionTimeoutMs) },
+    )
+    if (strict && afterSwitch.barSwitchChecked !== undefined) {
+      assertCondition(
+        afterSwitch.barSwitchChecked === on,
+        `Phone bar switch for "${tapKindId}" did not change aria-checked to "${String(on)}"`,
+      )
+    }
+    currentlyChecked = afterSwitch.barSwitchChecked ?? on
   }
 
   let onStateVisiblePx!: number
@@ -1860,13 +2455,17 @@ export async function assertMarginNotesPhonePanel(
     // 1. Tap kind switched ON: scrolling target into view makes its note visible inside panel without tapping.
     await setTapSwitch(true)
     await scrollTargetIntoView()
-    const whileOn = await measureNoteInPanel(targetNoteId)
+    const whileOn = await pollUntil(
+      () => measureNoteInPanel(targetNoteId),
+      (m) => m.open && m.inPanel && m.visiblePx >= minRequiredVisiblePx(m) && !m.panelTransitioning,
+      { timeoutMs: transitionTimeoutMs },
+    )
     assertCondition(
       whileOn.open && whileOn.inPanel,
       `Phone panel did not render tap note "${targetNoteId}" when "${tapKindId}" switch is ON`,
     )
     assertCondition(
-      whileOn.visiblePx >= Math.min(32, Math.max(8, whileOn.noteHeight - 2)),
+      whileOn.visiblePx >= minRequiredVisiblePx(whileOn),
       `Tap note "${targetNoteId}" is scrolled out of view inside the phone panel (${Math.round(whileOn.visiblePx)}px visible)`,
     )
     if (typeof whileOn.panelHeightPx === 'number' && whileOn.panelHeightPx > 0) {
@@ -1885,21 +2484,35 @@ export async function assertMarginNotesPhonePanel(
     // 2. Tap kind switched OFF: tap reveals note visibly; second tap, Escape, and Hide notes dismiss.
     await setTapSwitch(false)
     await scrollTargetIntoView()
-    const whileOff = await measureNoteInPanel(targetNoteId)
+    const whileOff = await pollUntil(
+      () => measureNoteInPanel(targetNoteId),
+      (m) => !m.inPanel && m.where === 'gutter' && !m.panelTransitioning,
+      { timeoutMs: transitionTimeoutMs },
+    )
     assertCondition(
       !whileOff.inPanel && whileOff.where === 'gutter',
       `Expected note "${targetNoteId}" to return to gutter when "${tapKindId}" switch is OFF`,
     )
 
     await activateControl(target, true)
-    await waitForSettle(page, 280)
-    const afterTap = await measureNoteInPanel(targetNoteId)
+    await waitForAnimationFrames(page)
+    const afterTap = await pollUntil(
+      () => measureNoteInPanel(targetNoteId),
+      (m) =>
+        m.open &&
+        m.inPanel &&
+        !m.dismissHidden &&
+        m.visiblePx >= minRequiredVisiblePx(m) &&
+        !m.panelTransitioning &&
+        m.pinnedTargetAboveBar !== false,
+      { timeoutMs: transitionTimeoutMs },
+    )
     assertCondition(
       afterTap.open && afterTap.inPanel && !afterTap.dismissHidden,
       `Tapping target did not reveal note "${targetNoteId}" and Hide notes button`,
     )
     assertCondition(
-      afterTap.visiblePx >= Math.min(32, Math.max(8, afterTap.noteHeight - 2)),
+      afterTap.visiblePx >= minRequiredVisiblePx(afterTap),
       `Tapped note "${targetNoteId}" is scrolled out of view inside the phone panel (${Math.round(afterTap.visiblePx)}px visible)`,
     )
     if (typeof afterTap.panelHeightPx === 'number' && afterTap.panelHeightPx > 0) {
@@ -1920,8 +2533,12 @@ export async function assertMarginNotesPhonePanel(
 
     // Second tap dismisses.
     await activateControl(target, true)
-    await waitForSettle(page, 120)
-    const afterSecondTap = await measureNoteInPanel(targetNoteId)
+    await waitForAnimationFrames(page)
+    const afterSecondTap = await pollUntil(
+      () => measureNoteInPanel(targetNoteId),
+      (m) => !m.inPanel && m.where === 'gutter' && m.dismissHidden && !m.panelTransitioning,
+      { timeoutMs: transitionTimeoutMs },
+    )
     assertCondition(
       !afterSecondTap.inPanel && afterSecondTap.where === 'gutter' && afterSecondTap.dismissHidden,
       `Second tap did not dismiss revealed note "${targetNoteId}"`,
@@ -1931,10 +2548,19 @@ export async function assertMarginNotesPhonePanel(
     // Escape dismisses (when keyboard API is present).
     if (page.keyboard) {
       await activateControl(target, true)
-      await waitForSettle(page, 120)
+      await waitForAnimationFrames(page)
+      await pollUntil(
+        () => measureNoteInPanel(targetNoteId),
+        (m) => m.open && m.inPanel && !m.dismissHidden,
+        { timeoutMs: transitionTimeoutMs },
+      )
       await page.keyboard.press('Escape')
-      await waitForSettle(page, 120)
-      const afterEscape = await measureNoteInPanel(targetNoteId)
+      await waitForAnimationFrames(page)
+      const afterEscape = await pollUntil(
+        () => measureNoteInPanel(targetNoteId),
+        (m) => !m.inPanel && m.where === 'gutter' && !m.panelTransitioning,
+        { timeoutMs: transitionTimeoutMs },
+      )
       assertCondition(
         !afterEscape.inPanel && afterEscape.where === 'gutter',
         `Escape did not dismiss revealed note "${targetNoteId}"`,
@@ -1944,20 +2570,29 @@ export async function assertMarginNotesPhonePanel(
 
     // Hide notes button dismisses.
     await activateControl(target, true)
-    await waitForSettle(page, 120)
+    await waitForAnimationFrames(page)
+    await pollUntil(
+      () => measureNoteInPanel(targetNoteId),
+      (m) => m.open && m.inPanel && !m.dismissHidden,
+      { timeoutMs: transitionTimeoutMs },
+    )
     await activateControl(dismissBtn, true)
-    await waitForSettle(page, 120)
-    const afterDismissBtn = await measureNoteInPanel(targetNoteId)
+    await waitForAnimationFrames(page)
+    const afterDismissBtn = await pollUntil(
+      () => measureNoteInPanel(targetNoteId),
+      (m) => !m.inPanel && m.where === 'gutter' && !m.panelTransitioning,
+      { timeoutMs: transitionTimeoutMs },
+    )
     assertCondition(
       !afterDismissBtn.inPanel && afterDismissBtn.where === 'gutter',
       `Clicking [data-mn-dismiss] did not dismiss revealed note "${targetNoteId}"`,
     )
     dismissButtonDismissed = true
   } finally {
-    await setTapSwitch(initial.barSwitchChecked)
+    await setTapSwitch(initial.barSwitchChecked, false)
   }
 
-  return {
+  const result: MarginNotesPhonePanelResult = {
     viewportWidth: initial.viewportWidth,
     viewportHeight,
     horizontalOverflowPx: initial.horizontalOverflowPx,
@@ -1979,6 +2614,8 @@ export async function assertMarginNotesPhonePanel(
     },
     typography: buildTypography(measuredPanelNoteFontSizePx, measuredPanelNoteFontFamily),
   }
+  recordOptionalHelperMeasurements(options, 'margin-notes-phone-panel', result)
+  return result
 }
 
 /**
@@ -2075,7 +2712,7 @@ export async function assertMarginNotesTapTargets(
   }
 
   const viewportWidth = data.viewportWidth ?? 1280
-  return {
+  const result: MarginNotesTapTargetsResult = {
     viewportWidth,
     placement: viewportWidth < 768 ? 'phone' : 'desktop',
     checkedCount: data.visible.length,
@@ -2087,6 +2724,8 @@ export async function assertMarginNotesTapTargets(
       heightPx: item.height,
     })),
   }
+  recordOptionalHelperMeasurements(options, `margin-notes-${result.placement}-tap-targets`, result)
+  return result
 }
 
 /**
@@ -2180,7 +2819,7 @@ export async function assertMarginNotesPlainDocument(
     `Plain document horizontal overflow ${data.horizontalOverflowPx}px exceeds ${maxHorizontalOverflowPx}px`,
   )
 
-  return {
+  const result: MarginNotesPlainDocumentResult = {
     viewportWidth: data.viewportWidth ?? 1280,
     rootWidthPx: data.rootWidthPx,
     centeredOffsetPx: data.centeredOffsetPx ?? 0,
@@ -2193,5 +2832,1963 @@ export async function assertMarginNotesPlainDocument(
     barCount: data.barCount,
     noteCount: data.noteCount,
     horizontalOverflowPx: data.horizontalOverflowPx,
+  }
+  recordOptionalHelperMeasurements(options, 'margin-notes-plain-document', result)
+  return result
+}
+
+/** Matches a resource URL against a caller-supplied substring or regular expression. */
+function matchesResourceMatcher(url: string, matcher: string | RegExp): boolean {
+  if (typeof matcher === 'string') return url.includes(matcher)
+  matcher.lastIndex = 0
+  return matcher.test(url)
+}
+
+/**
+ * Verifies live browser link, stylesheet, script, fragment, JSON artifact, and
+ * strict-CSP integrity on the active page.
+ *
+ * Fetches same-origin `<link rel="stylesheet">`, `<script src>`, and `<a href>`
+ * targets via `fetch()` in the page context, validates non-empty HTTP 2xx
+ * responses, parses `.json` artifacts via `JSON.parse()`, verifies same-page
+ * and cross-page `#fragment` anchors, rejects executable inline `<script>`
+ * tags by default, verifies `margin-notes.css` / `margin-notes.js` loading
+ * matches `data-mn-has-notes`, and enforces optional `requiredResources` and
+ * `forbiddenResources` assertions.
+ *
+ * @param page - Playwright `Page` (or structurally compatible test page).
+ * @param options - Optional asset, link, fragment, CSP, and required/forbidden resource checks.
+ * @returns Structured resource verification counts and fetched resource entries.
+ */
+export async function assertMarginNotesLinksAndAssets(
+  page: MarginNotesPageLike,
+  options: MarginNotesLinksAndAssetsOptions = {},
+): Promise<MarginNotesLinksAndAssetsResult> {
+  const rootSelector = options.rootSelector ?? '[data-mn-root]'
+  const checkLinks = options.checkLinks ?? true
+  const checkAssets = options.checkAssets ?? true
+  const requireNoInlineScripts = options.requireNoInlineScripts ?? true
+  const checkFragments = options.checkFragments ?? true
+  const validateJsonLinks = options.validateJsonLinks ?? true
+  const checkMarginNotesAssets = options.checkMarginNotesAssets ?? true
+
+  interface RawLinksAndAssetsEvaluation {
+    readonly pageUrl: string
+    readonly hasRoot: boolean
+    readonly hasNotes: boolean | null
+    readonly attached: boolean
+    readonly measureDefined: boolean
+    readonly stylesheetCount: number
+    readonly scriptCount: number
+    readonly inlineScriptCount: number
+    readonly checkedLinkCount: number
+    readonly jsonLinkCount: number
+    readonly fragmentLinkCount: number
+    readonly hasMarginNotesCssRef: boolean
+    readonly hasMarginNotesJsRef: boolean
+    readonly resources: MarginNotesVerifiedResource[]
+    readonly failures: string[]
+  }
+
+  const data = await page.evaluate(
+    async (arg: {
+      rootSelector: string
+      checkLinks: boolean
+      checkAssets: boolean
+      checkFragments: boolean
+      validateJsonLinks: boolean
+    }): Promise<RawLinksAndAssetsEvaluation> => {
+      const NON_EXEC_SCRIPT_TYPES = new Set([
+        'application/json',
+        'application/ld+json',
+        'importmap',
+        'speculationrules',
+        'text/template',
+        'text/plain',
+      ])
+      const pageUrl = window.location.href
+      const isHttpOrigin =
+        window.location.protocol === 'http:' || window.location.protocol === 'https:'
+      const root = document.querySelector<HTMLElement>(arg.rootSelector)
+      const hasRoot = root !== null
+      const hasNotes = root ? root.hasAttribute('data-mn-has-notes') : null
+      const attached = root ? root.hasAttribute('data-mn-attached') : false
+      const measureDefined =
+        getComputedStyle(root ?? document.documentElement)
+          .getPropertyValue('--mn-measure')
+          .trim().length > 0
+
+      const resources: MarginNotesVerifiedResource[] = []
+      const failures: string[] = []
+      const fetchedCache = new Map<
+        string,
+        {
+          readonly ok: boolean
+          readonly status: number
+          readonly contentType: string
+          readonly text: string
+          readonly byteLength: number
+        }
+      >()
+
+      const fetchUrl = async (
+        url: string,
+      ): Promise<{
+        readonly ok: boolean
+        readonly status: number
+        readonly contentType: string
+        readonly text: string
+        readonly byteLength: number
+      }> => {
+        const cached = fetchedCache.get(url)
+        if (cached) return cached
+        try {
+          const response = await fetch(url, { credentials: 'same-origin' })
+          const text = await response.text()
+          const byteLength = new TextEncoder().encode(text).byteLength
+          const entry = {
+            ok: response.ok,
+            status: response.status,
+            contentType: response.headers.get('content-type') ?? '',
+            text,
+            byteLength,
+          }
+          fetchedCache.set(url, entry)
+          return entry
+        } catch (error) {
+          const entry = {
+            ok: false,
+            status: 0,
+            contentType: '',
+            text: error instanceof Error ? error.message : String(error),
+            byteLength: 0,
+          }
+          fetchedCache.set(url, entry)
+          return entry
+        }
+      }
+
+      const normalizeFragment = (rawHash: string): string => {
+        const trimmed = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash
+        const directiveIdx = trimmed.indexOf(':~:')
+        const base = directiveIdx === -1 ? trimmed : trimmed.slice(0, directiveIdx)
+        if (!base || base.toLowerCase() === 'top') return ''
+        try {
+          return decodeURIComponent(base)
+        } catch (_error) {
+          // Fall back to the raw fragment when percent-decoding fails.
+          return base
+        }
+      }
+
+      const hasAnchorInDoc = (doc: Document, targetId: string): boolean => {
+        if (doc.getElementById(targetId)) return true
+        const escaped =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(targetId)
+            : targetId.replace(/["\\]/g, '\\$&')
+        return doc.querySelector(`[name="${escaped}"]`) !== null
+      }
+
+      let stylesheetCount = 0
+      let scriptCount = 0
+      let inlineScriptCount = 0
+      let checkedLinkCount = 0
+      let jsonLinkCount = 0
+      let fragmentLinkCount = 0
+      let hasMarginNotesCssRef = false
+      let hasMarginNotesJsRef = false
+
+      const styleLinks = Array.from(
+        document.querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"][href]'),
+      )
+      const seenStyleUrls = new Set<string>()
+      for (const link of styleLinks) {
+        const rawHref = (link.getAttribute('href') ?? '').trim()
+        if (!rawHref) continue
+        if (/margin-notes\.css(?:[?#]|$)/i.test(rawHref)) hasMarginNotesCssRef = true
+        if (!arg.checkAssets) continue
+        if (!isHttpOrigin) {
+          failures.push(`Cannot verify external stylesheet "${rawHref}" on non-HTTP page`)
+          continue
+        }
+        let parsed: URL
+        try {
+          parsed = new URL(rawHref, document.baseURI)
+        } catch (_error) {
+          // Record malformed stylesheet URLs as explicit verification failures.
+          failures.push(`Malformed stylesheet href "${rawHref}"`)
+          continue
+        }
+        if (parsed.origin !== window.location.origin) continue
+        const targetUrl = `${parsed.origin}${parsed.pathname}${parsed.search}`
+        if (seenStyleUrls.has(targetUrl)) continue
+        seenStyleUrls.add(targetUrl)
+        stylesheetCount += 1
+        const res = await fetchUrl(targetUrl)
+        if (!res.ok || res.byteLength === 0) {
+          failures.push(
+            `Broken stylesheet "${targetUrl}" (HTTP ${res.status}, ${res.byteLength} bytes)`,
+          )
+        } else {
+          resources.push({
+            kind: 'stylesheet',
+            url: targetUrl,
+            status: res.status,
+            contentType: res.contentType,
+            byteLength: res.byteLength,
+          })
+        }
+      }
+
+      const scripts = Array.from(document.querySelectorAll<HTMLScriptElement>('script'))
+      const seenScriptUrls = new Set<string>()
+      for (const script of scripts) {
+        const rawSrc = script.getAttribute('src')
+        if (rawSrc === null) {
+          const scriptType = (script.getAttribute('type') ?? '').trim().toLowerCase()
+          if (!NON_EXEC_SCRIPT_TYPES.has(scriptType)) {
+            inlineScriptCount += 1
+          }
+          continue
+        }
+        const trimmedSrc = rawSrc.trim()
+        if (!trimmedSrc) continue
+        if (/margin-notes\.js(?:[?#]|$)/i.test(trimmedSrc)) hasMarginNotesJsRef = true
+        if (!arg.checkAssets) continue
+        if (!isHttpOrigin) {
+          failures.push(`Cannot verify external script "${trimmedSrc}" on non-HTTP page`)
+          continue
+        }
+        let parsed: URL
+        try {
+          parsed = new URL(trimmedSrc, document.baseURI)
+        } catch (_error) {
+          // Record malformed script URLs as explicit verification failures.
+          failures.push(`Malformed script src "${trimmedSrc}"`)
+          continue
+        }
+        if (parsed.origin !== window.location.origin) continue
+        const targetUrl = `${parsed.origin}${parsed.pathname}${parsed.search}`
+        if (seenScriptUrls.has(targetUrl)) continue
+        seenScriptUrls.add(targetUrl)
+        scriptCount += 1
+        const res = await fetchUrl(targetUrl)
+        if (!res.ok || res.byteLength === 0) {
+          failures.push(
+            `Broken script "${targetUrl}" (HTTP ${res.status}, ${res.byteLength} bytes)`,
+          )
+        } else {
+          resources.push({
+            kind: 'script',
+            url: targetUrl,
+            status: res.status,
+            contentType: res.contentType,
+            byteLength: res.byteLength,
+          })
+        }
+      }
+
+      const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>('a[href]'))
+      const seenLinkUrls = new Set<string>()
+      const seenFragments = new Set<string>()
+      for (const anchor of anchors) {
+        const rawHref = (anchor.getAttribute('href') ?? '').trim()
+        if (!rawHref) continue
+        if (/^(?:mailto:|tel:|javascript:|data:|blob:)/i.test(rawHref)) continue
+
+        if (rawHref.startsWith('#')) {
+          if (!arg.checkFragments) continue
+          const fragId = normalizeFragment(rawHref)
+          if (!fragId || seenFragments.has(`self#${fragId}`)) continue
+          seenFragments.add(`self#${fragId}`)
+          fragmentLinkCount += 1
+          if (!hasAnchorInDoc(document, fragId)) {
+            failures.push(`Broken same-page fragment link "#${fragId}"`)
+          }
+          continue
+        }
+
+        if (!isHttpOrigin) continue
+        let parsed: URL
+        try {
+          parsed = new URL(rawHref, document.baseURI)
+        } catch (_error) {
+          // Record malformed link URLs as explicit verification failures.
+          failures.push(`Malformed link href "${rawHref}"`)
+          continue
+        }
+        if (parsed.origin !== window.location.origin) continue
+
+        const isSamePage =
+          parsed.pathname === window.location.pathname && parsed.search === window.location.search
+        const fragId = arg.checkFragments ? normalizeFragment(parsed.hash) : ''
+        if (isSamePage && fragId) {
+          if (!seenFragments.has(`self#${fragId}`)) {
+            seenFragments.add(`self#${fragId}`)
+            fragmentLinkCount += 1
+            if (!hasAnchorInDoc(document, fragId)) {
+              failures.push(`Broken same-page fragment link "${rawHref}"`)
+            }
+          }
+        }
+
+        if (!arg.checkLinks) continue
+        const targetUrl = `${parsed.origin}${parsed.pathname}${parsed.search}`
+        let res = fetchedCache.get(targetUrl)
+        if (!seenLinkUrls.has(targetUrl)) {
+          seenLinkUrls.add(targetUrl)
+          checkedLinkCount += 1
+          res = await fetchUrl(targetUrl)
+          if (!res.ok || res.byteLength === 0) {
+            failures.push(
+              `Broken link "${targetUrl}" (HTTP ${res.status}, ${res.byteLength} bytes)`,
+            )
+          } else {
+            const isJson =
+              parsed.pathname.toLowerCase().endsWith('.json') ||
+              res.contentType.toLowerCase().includes('application/json')
+            let validJson: boolean | undefined
+            if (isJson && arg.validateJsonLinks) {
+              jsonLinkCount += 1
+              try {
+                JSON.parse(res.text)
+                validJson = true
+              } catch (_error) {
+                // Record invalid JSON responses as explicit link verification failures.
+                validJson = false
+                failures.push(`Invalid JSON payload at "${targetUrl}"`)
+              }
+            }
+            resources.push({
+              kind: 'link',
+              url: targetUrl,
+              status: res.status,
+              contentType: res.contentType,
+              byteLength: res.byteLength,
+              ...(validJson !== undefined ? { validJson } : {}),
+            })
+          }
+        }
+        if (!isSamePage && fragId && res && res.ok) {
+          const fragKey = `${targetUrl}#${fragId}`
+          if (!seenFragments.has(fragKey)) {
+            seenFragments.add(fragKey)
+            fragmentLinkCount += 1
+            const looksHtml =
+              res.contentType.toLowerCase().includes('text/html') ||
+              res.text.trimStart().startsWith('<')
+            if (looksHtml && typeof DOMParser === 'function') {
+              const parsedDoc = new DOMParser().parseFromString(res.text, 'text/html')
+              if (!hasAnchorInDoc(parsedDoc, fragId)) {
+                failures.push(`Broken cross-page fragment "${fragKey}"`)
+              }
+            }
+          }
+        }
+      }
+
+      return {
+        pageUrl,
+        hasRoot,
+        hasNotes,
+        attached,
+        measureDefined,
+        stylesheetCount,
+        scriptCount,
+        inlineScriptCount,
+        checkedLinkCount,
+        jsonLinkCount,
+        fragmentLinkCount,
+        hasMarginNotesCssRef,
+        hasMarginNotesJsRef,
+        resources,
+        failures,
+      }
+    },
+    {
+      rootSelector,
+      checkLinks,
+      checkAssets,
+      checkFragments,
+      validateJsonLinks,
+    },
+  )
+
+  const allFailures = [...data.failures]
+  if (requireNoInlineScripts && data.inlineScriptCount > 0) {
+    allFailures.push(
+      `Expected zero executable inline <script> tags (strict CSP), found ${data.inlineScriptCount}`,
+    )
+  }
+
+  const marginNotesCssLoaded =
+    data.measureDefined ||
+    data.resources.some(
+      (r) => r.kind === 'stylesheet' && /margin-notes\.css(?:[?#]|$)/i.test(r.url),
+    )
+  const marginNotesJsLoaded =
+    data.resources.some((r) => r.kind === 'script' && /margin-notes\.js(?:[?#]|$)/i.test(r.url)) ||
+    data.attached
+
+  if (checkMarginNotesAssets && data.hasRoot) {
+    if (!marginNotesCssLoaded) {
+      allFailures.push(
+        `Expected margin-notes.css to be loaded for "${rootSelector}" so --mn-measure is defined`,
+      )
+    }
+    if (data.hasNotes === true && !data.attached) {
+      allFailures.push(
+        `Expected annotated root "${rootSelector}" to mount data-mn-attached after loading margin-notes runtime`,
+      )
+    }
+    if (data.hasNotes === false) {
+      if (data.attached) {
+        allFailures.push(`Plain note-free root "${rootSelector}" must not mount data-mn-attached`)
+      }
+      if (data.hasMarginNotesJsRef) {
+        allFailures.push('Plain note-free page must not load margin-notes.js')
+      }
+    }
+  }
+
+  for (const matcher of options.requiredResources ?? []) {
+    const found = data.resources.some((r) => matchesResourceMatcher(r.url, matcher))
+    if (!found) {
+      allFailures.push(`Missing required page resource matching ${String(matcher)}`)
+    }
+  }
+
+  for (const matcher of options.forbiddenResources ?? []) {
+    const hit = data.resources.find((r) => matchesResourceMatcher(r.url, matcher))
+    if (hit) {
+      allFailures.push(`Forbidden page resource present (${String(matcher)}): ${hit.url}`)
+    }
+  }
+
+  assertCondition(
+    allFailures.length === 0,
+    `Page link/asset integrity failed on "${data.pageUrl}": ${allFailures.join('; ')}`,
+  )
+
+  const result: MarginNotesLinksAndAssetsResult = {
+    pageUrl: data.pageUrl,
+    stylesheetCount: data.stylesheetCount,
+    scriptCount: data.scriptCount,
+    inlineScriptCount: data.inlineScriptCount,
+    checkedLinkCount: data.checkedLinkCount,
+    jsonLinkCount: data.jsonLinkCount,
+    fragmentLinkCount: data.fragmentLinkCount,
+    failedCount: 0,
+    hasNotes: data.hasNotes,
+    marginNotesCssLoaded,
+    marginNotesJsLoaded,
+    resources: data.resources,
+  }
+  recordOptionalHelperMeasurements(options, 'margin-notes-links-assets', result)
+  return result
+}
+
+/** Observed DOM state for one canonical `[data-mn-note]` element (in gutter or phone panel). */
+export interface MarginNotesObservedNote {
+  readonly id: string
+  readonly kind: string
+  readonly where: string
+  readonly inGutter: boolean
+  readonly inPanel: boolean
+  readonly hidden: boolean
+  readonly homeRowId: string
+}
+
+/** Observed DOM state for one annotated `[data-mn-block]` or `[data-mn-target]` element. */
+export interface MarginNotesObservedTarget {
+  readonly id: string | null
+  readonly rowId: string
+  readonly noteIds: readonly string[]
+  readonly missingNoteIds: readonly string[]
+  readonly marked: boolean
+  readonly pinned: boolean
+}
+
+/** Options for {@link observeMarginNotesState}. */
+export interface MarginNotesObserveOptions {
+  /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
+  readonly rootSelector?: string
+}
+
+/** Structured DOM snapshot returned by {@link observeMarginNotesState} and {@link assertMarginNotesRelationships}. */
+export interface MarginNotesObservedState {
+  readonly found: boolean
+  readonly attached: boolean
+  readonly hasNotes: boolean
+  readonly panelOpen: boolean
+  readonly canonicalNoteCount: number
+  readonly duplicateNoteIds: readonly string[]
+  readonly notes: readonly MarginNotesObservedNote[]
+  readonly gutterNoteIds: readonly string[]
+  readonly panelNoteIds: readonly string[]
+  readonly visibleNoteIds: readonly string[]
+  readonly hiddenNoteIds: readonly string[]
+  readonly targets: readonly MarginNotesObservedTarget[]
+  readonly multiNoteTargets: readonly MarginNotesObservedTarget[]
+  readonly danglingTargetLinks: ReadonlyArray<{
+    readonly targetId: string | null
+    readonly rowId: string
+    readonly missingNoteId: string
+  }>
+  readonly misplacedPanelNotes: readonly string[]
+}
+
+/** Options for {@link assertMarginNotesRelationships}. */
+export interface MarginNotesRelationshipsOptions
+  extends MarginNotesObserveOptions, MarginNotesCheckRecordingOptions {
+  /** Require at least one target referencing 2 or more space-separated note IDs in `data-mn-notes`. */
+  readonly requireMultiNoteTarget?: boolean
+  /** Require at least one hidden canonical note (for example a default-off kind). */
+  readonly requireHiddenNotes?: boolean
+  /** Assert whether `[data-mn-panel]` currently has `data-mn-open`. */
+  readonly expectPanelOpen?: boolean
+  /** Require at least one canonical note currently relocated into `[data-mn-panel]`. */
+  readonly requirePanelNotes?: boolean
+  /** Require every canonical note to currently sit in its gutter (`data-mn-where="gutter"`). */
+  readonly requireAllInGutter?: boolean
+}
+
+/**
+ * Observes the live margin-notes DOM across both gutter and phone panel: parses
+ * space-separated multi-ID `data-mn-notes` attributes, tracks hidden default-off
+ * notes, and detects phone panel node relocation (`data-mn-open`,
+ * `data-mn-where="panel"` vs `"gutter"`) without assuming every note stays
+ * inside `[data-mn-gutter]`.
+ *
+ * @param page - Playwright `Page` (or structurally compatible test page).
+ * @param options - Optional root selector (`'[data-mn-root]'` default).
+ * @returns Structured {@link MarginNotesObservedState} snapshot.
+ */
+export async function observeMarginNotesState(
+  page: MarginNotesPageLike,
+  options: MarginNotesObserveOptions = {},
+): Promise<MarginNotesObservedState> {
+  const rootSelector = options.rootSelector ?? '[data-mn-root]'
+  return page.evaluate((selector: string) => {
+    const root = document.querySelector<HTMLElement>(selector)
+    if (!root) {
+      return {
+        found: false,
+        attached: false,
+        hasNotes: false,
+        panelOpen: false,
+        canonicalNoteCount: 0,
+        duplicateNoteIds: [],
+        notes: [],
+        gutterNoteIds: [],
+        panelNoteIds: [],
+        visibleNoteIds: [],
+        hiddenNoteIds: [],
+        targets: [],
+        multiNoteTargets: [],
+        danglingTargetLinks: [],
+        misplacedPanelNotes: [],
+      }
+    }
+    const panel = root.querySelector<HTMLElement>('[data-mn-panel]')
+    const panelOpen = Boolean(panel && panel.hasAttribute('data-mn-open'))
+    const rawNotes = Array.from(root.querySelectorAll<HTMLElement>('[data-mn-note]'))
+    const seenIds = new Set<string>()
+    const duplicateNoteIds: string[] = []
+    const notes: MarginNotesObservedNote[] = []
+    const gutterNoteIds: string[] = []
+    const panelNoteIds: string[] = []
+    const visibleNoteIds: string[] = []
+    const hiddenNoteIds: string[] = []
+    const misplacedPanelNotes: string[] = []
+
+    for (const el of rawNotes) {
+      const id = el.getAttribute('data-mn-note') ?? ''
+      if (id) {
+        if (seenIds.has(id)) duplicateNoteIds.push(id)
+        seenIds.add(id)
+      }
+      const kind = el.getAttribute('data-mn-kind') ?? ''
+      const where = el.getAttribute('data-mn-where') ?? ''
+      const inPanel = Boolean(panel && el.parentElement === panel)
+      const inGutter = Boolean(el.closest('[data-mn-sticky]'))
+      const hidden = Boolean(el.hidden)
+      const homeRowId = el.getAttribute('data-mn-home') ?? ''
+      notes.push({ id, kind, where, inGutter, inPanel, hidden, homeRowId })
+      if (inPanel) panelNoteIds.push(id)
+      if (inGutter) gutterNoteIds.push(id)
+      if (hidden) hiddenNoteIds.push(id)
+      else visibleNoteIds.push(id)
+      if (
+        (where === 'panel' && !inPanel) ||
+        (inPanel && where !== 'panel') ||
+        (where === 'gutter' && !inGutter) ||
+        (inGutter && where !== 'gutter')
+      ) {
+        misplacedPanelNotes.push(id || '(unnamed)')
+      }
+    }
+
+    const rawTargets = Array.from(
+      root.querySelectorAll<HTMLElement>(
+        '[data-mn-block][data-mn-notes], [data-mn-target][data-mn-notes]',
+      ),
+    )
+    const targets: MarginNotesObservedTarget[] = []
+    const multiNoteTargets: MarginNotesObservedTarget[] = []
+    const danglingTargetLinks: Array<{
+      targetId: string | null
+      rowId: string
+      missingNoteId: string
+    }> = []
+
+    for (const el of rawTargets) {
+      const targetId = el.getAttribute('id')
+      const rowId = el.closest<HTMLElement>('[data-mn-row]')?.getAttribute('data-mn-row') ?? ''
+      const noteIds = (el.getAttribute('data-mn-notes') ?? '').trim().split(/\s+/).filter(Boolean)
+      const missingNoteIds = noteIds.filter((id) => !seenIds.has(id))
+      for (const missingNoteId of missingNoteIds) {
+        danglingTargetLinks.push({ targetId, rowId, missingNoteId })
+      }
+      const observed: MarginNotesObservedTarget = {
+        id: targetId,
+        rowId,
+        noteIds,
+        missingNoteIds,
+        marked: el.hasAttribute('data-mn-marked'),
+        pinned: el.hasAttribute('data-mn-pinned'),
+      }
+      targets.push(observed)
+      if (noteIds.length >= 2) multiNoteTargets.push(observed)
+    }
+
+    return {
+      found: true,
+      attached: root.hasAttribute('data-mn-attached'),
+      hasNotes: root.hasAttribute('data-mn-has-notes'),
+      panelOpen,
+      canonicalNoteCount: rawNotes.length,
+      duplicateNoteIds,
+      notes,
+      gutterNoteIds,
+      panelNoteIds,
+      visibleNoteIds,
+      hiddenNoteIds,
+      targets,
+      multiNoteTargets,
+      danglingTargetLinks,
+      misplacedPanelNotes,
+    }
+  }, rootSelector)
+}
+
+/**
+ * Verifies canonical note uniqueness, space-separated multi-ID `data-mn-notes`
+ * target-to-note links, hidden default-off note tracking, and phone panel node
+ * relocation integrity (`data-mn-where="panel"` inside `[data-mn-panel][data-mn-open]`
+ * vs `"gutter"` inside `[data-mn-sticky]`), throwing on dangling IDs,
+ * duplicate canonical notes, or mismatched `data-mn-where`/panel state.
+ *
+ * @param page - Playwright `Page` (or structurally compatible test page).
+ * @param options - Optional expectations for multi-ID targets, hidden notes, and panel placement.
+ * @returns Verified {@link MarginNotesObservedState} snapshot.
+ */
+export async function assertMarginNotesRelationships(
+  page: MarginNotesPageLike,
+  options: MarginNotesRelationshipsOptions = {},
+): Promise<MarginNotesObservedState> {
+  const state = await observeMarginNotesState(page, options)
+  assertCondition(state.found, 'Expected [data-mn-root] element to exist on the page')
+  assertCondition(
+    state.duplicateNoteIds.length === 0,
+    `Duplicate canonical [data-mn-note] IDs found: ${state.duplicateNoteIds.join(', ')}`,
+  )
+  assertCondition(
+    state.danglingTargetLinks.length === 0,
+    `Dangling data-mn-notes references: ${state.danglingTargetLinks
+      .map((d) => `${(d.targetId ?? d.rowId) || 'target'} -> ${d.missingNoteId}`)
+      .join(', ')}`,
+  )
+  assertCondition(
+    state.misplacedPanelNotes.length === 0,
+    `Notes have mismatched data-mn-where vs gutter/panel DOM container: ${state.misplacedPanelNotes.join(', ')}`,
+  )
+  if (state.panelOpen) {
+    assertCondition(
+      state.panelNoteIds.length > 0,
+      'Expected open [data-mn-panel][data-mn-open] to hold at least one relocated [data-mn-note]',
+    )
+  } else if (state.attached) {
+    assertCondition(
+      state.panelNoteIds.length === 0,
+      `Expected closed [data-mn-panel] to hold zero notes, found: ${state.panelNoteIds.join(', ')}`,
+    )
+  }
+  if (options.requireMultiNoteTarget) {
+    assertCondition(
+      state.multiNoteTargets.length > 0,
+      'Expected at least one target with multiple space-separated note IDs in data-mn-notes',
+    )
+  }
+  if (options.requireHiddenNotes) {
+    assertCondition(
+      state.hiddenNoteIds.length > 0,
+      'Expected at least one hidden canonical [data-mn-note][hidden] element',
+    )
+  }
+  if (options.expectPanelOpen !== undefined) {
+    assertCondition(
+      state.panelOpen === options.expectPanelOpen,
+      `Expected [data-mn-panel] open=${String(options.expectPanelOpen)}, got ${String(state.panelOpen)}`,
+    )
+  }
+  if (options.requirePanelNotes) {
+    assertCondition(
+      state.panelNoteIds.length > 0,
+      'Expected at least one canonical note relocated into [data-mn-panel]',
+    )
+  }
+  if (options.requireAllInGutter) {
+    assertCondition(
+      state.panelNoteIds.length === 0 && state.gutterNoteIds.length === state.canonicalNoteCount,
+      `Expected all ${state.canonicalNoteCount} canonical notes in gutter, got gutter=${state.gutterNoteIds.length} panel=${state.panelNoteIds.length}`,
+    )
+  }
+  recordOptionalHelperMeasurements(options, 'margin-notes-relationships', state)
+  return state
+}
+
+/** Options for {@link assertMarginNotesScrollBehavior}. */
+export interface MarginNotesScrollOptions extends MarginNotesCheckRecordingOptions {
+  /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
+  readonly rootSelector?: string
+  /** Maximum allowed vertical alignment drift in pixels under desktop scroll (defaults to `4`). */
+  readonly maxAlignmentDriftPx?: number
+  /** Require the page to actually be vertically scrollable (`scrollHeight > innerHeight`, defaults to `false`). */
+  readonly requireScrollable?: boolean
+  /** On desktop, require at least one tall row to exercise sticky travel while scrolled (defaults to `false`). */
+  readonly requireStickyTravel?: boolean
+  /** On phone, require at least one active-section panel transition while scrolling across rows (defaults to `false`). */
+  readonly requireSectionTransition?: boolean
+  /** Maximum milliseconds to poll for scroll-driven panel updates on phones (defaults to `1500`). */
+  readonly transitionTimeoutMs?: number
+}
+
+/** One desktop row scroll sample recorded by {@link assertMarginNotesScrollBehavior}. */
+export interface MarginNotesScrollDesktopSample {
+  readonly rowId: string
+  readonly scrollY: number
+  readonly stickyPinned: boolean
+  readonly noteTopPx: number | null
+  readonly maxDriftPx: number
+}
+
+/** One phone section scroll sample recorded by {@link assertMarginNotesScrollBehavior}. */
+export interface MarginNotesScrollPhoneSample {
+  readonly rowId: string
+  readonly scrollY: number
+  readonly activePanelNoteIds: readonly string[]
+  readonly canonicalNoteCount: number
+}
+
+/** Real scrolling measurements returned by {@link assertMarginNotesScrollBehavior}. */
+export interface MarginNotesScrollResult {
+  readonly placement: 'desktop' | 'phone'
+  readonly viewportWidth: number
+  readonly viewportHeight: number
+  readonly scrollHeightPx: number
+  readonly scrollable: boolean
+  readonly maxScrollYPx: number
+  readonly checkedRowCount: number
+  readonly stickyRowsVerified: number
+  readonly maxScrolledAlignmentDriftPx: number
+  readonly sectionTransitionsVerified: number
+  readonly bottomSectionActivated: boolean
+  readonly canonicalNoteCount: number
+  readonly restoredScrollY: number
+  readonly desktopSamples: readonly MarginNotesScrollDesktopSample[]
+  readonly phoneSamples: readonly MarginNotesScrollPhoneSample[]
+}
+
+/**
+ * Verifies real browser scrolling outcomes across desktop (`>= 768px`) and
+ * phone (`< 768px`) viewports, then restores the original scroll position:
+ *
+ * - **Desktop:** scrolls across noted rows (including mid-row sticky scroll on
+ *   tall rows), verifies real `window.scrollY` movement, verifies sticky travel
+ *   near `--mn-sticky-top` without clipping or escaping row bounds, and asserts
+ *   aligned visible gutter notes stay within `maxAlignmentDriftPx` (default `4px`)
+ *   with zero note or prose overlap under live scroll state.
+ * - **Phone:** scrolls through noted sections (clearing prior row anchors above
+ *   `--mn-sticky-top`, including heading-free leads), scrolls to the bottom of
+ *   the page for short final sections, returns to top, and asserts active
+ *   `[data-mn-panel]` notes follow the reading line with canonical single-node
+ *   integrity (`data-mn-where="panel"` vs `"gutter"`).
+ *
+ * @param page - Playwright `Page` (or structurally compatible test page).
+ * @param options - Optional scroll thresholds, root selector, and check recording options.
+ * @returns Structured {@link MarginNotesScrollResult} measurements.
+ */
+export async function assertMarginNotesScrollBehavior(
+  page: MarginNotesPageLike,
+  options: MarginNotesScrollOptions = {},
+): Promise<MarginNotesScrollResult> {
+  const rootSelector = options.rootSelector ?? '[data-mn-root]'
+  const maxAlignmentDriftPx = options.maxAlignmentDriftPx ?? 4
+  const transitionTimeoutMs = options.transitionTimeoutMs ?? DEFAULT_TRANSITION_TIMEOUT_MS
+
+  const plan = await page.evaluate((selector: string) => {
+    const root = document.querySelector<HTMLElement>(selector)
+    if (!root) return { found: false as const }
+
+    const resolveStickyTopPx = (el: HTMLElement): number => {
+      const raw =
+        getComputedStyle(el).getPropertyValue('--mn-sticky-top').trim() ||
+        el.style.getPropertyValue('--mn-sticky-top').trim()
+      if (!raw || raw === '0') return 0
+      if (/^-?\d+(?:\.\d+)?px$/.test(raw)) {
+        return Math.min(Math.max(0, parseFloat(raw)), window.innerHeight * 0.45)
+      }
+      const base = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      if (/^-?\d+(?:\.\d+)?rem$/.test(raw)) {
+        return Math.min(Math.max(0, parseFloat(raw) * base), window.innerHeight * 0.45)
+      }
+      const probe = document.createElement('div')
+      probe.setAttribute('aria-hidden', 'true')
+      probe.style.position = 'fixed'
+      probe.style.top = 'var(--mn-sticky-top,0px)'
+      probe.style.visibility = 'hidden'
+      el.appendChild(probe)
+      try {
+        const topPx = parseFloat(getComputedStyle(probe).top)
+        return Number.isFinite(topPx) && topPx > 0 ? Math.min(topPx, window.innerHeight * 0.45) : 0
+      } finally {
+        probe.remove()
+      }
+    }
+
+    const initialScrollY = Math.round(window.scrollY || 0)
+    const viewportWidth = window.innerWidth
+    const viewportHeight = window.innerHeight
+    const scrollHeightPx = Math.round(document.documentElement.scrollHeight)
+    const maxReachableScrollY = Math.max(0, scrollHeightPx - viewportHeight)
+    const readingLineTopPx = resolveStickyTopPx(root)
+    const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-mn-row]'))
+    const canonicalNoteCount = root.querySelectorAll('[data-mn-note]').length
+
+    const rowInfos = rows.map((row, index) => {
+      const rowId = row.getAttribute('data-mn-row') ?? `row-${index}`
+      const rowNotes = (row.getAttribute('data-mn-row-notes') ?? '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+      const prose = row.querySelector<HTMLElement>('[data-mn-prose]') ?? row
+      const gutter = row.querySelector<HTMLElement>('[data-mn-gutter]')
+      const sticky = row.querySelector<HTMLElement>('[data-mn-sticky]')
+      const heading = row.querySelector<HTMLElement>(
+        '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
+      )
+      const anchor = heading ?? prose
+      const rowRect = row.getBoundingClientRect()
+      const gutterRect = gutter?.getBoundingClientRect()
+      const stickyRect = sticky?.getBoundingClientRect()
+      const anchorRect = anchor.getBoundingClientRect()
+      const visibleNotes = sticky
+        ? Array.from(sticky.querySelectorAll<HTMLElement>('[data-mn-note]:not([hidden])'))
+        : []
+      let minStackHeight = 0
+      for (let i = 0; i < visibleNotes.length; i += 1) {
+        if (i > 0) minStackHeight += 12
+        minStackHeight += visibleNotes[i]!.getBoundingClientRect().height
+      }
+      const prevRow = index > 0 ? rows[index - 1] : null
+      const prevProse = prevRow?.querySelector<HTMLElement>('[data-mn-prose]') ?? prevRow
+      const prevProseBottom = prevProse
+        ? Math.round(initialScrollY + prevProse.getBoundingClientRect().bottom)
+        : null
+      const activeOnNoteIds = rowNotes.filter((id) => {
+        const note = root.querySelector<HTMLElement>(`[data-mn-note=${JSON.stringify(id)}]`)
+        if (!note) return false
+        const kind = note.getAttribute('data-mn-kind') ?? ''
+        const sw = document.querySelector<HTMLElement>(
+          `[data-mn-switch][data-mn-kind=${JSON.stringify(kind)}][data-mn-for=${JSON.stringify(root.id || 'margin-notes')}]`,
+        )
+        return !sw || sw.getAttribute('aria-checked') === 'true'
+      })
+      return {
+        rowId,
+        rowDocTop: Math.round(initialScrollY + rowRect.top),
+        gutterDocTop: Math.round(initialScrollY + (gutterRect?.top ?? rowRect.top)),
+        gutterHeight: Math.round(gutterRect?.height ?? rowRect.height),
+        stickyHeight: Math.round(stickyRect?.height ?? 0),
+        minStackHeight: Math.round(minStackHeight),
+        visibleNoteCount: visibleNotes.length,
+        anchorDocTop: Math.round(initialScrollY + anchorRect.top),
+        prevProseBottom,
+        rowNotes,
+        activeOnNoteIds,
+      }
+    })
+
+    return {
+      found: true as const,
+      hasNotes: root.hasAttribute('data-mn-has-notes'),
+      attached: root.hasAttribute('data-mn-attached'),
+      initialScrollY,
+      viewportWidth,
+      viewportHeight,
+      scrollHeightPx,
+      maxReachableScrollY,
+      readingLineTopPx,
+      canonicalNoteCount,
+      rowInfos,
+    }
+  }, rootSelector)
+
+  assertCondition(plan.found, `Margin-notes root "${rootSelector}" was not found`)
+  assertCondition(
+    plan.hasNotes && plan.attached,
+    `Root "${rootSelector}" must have data-mn-has-notes and data-mn-attached for scroll verification`,
+  )
+  const scrollable = plan.maxReachableScrollY > 4
+  if (options.requireScrollable) {
+    assertCondition(
+      scrollable,
+      `Expected a scrollable page (scrollHeight ${plan.scrollHeightPx}px > viewportHeight ${plan.viewportHeight}px)`,
+    )
+  }
+
+  const isPhone = plan.viewportWidth < 768
+  const scrollToY = async (y: number | 'bottom'): Promise<number> => {
+    const actualY = await page.evaluate((target: number | 'bottom') => {
+      const liveMax = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+      const clamped =
+        target === 'bottom' ? liveMax : Math.max(0, Math.min(Math.round(target), liveMax))
+      window.scrollTo(0, clamped)
+      window.dispatchEvent(new Event('scroll'))
+      return Math.round(window.scrollY || 0)
+    }, y)
+    await waitForAnimationFrames(page)
+    return actualY
+  }
+
+  let maxScrollYPx = 0
+  let stickyRowsVerified = 0
+  let maxScrolledAlignmentDriftPx = 0
+  let sectionTransitionsVerified = 0
+  let bottomSectionActivated = false
+  const desktopSamples: MarginNotesScrollDesktopSample[] = []
+  const phoneSamples: MarginNotesScrollPhoneSample[] = []
+
+  try {
+    if (!isPhone) {
+      const notedRows = plan.rowInfos.filter((r) => r.visibleNoteCount > 0)
+      for (const info of notedRows) {
+        // 1. Scroll so the row sits cleanly visible below readingLineTopPx (unstuck check).
+        const unstuckY = Math.max(0, info.gutterDocTop - Math.round(plan.readingLineTopPx) - 32)
+        const actualUnstuckY = await scrollToY(unstuckY)
+        if (actualUnstuckY > maxScrollYPx) maxScrollYPx = actualUnstuckY
+
+        const unstuckGeom = await assertMarginNotesDesktopGeometry(page, {
+          rootSelector,
+          maxAlignmentDriftPx,
+        })
+        if (unstuckGeom.maxAlignmentDriftPx > maxScrolledAlignmentDriftPx) {
+          maxScrolledAlignmentDriftPx = unstuckGeom.maxAlignmentDriftPx
+        }
+        desktopSamples.push({
+          rowId: info.rowId,
+          scrollY: actualUnstuckY,
+          stickyPinned: false,
+          noteTopPx: null,
+          maxDriftPx: unstuckGeom.maxAlignmentDriftPx,
+        })
+
+        // 2. If this row has enough scroll room for sticky travel, scroll partway down it and verify
+        //    both sticky pinning near --mn-sticky-top AND aligned visible downstream targets.
+        const travelRoom = info.gutterHeight - Math.max(info.minStackHeight, 48)
+        const desiredStickyDelta = Math.min(140, Math.floor(travelRoom * 0.5))
+        const desiredStickyY =
+          info.gutterDocTop - Math.round(plan.readingLineTopPx) + desiredStickyDelta
+        if (
+          travelRoom >= 48 &&
+          desiredStickyDelta >= 24 &&
+          desiredStickyY <= plan.maxReachableScrollY
+        ) {
+          const actualStickyY = await scrollToY(desiredStickyY)
+          if (actualStickyY > maxScrollYPx) maxScrollYPx = actualStickyY
+
+          const stickyGeom = await assertMarginNotesDesktopGeometry(page, {
+            rootSelector,
+            maxAlignmentDriftPx,
+          })
+          if (stickyGeom.maxAlignmentDriftPx > maxScrolledAlignmentDriftPx) {
+            maxScrolledAlignmentDriftPx = stickyGeom.maxAlignmentDriftPx
+          }
+
+          const stickyProbe = await page.evaluate(
+            (arg: { rootSelector: string; rowId: string; readingLineTopPx: number }) => {
+              const root = document.querySelector<HTMLElement>(arg.rootSelector)
+              const row = root?.querySelector<HTMLElement>(
+                `[data-mn-row=${JSON.stringify(arg.rowId)}]`,
+              )
+              const gutter = row?.querySelector<HTMLElement>('[data-mn-gutter]')
+              const sticky = row?.querySelector<HTMLElement>('[data-mn-sticky]')
+              const firstNote = sticky?.querySelector<HTMLElement>('[data-mn-note]:not([hidden])')
+              if (!gutter || !sticky || !firstNote) {
+                return { stickyPinned: false, noteTopPx: null, inBounds: false }
+              }
+              const gr = gutter.getBoundingClientRect()
+              const sr = sticky.getBoundingClientRect()
+              const nr = firstNote.getBoundingClientRect()
+              const stickyPinned =
+                sr.top > gr.top + 1 && Math.abs(nr.top - arg.readingLineTopPx) <= 12
+              const inBounds = nr.top >= gr.top - 1 && sr.bottom <= gr.bottom + 2
+              return {
+                stickyPinned,
+                noteTopPx: Math.round(nr.top * 10) / 10,
+                inBounds,
+              }
+            },
+            {
+              rootSelector,
+              rowId: info.rowId,
+              readingLineTopPx: plan.readingLineTopPx,
+            },
+          )
+          assertCondition(
+            stickyProbe.inBounds,
+            `Scrolled desktop sticky gutter escaped row bounds on row "${info.rowId}"`,
+          )
+          if (stickyProbe.stickyPinned) stickyRowsVerified += 1
+          desktopSamples.push({
+            rowId: info.rowId,
+            scrollY: actualStickyY,
+            stickyPinned: stickyProbe.stickyPinned,
+            noteTopPx: stickyProbe.noteTopPx,
+            maxDriftPx: stickyGeom.maxAlignmentDriftPx,
+          })
+        }
+      }
+
+      if (scrollable) {
+        if (maxScrollYPx === 0) {
+          const probeY = await scrollToY(Math.min(120, plan.maxReachableScrollY))
+          if (probeY > maxScrollYPx) maxScrollYPx = probeY
+        }
+        assertCondition(
+          maxScrollYPx > 0,
+          `Page reported scrollHeight ${plan.scrollHeightPx}px > viewport ${plan.viewportHeight}px but window.scrollY could not advance`,
+        )
+      }
+      if (options.requireStickyTravel) {
+        assertCondition(
+          stickyRowsVerified > 0,
+          'Expected at least one tall desktop row to exercise sticky travel during scroll',
+        )
+      }
+    } else {
+      const readPhoneSnapshot = (): Promise<MarginNotesObservedState> =>
+        observeMarginNotesState(page, { rootSelector })
+
+      const activeRows = plan.rowInfos.filter((r) => r.activeOnNoteIds.length > 0)
+      let prevPanelKey: string | null = null
+
+      for (const info of activeRows) {
+        const idealY = info.anchorDocTop - Math.round(plan.readingLineTopPx) - 8
+        const minClearPrev =
+          info.prevProseBottom !== null
+            ? info.prevProseBottom - Math.round(plan.readingLineTopPx) + 2
+            : 0
+        const targetY = Math.max(
+          0,
+          Math.min(Math.max(idealY, minClearPrev), plan.maxReachableScrollY),
+        )
+        const actualY = await scrollToY(targetY)
+        if (actualY > maxScrollYPx) maxScrollYPx = actualY
+
+        const expectedSet = new Set(info.activeOnNoteIds)
+        const snap = await pollUntil(
+          readPhoneSnapshot,
+          (state) =>
+            state.found &&
+            state.misplacedPanelNotes.length === 0 &&
+            state.duplicateNoteIds.length === 0 &&
+            info.activeOnNoteIds.every((id) => state.panelNoteIds.includes(id)),
+          { timeoutMs: transitionTimeoutMs },
+        )
+        assertCondition(
+          snap.duplicateNoteIds.length === 0 && snap.misplacedPanelNotes.length === 0,
+          `Phone scroll to row "${info.rowId}" produced invalid panel relocation state`,
+        )
+        assertCondition(
+          snap.canonicalNoteCount === plan.canonicalNoteCount,
+          `Phone canonical note count changed during scroll to "${info.rowId}" (${snap.canonicalNoteCount} vs ${plan.canonicalNoteCount})`,
+        )
+        const allExpectedInPanel = info.activeOnNoteIds.every((id) =>
+          snap.panelNoteIds.includes(id),
+        )
+        if (actualY < plan.maxReachableScrollY - 2) {
+          assertCondition(
+            allExpectedInPanel && snap.panelNoteIds.some((id) => expectedSet.has(id)),
+            `Phone scroll to row "${info.rowId}" did not activate expected panel notes ${JSON.stringify(info.activeOnNoteIds)} (got ${JSON.stringify(snap.panelNoteIds)})`,
+          )
+        }
+        const panelKey = snap.panelNoteIds.join(',')
+        if (prevPanelKey !== null && panelKey !== prevPanelKey) {
+          sectionTransitionsVerified += 1
+        }
+        prevPanelKey = panelKey
+        phoneSamples.push({
+          rowId: info.rowId,
+          scrollY: actualY,
+          activePanelNoteIds: snap.panelNoteIds,
+          canonicalNoteCount: snap.canonicalNoteCount,
+        })
+      }
+
+      if (scrollable) {
+        // Scroll to live document bottom twice across animation frames so any
+        // panel-height ResizeObserver update to --mn-bar-space is absorbed.
+        await scrollToY('bottom')
+        const bottomY = await scrollToY('bottom')
+        if (bottomY > maxScrollYPx) maxScrollYPx = bottomY
+        assertCondition(
+          maxScrollYPx > 0,
+          `Phone page reported scrollHeight ${plan.scrollHeightPx}px > viewport ${plan.viewportHeight}px but window.scrollY could not advance`,
+        )
+        const lastActive = activeRows[activeRows.length - 1]
+        if (lastActive) {
+          const bottomSnap = await pollUntil(
+            readPhoneSnapshot,
+            (state) =>
+              state.found &&
+              state.misplacedPanelNotes.length === 0 &&
+              lastActive.activeOnNoteIds.every((id) => state.panelNoteIds.includes(id)),
+            { timeoutMs: transitionTimeoutMs },
+          )
+          bottomSectionActivated = lastActive.activeOnNoteIds.every((id) =>
+            bottomSnap.panelNoteIds.includes(id),
+          )
+          assertCondition(
+            bottomSectionActivated,
+            `Scrolling to bottom of phone page did not activate final section "${lastActive.rowId}" notes ${JSON.stringify(lastActive.activeOnNoteIds)} (got ${JSON.stringify(bottomSnap.panelNoteIds)})`,
+          )
+        }
+
+        // Scroll back to top and confirm opening section re-activates cleanly.
+        await scrollToY(0)
+        const firstActive = activeRows[0]
+        if (firstActive && firstActive.rowDocTop < plan.viewportHeight) {
+          const topSnap = await pollUntil(
+            readPhoneSnapshot,
+            (state) =>
+              state.found &&
+              firstActive.activeOnNoteIds.every((id) => state.panelNoteIds.includes(id)),
+            { timeoutMs: transitionTimeoutMs },
+          )
+          const topKey = topSnap.panelNoteIds.join(',')
+          if (prevPanelKey !== null && topKey !== prevPanelKey) {
+            sectionTransitionsVerified += 1
+          }
+        }
+      }
+
+      if (options.requireSectionTransition) {
+        assertCondition(
+          sectionTransitionsVerified > 0,
+          'Expected phone scrolling across sections to transition active panel notes at least once',
+        )
+      }
+    }
+  } finally {
+    await scrollToY(plan.initialScrollY)
+  }
+
+  const restoredScrollY = await page.evaluate(() => Math.round(window.scrollY || 0))
+  const result: MarginNotesScrollResult = {
+    placement: isPhone ? 'phone' : 'desktop',
+    viewportWidth: plan.viewportWidth,
+    viewportHeight: plan.viewportHeight,
+    scrollHeightPx: plan.scrollHeightPx,
+    scrollable,
+    maxScrollYPx,
+    checkedRowCount: isPhone ? phoneSamples.length : desktopSamples.length,
+    stickyRowsVerified,
+    maxScrolledAlignmentDriftPx: round1(maxScrolledAlignmentDriftPx),
+    sectionTransitionsVerified,
+    bottomSectionActivated,
+    canonicalNoteCount: plan.canonicalNoteCount,
+    restoredScrollY,
+    desktopSamples,
+    phoneSamples,
+  }
+  recordOptionalHelperMeasurements(options, `margin-notes-${result.placement}-scroll`, result)
+  return result
+}
+
+/** Union of all structured assertion results accepted by {@link formatMarginNotesMeasurement}. */
+export type MarginNotesAssertionResult =
+  | MarginNotesDesktopGeometryResult
+  | MarginNotesHoverFocusResult
+  | MarginNotesSwitchesResult
+  | MarginNotesSwitchToggleResult
+  | MarginNotesPhonePanelResult
+  | MarginNotesTapTargetsResult
+  | MarginNotesPlainDocumentResult
+  | MarginNotesLinksAndAssetsResult
+  | MarginNotesObservedState
+  | MarginNotesScrollResult
+
+/**
+ * Formats a {@link MarginNotesMeasurementRecord} (or checkId/measured/status triple) into a
+ * single runner-captured `CHECK <N> [<id>]: <measured> PASS|FAIL` line with zero em-dashes.
+ */
+export function formatMarginNotesCheckLine(
+  record: Pick<MarginNotesMeasurementRecord, 'checkId' | 'status' | 'measured'>,
+): string {
+  const verdict = record.status === 'pass' ? 'PASS' : 'FAIL'
+  const trimmedId = record.checkId.trim()
+  const numWithId =
+    /^(?:CHECK\s*#?\s*|#)?([1-9]\d*)(?:\s*[[(]\s*(chk-[a-f0-9]{8,16}|[a-f0-9]{16})\s*[\])])?$/i.exec(
+      trimmedId,
+    )
+  if (numWithId) {
+    const n = numWithId[1]!
+    const id = numWithId[2]?.toLowerCase()
+    const prefix = id ? `CHECK ${n} [${id}]` : `CHECK ${n}`
+    return `${prefix}: ${record.measured} ${verdict}`
+  }
+  const idOnly = /^[[(]?\s*(chk-[a-f0-9]{8,16}|[a-f0-9]{16})\s*[\])]?$/i.exec(trimmedId)
+  if (idOnly) {
+    return `[${idOnly[1]!.toLowerCase()}]: ${record.measured} ${verdict}`
+  }
+  return `${trimmedId}: ${record.measured} ${verdict}`
+}
+
+/**
+ * Formats any structured margin-notes browser assertion result into a
+ * machine-readable {@link MarginNotesMeasurementRecord} carrying concrete
+ * numeric, boolean, and textual measurements suitable for test reports and
+ * Playwright `mol-check` annotations.
+ *
+ * @param checkId - Stable check identifier (for example `'CHECK 12 [chk-a1b2c3d4]'` or `'margin-notes-desktop-geometry'`).
+ * @param result - Structured result returned by any `assertMarginNotes*` helper.
+ * @param assertion - Optional custom assertion description.
+ * @returns Structured {@link MarginNotesMeasurementRecord}.
+ */
+export function formatMarginNotesMeasurement(
+  checkId: string,
+  result: MarginNotesAssertionResult,
+  assertion?: string,
+): MarginNotesMeasurementRecord {
+  const buildRecord = (
+    measured: string,
+    resolvedAssertion: string,
+    metrics: Readonly<Record<string, number | boolean | string | null>>,
+  ): MarginNotesMeasurementRecord => ({
+    checkId,
+    status: 'pass',
+    measured,
+    assertion: resolvedAssertion,
+    summary: formatMarginNotesCheckLine({ checkId, status: 'pass', measured }),
+    metrics,
+  })
+  if ('proseWidthPx' in result && 'gutterWidthPx' in result) {
+    return buildRecord(
+      `viewport=${result.viewportWidth}px prose=${result.proseWidthPx}px/${result.typography.proseFontSizePx}px ` +
+        `gutter=${result.gutterWidthPx}px(${result.placement.gutterSide}) notes=${result.checkedNoteCount} ` +
+        `noteFont=${result.typography.noteFontSizePx ?? 0}px drift=${result.maxAlignmentDriftPx}px ` +
+        `overlaps=${result.noteOverlapCount}/${result.proseOverlapCount} clipped=${result.clippedNoteCount} ` +
+        `overflow=${result.horizontalOverflowPx}px`,
+      assertion ?? 'desktop margin-notes geometry, alignment, typography scale, and placement pass',
+      {
+        viewportWidth: result.viewportWidth,
+        proseWidthPx: result.proseWidthPx,
+        gutterWidthPx: result.gutterWidthPx,
+        checkedNoteCount: result.checkedNoteCount,
+        maxAlignmentDriftPx: result.maxAlignmentDriftPx,
+        noteOverlapCount: result.noteOverlapCount,
+        proseOverlapCount: result.proseOverlapCount,
+        clippedNoteCount: result.clippedNoteCount,
+        horizontalOverflowPx: result.horizontalOverflowPx,
+        proseFontSizePx: result.typography.proseFontSizePx,
+        noteFontSizePx: result.typography.noteFontSizePx,
+        noteScaleRatio: result.typography.noteScaleRatio,
+        notesSmallerThanProse: result.typography.notesSmallerThanProse,
+        distinctKindAccents: result.typography.distinctKindAccents,
+        readingLineTopPx: result.readingLineTopPx,
+      },
+    )
+  }
+  if ('blockHoverEmphasizesNote' in result) {
+    const paintedPart = result.paintedStyles
+      ? ` paintedEmphasis=${result.paintedStyles.noteEmphasisChanged} paintedTint=${result.paintedStyles.targetTintChanged} restored=${result.paintedStyles.restoredToBaseline}`
+      : ''
+    return buildRecord(
+      `note="${result.noteId}" kind="${result.kindId}" blockHover=${result.blockHoverEmphasizesNote} ` +
+        `blockFocus=${result.blockFocusEmphasizesNote} noteHover=${result.noteHoverTintsBlock} ` +
+        `noteFocus=${result.noteFocusTintsBlock} tint="${result.tintColor}" cleanedUp=${result.cleanedUp}${paintedPart}`,
+      assertion ??
+        'desktop two-way hover and keyboard focus emphasis, tint, painted style changes, and blur cleanup pass',
+      {
+        noteId: result.noteId,
+        kindId: result.kindId,
+        blockHoverEmphasizesNote: result.blockHoverEmphasizesNote,
+        blockFocusEmphasizesNote: result.blockFocusEmphasizesNote,
+        noteHoverTintsBlock: result.noteHoverTintsBlock,
+        noteFocusTintsBlock: result.noteFocusTintsBlock,
+        tintColor: result.tintColor,
+        cleanedUp: result.cleanedUp,
+        ...(result.paintedStyles
+          ? {
+              noteEmphasisChanged: result.paintedStyles.noteEmphasisChanged,
+              targetTintChanged: result.paintedStyles.targetTintChanged,
+              stylesRestoredToBaseline: result.paintedStyles.restoredToBaseline,
+            }
+          : {}),
+      },
+    )
+  }
+  if ('results' in result && 'kindIds' in result) {
+    return buildRecord(
+      `placement="${result.placement}" kinds=${result.kindIds.length}(${result.kindIds.join(',')}) ` +
+        `toggled=${result.results.length} synced=${result.results.every((r) => r.synchronizedSwitchCount > 0)}`,
+      assertion ?? 'all margin-notes switches toggle visibility and stay aria-checked synchronized',
+      {
+        placement: result.placement,
+        kindCount: result.kindIds.length,
+        kinds: result.kindIds.join(','),
+        toggledCount: result.results.length,
+      },
+    )
+  }
+  if ('initialChecked' in result && 'toggledChecked' in result) {
+    return buildRecord(
+      `kind="${result.kindId}" placement="${result.placement}" synced=${result.synchronizedSwitchCount} ` +
+        `notes=${result.noteCount} visible=${result.visibleNotesBefore}->${result.visibleNotesAfterToggle}->${result.visibleNotesFinal}`,
+      assertion ?? 'margin-notes switch toggles aria-checked and note visibility cleanly',
+      {
+        kindId: result.kindId,
+        placement: result.placement,
+        initialChecked: result.initialChecked,
+        toggledChecked: result.toggledChecked,
+        finalChecked: result.finalChecked,
+        synchronizedSwitchCount: result.synchronizedSwitchCount,
+        noteCount: result.noteCount,
+        visibleNotesBefore: result.visibleNotesBefore,
+        visibleNotesAfterToggle: result.visibleNotesAfterToggle,
+        visibleNotesFinal: result.visibleNotesFinal,
+      },
+    )
+  }
+  if ('barHeightPx' in result && 'dismissVerified' in result) {
+    return buildRecord(
+      `viewport=${result.viewportWidth}x${result.viewportHeight} bar=${result.barHeightPx}px ` +
+        `gap=${result.barBottomGapPx}px panel=${result.panelOpenHeightPx ?? 0}px ` +
+        `notes=${result.canonicalNoteCount} tapVisible=${result.tapRevealVisiblePx ?? 0}px ` +
+        `dismiss=${Number(result.dismissVerified.secondTap)}/${Number(result.dismissVerified.escape)}/${Number(result.dismissVerified.dismissButton)} ` +
+        `overflow=${result.horizontalOverflowPx}px`,
+      assertion ?? 'phone touch bar, 30vh panel, tap reveal, and dismissal paths pass',
+      {
+        viewportWidth: result.viewportWidth,
+        viewportHeight: result.viewportHeight,
+        barHeightPx: result.barHeightPx,
+        barBottomGapPx: result.barBottomGapPx,
+        barSpaceReservedPx: result.barSpaceReservedPx,
+        panelOpenHeightPx: result.panelOpenHeightPx,
+        canonicalNoteCount: result.canonicalNoteCount,
+        readingLineTopPx: result.readingLineTopPx,
+        onStateVisiblePx: result.onStateVisiblePx,
+        tapRevealVisiblePx: result.tapRevealVisiblePx,
+        dismissSecondTap: result.dismissVerified.secondTap,
+        dismissEscape: result.dismissVerified.escape,
+        dismissButton: result.dismissVerified.dismissButton,
+        horizontalOverflowPx: result.horizontalOverflowPx,
+      },
+    )
+  }
+  if ('minWidthPx' in result && 'minHeightPx' in result) {
+    return buildRecord(
+      `placement="${result.placement}" checked=${result.checkedCount} min=${result.minWidthPx}x${result.minHeightPx}px`,
+      assertion ?? 'all visible touch targets meet minimum accessible dimensions',
+      {
+        viewportWidth: result.viewportWidth,
+        placement: result.placement,
+        checkedCount: result.checkedCount,
+        minWidthPx: result.minWidthPx,
+        minHeightPx: result.minHeightPx,
+      },
+    )
+  }
+  if ('gutterCount' in result && 'switchCount' in result) {
+    return buildRecord(
+      `viewport=${result.viewportWidth}px root=${result.rootWidthPx}px prose=${result.proseFontSizePx}px ` +
+        `measure="${result.measure}" gutters=${result.gutterCount} switches=${result.switchCount} ` +
+        `bars=${result.barCount} notes=${result.noteCount} overflow=${result.horizontalOverflowPx}px`,
+      assertion ??
+        'plain note-free document renders centered prose with shared scale and zero margin-notes chrome',
+      {
+        viewportWidth: result.viewportWidth,
+        rootWidthPx: result.rootWidthPx,
+        centeredOffsetPx: result.centeredOffsetPx,
+        measure: result.measure,
+        proseFontSizePx: result.proseFontSizePx,
+        proseLineHeightPx: result.proseLineHeightPx,
+        gutterCount: result.gutterCount,
+        switchCount: result.switchCount,
+        barCount: result.barCount,
+        noteCount: result.noteCount,
+        horizontalOverflowPx: result.horizontalOverflowPx,
+      },
+    )
+  }
+  if ('canonicalNoteCount' in result && 'danglingTargetLinks' in result) {
+    return buildRecord(
+      `notes=${result.canonicalNoteCount} gutter=${result.gutterNoteIds.length} ` +
+        `panel=${result.panelNoteIds.length} panelOpen=${result.panelOpen} ` +
+        `visible=${result.visibleNoteIds.length} hidden=${result.hiddenNoteIds.length} ` +
+        `multiTargets=${result.multiNoteTargets.length} dangling=${result.danglingTargetLinks.length}`,
+      assertion ??
+        'canonical margin notes, space-separated data-mn-notes links, and gutter/panel relocation stay consistent',
+      {
+        canonicalNoteCount: result.canonicalNoteCount,
+        gutterNoteCount: result.gutterNoteIds.length,
+        panelNoteCount: result.panelNoteIds.length,
+        panelOpen: result.panelOpen,
+        visibleNoteCount: result.visibleNoteIds.length,
+        hiddenNoteCount: result.hiddenNoteIds.length,
+        multiNoteTargetCount: result.multiNoteTargets.length,
+        danglingTargetLinkCount: result.danglingTargetLinks.length,
+      },
+    )
+  }
+  if ('desktopSamples' in result && 'phoneSamples' in result) {
+    return buildRecord(
+      `placement="${result.placement}" scrollable=${result.scrollable} maxScrollY=${result.maxScrollYPx}px ` +
+        `rows=${result.checkedRowCount} stickyRows=${result.stickyRowsVerified} ` +
+        `drift=${result.maxScrolledAlignmentDriftPx}px transitions=${result.sectionTransitionsVerified} ` +
+        `bottomActive=${result.bottomSectionActivated}`,
+      assertion ??
+        'real scroll behavior preserves desktop sticky alignment and phone section-following panel updates',
+      {
+        placement: result.placement,
+        viewportWidth: result.viewportWidth,
+        viewportHeight: result.viewportHeight,
+        scrollHeightPx: result.scrollHeightPx,
+        scrollable: result.scrollable,
+        maxScrollYPx: result.maxScrollYPx,
+        checkedRowCount: result.checkedRowCount,
+        stickyRowsVerified: result.stickyRowsVerified,
+        maxScrolledAlignmentDriftPx: result.maxScrolledAlignmentDriftPx,
+        sectionTransitionsVerified: result.sectionTransitionsVerified,
+        bottomSectionActivated: result.bottomSectionActivated,
+        canonicalNoteCount: result.canonicalNoteCount,
+      },
+    )
+  }
+  return buildRecord(
+    `stylesheets=${result.stylesheetCount} scripts=${result.scriptCount} ` +
+      `inlineScripts=${result.inlineScriptCount} links=${result.checkedLinkCount} ` +
+      `json=${result.jsonLinkCount} fragments=${result.fragmentLinkCount} ` +
+      `failed=${result.failedCount} mnCss=${result.marginNotesCssLoaded} mnJs=${result.marginNotesJsLoaded}`,
+    assertion ??
+      'all page stylesheets, scripts, links, fragments, and published artifacts resolve cleanly',
+    {
+      stylesheetCount: result.stylesheetCount,
+      scriptCount: result.scriptCount,
+      inlineScriptCount: result.inlineScriptCount,
+      checkedLinkCount: result.checkedLinkCount,
+      jsonLinkCount: result.jsonLinkCount,
+      fragmentLinkCount: result.fragmentLinkCount,
+      failedCount: result.failedCount,
+      marginNotesCssLoaded: result.marginNotesCssLoaded,
+      marginNotesJsLoaded: result.marginNotesJsLoaded,
+    },
+  )
+}
+
+/**
+ * Wraps a {@link MarginNotesMeasurementRecord} in a Playwright `mol-check`
+ * annotation object ready for `testInfo.annotations.push(...)`.
+ *
+ * @param record - Measurement record returned by {@link formatMarginNotesMeasurement}.
+ * @returns Playwright annotation envelope.
+ */
+export function toMarginNotesAnnotation(
+  record: MarginNotesMeasurementRecord,
+): MarginNotesTestAnnotation {
+  return {
+    type: 'mol-check',
+    description: JSON.stringify(record),
+  }
+}
+
+/**
+ * Formats an assertion result into a {@link MarginNotesMeasurementRecord},
+ * pushes its `mol-check` annotation onto `testInfo.annotations` when `testInfo`
+ * is provided, and prints one compact runner stdout line when an explicit CHECK
+ * number / manifest ID is recorded (or `options.emitStdout` is `true`).
+ *
+ * @param testInfo - Optional Playwright `TestInfo` (or structurally compatible holder).
+ * @param checkId - Stable check identifier (e.g. `'CHECK 12 [chk-a1b2c3d4]'` or `'margin-notes-desktop-geometry'`).
+ * @param result - Structured result returned by any `assertMarginNotes*` helper.
+ * @param assertion - Optional custom assertion description.
+ * @param options - Optional stdout emission override.
+ * @returns Recorded {@link MarginNotesMeasurementRecord}.
+ */
+export function recordMarginNotesMeasurement(
+  testInfo: MarginNotesTestInfoLike | undefined,
+  checkId: string,
+  result: MarginNotesAssertionResult,
+  assertion?: string,
+  options?: { readonly emitStdout?: boolean },
+): MarginNotesMeasurementRecord {
+  const record = formatMarginNotesMeasurement(checkId, result, assertion)
+  if (testInfo) {
+    testInfo.annotations.push(toMarginNotesAnnotation(record))
+  }
+  const emitStdout =
+    options?.emitStdout ?? (testInfo !== undefined && isExplicitMarginNotesCheckRef(checkId))
+  if (emitStdout) {
+    console.log(record.summary)
+  }
+  return record
+}
+
+/** Explicit per-check CHECK numbers or stable manifest IDs for {@link verifyMarginNotesDesktopPage}. */
+export interface MarginNotesDesktopPageCheckIds {
+  readonly geometry?: MarginNotesCheckIdInput
+  readonly hoverFocus?: MarginNotesCheckIdInput
+  readonly switches?: MarginNotesCheckIdInput
+  readonly tapTargets?: MarginNotesCheckIdInput
+  readonly assets?: MarginNotesCheckIdInput
+  /** Alias for `assets` (links, stylesheets, scripts, fragments, and published JSON artifacts). */
+  readonly links?: MarginNotesCheckIdInput
+  /** Check ID(s) bound to {@link assertMarginNotesScrollBehavior} (also enables the scroll step when set). */
+  readonly scroll?: MarginNotesCheckIdInput
+}
+
+/** Options for {@link verifyMarginNotesDesktopPage}. */
+export interface MarginNotesDesktopPageOptions {
+  /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
+  readonly rootSelector?: string
+  /** Options forwarded to {@link assertMarginNotesDesktopGeometry}. */
+  readonly geometry?: Omit<
+    MarginNotesDesktopGeometryOptions,
+    | 'rootSelector'
+    | 'verifyHoverFocus'
+    | 'testInfo'
+    | 'checkId'
+    | 'hoverFocusCheckId'
+    | 'emitStdout'
+  >
+  /** Run {@link assertMarginNotesHoverFocus} (defaults to `true`; pass `false` to skip or options to customize). */
+  readonly hoverFocus?:
+    | boolean
+    | Omit<MarginNotesHoverFocusOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Run {@link assertMarginNotesSwitches} (defaults to `true`; pass `false` to skip or options to customize). */
+  readonly switches?:
+    | boolean
+    | Omit<MarginNotesSwitchesOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Run {@link assertMarginNotesTapTargets} (defaults to `true`; pass `false` to skip or options to customize). */
+  readonly tapTargets?:
+    | boolean
+    | Omit<MarginNotesTapTargetsOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Run {@link assertMarginNotesLinksAndAssets} (defaults to `true`; pass `false` to skip or options to customize). */
+  readonly assets?:
+    | boolean
+    | Omit<MarginNotesLinksAndAssetsOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Run {@link assertMarginNotesScrollBehavior} (runs when truthy or when `checkIds.scroll` is provided). */
+  readonly scroll?:
+    boolean | Omit<MarginNotesScrollOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Optional Playwright `TestInfo` onto which structured `mol-check` annotations are pushed. */
+  readonly testInfo?: MarginNotesTestInfoLike
+  /** Explicit CHECK numbers or stable manifest IDs (e.g. `'CHECK 12 [chk-a1b2c3d4]'`) bound per verification step. */
+  readonly checkIds?: MarginNotesDesktopPageCheckIds
+  /** Override stdout `CHECK ... PASS` emission for bound check IDs. */
+  readonly emitStdout?: boolean
+  /** Prefix used for fallback `checkId` values when `checkIds` omits a step (defaults to `'margin-notes-desktop'`). */
+  readonly checkIdPrefix?: string
+}
+
+/** Aggregate result returned by {@link verifyMarginNotesDesktopPage}. */
+export interface MarginNotesDesktopPageResult {
+  readonly geometry: MarginNotesDesktopGeometryResult
+  readonly hoverFocus?: MarginNotesHoverFocusResult
+  readonly switches?: MarginNotesSwitchesResult
+  readonly tapTargets?: MarginNotesTapTargetsResult
+  readonly assets?: MarginNotesLinksAndAssetsResult
+  readonly scroll?: MarginNotesScrollResult
+  readonly measurements: readonly MarginNotesMeasurementRecord[]
+}
+
+/**
+ * Verifies a complete desktop (`>= 768px`, `36rem` measure / `18rem` gutter /
+ * `2.5rem` gap) annotated page in one composed call: geometry and typography
+ * scale, two-way hover/focus emphasis + tint (handling space-separated
+ * `data-mn-notes` and hidden default-off notes), synchronized side switches,
+ * `>= 44px` tap targets, and browser link/asset integrity, recording every
+ * measured result onto `options.testInfo` (using explicit `options.checkIds`
+ * when supplied).
+ *
+ * @param page - Playwright `Page` (or structurally compatible test page).
+ * @param options - Optional sub-check configuration, `checkIds`, and `testInfo` recorder.
+ * @returns Combined assertion results plus structured {@link MarginNotesMeasurementRecord} list.
+ */
+export async function verifyMarginNotesDesktopPage(
+  page: MarginNotesPageLike,
+  options: MarginNotesDesktopPageOptions = {},
+): Promise<MarginNotesDesktopPageResult> {
+  const rootSelector = options.rootSelector ?? '[data-mn-root]'
+  const prefix = options.checkIdPrefix ?? 'margin-notes-desktop'
+  const measurements: MarginNotesMeasurementRecord[] = []
+  const recordStep = (
+    primaryId: MarginNotesCheckIdInput | undefined,
+    aliasId: MarginNotesCheckIdInput | undefined,
+    fallbackId: string,
+    result: MarginNotesAssertionResult,
+  ): void => {
+    const resolved = resolveMarginNotesCheckIds(primaryId, aliasId, fallbackId)
+    const shouldEmit =
+      options.emitStdout ??
+      (resolved.explicit && resolved.ids.some((id) => isExplicitMarginNotesCheckRef(id)))
+    for (const id of resolved.ids) {
+      measurements.push(
+        recordMarginNotesMeasurement(options.testInfo, id, result, undefined, {
+          emitStdout: shouldEmit,
+        }),
+      )
+    }
+  }
+
+  const geometry = await assertMarginNotesDesktopGeometry(page, {
+    ...options.geometry,
+    rootSelector,
+    verifyHoverFocus: false,
+  })
+  recordStep(options.checkIds?.geometry, undefined, `${prefix}-geometry`, geometry)
+
+  let hoverFocus: MarginNotesHoverFocusResult | undefined
+  if (options.hoverFocus !== false) {
+    hoverFocus = await assertMarginNotesHoverFocus(page, {
+      ...(typeof options.hoverFocus === 'object' ? options.hoverFocus : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.hoverFocus, undefined, `${prefix}-hover-focus`, hoverFocus)
+  }
+
+  let switches: MarginNotesSwitchesResult | undefined
+  if (options.switches !== false) {
+    switches = await assertMarginNotesSwitches(page, {
+      ...(typeof options.switches === 'object' ? options.switches : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.switches, undefined, `${prefix}-switches`, switches)
+  }
+
+  let tapTargets: MarginNotesTapTargetsResult | undefined
+  if (options.tapTargets !== false) {
+    tapTargets = await assertMarginNotesTapTargets(page, {
+      ...(typeof options.tapTargets === 'object' ? options.tapTargets : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.tapTargets, undefined, `${prefix}-tap-targets`, tapTargets)
+  }
+
+  let assets: MarginNotesLinksAndAssetsResult | undefined
+  if (options.assets !== false) {
+    assets = await assertMarginNotesLinksAndAssets(page, {
+      ...(typeof options.assets === 'object' ? options.assets : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.assets, options.checkIds?.links, `${prefix}-assets`, assets)
+  }
+
+  let scroll: MarginNotesScrollResult | undefined
+  if (options.scroll || (options.scroll !== false && options.checkIds?.scroll !== undefined)) {
+    scroll = await assertMarginNotesScrollBehavior(page, {
+      ...(typeof options.scroll === 'object' ? options.scroll : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.scroll, undefined, `${prefix}-scroll`, scroll)
+  }
+
+  return {
+    geometry,
+    ...(hoverFocus !== undefined ? { hoverFocus } : {}),
+    ...(switches !== undefined ? { switches } : {}),
+    ...(tapTargets !== undefined ? { tapTargets } : {}),
+    ...(assets !== undefined ? { assets } : {}),
+    ...(scroll !== undefined ? { scroll } : {}),
+    measurements,
+  }
+}
+
+/** Explicit per-check CHECK numbers or stable manifest IDs for {@link verifyMarginNotesPhonePage}. */
+export interface MarginNotesPhonePageCheckIds {
+  readonly panel?: MarginNotesCheckIdInput
+  /** Alias for `panel` (`assertMarginNotesPhonePanel`). */
+  readonly phonePanel?: MarginNotesCheckIdInput
+  readonly switches?: MarginNotesCheckIdInput
+  readonly tapTargets?: MarginNotesCheckIdInput
+  readonly assets?: MarginNotesCheckIdInput
+  /** Alias for `assets` (links, stylesheets, scripts, fragments, and published JSON artifacts). */
+  readonly links?: MarginNotesCheckIdInput
+  /** Check ID(s) bound to {@link assertMarginNotesScrollBehavior} (also enables the scroll step when set). */
+  readonly scroll?: MarginNotesCheckIdInput
+}
+
+/** Options for {@link verifyMarginNotesPhonePage}. */
+export interface MarginNotesPhonePageOptions {
+  /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
+  readonly rootSelector?: string
+  /** Options forwarded to {@link assertMarginNotesPhonePanel}. */
+  readonly panel?: Omit<
+    MarginNotesPhonePanelOptions,
+    'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'
+  >
+  /** Run {@link assertMarginNotesSwitches} on the phone bar (defaults to `true`; pass `false` to skip). */
+  readonly switches?:
+    | boolean
+    | Omit<MarginNotesSwitchesOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Run {@link assertMarginNotesTapTargets} (defaults to `true`; pass `false` to skip or customize). */
+  readonly tapTargets?:
+    | boolean
+    | Omit<MarginNotesTapTargetsOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Run {@link assertMarginNotesLinksAndAssets} (defaults to `true`; pass `false` to skip or customize). */
+  readonly assets?:
+    | boolean
+    | Omit<MarginNotesLinksAndAssetsOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Run {@link assertMarginNotesScrollBehavior} (runs when truthy or when `checkIds.scroll` is provided). */
+  readonly scroll?:
+    boolean | Omit<MarginNotesScrollOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Optional Playwright `TestInfo` onto which structured `mol-check` annotations are pushed. */
+  readonly testInfo?: MarginNotesTestInfoLike
+  /** Explicit CHECK numbers or stable manifest IDs (e.g. `'CHECK 22 [chk-a1b2c3d4]'`) bound per verification step. */
+  readonly checkIds?: MarginNotesPhonePageCheckIds
+  /** Override stdout `CHECK ... PASS` emission for bound check IDs. */
+  readonly emitStdout?: boolean
+  /** Prefix used for fallback `checkId` values when `checkIds` omits a step (defaults to `'margin-notes-phone'`). */
+  readonly checkIdPrefix?: string
+}
+
+/** Aggregate result returned by {@link verifyMarginNotesPhonePage}. */
+export interface MarginNotesPhonePageResult {
+  readonly panel: MarginNotesPhonePanelResult
+  readonly switches?: MarginNotesSwitchesResult
+  readonly tapTargets?: MarginNotesTapTargetsResult
+  readonly assets?: MarginNotesLinksAndAssetsResult
+  readonly scroll?: MarginNotesScrollResult
+  readonly measurements: readonly MarginNotesMeasurementRecord[]
+}
+
+/**
+ * Verifies a complete phone touch (`< 768px`, `hasTouch: true`) annotated page
+ * in one composed call: fixed bottom bar + `--mn-bar-space` clearance, `30vh`
+ * `[data-mn-panel][data-mn-open]` single-node relocation (`data-mn-where="panel"`
+ * moving active notes out of `[data-mn-gutter]` and restoring them on dismiss),
+ * tap reveal + all 3 dismiss paths (`secondTap`, `escape`, `dismissButton`),
+ * synchronized bar switches, `>= 44px` touch targets, and browser link/asset
+ * integrity, recording every measured result onto `options.testInfo`.
+ *
+ * @param page - Touch-enabled Playwright `Page` (or structurally compatible test page).
+ * @param options - Optional sub-check configuration, `checkIds`, and `testInfo` recorder.
+ * @returns Combined assertion results plus structured {@link MarginNotesMeasurementRecord} list.
+ */
+export async function verifyMarginNotesPhonePage(
+  page: MarginNotesPageLike,
+  options: MarginNotesPhonePageOptions = {},
+): Promise<MarginNotesPhonePageResult> {
+  const rootSelector = options.rootSelector ?? '[data-mn-root]'
+  const prefix = options.checkIdPrefix ?? 'margin-notes-phone'
+  const measurements: MarginNotesMeasurementRecord[] = []
+  const recordStep = (
+    primaryId: MarginNotesCheckIdInput | undefined,
+    aliasId: MarginNotesCheckIdInput | undefined,
+    fallbackId: string,
+    result: MarginNotesAssertionResult,
+  ): void => {
+    const resolved = resolveMarginNotesCheckIds(primaryId, aliasId, fallbackId)
+    const shouldEmit =
+      options.emitStdout ??
+      (resolved.explicit && resolved.ids.some((id) => isExplicitMarginNotesCheckRef(id)))
+    for (const id of resolved.ids) {
+      measurements.push(
+        recordMarginNotesMeasurement(options.testInfo, id, result, undefined, {
+          emitStdout: shouldEmit,
+        }),
+      )
+    }
+  }
+
+  const panel = await assertMarginNotesPhonePanel(page, {
+    ...options.panel,
+    rootSelector,
+  })
+  recordStep(options.checkIds?.panel, options.checkIds?.phonePanel, `${prefix}-panel`, panel)
+
+  let switches: MarginNotesSwitchesResult | undefined
+  if (options.switches !== false) {
+    switches = await assertMarginNotesSwitches(page, {
+      ...(typeof options.switches === 'object' ? options.switches : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.switches, undefined, `${prefix}-switches`, switches)
+  }
+
+  let tapTargets: MarginNotesTapTargetsResult | undefined
+  if (options.tapTargets !== false) {
+    tapTargets = await assertMarginNotesTapTargets(page, {
+      ...(typeof options.tapTargets === 'object' ? options.tapTargets : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.tapTargets, undefined, `${prefix}-tap-targets`, tapTargets)
+  }
+
+  let assets: MarginNotesLinksAndAssetsResult | undefined
+  if (options.assets !== false) {
+    assets = await assertMarginNotesLinksAndAssets(page, {
+      ...(typeof options.assets === 'object' ? options.assets : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.assets, options.checkIds?.links, `${prefix}-assets`, assets)
+  }
+
+  let scroll: MarginNotesScrollResult | undefined
+  if (options.scroll || (options.scroll !== false && options.checkIds?.scroll !== undefined)) {
+    scroll = await assertMarginNotesScrollBehavior(page, {
+      ...(typeof options.scroll === 'object' ? options.scroll : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.scroll, undefined, `${prefix}-scroll`, scroll)
+  }
+
+  return {
+    panel,
+    ...(switches !== undefined ? { switches } : {}),
+    ...(tapTargets !== undefined ? { tapTargets } : {}),
+    ...(assets !== undefined ? { assets } : {}),
+    ...(scroll !== undefined ? { scroll } : {}),
+    measurements,
+  }
+}
+
+/** Explicit per-check CHECK numbers or stable manifest IDs for {@link verifyMarginNotesPlainPage}. */
+export interface MarginNotesPlainPageCheckIds {
+  readonly plain?: MarginNotesCheckIdInput
+  /** Alias for `plain` (`assertMarginNotesPlainDocument`). */
+  readonly document?: MarginNotesCheckIdInput
+  readonly assets?: MarginNotesCheckIdInput
+  /** Alias for `assets` (links, stylesheets, scripts, fragments, and published JSON artifacts). */
+  readonly links?: MarginNotesCheckIdInput
+}
+
+/** Options for {@link verifyMarginNotesPlainPage}. */
+export interface MarginNotesPlainPageOptions {
+  /** CSS selector for the layout root (defaults to `'[data-mn-root]'`). */
+  readonly rootSelector?: string
+  /** Options forwarded to {@link assertMarginNotesPlainDocument}. */
+  readonly plain?: Omit<
+    MarginNotesPlainDocumentOptions,
+    'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'
+  >
+  /** Optional annotated-page prose font size to assert shared typography scale parity against. */
+  readonly expectedProseFontSizePx?: number
+  /** Allowed tolerance in pixels when comparing `expectedProseFontSizePx` (defaults to `1`). */
+  readonly proseFontSizeTolerancePx?: number
+  /** Run {@link assertMarginNotesLinksAndAssets} (defaults to `true`; pass `false` to skip or customize). */
+  readonly assets?:
+    | boolean
+    | Omit<MarginNotesLinksAndAssetsOptions, 'rootSelector' | 'testInfo' | 'checkId' | 'emitStdout'>
+  /** Optional Playwright `TestInfo` onto which structured `mol-check` annotations are pushed. */
+  readonly testInfo?: MarginNotesTestInfoLike
+  /** Explicit CHECK numbers or stable manifest IDs (e.g. `'CHECK 18 [chk-a1b2c3d4]'`) bound per verification step. */
+  readonly checkIds?: MarginNotesPlainPageCheckIds
+  /** Override stdout `CHECK ... PASS` emission for bound check IDs. */
+  readonly emitStdout?: boolean
+  /** Prefix used for fallback `checkId` values when `checkIds` omits a step (defaults to `'margin-notes-plain'`). */
+  readonly checkIdPrefix?: string
+}
+
+/** Aggregate result returned by {@link verifyMarginNotesPlainPage}. */
+export interface MarginNotesPlainPageResult {
+  readonly plain: MarginNotesPlainDocumentResult
+  readonly proseScaleMatched: boolean
+  readonly assets?: MarginNotesLinksAndAssetsResult
+  readonly measurements: readonly MarginNotesMeasurementRecord[]
+}
+
+/**
+ * Verifies a plain note-free document page in one composed call: centered
+ * `[data-mn-root]` without `data-mn-has-notes` or `data-mn-attached`, zero
+ * gutter/switches/bar/notes, optional prose scale parity against an annotated
+ * page (`expectedProseFontSizePx`), and browser link/asset integrity confirming
+ * `margin-notes.css` loads while `margin-notes.js` is omitted, recording
+ * measured results onto `options.testInfo`.
+ *
+ * @param page - Playwright `Page` (or structurally compatible test page).
+ * @param options - Optional prose parity, link/asset checks, `checkIds`, and `testInfo` recorder.
+ * @returns Combined plain document results plus structured {@link MarginNotesMeasurementRecord} list.
+ */
+export async function verifyMarginNotesPlainPage(
+  page: MarginNotesPageLike,
+  options: MarginNotesPlainPageOptions = {},
+): Promise<MarginNotesPlainPageResult> {
+  const rootSelector = options.rootSelector ?? '[data-mn-root]'
+  const prefix = options.checkIdPrefix ?? 'margin-notes-plain'
+  const tolerance = options.proseFontSizeTolerancePx ?? 1
+  const measurements: MarginNotesMeasurementRecord[] = []
+  const recordStep = (
+    primaryId: MarginNotesCheckIdInput | undefined,
+    aliasId: MarginNotesCheckIdInput | undefined,
+    fallbackId: string,
+    result: MarginNotesAssertionResult,
+  ): void => {
+    const resolved = resolveMarginNotesCheckIds(primaryId, aliasId, fallbackId)
+    const shouldEmit =
+      options.emitStdout ??
+      (resolved.explicit && resolved.ids.some((id) => isExplicitMarginNotesCheckRef(id)))
+    for (const id of resolved.ids) {
+      measurements.push(
+        recordMarginNotesMeasurement(options.testInfo, id, result, undefined, {
+          emitStdout: shouldEmit,
+        }),
+      )
+    }
+  }
+
+  const plain = await assertMarginNotesPlainDocument(page, {
+    ...options.plain,
+    rootSelector,
+  })
+
+  let proseScaleMatched = true
+  if (options.expectedProseFontSizePx !== undefined) {
+    const delta = Math.abs(plain.proseFontSizePx - options.expectedProseFontSizePx)
+    proseScaleMatched = delta <= tolerance
+    assertCondition(
+      proseScaleMatched,
+      `Plain document prose font size ${plain.proseFontSizePx}px differs from expected ${options.expectedProseFontSizePx}px by ${round1(delta)}px (max ${tolerance}px)`,
+    )
+  }
+
+  recordStep(options.checkIds?.plain, options.checkIds?.document, `${prefix}-document`, plain)
+
+  let assets: MarginNotesLinksAndAssetsResult | undefined
+  if (options.assets !== false) {
+    assets = await assertMarginNotesLinksAndAssets(page, {
+      ...(typeof options.assets === 'object' ? options.assets : {}),
+      rootSelector,
+    })
+    recordStep(options.checkIds?.assets, options.checkIds?.links, `${prefix}-assets`, assets)
+  }
+
+  return {
+    plain,
+    proseScaleMatched,
+    ...(assets !== undefined ? { assets } : {}),
+    measurements,
   }
 }

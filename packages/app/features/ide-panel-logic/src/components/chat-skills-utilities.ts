@@ -6,10 +6,9 @@
  * under the project's `.agents/skills/` tree whose entry file is `SKILL.md`
  * (e.g. `.agents/skills/auth/SKILL.md`), carrying a YAML frontmatter block that
  * declares `name` and `description`. Discovery deliberately matches ONLY those
- * `SKILL.md` entry files — loose Markdown fragments under `patterns/` and the
- * `examples/` reference corpus are scaffold support material, NOT user-facing
- * skills, so surfacing them would bury the real skills (the bug this convention
- * fixes). These helpers discover skill files via the SAME file-list /
+ * `SKILL.md` entry files: legacy `patterns/` and `examples/` directories from
+ * older scaffolds are reserved support material, NOT user-facing skills, so
+ * excluding them prevents historical support trees from appearing as skills. These helpers discover skill files via the SAME file-list /
  * file-content API the chat already uses for `@`-mentions (injected as
  * functions so this layer stays decoupled from any HTTP client), parse each
  * skill's metadata, filter the list by a query, and run a lightweight relevance
@@ -25,7 +24,7 @@
 
 /** A discovered project skill. */
 export interface SkillInfo {
-  /** Relative path within the project, e.g. `'.agents/skills/patterns/styling.md'` (no leading slash). */
+  /** Relative path within the project, e.g. `'.agents/skills/security/SKILL.md'` (no leading slash). */
   path: string
   /** Display name (frontmatter `name`, else first heading, else path-derived). */
   name: string
@@ -45,12 +44,10 @@ export function toRelativePath(path: string): string {
 }
 
 /**
- * Reserved directory names directly under `.agents/skills/` that are NOT
- * user-facing skills: `patterns/` holds layout/styling fragments synced from the
- * polish pipeline, and `examples/` is a large reference corpus. A `SKILL.md`
- * inside either is scaffold support material, so discovery skips them — that is
- * the whole point of the SKILL.md-folder convention (keep the ~9 real skills
- * from being buried under pattern fragments + example READMEs).
+ * Reserved historical directory names directly under `.agents/skills/` that are
+ * NOT user-facing skills: older projects may still contain legacy `patterns/` or
+ * `examples/` support directories. Keeping these exclusions prevents historical
+ * support trees from surfacing as user skills in upgraded or existing projects.
  */
 const RESERVED_SKILL_DIRS = new Set(['patterns', 'examples'])
 
@@ -58,7 +55,7 @@ const RESERVED_SKILL_DIRS = new Set(['patterns', 'examples'])
  * Whether a path points at a skill's entry file under the 2026 Agent Skills
  * folder convention: a `SKILL.md` directly inside a skill directory under
  * `.agents/skills/` (i.e. `.agents/skills/<name>/SKILL.md`). Loose `*.md`
- * fragments and the reserved `patterns/` + `examples/` support trees are NOT
+ * files and the reserved legacy `patterns/` + `examples/` directories are NOT
  * skills and return `false`. Tolerant of `/workspace/`-prefixed or
  * leading-slash paths.
  *

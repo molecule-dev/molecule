@@ -15,6 +15,8 @@ import {
   buildSite,
   buildSitemapXml,
   collectTags,
+  composeBuildSiteHooks,
+  createPublishedSiteAssets,
   defineSiteHooks,
   loadEnvFile,
   mergeBuildSiteHooks,
@@ -22,6 +24,7 @@ import {
   normalizeBasePath,
   normalizeSiteUrl,
   paginate,
+  type PublishedSiteAssets,
   resolveMountedDir,
   resolveSiteConfig,
   type SiteConfig,
@@ -1088,5 +1091,324 @@ describe('buildSite orchestration', () => {
     const llms2 = await readFile(join(outDir2, 'llms.txt'), 'utf8')
     expect(llms2).not.toContain('with-md')
     expect(llms2).not.toContain('html-only-disabled')
+  })
+
+  it('supports explicit hook composition via composeBuildSiteHooks while preserving mergeBuildSiteHooks replacement and pre-render PublishedSiteAssets', async () => {
+    const root = await makeTempDir()
+    const publicDir = join(root, 'public')
+    await mkdir(publicDir, { recursive: true })
+    await writeFile(join(publicDir, 'site.css'), 'body { margin: 0; }\n')
+
+    const callOrder: string[] = []
+    const layerA = defineSiteHooks({
+      routes: {
+        postPath: (slug) => `handbook/${encodeURIComponent(slug)}/`,
+        tagPath: (tag) => `topics/${encodeURIComponent(tag)}/`,
+      },
+      enrichPosts: (posts) => {
+        callOrder.push('enrich:A')
+        return posts.map((p) => ({ ...p, stageA: true }))
+      },
+      renderPost: async ({ defaultRender }) => {
+        callOrder.push('render:A')
+        return (await defaultRender()).replace('</body>', '<span data-layer="a"></span></body>')
+      },
+      extraFiles: () => {
+        callOrder.push('extra:A')
+        return {
+          'assets/layer-a.json': '{"from":"a"}\n',
+          'shared/override.json': '{"owner":"a"}\n',
+        }
+      },
+      watchDirs: (s) => [join(s.rootDir, 'dir-a'), join(s.rootDir, 'shared-dir')],
+      validateDist: () => {
+        callOrder.push('validate:A')
+      },
+    })
+
+    const layerB = defineSiteHooks({
+      routes: {
+        postMarkdownPath: (slug) => `handbook/${encodeURIComponent(slug)}.md`,
+      },
+      enrichPosts: (posts) => {
+        callOrder.push('enrich:B')
+        return posts.map((p) => ({ ...p, stageB: p.stageA === true }))
+      },
+      renderPost: async ({ defaultRender, published }) => {
+        callOrder.push('render:B')
+        const aHref = published.href('assets/layer-a.json')
+        const bHref = published.href('assets/layer-b.json')
+        const missingHref = published.href('assets/not-emitted.json')
+        expect(missingHref).toBeUndefined()
+        return (await defaultRender()).replace(
+          '</body>',
+          `<a href="${aHref}">A</a><a href="${bHref}">B</a><span data-layer="b"></span></body>`,
+        )
+      },
+      extraFiles: () => {
+        callOrder.push('extra:B')
+        return {
+          'assets/layer-b.json': '{"from":"b"}\n',
+          '/shared/override.json': '{"owner":"b"}\n',
+        }
+      },
+      watchDirs: (s) => [join(s.rootDir, 'shared-dir'), join(s.rootDir, 'dir-b')],
+      validateDist: () => {
+        callOrder.push('validate:B')
+      },
+    })
+
+    // Empty and undefined layers produce an empty hooks object cleanly.
+    expect(composeBuildSiteHooks(undefined, undefined)).toEqual({})
+
+    const composed = composeBuildSiteHooks(undefined, layerA, layerB)
+    const cfg = resolveSiteConfig({ rootDir: root, loadDotEnv: false, env: {} })
+    expect(composed.watchDirs?.(cfg)).toEqual([
+      join(root, 'dir-a'),
+      join(root, 'shared-dir'),
+      join(root, 'dir-b'),
+    ])
+
+    const seenByRenderer: Array<{ page: string; hasA: boolean; hasB: boolean; hasRss: boolean }> =
+      []
+    const composedOutDir = join(root, 'dist-composed')
+    await buildSite({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: composedOutDir,
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/ops/handbook/',
+        mountBasePath: true,
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: composed,
+      outputs: { rss: false, atom: false },
+      loadPosts: () => [
+        {
+          slug: 'failover-guide',
+          title: 'Failover Guide',
+          date: '2026-08-10',
+          description: 'Operational failover steps.',
+          tags: ['ops'],
+          html: '<p>Runbooks.</p>',
+          rawMarkdown: '# Failover Guide\n',
+        },
+      ],
+      render: {
+        homePage: (site, posts, _p, _t, routes, published) => {
+          seenByRenderer.push({
+            page: 'home',
+            hasA: Boolean(published?.has('assets/layer-a.json')),
+            hasB: Boolean(published?.has('assets/layer-b.json')),
+            hasRss: Boolean(published?.has('rss.xml')),
+          })
+          return simpleHtml(
+            site.title,
+            posts
+              .map(
+                (p) =>
+                  `<a href="${withBase(routes.postPath(p.slug), site.basePath)}">${p.title}</a>`,
+              )
+              .join(''),
+            published?.href('site.css'),
+          )
+        },
+        postPage: (site, post, _n, routes, published) => {
+          expect(post.stageA).toBe(true)
+          expect(post.stageB).toBe(true)
+          seenByRenderer.push({
+            page: 'post',
+            hasA: Boolean(published?.has('assets/layer-a.json')),
+            hasB: Boolean(published?.has('assets/layer-b.json')),
+            hasRss: Boolean(published?.has('rss.xml')),
+          })
+          const mdHref = published?.href(routes.postMarkdownPath(post.slug))
+          return simpleHtml(
+            post.title,
+            `<main>${post.html ?? ''}${mdHref ? `<a href="${mdHref}">md</a>` : ''}</main>`,
+            published?.href('site.css'),
+          )
+        },
+      },
+    })
+
+    // extraFiles ran BEFORE renderPost/page rendering, both enrichers chained, both validators ran.
+    expect(callOrder).toEqual([
+      'enrich:A',
+      'enrich:B',
+      'extra:A',
+      'extra:B',
+      'render:B',
+      'render:A',
+      'validate:A',
+      'validate:B',
+    ])
+    expect(seenByRenderer).toEqual([
+      { page: 'home', hasA: true, hasB: true, hasRss: false },
+      { page: 'post', hasA: true, hasB: true, hasRss: false },
+    ])
+
+    const mountedRoot = join(composedOutDir, 'ops', 'handbook')
+    expect(JSON.parse(await readFile(join(mountedRoot, 'assets/layer-a.json'), 'utf8'))).toEqual({
+      from: 'a',
+    })
+    expect(JSON.parse(await readFile(join(mountedRoot, 'assets/layer-b.json'), 'utf8'))).toEqual({
+      from: 'b',
+    })
+    expect(JSON.parse(await readFile(join(mountedRoot, 'shared/override.json'), 'utf8'))).toEqual({
+      owner: 'b',
+    })
+    const renderedPost = await readFile(
+      join(mountedRoot, 'handbook/failover-guide/index.html'),
+      'utf8',
+    )
+    expect(renderedPost).toContain('href="/ops/handbook/assets/layer-a.json"')
+    expect(renderedPost).toContain('href="/ops/handbook/assets/layer-b.json"')
+    expect(renderedPost).toContain('data-layer="a"')
+    expect(renderedPost).toContain('data-layer="b"')
+
+    // mergeBuildSiteHooks still replaces matching hooks explicitly (base layerA replaced by layerB).
+    const mergedOnly = mergeBuildSiteHooks(layerA, {
+      extraFiles: () => ({ 'only-override.json': '{"replaced":true}\n' }),
+    })
+    const replacedOutDir = join(root, 'dist-replaced')
+    let seenPublishedInOverride: PublishedSiteAssets | undefined
+    await buildSite({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: replacedOutDir,
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: mergedOnly,
+      loadPosts: () => [],
+      render: {
+        homePage: (_site, _posts, _p, _t, _r, published) => {
+          seenPublishedInOverride = published
+          const onlyHref = published?.href('only-override.json')
+          return simpleHtml('Home', onlyHref ? `<a href="${onlyHref}">Override</a>` : '<p>None</p>')
+        },
+      },
+    })
+    expect(seenPublishedInOverride?.has('only-override.json')).toBe(true)
+    expect(seenPublishedInOverride?.has('assets/layer-a.json')).toBe(false)
+    expect(existsSync(join(replacedOutDir, 'only-override.json'))).toBe(true)
+    expect(existsSync(join(replacedOutDir, 'assets/layer-a.json'))).toBe(false)
+
+    // createPublishedSiteAssets handles normalized and percent-encoded paths cleanly.
+    const manifest = createPublishedSiteAssets({ basePath: '/ops/handbook/' }, [
+      './margin-notes.css',
+      'handbook/doc #1/transcripts/session #1 & draft.md',
+    ])
+    expect(manifest.has('margin-notes.css')).toBe(true)
+    expect(manifest.has('/margin-notes.css')).toBe(true)
+    expect(manifest.has('./margin-notes.css')).toBe(true)
+    expect(manifest.href('margin-notes.css')).toBe('/ops/handbook/margin-notes.css')
+    expect(manifest.href('handbook/doc #1/transcripts/session #1 & draft.md')).toBe(
+      '/ops/handbook/handbook/doc%20%231/transcripts/session%20%231%20%26%20draft.md',
+    )
+    expect(manifest.href('handbook/doc%20%231/transcripts/session%20%231%20%26%20draft.md')).toBe(
+      '/ops/handbook/handbook/doc%20%231/transcripts/session%20%231%20%26%20draft.md',
+    )
+    expect(manifest.href('missing.css')).toBeUndefined()
+    // Directory/page routes are NOT emitted files in PublishedSiteAssets:
+    // use withBase(routes.postPath(slug), site.basePath) for directory links.
+    expect(manifest.href('posts/failover-guide/')).toBeUndefined()
+    expect(manifest.href('tags/guides/')).toBeUndefined()
+    expect(withBase('posts/failover-guide/', '/ops/handbook/')).toBe(
+      '/ops/handbook/posts/failover-guide/',
+    )
+  })
+
+  it('distinguishes emitted file URLs via published.href from mounted directory route URLs via withBase(routes.postPath) and rejects missing assets', async () => {
+    const root = await makeTempDir('mol-static-routes-vs-files-')
+    const publicDir = join(root, 'public')
+    await mkdir(publicDir, { recursive: true })
+    await writeFile(join(publicDir, 'site.css'), 'body { margin: 0; }\n')
+
+    const observed: {
+      cssHref?: string
+      mdHref?: string
+      postDirFromManifest?: string
+      tagDirFromManifest?: string
+    } = {}
+
+    const outDir = join(root, 'dist-mounted')
+    const summary = await buildSite({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir,
+        title: 'Route Distinction',
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/handbook/',
+        mountBasePath: true,
+        loadDotEnv: false,
+        env: {},
+      },
+      loadPosts: () => [
+        {
+          slug: 'architecture',
+          title: 'Architecture',
+          date: '2026-07-01',
+          description: 'Core architecture guide.',
+          tags: ['core'],
+          html: '<p>Core architecture guide.</p>',
+          rawMarkdown: '# Architecture\n\nCore architecture guide.\n',
+        },
+      ],
+      render: {
+        homePage: (site, posts, _p, _t, routes, published) => {
+          observed.cssHref = published?.href('site.css')
+          observed.mdHref = published?.href(routes.postMarkdownPath('architecture'))
+          observed.postDirFromManifest = published?.href(routes.postPath('architecture'))
+          observed.tagDirFromManifest = published?.href(routes.tagPath('core'))
+          const links = posts
+            .map(
+              (p) => `<a href="${withBase(routes.postPath(p.slug), site.basePath)}">${p.title}</a>`,
+            )
+            .join('')
+          return simpleHtml(site.title, links, observed.cssHref)
+        },
+        postPage: (site, post, _n, routes, published) =>
+          simpleHtml(
+            post.title,
+            `<main>${post.html}<a href="${published?.href(routes.postMarkdownPath(post.slug))}">Markdown</a></main>`,
+            published?.href('site.css'),
+          ),
+      },
+    })
+
+    expect(summary.emitRoot).toBe(join(outDir, 'handbook'))
+    expect(observed.cssHref).toBe('/handbook/site.css')
+    expect(observed.mdHref).toBe('/handbook/posts/architecture.md')
+    expect(observed.postDirFromManifest).toBeUndefined()
+    expect(observed.tagDirFromManifest).toBeUndefined()
+
+    // Negative control: referencing a missing emitted asset fails staged verification loudly.
+    await expect(
+      buildSite({
+        site: {
+          rootDir: root,
+          publicDir,
+          outDir: join(root, 'dist-missing-asset'),
+          siteUrl: 'https://handbook.example.org',
+          basePath: '/handbook/',
+          mountBasePath: true,
+          loadDotEnv: false,
+          env: {},
+        },
+        loadPosts: () => [],
+        render: {
+          homePage: (site) =>
+            simpleHtml(site.title, '<img src="/handbook/missing-chart.png" alt="Chart" />'),
+        },
+      }),
+    ).rejects.toThrow(/Broken local image.*missing-chart\.png/)
   })
 })

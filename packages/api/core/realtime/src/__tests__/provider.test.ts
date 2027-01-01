@@ -390,6 +390,48 @@ describe('realtime types', () => {
     providerModule.setRealtimeBus(bus)
     expect(providerModule.getRealtimeBus()).toBe(bus)
   })
+
+  it('evaluates active-device and room-membership join guards on initial join and reconnect', async () => {
+    const activeDevices = new Set(['dev-1'])
+    const roomMembers = new Map<string, Set<string>>([['live:r1', new Set(['user-1'])]])
+    const sessions = new Map<string, { userId: string; deviceId: string }>([
+      ['tok-1', { userId: 'user-1', deviceId: 'dev-1' }],
+    ])
+
+    const guard: JoinGuard = async ({ room, auth }) => {
+      const token = typeof auth.token === 'string' ? auth.token : ''
+      const session = sessions.get(token)
+      if (!session || !activeDevices.has(session.deviceId)) return false
+      return roomMembers.get(room)?.has(session.userId) ?? false
+    }
+
+    let registeredGuard: JoinGuard | undefined
+    setProvider(
+      createMockProvider({
+        onJoinRequest: vi.fn((g: JoinGuard) => {
+          registeredGuard = g
+        }),
+      }),
+    )
+    onJoinRequest(guard)
+    expect(registeredGuard).toBe(guard)
+
+    // Allowed while device is active and user is a member
+    await expect(
+      registeredGuard!({ clientId: 'c1', room: 'live:r1', auth: { token: 'tok-1' } }),
+    ).resolves.toBe(true)
+
+    // Denied for room without membership
+    await expect(
+      registeredGuard!({ clientId: 'c1', room: 'live:r2', auth: { token: 'tok-1' } }),
+    ).resolves.toBe(false)
+
+    // Denied on reconnect after device is revoked/logged out
+    activeDevices.delete('dev-1')
+    await expect(
+      registeredGuard!({ clientId: 'c2', room: 'live:r1', auth: { token: 'tok-1' } }),
+    ).resolves.toBe(false)
+  })
 })
 
 function createMockProvider(overrides?: Partial<RealtimeProvider>): RealtimeProvider {

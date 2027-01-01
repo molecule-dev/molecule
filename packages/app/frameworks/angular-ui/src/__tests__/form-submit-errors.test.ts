@@ -199,6 +199,30 @@ const RepeatedNamesHost = Component({
   },
 )
 
+/** A JS-validated form with multiple submitters alongside a native form. */
+const JsValidatedAndNativeHost = Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
+  selector: 'mol-spec-js-validated-and-native-forms',
+  standalone: true,
+  imports: [Form],
+  template: `<div>
+    <form mol-form [noValidate]="true" testId="js-form" [onFormSubmit]="save">
+      <input name="title" required value="" />
+      <button type="submit" name="intent" value="draft">Save draft</button>
+      <button type="submit" name="intent" value="publish">Publish</button>
+    </form>
+    <form mol-form action="/catalog/search" method="get" testId="native-form">
+      <input name="q" required value="wrench" />
+      <button type="submit">Search</button>
+    </form>
+  </div>`,
+})(
+  class JsValidatedAndNativeHostComponent {
+    /** The submission handler (React's `onFormSubmit`). */
+    save: NonNullable<FormProps['onFormSubmit']> = () => {}
+  },
+)
+
 /** The rendered form element. */
 const formOf = (fixture: ComponentFixture<unknown>): HTMLFormElement =>
   fixture.nativeElement.querySelector('form') as HTMLFormElement
@@ -450,5 +474,55 @@ describe('Form submission error defaults', () => {
       fixture.detectChanges()
       expect(alertText()).toBe('Passwords do not match.')
     })
+  })
+
+  it('supports JS-validated forms with noValidate + onFormSubmit(data, meta) across multiple submitters while preserving native forms', async () => {
+    const submissions: Array<{ title: string; intent: string }> = []
+    const fixture = render(JsValidatedAndNativeHost, (instance) => {
+      instance.save = async (data, meta) => {
+        const title = String(data.title ?? '').trim()
+        const intent = meta?.submitter?.value ?? 'publish'
+        if (!title) {
+          throw new Error(`Title required for ${intent}.`)
+        }
+        submissions.push({ title, intent })
+      }
+    })
+
+    const view = within(fixture.nativeElement as HTMLElement)
+    const jsForm = view.getByTestId('js-form') as HTMLFormElement
+    const nativeForm = view.getByTestId('native-form') as HTMLFormElement
+    expect(jsForm.noValidate).toBe(true)
+    expect(nativeForm.noValidate).toBe(false)
+
+    // Both submitter buttons invoke JS validation even when required input is empty.
+    view.getByRole('button', { name: 'Save draft' }).click()
+    await vi.waitFor(() => {
+      fixture.detectChanges()
+      expect(alertText()).toBe('Title required for draft.')
+      expect((jsForm.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(false)
+    })
+
+    view.getByRole('button', { name: 'Publish' }).click()
+    await vi.waitFor(() => {
+      fixture.detectChanges()
+      expect(alertText()).toBe('Title required for publish.')
+      expect((jsForm.querySelector('fieldset') as HTMLFieldSetElement).disabled).toBe(false)
+    })
+
+    // Filling the input and clicking Save draft submits with the clicked submitter metadata.
+    const titleInput = jsForm.querySelector('input[name="title"]') as HTMLInputElement
+    fireEvent.input(titleInput, { target: { value: 'Quarterly invoice' } })
+    view.getByRole('button', { name: 'Save draft' }).click()
+    await vi.waitFor(() => {
+      fixture.detectChanges()
+      expect(alertText()).toBeNull()
+      expect(submissions).toEqual([{ title: 'Quarterly invoice', intent: 'draft' }])
+    })
+
+    // Native action/method form retains native submission.
+    expect(nativeForm.action).toMatch(/\/catalog\/search$/)
+    expect(nativeForm.method).toBe('get')
+    expect(fireEvent.submit(nativeForm)).toBe(true)
   })
 })

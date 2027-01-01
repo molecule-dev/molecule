@@ -1,12 +1,12 @@
 /**
- * Angular hooks for `@molecule/app-query` — the Angular counterpart of
+ * Angular hooks for `@molecule/app-query`: the Angular counterpart of
  * `@molecule/app-query-react`, with the same exports, the same contracts and
  * the same rendered result for the same input.
  *
  * **Load page data with {@link useQuery}, not a hand-written load effect.** An
  * effect that cancels its own request on cleanup (a `cancelled` flag, or an
  * `AbortController`) re-runs its cleanup whenever one of its tracked
- * dependencies is a function created inline each run — and its own guard then
+ * dependencies is a function created inline each run, and its own guard then
  * returns without refetching, so the response is discarded whenever it arrives
  * after a re-render: always on a remote server, never on localhost, which is
  * why the page passes locally and fails on the live URL. `useQuery`
@@ -21,7 +21,7 @@
  * This package needs a bonded client: install `@molecule/app-query` with a bond
  * (`@molecule/app-query-memory`, or `@molecule/app-query-tanstack`) and call the
  * bond's `setProvider(provider)` once at startup (the scaffold's `app/src/bonds/`
- * does this). Call the hooks in an injection context — a component field
+ * does this). Call the hooks in an injection context (a component field
  * initializer or constructor. A component whose options change with its own
  * state passes a `Signal` of options (an `input()`/`computed()`), and every
  * change is followed on the same instance, the way React re-renders `useQuery`
@@ -143,7 +143,7 @@
  * `principal`, so a page/filter change keeps the rows already on screen until
  * the next page answers. The app's HTTP client sends the session, so the viewer
  * is part of what the answer depends on: key on it and pass the same value as
- * `principal` — an account switch then drops the previous account's rows at
+ * `principal`, so an account switch drops the previous account's rows at
  * once. Pass `null` while the session is still being restored (`status ===
  * 'loading'`; the HTTP client holds the request until then anyway), so
  * restoring a session never swaps a key that already rendered rows.
@@ -218,7 +218,7 @@
  * import { getClient } from '@molecule/app-http'
  * import { getQueryClient } from '@molecule/app-query'
  *
- * // The key names what the document actually depends on — here the signed-in
+ * // The key names what the document actually depends on: here the signed-in
  * // principal, the filter and the page. Another principal's feed is a
  * // different document, so an invalidation scoped to this one leaves it alone.
  * const feedKey = (principal: string, filter: string, page: number) =>
@@ -399,7 +399,7 @@
  * @remarks
  * - **`useQuery` reads the cache synchronously on the first render.** A
  *   document prefetched from a hovered link, or seeded with `client.set()`
- *   from a server-rendered JSON island, renders at once — no spinner, no
+ *   from a server-rendered JSON island, renders at once: no spinner, no
  *   layout shift. Render loading from `status === 'idle' || status === 'loading'`;
  *   `undefined` data can also accompany a completed error. A completed `null`
  *   response is missing, not pending. The detail example treats only HTTP 404
@@ -422,7 +422,7 @@
  *   left. A completed response (including an empty list) replaces them, and a
  *   changed principal drops them, so an account switch never shows the previous
  *   account's rows. Do not emulate this with a component-local copy of the
- *   query data — that mirror is what serves stale rows under a new page, or
+ *   query data: that mirror is what serves stale rows under a new page, or
  *   blanks the list on a re-render.
  * - **The key names the viewer whenever the answer can depend on it.** The
  *   app's HTTP client sends the session, so the server may filter or
@@ -446,7 +446,7 @@
  *   Angular template binds (`pointerenter`, `focus`, `touchstart`). It is a
  *   plain function (not a hook), so it works inside `@for` too.
  * - Prefetching respects the browser's data-saver setting and skips 2G
- *   connections (`shouldPrefetch()` in the core) — do not bypass that for
+ *   connections (`shouldPrefetch()` in the core): do not bypass that for
  *   "important" links; the person can still click.
  * - **Refresh a mounted document with `query.refetch()`.** It fetches even a fresh cache
  *   entry and updates every observer of that key. After a mutation whose response is not the
@@ -454,7 +454,7 @@
  *   resulting state (including `status: 'error'` on failure); a disabled query stays idle.
  *   Prefer `client.set(key, response)` when the mutation already returned the whole document.
  * - Errors are not thrown from the hook; read `status === 'error'` and
- *   `error`. `client.invalidate()` does NOT refetch a mounted page — it only
+ *   `error`. `client.invalidate()` does NOT refetch a mounted page: it only
  *   marks documents stale, so the page keeps its error (or its old document)
  *   until the app retries with `client.fetch(options)` or the page subscribes
  *   again (a key change or a re-mount).
@@ -481,6 +481,11 @@
  * Keep every resource identity in the query key. A boundary cannot correct a query that supplies
  * another record's cached data. For a list, map real rows inside the children template; never
  * style a status placeholder as a row.
+ *
+ * The 1-argument `<ng-template #failed let-err>` pattern passing `[onRetry]="query.refetch"`
+ * is portable across both current and upgraded minor versions. `error` also receives an
+ * optional bound `retry` callback (`let-retry="retry"` or `let-retry="a1"`) whenever
+ * `query.refetch` is present (omitted when absent).
  *
  * For a collection, `QueryContent` also accepts one `empty` branch:
  * `{ when: page => page.rows.length === 0, render: page => selectedEmptyState }`.
