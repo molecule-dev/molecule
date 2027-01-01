@@ -1,0 +1,3673 @@
+{
+  "packages/api/ai/moderation-pipeline": {
+    "maxExportNoteBytes": 591
+  },
+  "packages/api/ai/workflow-engine": {
+    "maxExportNoteBytes": 621
+  },
+  "packages/api/bonds/accounting/quickbooks": {
+    "introBytes": 7357,
+    "maxExportNoteBytes": 1421
+  },
+  "packages/api/bonds/accounting/xero": {
+    "firstExampleBytes": 1480,
+    "introBytes": 5237,
+    "maxExportNoteBytes": 1401
+  },
+  "packages/api/bonds/activity/http": {
+    "maxExportNoteBytes": 561
+  },
+  "packages/api/bonds/agent-runtime/pi": {
+    "introBytes": 5154,
+    "maxExportNoteBytes": 632
+  },
+  "packages/api/bonds/agent-transcript/autodetect": {
+    "summaryBytes": 1088,
+    "maxExportNoteBytes": 1174
+  },
+  "packages/api/bonds/ai-agents/llm": {
+    "introBytes": 5520,
+    "maxExportNoteBytes": 980
+  },
+  "packages/api/bonds/ai-decisions/intern-decision": {
+    "introBytes": 4227
+  },
+  "packages/api/bonds/ai-decisions/kev": {
+    "introBytes": 4624
+  },
+  "packages/api/bonds/ai-decisions/liquid-d1": {
+    "introBytes": 4488
+  },
+  "packages/api/bonds/ai-decisions/llm": {
+    "maxExportNoteBytes": 541
+  },
+  "packages/api/bonds/ai-embeddings/embeddinggemma": {
+    "introBytes": 4635
+  },
+  "packages/api/bonds/ai-image-generation/fal": {
+    "introBytes": 5845,
+    "maxExportNoteBytes": 655
+  },
+  "packages/api/bonds/ai-image-generation/minimax": {
+    "introBytes": 4623
+  },
+  "packages/api/bonds/ai-image-generation/replicate": {
+    "firstExampleBytes": 1122,
+    "introBytes": 4724,
+    "maxExportNoteBytes": 849
+  },
+  "packages/api/bonds/ai-image-generation/vllm-omni": {
+    "introBytes": 5911
+  },
+  "packages/api/bonds/ai-rag/llm": {
+    "summaryBytes": 911,
+    "firstExampleBytes": 1050
+  },
+  "packages/api/bonds/ai-speech/assemblyai": {
+    "maxExportNoteBytes": 858
+  },
+  "packages/api/bonds/ai-speech/deepgram": {
+    "maxExportNoteBytes": 905
+  },
+  "packages/api/bonds/ai-speech/whistle": {
+    "maxExportNoteBytes": 530
+  },
+  "packages/api/bonds/ai-summarization/llm": {
+    "summaryBytes": 1978,
+    "maxExportNoteBytes": 1821
+  },
+  "packages/api/bonds/ai-vector-store/upstash": {
+    "maxExportNoteBytes": 531
+  },
+  "packages/api/bonds/ai-vector-store/weaviate": {
+    "summaryBytes": 1011,
+    "maxExportNoteBytes": 572
+  },
+  "packages/api/bonds/ai-video-generation/kandinsky": {
+    "introBytes": 4848,
+    "maxExportNoteBytes": 674
+  },
+  "packages/api/bonds/ai-video-generation/ltx": {
+    "introBytes": 4884
+  },
+  "packages/api/bonds/ai-video-generation/minimax": {
+    "introBytes": 4922
+  },
+  "packages/api/bonds/ai/bedrock": {
+    "introBytes": 5721,
+    "maxExportNoteBytes": 734
+  },
+  "packages/api/bonds/ai/groq": {
+    "firstExampleBytes": 1246,
+    "introBytes": 5384,
+    "maxExportNoteBytes": 623
+  },
+  "packages/api/bonds/ai/mistral": {
+    "maxExportNoteBytes": 656
+  },
+  "packages/api/bonds/ai/openrouter": {
+    "introBytes": 5710,
+    "maxExportNoteBytes": 588
+  },
+  "packages/api/bonds/analytics/amplitude": {
+    "introBytes": 4930,
+    "maxExportNoteBytes": 564
+  },
+  "packages/api/bonds/analytics/axiom": {
+    "introBytes": 4368
+  },
+  "packages/api/bonds/analytics/ga4": {
+    "introBytes": 7129,
+    "maxExportNoteBytes": 1165
+  },
+  "packages/api/bonds/analytics/http": {
+    "summaryBytes": 778
+  },
+  "packages/api/bonds/analytics/mixpanel": {
+    "maxExportNoteBytes": 664
+  },
+  "packages/api/bonds/analytics/plausible": {
+    "summaryBytes": 957,
+    "introBytes": 6866,
+    "maxExportNoteBytes": 941
+  },
+  "packages/api/bonds/analytics/posthog": {
+    "maxExportNoteBytes": 737
+  },
+  "packages/api/bonds/analytics/segment": {
+    "firstExampleBytes": 1196,
+    "introBytes": 4901,
+    "maxExportNoteBytes": 513
+  },
+  "packages/api/bonds/archive/zip": {
+    "maxExportNoteBytes": 669
+  },
+  "packages/api/bonds/bank-connections/plaid": {
+    "maxExportNoteBytes": 1594
+  },
+  "packages/api/bonds/calendar/google": {
+    "summaryBytes": 887
+  },
+  "packages/api/bonds/calendar/microsoft": {
+    "summaryBytes": 955
+  },
+  "packages/api/bonds/captcha/hcaptcha": {
+    "maxExportNoteBytes": 738
+  },
+  "packages/api/bonds/captcha/recaptcha": {
+    "introBytes": 4671,
+    "maxExportNoteBytes": 930
+  },
+  "packages/api/bonds/captcha/turnstile": {
+    "maxExportNoteBytes": 740
+  },
+  "packages/api/bonds/channel/capture": {
+    "maxExportNoteBytes": 538
+  },
+  "packages/api/bonds/channel/discord": {
+    "maxExportNoteBytes": 582
+  },
+  "packages/api/bonds/channel/teams": {
+    "firstExampleBytes": 1185,
+    "introBytes": 4148,
+    "maxExportNoteBytes": 696
+  },
+  "packages/api/bonds/cms/contentful": {
+    "introBytes": 4476,
+    "maxExportNoteBytes": 692
+  },
+  "packages/api/bonds/cms/ghost": {
+    "introBytes": 5560,
+    "maxExportNoteBytes": 856
+  },
+  "packages/api/bonds/cms/sanity": {
+    "introBytes": 4198,
+    "maxExportNoteBytes": 664
+  },
+  "packages/api/bonds/cms/strapi": {
+    "firstExampleBytes": 1289,
+    "introBytes": 6738,
+    "maxExportNoteBytes": 814
+  },
+  "packages/api/bonds/code-sandbox/docker": {
+    "introBytes": 5639,
+    "maxExportNoteBytes": 1405
+  },
+  "packages/api/bonds/code-sandbox/e2b": {
+    "summaryBytes": 1148,
+    "introBytes": 9963,
+    "maxExportNoteBytes": 756
+  },
+  "packages/api/bonds/code-sandbox/flyio": {
+    "firstExampleBytes": 1466,
+    "introBytes": 24445,
+    "maxExportNoteBytes": 2434
+  },
+  "packages/api/bonds/commerce-platform/shopify": {
+    "firstExampleBytes": 1452,
+    "introBytes": 6008,
+    "maxExportNoteBytes": 1176
+  },
+  "packages/api/bonds/commerce-platform/woocommerce": {
+    "firstExampleBytes": 1346,
+    "introBytes": 7183,
+    "maxExportNoteBytes": 1188
+  },
+  "packages/api/bonds/crm/hubspot": {
+    "firstExampleBytes": 1430,
+    "introBytes": 5412,
+    "maxExportNoteBytes": 813
+  },
+  "packages/api/bonds/crm/salesforce": {
+    "firstExampleBytes": 1310,
+    "introBytes": 6848,
+    "maxExportNoteBytes": 854
+  },
+  "packages/api/bonds/database/duckdb": {
+    "summaryBytes": 774,
+    "introBytes": 4314,
+    "maxExportNoteBytes": 2225
+  },
+  "packages/api/bonds/database/duckdb#./capabilities.js": {
+    "summaryBytes": 898,
+    "emDashCount": 1
+  },
+  "packages/api/bonds/database/duckdb#./lifecycle.js": {
+    "emDashCount": 1
+  },
+  "packages/api/bonds/database/duckdb#./migrator.js": {
+    "summaryBytes": 932,
+    "maxExportNoteBytes": 585,
+    "emDashCount": 3
+  },
+  "packages/api/bonds/database/duckdb#./pool.js": {
+    "maxExportNoteBytes": 879
+  },
+  "packages/api/bonds/database/duckdb#./queue.js": {
+    "maxExportNoteBytes": 786
+  },
+  "packages/api/bonds/database/duckdb#./utilities.js": {
+    "maxExportNoteBytes": 2225
+  },
+  "packages/api/bonds/database/motherduck#./store.js": {
+    "emDashCount": 1
+  },
+  "packages/api/bonds/database/pglite": {
+    "introBytes": 4216,
+    "maxExportNoteBytes": 682
+  },
+  "packages/api/bonds/database/postgresql": {
+    "maxExportNoteBytes": 1139
+  },
+  "packages/api/bonds/database/sqlite": {
+    "introBytes": 4562,
+    "maxExportNoteBytes": 3116
+  },
+  "packages/api/bonds/database/sqlite#./utilities.js": {
+    "maxExportNoteBytes": 3116
+  },
+  "packages/api/bonds/database/turso": {
+    "maxExportNoteBytes": 949
+  },
+  "packages/api/bonds/deploy-rollout/default": {
+    "maxExportNoteBytes": 628
+  },
+  "packages/api/bonds/deploy-rollout/fly": {
+    "maxExportNoteBytes": 616
+  },
+  "packages/api/bonds/deploy-target/s3": {
+    "summaryBytes": 784
+  },
+  "packages/api/bonds/directions/mapbox": {
+    "firstExampleBytes": 1131,
+    "maxExportNoteBytes": 663
+  },
+  "packages/api/bonds/directions/osrm": {
+    "introBytes": 4198,
+    "maxExportNoteBytes": 632
+  },
+  "packages/api/bonds/document-text/pdfjs": {
+    "maxExportNoteBytes": 595
+  },
+  "packages/api/bonds/documents/confluence": {
+    "introBytes": 7111,
+    "maxExportNoteBytes": 826
+  },
+  "packages/api/bonds/documents/notion": {
+    "introBytes": 4849,
+    "maxExportNoteBytes": 663
+  },
+  "packages/api/bonds/email-marketing/klaviyo": {
+    "firstExampleBytes": 1134,
+    "introBytes": 5871,
+    "maxExportNoteBytes": 811
+  },
+  "packages/api/bonds/email-marketing/loops": {
+    "firstExampleBytes": 1173,
+    "introBytes": 4726,
+    "maxExportNoteBytes": 645
+  },
+  "packages/api/bonds/email-marketing/mailchimp": {
+    "firstExampleBytes": 1113,
+    "introBytes": 4400,
+    "maxExportNoteBytes": 723
+  },
+  "packages/api/bonds/email-verification/default": {
+    "maxExportNoteBytes": 731
+  },
+  "packages/api/bonds/emails-inbound/agentmail": {
+    "maxExportNoteBytes": 1563
+  },
+  "packages/api/bonds/emails-inbound/mailgun": {
+    "maxExportNoteBytes": 1650
+  },
+  "packages/api/bonds/emails-inbound/ses": {
+    "maxExportNoteBytes": 1820
+  },
+  "packages/api/bonds/emails/brevo": {
+    "maxExportNoteBytes": 564
+  },
+  "packages/api/bonds/emails/postmark": {
+    "maxExportNoteBytes": 631
+  },
+  "packages/api/bonds/emails/resend": {
+    "maxExportNoteBytes": 526
+  },
+  "packages/api/bonds/emails/sendgrid": {
+    "maxExportNoteBytes": 729
+  },
+  "packages/api/bonds/emails/ses": {
+    "maxExportNoteBytes": 1047
+  },
+  "packages/api/bonds/encryption/aes": {
+    "introBytes": 4987,
+    "maxExportNoteBytes": 563
+  },
+  "packages/api/bonds/esign/docusign": {
+    "maxExportNoteBytes": 788
+  },
+  "packages/api/bonds/esign/hellosign": {
+    "maxExportNoteBytes": 686
+  },
+  "packages/api/bonds/external-auth/auth0": {
+    "summaryBytes": 2158,
+    "introBytes": 5690,
+    "maxExportNoteBytes": 908
+  },
+  "packages/api/bonds/external-auth/clerk": {
+    "summaryBytes": 1854,
+    "introBytes": 6788,
+    "maxExportNoteBytes": 1135
+  },
+  "packages/api/bonds/external-auth/firebase": {
+    "summaryBytes": 1527,
+    "introBytes": 5139,
+    "maxExportNoteBytes": 1103
+  },
+  "packages/api/bonds/external-auth/supabase": {
+    "summaryBytes": 1120,
+    "maxExportNoteBytes": 647
+  },
+  "packages/api/bonds/feature-flags/launchdarkly": {
+    "summaryBytes": 1164,
+    "introBytes": 6337,
+    "maxExportNoteBytes": 685
+  },
+  "packages/api/bonds/feature-flags/openfeature": {
+    "firstExampleBytes": 1160,
+    "introBytes": 4973,
+    "maxExportNoteBytes": 648
+  },
+  "packages/api/bonds/feature-flags/posthog": {
+    "introBytes": 5247,
+    "maxExportNoteBytes": 588
+  },
+  "packages/api/bonds/hotels/amadeus": {
+    "summaryBytes": 853,
+    "maxExportNoteBytes": 1051
+  },
+  "packages/api/bonds/http/axios": {
+    "maxExportNoteBytes": 708
+  },
+  "packages/api/bonds/http/relay": {
+    "summaryBytes": 872,
+    "maxExportNoteBytes": 769
+  },
+  "packages/api/bonds/image/cloudinary": {
+    "maxExportNoteBytes": 633
+  },
+  "packages/api/bonds/impersonation/default": {
+    "summaryBytes": 881
+  },
+  "packages/api/bonds/instance-leadership/postgresql": {
+    "maxExportNoteBytes": 530
+  },
+  "packages/api/bonds/ip-geolocation/ipinfo": {
+    "introBytes": 4161,
+    "maxExportNoteBytes": 855
+  },
+  "packages/api/bonds/ip-geolocation/maxmind": {
+    "introBytes": 5286,
+    "maxExportNoteBytes": 1078
+  },
+  "packages/api/bonds/kyc/onfido": {
+    "summaryBytes": 1986,
+    "firstExampleBytes": 1123,
+    "introBytes": 4952
+  },
+  "packages/api/bonds/kyc/persona": {
+    "summaryBytes": 1229,
+    "introBytes": 4682,
+    "maxExportNoteBytes": 702
+  },
+  "packages/api/bonds/kyc/stripe-identity": {
+    "summaryBytes": 802
+  },
+  "packages/api/bonds/logger/loglevel": {
+    "maxExportNoteBytes": 836
+  },
+  "packages/api/bonds/malware-scan/virustotal": {
+    "introBytes": 4833,
+    "maxExportNoteBytes": 683
+  },
+  "packages/api/bonds/mcp/http": {
+    "firstExampleBytes": 1281
+  },
+  "packages/api/bonds/media-streaming/hls": {
+    "maxExportNoteBytes": 544
+  },
+  "packages/api/bonds/media-streaming/mux": {
+    "firstExampleBytes": 1329,
+    "introBytes": 5643,
+    "maxExportNoteBytes": 729
+  },
+  "packages/api/bonds/mentions/default": {
+    "introBytes": 4620,
+    "maxExportNoteBytes": 520
+  },
+  "packages/api/bonds/metrics/prometheus": {
+    "maxExportNoteBytes": 749
+  },
+  "packages/api/bonds/middleware/body-parser-express": {
+    "maxExportNoteBytes": 693
+  },
+  "packages/api/bonds/monitoring/datadog": {
+    "introBytes": 4967,
+    "maxExportNoteBytes": 750
+  },
+  "packages/api/bonds/monitoring/opentelemetry": {
+    "introBytes": 4697,
+    "maxExportNoteBytes": 772
+  },
+  "packages/api/bonds/nutrition-database/open-food-facts": {
+    "maxExportNoteBytes": 589
+  },
+  "packages/api/bonds/oauth/apple": {
+    "summaryBytes": 1382,
+    "maxExportNoteBytes": 1232
+  },
+  "packages/api/bonds/oauth/discord": {
+    "maxExportNoteBytes": 678
+  },
+  "packages/api/bonds/oauth/facebook": {
+    "maxExportNoteBytes": 653
+  },
+  "packages/api/bonds/oauth/github": {
+    "maxExportNoteBytes": 896
+  },
+  "packages/api/bonds/oauth/gitlab": {
+    "maxExportNoteBytes": 611
+  },
+  "packages/api/bonds/oauth/google": {
+    "summaryBytes": 2913,
+    "maxExportNoteBytes": 1136
+  },
+  "packages/api/bonds/oauth/linkedin": {
+    "maxExportNoteBytes": 740
+  },
+  "packages/api/bonds/oauth/microsoft": {
+    "summaryBytes": 2003,
+    "maxExportNoteBytes": 1230
+  },
+  "packages/api/bonds/oauth/slack": {
+    "summaryBytes": 820,
+    "maxExportNoteBytes": 706
+  },
+  "packages/api/bonds/oauth/twitter": {
+    "summaryBytes": 1969,
+    "maxExportNoteBytes": 936
+  },
+  "packages/api/bonds/ocr/teleocr": {
+    "maxExportNoteBytes": 622
+  },
+  "packages/api/bonds/ocr/textract": {
+    "maxExportNoteBytes": 523
+  },
+  "packages/api/bonds/passkeys/webauthn": {
+    "maxExportNoteBytes": 679
+  },
+  "packages/api/bonds/payments/apple": {
+    "maxExportNoteBytes": 1592
+  },
+  "packages/api/bonds/payments/capture": {
+    "introBytes": 5088,
+    "maxExportNoteBytes": 569
+  },
+  "packages/api/bonds/payments/google": {
+    "maxExportNoteBytes": 550
+  },
+  "packages/api/bonds/payments/paddle": {
+    "summaryBytes": 1237,
+    "introBytes": 6751,
+    "maxExportNoteBytes": 1142
+  },
+  "packages/api/bonds/payments/paypal": {
+    "introBytes": 5154,
+    "maxExportNoteBytes": 1041
+  },
+  "packages/api/bonds/payments/polar": {
+    "summaryBytes": 1296,
+    "introBytes": 7927,
+    "maxExportNoteBytes": 1282
+  },
+  "packages/api/bonds/payments/revenuecat": {
+    "introBytes": 5483,
+    "maxExportNoteBytes": 1098
+  },
+  "packages/api/bonds/payments/stripe": {
+    "maxExportNoteBytes": 2180,
+    "topics": {
+      "Notes": 5904
+    }
+  },
+  "packages/api/bonds/phone-verification/sms": {
+    "maxExportNoteBytes": 562
+  },
+  "packages/api/bonds/pii/default": {
+    "firstExampleBytes": 1032,
+    "introBytes": 6211,
+    "maxExportNoteBytes": 566
+  },
+  "packages/api/bonds/process-lifecycle/express": {
+    "maxExportNoteBytes": 1410
+  },
+  "packages/api/bonds/project-archive-external-state/pglite": {
+    "maxExportNoteBytes": 558
+  },
+  "packages/api/bonds/project-archive/object-storage": {
+    "summaryBytes": 1065,
+    "introBytes": 8072,
+    "maxExportNoteBytes": 959
+  },
+  "packages/api/bonds/project-management/jira": {
+    "firstExampleBytes": 1347,
+    "introBytes": 7518,
+    "maxExportNoteBytes": 1103
+  },
+  "packages/api/bonds/project-management/linear": {
+    "firstExampleBytes": 1231,
+    "introBytes": 5124,
+    "maxExportNoteBytes": 1376
+  },
+  "packages/api/bonds/push-notifications/apns": {
+    "maxExportNoteBytes": 1054
+  },
+  "packages/api/bonds/push-notifications/onesignal": {
+    "summaryBytes": 1344,
+    "firstExampleBytes": 1291,
+    "introBytes": 5799,
+    "maxExportNoteBytes": 1386
+  },
+  "packages/api/bonds/push-notifications/web-push": {
+    "maxExportNoteBytes": 519
+  },
+  "packages/api/bonds/queue/memory": {
+    "maxExportNoteBytes": 518
+  },
+  "packages/api/bonds/queue/rabbitmq": {
+    "maxExportNoteBytes": 928
+  },
+  "packages/api/bonds/queue/redis": {
+    "maxExportNoteBytes": 901
+  },
+  "packages/api/bonds/rate-limit/database": {
+    "maxExportNoteBytes": 786
+  },
+  "packages/api/bonds/realtime/ably": {
+    "summaryBytes": 1683,
+    "introBytes": 6620,
+    "maxExportNoteBytes": 749
+  },
+  "packages/api/bonds/realtime/pusher": {
+    "summaryBytes": 1547,
+    "introBytes": 4876,
+    "maxExportNoteBytes": 587
+  },
+  "packages/api/bonds/realtime/sse": {
+    "maxExportNoteBytes": 544
+  },
+  "packages/api/bonds/realtime/yjs": {
+    "maxExportNoteBytes": 874
+  },
+  "packages/api/bonds/scheduling/calcom": {
+    "firstExampleBytes": 1429,
+    "introBytes": 5474,
+    "maxExportNoteBytes": 1171
+  },
+  "packages/api/bonds/scheduling/calendly": {
+    "introBytes": 7028,
+    "maxExportNoteBytes": 1227
+  },
+  "packages/api/bonds/search/algolia": {
+    "introBytes": 5732,
+    "maxExportNoteBytes": 751
+  },
+  "packages/api/bonds/secrets/1password": {
+    "maxExportNoteBytes": 701
+  },
+  "packages/api/bonds/secrets/aws": {
+    "introBytes": 4605,
+    "maxExportNoteBytes": 659
+  },
+  "packages/api/bonds/secrets/infisical": {
+    "maxExportNoteBytes": 609
+  },
+  "packages/api/bonds/shipping/easypost": {
+    "maxExportNoteBytes": 935
+  },
+  "packages/api/bonds/shipping/shippo": {
+    "maxExportNoteBytes": 925
+  },
+  "packages/api/bonds/sitemap/xml": {
+    "maxExportNoteBytes": 563
+  },
+  "packages/api/bonds/sms/plivo": {
+    "summaryBytes": 1014,
+    "firstExampleBytes": 1167,
+    "introBytes": 4451,
+    "maxExportNoteBytes": 1219
+  },
+  "packages/api/bonds/sms/sns": {
+    "maxExportNoteBytes": 679
+  },
+  "packages/api/bonds/sms/telnyx": {
+    "maxExportNoteBytes": 792
+  },
+  "packages/api/bonds/sms/twilio": {
+    "maxExportNoteBytes": 647
+  },
+  "packages/api/bonds/sms/vonage": {
+    "summaryBytes": 801,
+    "maxExportNoteBytes": 633
+  },
+  "packages/api/bonds/spreadsheets/google-sheets": {
+    "introBytes": 5117,
+    "maxExportNoteBytes": 778
+  },
+  "packages/api/bonds/sso/okta": {
+    "introBytes": 5864,
+    "maxExportNoteBytes": 1664
+  },
+  "packages/api/bonds/sso/workos": {
+    "introBytes": 4551,
+    "maxExportNoteBytes": 915
+  },
+  "packages/api/bonds/support/intercom": {
+    "firstExampleBytes": 1149,
+    "introBytes": 5354,
+    "maxExportNoteBytes": 1295
+  },
+  "packages/api/bonds/support/zendesk": {
+    "introBytes": 5626,
+    "maxExportNoteBytes": 1357
+  },
+  "packages/api/bonds/tax/avalara": {
+    "firstExampleBytes": 1130,
+    "introBytes": 6470,
+    "maxExportNoteBytes": 1216
+  },
+  "packages/api/bonds/tax/taxjar": {
+    "firstExampleBytes": 1026,
+    "maxExportNoteBytes": 815
+  },
+  "packages/api/bonds/travel/amadeus": {
+    "summaryBytes": 1067
+  },
+  "packages/api/bonds/uploads/azure-blob": {
+    "summaryBytes": 770,
+    "introBytes": 5178,
+    "maxExportNoteBytes": 793
+  },
+  "packages/api/bonds/uploads/encrypted": {
+    "introBytes": 4760
+  },
+  "packages/api/bonds/uploads/filesystem": {
+    "summaryBytes": 1142,
+    "maxExportNoteBytes": 594
+  },
+  "packages/api/bonds/uploads/gcs": {
+    "introBytes": 5867,
+    "maxExportNoteBytes": 575
+  },
+  "packages/api/bonds/uploads/mirror": {
+    "introBytes": 4389
+  },
+  "packages/api/bonds/uploads/s3": {
+    "introBytes": 7123,
+    "maxExportNoteBytes": 640
+  },
+  "packages/api/bonds/video-meetings/google-meet": {
+    "summaryBytes": 1692,
+    "firstExampleBytes": 1351,
+    "introBytes": 4902,
+    "maxExportNoteBytes": 921
+  },
+  "packages/api/bonds/video-meetings/zoom": {
+    "maxExportNoteBytes": 619
+  },
+  "packages/api/bonds/video-rooms/livekit": {
+    "maxExportNoteBytes": 713
+  },
+  "packages/api/bonds/weather/openweather": {
+    "maxExportNoteBytes": 710
+  },
+  "packages/api/bonds/web-content/readability": {
+    "maxExportNoteBytes": 743
+  },
+  "packages/api/bonds/web-search/exa": {
+    "maxExportNoteBytes": 620
+  },
+  "packages/api/bonds/web-search/firecrawl": {
+    "maxExportNoteBytes": 706
+  },
+  "packages/api/bonds/web-search/tavily": {
+    "maxExportNoteBytes": 634
+  },
+  "packages/api/bonds/webhook/capture": {
+    "maxExportNoteBytes": 576
+  },
+  "packages/api/bonds/workflow/inngest": {
+    "introBytes": 5290,
+    "maxExportNoteBytes": 839
+  },
+  "packages/api/bonds/workflow/trigger-dev": {
+    "introBytes": 4821,
+    "maxExportNoteBytes": 882
+  },
+  "packages/api/ci/gitlab": {
+    "summaryBytes": 788,
+    "maxExportNoteBytes": 634
+  },
+  "packages/api/ci/gitlab#./pipelines": {
+    "maxExportNoteBytes": 634
+  },
+  "packages/api/core/activity": {
+    "maxExportNoteBytes": 663
+  },
+  "packages/api/core/agent-transcript": {
+    "summaryBytes": 981
+  },
+  "packages/api/core/ai": {
+    "maxExportNoteBytes": 988
+  },
+  "packages/api/core/ai-agents": {
+    "maxExportNoteBytes": 856
+  },
+  "packages/api/core/ai-decisions": {
+    "summaryBytes": 1835,
+    "firstExampleBytes": 1088,
+    "introBytes": 5033
+  },
+  "packages/api/core/ai-rag": {
+    "firstExampleBytes": 1424
+  },
+  "packages/api/core/ai-speech": {
+    "firstExampleBytes": 1158,
+    "introBytes": 4202,
+    "maxExportNoteBytes": 607
+  },
+  "packages/api/core/ai-summarization": {
+    "maxExportNoteBytes": 1309
+  },
+  "packages/api/core/ai-tools": {
+    "introBytes": 12724,
+    "maxExportNoteBytes": 8523
+  },
+  "packages/api/core/analytics": {
+    "maxExportNoteBytes": 763
+  },
+  "packages/api/core/archive": {
+    "firstExampleBytes": 1036,
+    "maxExportNoteBytes": 1111
+  },
+  "packages/api/core/bank-connections": {
+    "summaryBytes": 993,
+    "firstExampleBytes": 1269
+  },
+  "packages/api/core/cms": {
+    "introBytes": 4187
+  },
+  "packages/api/core/code-sandbox": {
+    "summaryBytes": 1341,
+    "introBytes": 5188,
+    "maxExportNoteBytes": 857
+  },
+  "packages/api/core/commerce-platform": {
+    "firstExampleBytes": 1367
+  },
+  "packages/api/core/crm": {
+    "firstExampleBytes": 1271
+  },
+  "packages/api/core/database": {
+    "introBytes": 5932,
+    "maxExportNoteBytes": 1386
+  },
+  "packages/api/core/database#./query-guards.js": {
+    "summaryBytes": 975,
+    "maxExportNoteBytes": 537,
+    "emDashCount": 2
+  },
+  "packages/api/core/database#./sql-compatibility.js": {
+    "summaryBytes": 1511,
+    "emDashCount": 2
+  },
+  "packages/api/core/deploy-target": {
+    "summaryBytes": 834,
+    "maxExportNoteBytes": 590
+  },
+  "packages/api/core/directions": {
+    "firstExampleBytes": 1151,
+    "introBytes": 4349,
+    "maxExportNoteBytes": 694
+  },
+  "packages/api/core/drug-database": {
+    "maxExportNoteBytes": 573
+  },
+  "packages/api/core/email-marketing": {
+    "firstExampleBytes": 1386,
+    "maxExportNoteBytes": 520
+  },
+  "packages/api/core/email-templates": {
+    "maxExportNoteBytes": 541
+  },
+  "packages/api/core/emails-inbound": {
+    "maxExportNoteBytes": 678
+  },
+  "packages/api/core/encryption": {
+    "firstExampleBytes": 1260,
+    "introBytes": 5385,
+    "maxExportNoteBytes": 1833
+  },
+  "packages/api/core/entitlements": {
+    "maxExportNoteBytes": 840
+  },
+  "packages/api/core/external-auth": {
+    "maxExportNoteBytes": 513
+  },
+  "packages/api/core/git-provider": {
+    "summaryBytes": 899
+  },
+  "packages/api/core/hotels": {
+    "maxExportNoteBytes": 541
+  },
+  "packages/api/core/i18n": {
+    "maxExportNoteBytes": 1028
+  },
+  "packages/api/core/icalendar": {
+    "firstExampleBytes": 1098,
+    "maxExportNoteBytes": 824
+  },
+  "packages/api/core/impersonation": {
+    "maxExportNoteBytes": 922
+  },
+  "packages/api/core/instance-leadership": {
+    "summaryBytes": 851
+  },
+  "packages/api/core/ip-geolocation": {
+    "firstExampleBytes": 1342,
+    "introBytes": 4897,
+    "maxExportNoteBytes": 1630
+  },
+  "packages/api/core/jwt": {
+    "introBytes": 4657,
+    "maxExportNoteBytes": 2240
+  },
+  "packages/api/core/malware-scan": {
+    "maxExportNoteBytes": 601
+  },
+  "packages/api/core/mcp": {
+    "firstExampleBytes": 1232
+  },
+  "packages/api/core/mentions": {
+    "firstExampleBytes": 1152
+  },
+  "packages/api/core/metrics": {
+    "maxExportNoteBytes": 585
+  },
+  "packages/api/core/model-hosting": {
+    "summaryBytes": 1541,
+    "introBytes": 4529
+  },
+  "packages/api/core/moderation": {
+    "maxExportNoteBytes": 694
+  },
+  "packages/api/core/nutrition-database": {
+    "maxExportNoteBytes": 551
+  },
+  "packages/api/core/oauth": {
+    "firstExampleBytes": 1126,
+    "maxExportNoteBytes": 884
+  },
+  "packages/api/core/paracrine": {
+    "summaryBytes": 1765,
+    "maxExportNoteBytes": 663
+  },
+  "packages/api/core/passkeys": {
+    "maxExportNoteBytes": 657
+  },
+  "packages/api/core/password": {
+    "maxExportNoteBytes": 1074
+  },
+  "packages/api/core/payments": {
+    "firstExampleBytes": 1441,
+    "introBytes": 5474,
+    "maxExportNoteBytes": 1357
+  },
+  "packages/api/core/phone-verification": {
+    "firstExampleBytes": 1438
+  },
+  "packages/api/core/pii": {
+    "firstExampleBytes": 1098,
+    "maxExportNoteBytes": 553
+  },
+  "packages/api/core/process-lifecycle": {
+    "maxExportNoteBytes": 586
+  },
+  "packages/api/core/project-archive": {
+    "introBytes": 10106,
+    "maxExportNoteBytes": 3131
+  },
+  "packages/api/core/project-management": {
+    "firstExampleBytes": 1338
+  },
+  "packages/api/core/push-notifications": {
+    "maxExportNoteBytes": 594
+  },
+  "packages/api/core/rate-limit": {
+    "maxExportNoteBytes": 847
+  },
+  "packages/api/core/realtime": {
+    "summaryBytes": 1278,
+    "maxExportNoteBytes": 584
+  },
+  "packages/api/core/scheduler": {
+    "maxExportNoteBytes": 864
+  },
+  "packages/api/core/scheduling": {
+    "firstExampleBytes": 1474
+  },
+  "packages/api/core/secrets": {
+    "maxExportNoteBytes": 580
+  },
+  "packages/api/core/short-links": {
+    "firstExampleBytes": 1104,
+    "maxExportNoteBytes": 574
+  },
+  "packages/api/core/spreadsheets": {
+    "firstExampleBytes": 1266
+  },
+  "packages/api/core/sso": {
+    "maxExportNoteBytes": 843
+  },
+  "packages/api/core/store-credit": {
+    "firstExampleBytes": 1458,
+    "introBytes": 4169
+  },
+  "packages/api/core/support": {
+    "firstExampleBytes": 1496
+  },
+  "packages/api/core/tax": {
+    "firstExampleBytes": 1036,
+    "maxExportNoteBytes": 600
+  },
+  "packages/api/core/text-provenance": {
+    "summaryBytes": 1036,
+    "maxExportNoteBytes": 1494,
+    "topics": {
+      "Behavioral Guarantees": 4412
+    }
+  },
+  "packages/api/core/travel": {
+    "maxExportNoteBytes": 576
+  },
+  "packages/api/core/two-factor": {
+    "introBytes": 5249
+  },
+  "packages/api/core/uploads": {
+    "maxExportNoteBytes": 1943,
+    "topics": {
+      "Notes": 4600
+    }
+  },
+  "packages/api/core/uptime": {
+    "maxExportNoteBytes": 809
+  },
+  "packages/api/core/wearable": {
+    "maxExportNoteBytes": 616
+  },
+  "packages/api/infrastructure/bond": {
+    "maxExportNoteBytes": 562
+  },
+  "packages/api/infrastructure/bonds-default-express": {
+    "summaryBytes": 1119,
+    "maxExportNoteBytes": 933
+  },
+  "packages/api/infrastructure/bonds-default-express#./billing": {
+    "emDashCount": 4
+  },
+  "packages/api/infrastructure/resource": {
+    "summaryBytes": 2496,
+    "introBytes": 5024,
+    "maxExportNoteBytes": 1398
+  },
+  "packages/api/infrastructure/server-default-express": {
+    "summaryBytes": 1016,
+    "maxExportNoteBytes": 1923
+  },
+  "packages/api/infrastructure/server-default-fastify": {
+    "maxExportNoteBytes": 920
+  },
+  "packages/api/infrastructure/server-default-nestjs": {
+    "maxExportNoteBytes": 1428
+  },
+  "packages/api/middleware/billing-routes": {
+    "maxExportNoteBytes": 2145
+  },
+  "packages/api/middleware/body-parser": {
+    "maxExportNoteBytes": 736
+  },
+  "packages/api/middleware/cors": {
+    "maxExportNoteBytes": 525
+  },
+  "packages/api/middleware/validation": {
+    "maxExportNoteBytes": 610
+  },
+  "packages/api/resources/ai-conversation": {
+    "maxExportNoteBytes": 1054
+  },
+  "packages/api/resources/ai-models": {
+    "maxExportNoteBytes": 77847
+  },
+  "packages/api/resources/api-key": {
+    "maxExportNoteBytes": 533
+  },
+  "packages/api/resources/article": {
+    "summaryBytes": 9103,
+    "introBytes": 9553,
+    "maxExportNoteBytes": 1390
+  },
+  "packages/api/resources/article#./express": {
+    "maxExportNoteBytes": 1366
+  },
+  "packages/api/resources/cart": {
+    "maxExportNoteBytes": 757
+  },
+  "packages/api/resources/comment": {
+    "maxExportNoteBytes": 1046
+  },
+  "packages/api/resources/comment#./express": {
+    "maxExportNoteBytes": 1665
+  },
+  "packages/api/resources/device": {
+    "summaryBytes": 1094,
+    "introBytes": 4360
+  },
+  "packages/api/resources/device-auth-token": {
+    "maxExportNoteBytes": 541
+  },
+  "packages/api/resources/event-type#./mount.js": {
+    "emDashCount": 4
+  },
+  "packages/api/resources/feature-flag#./mount.js": {
+    "emDashCount": 8
+  },
+  "packages/api/resources/firmware": {
+    "summaryBytes": 779
+  },
+  "packages/api/resources/firmware#./mount.js": {
+    "emDashCount": 1
+  },
+  "packages/api/resources/follow": {
+    "summaryBytes": 1692,
+    "maxExportNoteBytes": 998
+  },
+  "packages/api/resources/grade": {
+    "maxExportNoteBytes": 831
+  },
+  "packages/api/resources/inventory": {
+    "maxExportNoteBytes": 851
+  },
+  "packages/api/resources/invoice#./mount.js": {
+    "emDashCount": 6
+  },
+  "packages/api/resources/message": {
+    "maxExportNoteBytes": 516
+  },
+  "packages/api/resources/notification": {
+    "maxExportNoteBytes": 796
+  },
+  "packages/api/resources/order": {
+    "maxExportNoteBytes": 1909
+  },
+  "packages/api/resources/payment": {
+    "maxExportNoteBytes": 788
+  },
+  "packages/api/resources/product": {
+    "maxExportNoteBytes": 597
+  },
+  "packages/api/resources/project": {
+    "maxExportNoteBytes": 1031
+  },
+  "packages/api/resources/reaction": {
+    "maxExportNoteBytes": 551
+  },
+  "packages/api/resources/reputation": {
+    "maxExportNoteBytes": 516
+  },
+  "packages/api/resources/room-type": {
+    "maxExportNoteBytes": 757
+  },
+  "packages/api/resources/share": {
+    "introBytes": 4271,
+    "maxExportNoteBytes": 676
+  },
+  "packages/api/resources/status-page": {
+    "summaryBytes": 1230,
+    "maxExportNoteBytes": 885
+  },
+  "packages/api/resources/streak": {
+    "maxExportNoteBytes": 591
+  },
+  "packages/api/resources/subscriber": {
+    "summaryBytes": 855,
+    "maxExportNoteBytes": 687
+  },
+  "packages/api/resources/tag": {
+    "maxExportNoteBytes": 803
+  },
+  "packages/api/resources/task#./mount.js": {
+    "emDashCount": 6
+  },
+  "packages/api/resources/template": {
+    "maxExportNoteBytes": 1172
+  },
+  "packages/api/resources/trash": {
+    "maxExportNoteBytes": 839
+  },
+  "packages/api/resources/user": {
+    "summaryBytes": 15110,
+    "introBytes": 15952,
+    "maxExportNoteBytes": 2277,
+    "topics": {
+      "Behavioral Guarantees": 12232
+    }
+  },
+  "packages/api/resources/version-history": {
+    "firstExampleBytes": 1298,
+    "maxExportNoteBytes": 673
+  },
+  "packages/api/resources/wiki-page#./mount.js": {
+    "emDashCount": 7
+  },
+  "packages/api/staging/docker-compose": {
+    "maxExportNoteBytes": 1431
+  },
+  "packages/api/testing": {
+    "maxExportNoteBytes": 827
+  },
+  "packages/api/testing#./http": {
+    "maxExportNoteBytes": 827
+  },
+  "packages/api/testing/mock-server": {
+    "maxExportNoteBytes": 695
+  },
+  "packages/api/testing/mock-server#./browser": {
+    "emDashCount": 1
+  },
+  "packages/api/testing/mock-server#./fixtures": {
+    "maxExportNoteBytes": 695
+  },
+  "packages/api/testing/mock-server#./server": {
+    "maxExportNoteBytes": 519
+  },
+  "packages/api/utilities/activity-capture": {
+    "summaryBytes": 910,
+    "maxExportNoteBytes": 748
+  },
+  "packages/api/utilities/animation-renderer": {
+    "maxExportNoteBytes": 604
+  },
+  "packages/api/utilities/audio-render": {
+    "introBytes": 4201,
+    "maxExportNoteBytes": 829
+  },
+  "packages/api/utilities/breach-check": {
+    "maxExportNoteBytes": 994
+  },
+  "packages/api/utilities/database-remote": {
+    "summaryBytes": 3137,
+    "maxExportNoteBytes": 1621
+  },
+  "packages/api/utilities/export-pptx": {
+    "maxExportNoteBytes": 700
+  },
+  "packages/api/utilities/feed-podcast": {
+    "maxExportNoteBytes": 770
+  },
+  "packages/api/utilities/feed-rss": {
+    "maxExportNoteBytes": 992
+  },
+  "packages/api/utilities/feed-rss-parser": {
+    "maxExportNoteBytes": 635
+  },
+  "packages/api/utilities/formula-engine": {
+    "summaryBytes": 1452,
+    "maxExportNoteBytes": 624
+  },
+  "packages/api/utilities/git-workspace": {
+    "summaryBytes": 1128,
+    "introBytes": 23627,
+    "maxExportNoteBytes": 6288
+  },
+  "packages/api/utilities/image-compositor": {
+    "maxExportNoteBytes": 543
+  },
+  "packages/api/utilities/imap": {
+    "maxExportNoteBytes": 597
+  },
+  "packages/api/utilities/leaderboard": {
+    "summaryBytes": 800,
+    "maxExportNoteBytes": 604
+  },
+  "packages/api/utilities/link-preview": {
+    "summaryBytes": 1380,
+    "maxExportNoteBytes": 1258
+  },
+  "packages/api/utilities/oembed": {
+    "summaryBytes": 1677,
+    "maxExportNoteBytes": 1591
+  },
+  "packages/api/utilities/openapi": {
+    "summaryBytes": 948,
+    "firstExampleBytes": 1100,
+    "maxExportNoteBytes": 689
+  },
+  "packages/api/utilities/payroll-tax-us": {
+    "summaryBytes": 979,
+    "maxExportNoteBytes": 720
+  },
+  "packages/api/utilities/proxy-agent": {
+    "summaryBytes": 907,
+    "maxExportNoteBytes": 841
+  },
+  "packages/api/utilities/qr-code": {
+    "maxExportNoteBytes": 581
+  },
+  "packages/api/utilities/quiz-grading": {
+    "summaryBytes": 812,
+    "maxExportNoteBytes": 536
+  },
+  "packages/api/utilities/rank-score": {
+    "maxExportNoteBytes": 685
+  },
+  "packages/api/utilities/realtime-rooms": {
+    "maxExportNoteBytes": 729
+  },
+  "packages/api/utilities/recurring-schedule": {
+    "summaryBytes": 1037
+  },
+  "packages/api/utilities/semantic-search": {
+    "maxExportNoteBytes": 564
+  },
+  "packages/api/utilities/slug": {
+    "summaryBytes": 1074,
+    "maxExportNoteBytes": 598
+  },
+  "packages/api/utilities/spaced-repetition": {
+    "maxExportNoteBytes": 755
+  },
+  "packages/api/utilities/stack-fingerprint": {
+    "maxExportNoteBytes": 1050
+  },
+  "packages/api/utilities/staging-state": {
+    "maxExportNoteBytes": 556
+  },
+  "packages/api/utilities/static-site": {
+    "summaryBytes": 1059,
+    "maxExportNoteBytes": 1069
+  },
+  "packages/api/utilities/static-site#./annotated": {
+    "summaryBytes": 3483,
+    "firstExampleChars": 4515,
+    "firstExampleBytes": 4515,
+    "introBytes": 8018,
+    "maxExportNoteBytes": 1724
+  },
+  "packages/api/utilities/static-site#./dev": {
+    "maxExportNoteBytes": 647
+  },
+  "packages/api/utilities/static-site#./testing": {
+    "summaryBytes": 1946,
+    "maxExportNoteBytes": 1096
+  },
+  "packages/api/utilities/static-verify": {
+    "summaryBytes": 1596,
+    "firstExampleBytes": 1268,
+    "maxExportNoteBytes": 811
+  },
+  "packages/api/utilities/validation": {
+    "maxExportNoteBytes": 770
+  },
+  "packages/api/utilities/video-render": {
+    "introBytes": 4756,
+    "maxExportNoteBytes": 582
+  },
+  "packages/api/utilities/wallet-pass": {
+    "summaryBytes": 1129,
+    "maxExportNoteBytes": 951
+  },
+  "packages/app/bonds/ai-chat/http": {
+    "introBytes": 4148
+  },
+  "packages/app/bonds/analytics/ga4": {
+    "summaryBytes": 1270,
+    "introBytes": 5056,
+    "maxExportNoteBytes": 1614
+  },
+  "packages/app/bonds/analytics/mixpanel": {
+    "maxExportNoteBytes": 1216
+  },
+  "packages/app/bonds/analytics/plausible": {
+    "maxExportNoteBytes": 1743
+  },
+  "packages/app/bonds/analytics/posthog": {
+    "maxExportNoteBytes": 1406
+  },
+  "packages/app/bonds/audio/howler": {
+    "maxExportNoteBytes": 789
+  },
+  "packages/app/bonds/code-editor/monaco": {
+    "maxExportNoteBytes": 862
+  },
+  "packages/app/bonds/drag-drop/dndkit": {
+    "summaryBytes": 1030,
+    "maxExportNoteBytes": 516
+  },
+  "packages/app/bonds/drag-drop/dndkit-angular": {
+    "summaryBytes": 822,
+    "maxExportNoteBytes": 659
+  },
+  "packages/app/bonds/drag-drop/dndkit-solid": {
+    "maxExportNoteBytes": 531
+  },
+  "packages/app/bonds/drag-drop/dndkit-vue": {
+    "maxExportNoteBytes": 581
+  },
+  "packages/app/bonds/e2e/playwright": {
+    "summaryBytes": 1141,
+    "firstExampleBytes": 1078,
+    "introBytes": 5182,
+    "maxExportNoteBytes": 896
+  },
+  "packages/app/bonds/e2e/preview": {
+    "summaryBytes": 1664,
+    "introBytes": 6215
+  },
+  "packages/app/bonds/e2e/preview#./vite": {
+    "emDashCount": 1
+  },
+  "packages/app/bonds/error-tracking/console": {
+    "maxExportNoteBytes": 556
+  },
+  "packages/app/bonds/fonts/ionicons": {
+    "maxExportNoteBytes": 698
+  },
+  "packages/app/bonds/fonts/source-sans-3": {
+    "summaryBytes": 856
+  },
+  "packages/app/bonds/http/axios": {
+    "maxExportNoteBytes": 770
+  },
+  "packages/app/bonds/i18n/i18next": {
+    "maxExportNoteBytes": 533
+  },
+  "packages/app/bonds/icons/molecule": {
+    "maxExportNoteBytes": 589
+  },
+  "packages/app/bonds/keyboard-shortcuts/hotkeys": {
+    "maxExportNoteBytes": 725
+  },
+  "packages/app/bonds/local-database/sqlite-wasm": {
+    "summaryBytes": 1229
+  },
+  "packages/app/bonds/markdown/marked": {
+    "summaryBytes": 1806,
+    "maxExportNoteBytes": 1143
+  },
+  "packages/app/bonds/realtime/socketio": {
+    "summaryBytes": 1091
+  },
+  "packages/app/bonds/realtime/sse": {
+    "summaryBytes": 1491,
+    "firstExampleBytes": 1209,
+    "introBytes": 6148,
+    "maxExportNoteBytes": 579
+  },
+  "packages/app/bonds/realtime/ws": {
+    "maxExportNoteBytes": 538
+  },
+  "packages/app/bonds/routing/angular-router": {
+    "summaryBytes": 1183,
+    "maxExportNoteBytes": 1801
+  },
+  "packages/app/bonds/routing/next": {
+    "maxExportNoteBytes": 1241
+  },
+  "packages/app/bonds/routing/react-navigation": {
+    "maxExportNoteBytes": 723
+  },
+  "packages/app/bonds/routing/react-router": {
+    "summaryBytes": 5059,
+    "introBytes": 9252,
+    "maxExportNoteBytes": 1781
+  },
+  "packages/app/bonds/routing/solid-router": {
+    "maxExportNoteBytes": 1741
+  },
+  "packages/app/bonds/routing/sveltekit": {
+    "summaryBytes": 1306,
+    "maxExportNoteBytes": 1542
+  },
+  "packages/app/bonds/routing/vue-router": {
+    "maxExportNoteBytes": 1457
+  },
+  "packages/app/bonds/theme/css-variables": {
+    "maxExportNoteBytes": 893
+  },
+  "packages/app/bonds/ui/nativewind#./preset": {
+    "summaryBytes": 1345
+  },
+  "packages/app/bonds/ui/tailwind": {
+    "introBytes": 6190,
+    "maxExportNoteBytes": 1170
+  },
+  "packages/app/core/ai-chat": {
+    "maxExportNoteBytes": 1055
+  },
+  "packages/app/core/ai-models": {
+    "maxExportNoteBytes": 815
+  },
+  "packages/app/core/analytics": {
+    "maxExportNoteBytes": 983
+  },
+  "packages/app/core/auth": {
+    "summaryBytes": 19207,
+    "introBytes": 24786,
+    "maxExportNoteBytes": 3825
+  },
+  "packages/app/core/client-search": {
+    "maxExportNoteBytes": 629
+  },
+  "packages/app/core/e2e": {
+    "summaryBytes": 1847,
+    "introBytes": 5649,
+    "maxExportNoteBytes": 1061
+  },
+  "packages/app/core/fonts": {
+    "summaryBytes": 1648,
+    "introBytes": 6633,
+    "maxExportNoteBytes": 1223
+  },
+  "packages/app/core/forms": {
+    "maxExportNoteBytes": 1195
+  },
+  "packages/app/core/http": {
+    "summaryBytes": 3339,
+    "introBytes": 12455,
+    "maxExportNoteBytes": 1978
+  },
+  "packages/app/core/i18n": {
+    "maxExportNoteBytes": 720
+  },
+  "packages/app/core/live-preview": {
+    "maxExportNoteBytes": 925
+  },
+  "packages/app/core/local-database": {
+    "maxExportNoteBytes": 580
+  },
+  "packages/app/core/logger": {
+    "maxExportNoteBytes": 1017
+  },
+  "packages/app/core/markdown": {
+    "maxExportNoteBytes": 821
+  },
+  "packages/app/core/query": {
+    "summaryBytes": 1347,
+    "introBytes": 6442,
+    "maxExportNoteBytes": 1707
+  },
+  "packages/app/core/realtime": {
+    "maxExportNoteBytes": 649
+  },
+  "packages/app/core/routing": {
+    "maxExportNoteBytes": 719
+  },
+  "packages/app/core/state": {
+    "maxExportNoteBytes": 666
+  },
+  "packages/app/core/storage": {
+    "maxExportNoteBytes": 1115
+  },
+  "packages/app/core/styling": {
+    "maxExportNoteBytes": 975
+  },
+  "packages/app/core/ui": {
+    "summaryBytes": 4086,
+    "introBytes": 11722,
+    "maxExportNoteBytes": 1245
+  },
+  "packages/app/core/utilities": {
+    "maxExportNoteBytes": 650
+  },
+  "packages/app/core/version": {
+    "maxExportNoteBytes": 614
+  },
+  "packages/app/core/version#./build": {
+    "emDashCount": 1
+  },
+  "packages/app/features/achievement-card-angular": {
+    "maxExportNoteBytes": 795
+  },
+  "packages/app/features/action-menu-angular": {
+    "maxExportNoteBytes": 768
+  },
+  "packages/app/features/action-menu-solid": {
+    "maxExportNoteBytes": 602
+  },
+  "packages/app/features/activity-feed-angular": {
+    "maxExportNoteBytes": 828
+  },
+  "packages/app/features/activity-feed-solid": {
+    "maxExportNoteBytes": 627
+  },
+  "packages/app/features/activity-timeline-angular": {
+    "maxExportNoteBytes": 607
+  },
+  "packages/app/features/activity-timeline-solid": {
+    "maxExportNoteBytes": 587
+  },
+  "packages/app/features/address-display-angular": {
+    "maxExportNoteBytes": 520
+  },
+  "packages/app/features/address-display-solid": {
+    "maxExportNoteBytes": 530
+  },
+  "packages/app/features/adjustment-slider-angular": {
+    "maxExportNoteBytes": 1004
+  },
+  "packages/app/features/adjustment-slider-react": {
+    "maxExportNoteBytes": 1608
+  },
+  "packages/app/features/adjustment-slider-solid": {
+    "maxExportNoteBytes": 1085
+  },
+  "packages/app/features/adjustment-slider-vue": {
+    "maxExportNoteBytes": 973
+  },
+  "packages/app/features/admin-table-angular": {
+    "maxExportNoteBytes": 678
+  },
+  "packages/app/features/amount-input-angular": {
+    "maxExportNoteBytes": 616
+  },
+  "packages/app/features/analytics-angular": {
+    "maxExportNoteBytes": 532
+  },
+  "packages/app/features/animation-canvas-react": {
+    "maxExportNoteBytes": 756
+  },
+  "packages/app/features/annotation-pin-angular": {
+    "maxExportNoteBytes": 1036
+  },
+  "packages/app/features/annotation-pin-react": {
+    "maxExportNoteBytes": 1178
+  },
+  "packages/app/features/annotation-pin-solid": {
+    "maxExportNoteBytes": 1205
+  },
+  "packages/app/features/annotation-pin-vue": {
+    "maxExportNoteBytes": 1185
+  },
+  "packages/app/features/announcement-bar-angular": {
+    "maxExportNoteBytes": 858
+  },
+  "packages/app/features/announcement-bar-solid": {
+    "maxExportNoteBytes": 720
+  },
+  "packages/app/features/announcement-bar-vue": {
+    "maxExportNoteBytes": 534
+  },
+  "packages/app/features/audio-effects-rack-react": {
+    "maxExportNoteBytes": 822
+  },
+  "packages/app/features/audio-mixer-react": {
+    "maxExportNoteBytes": 544
+  },
+  "packages/app/features/audio-player-angular": {
+    "maxExportNoteBytes": 730
+  },
+  "packages/app/features/audio-recorder-angular": {
+    "maxExportNoteBytes": 623
+  },
+  "packages/app/features/audio-recorder-solid": {
+    "maxExportNoteBytes": 728
+  },
+  "packages/app/features/audio-recorder-vue": {
+    "maxExportNoteBytes": 767
+  },
+  "packages/app/features/audio-waveform-react": {
+    "maxExportNoteBytes": 568
+  },
+  "packages/app/features/audit-log-row-angular": {
+    "maxExportNoteBytes": 609
+  },
+  "packages/app/features/audit-log-row-solid": {
+    "maxExportNoteBytes": 515
+  },
+  "packages/app/features/audit-log-row-vue": {
+    "maxExportNoteBytes": 548
+  },
+  "packages/app/features/auth-modal-angular": {
+    "maxExportNoteBytes": 654
+  },
+  "packages/app/features/auth-shell-angular": {
+    "summaryBytes": 1230,
+    "maxExportNoteBytes": 536
+  },
+  "packages/app/features/auth-shell-react": {
+    "summaryBytes": 1265,
+    "maxExportNoteBytes": 580
+  },
+  "packages/app/features/auth-shell-solid": {
+    "summaryBytes": 1217
+  },
+  "packages/app/features/auth-shell-svelte": {
+    "summaryBytes": 1233
+  },
+  "packages/app/features/auth-shell-vue": {
+    "summaryBytes": 1420
+  },
+  "packages/app/features/auth-ui-angular": {
+    "maxExportNoteBytes": 904
+  },
+  "packages/app/features/auth-ui-react": {
+    "maxExportNoteBytes": 975
+  },
+  "packages/app/features/auth-ui-solid": {
+    "maxExportNoteBytes": 1038
+  },
+  "packages/app/features/auth-ui-vue": {
+    "maxExportNoteBytes": 1220
+  },
+  "packages/app/features/author-bio-card-angular": {
+    "maxExportNoteBytes": 908
+  },
+  "packages/app/features/author-bio-card-react": {
+    "maxExportNoteBytes": 1144
+  },
+  "packages/app/features/author-bio-card-solid": {
+    "maxExportNoteBytes": 716
+  },
+  "packages/app/features/author-bio-card-vue": {
+    "maxExportNoteBytes": 868
+  },
+  "packages/app/features/avatar-stack-angular": {
+    "maxExportNoteBytes": 579
+  },
+  "packages/app/features/barcode-scanner-react": {
+    "maxExportNoteBytes": 790
+  },
+  "packages/app/features/bias-indicator-angular": {
+    "maxExportNoteBytes": 845
+  },
+  "packages/app/features/bias-indicator-react": {
+    "maxExportNoteBytes": 972
+  },
+  "packages/app/features/bias-indicator-solid": {
+    "maxExportNoteBytes": 661
+  },
+  "packages/app/features/bias-indicator-vue": {
+    "maxExportNoteBytes": 700
+  },
+  "packages/app/features/billing-angular": {
+    "summaryBytes": 1148
+  },
+  "packages/app/features/billing-react": {
+    "summaryBytes": 1337,
+    "maxExportNoteBytes": 715
+  },
+  "packages/app/features/billing-solid": {
+    "summaryBytes": 1148,
+    "maxExportNoteBytes": 715
+  },
+  "packages/app/features/billing-svelte": {
+    "summaryBytes": 1145
+  },
+  "packages/app/features/billing-vue": {
+    "summaryBytes": 1147,
+    "maxExportNoteBytes": 715
+  },
+  "packages/app/features/breadcrumb-angular": {
+    "maxExportNoteBytes": 741
+  },
+  "packages/app/features/breadcrumb-solid": {
+    "maxExportNoteBytes": 859
+  },
+  "packages/app/features/breadcrumb-vue": {
+    "maxExportNoteBytes": 555
+  },
+  "packages/app/features/bulk-action-toolbar-angular": {
+    "maxExportNoteBytes": 858
+  },
+  "packages/app/features/bulk-action-toolbar-solid": {
+    "maxExportNoteBytes": 1142
+  },
+  "packages/app/features/bulk-action-toolbar-vue": {
+    "maxExportNoteBytes": 585
+  },
+  "packages/app/features/canvas-engine-angular": {
+    "summaryBytes": 1446,
+    "maxExportNoteBytes": 713
+  },
+  "packages/app/features/canvas-engine-react": {
+    "summaryBytes": 1332
+  },
+  "packages/app/features/canvas-engine-solid": {
+    "summaryBytes": 1382
+  },
+  "packages/app/features/canvas-engine-svelte": {
+    "summaryBytes": 1492
+  },
+  "packages/app/features/canvas-engine-vue": {
+    "summaryBytes": 1387
+  },
+  "packages/app/features/canvas-logic": {
+    "maxExportNoteBytes": 565
+  },
+  "packages/app/features/canvas-react": {
+    "summaryBytes": 1445,
+    "maxExportNoteBytes": 570
+  },
+  "packages/app/features/card-grid-solid": {
+    "maxExportNoteBytes": 533
+  },
+  "packages/app/features/carousel-angular": {
+    "maxExportNoteBytes": 576
+  },
+  "packages/app/features/chapter-list-react": {
+    "maxExportNoteBytes": 573
+  },
+  "packages/app/features/chart-wrapper-angular": {
+    "summaryBytes": 903,
+    "maxExportNoteBytes": 914
+  },
+  "packages/app/features/chart-wrapper-react": {
+    "summaryBytes": 769
+  },
+  "packages/app/features/chart-wrapper-solid": {
+    "summaryBytes": 769
+  },
+  "packages/app/features/chart-wrapper-svelte": {
+    "summaryBytes": 779
+  },
+  "packages/app/features/chart-wrapper-vue": {
+    "summaryBytes": 777,
+    "firstExampleBytes": 1180
+  },
+  "packages/app/features/charts": {
+    "maxExportNoteBytes": 719
+  },
+  "packages/app/features/chatbot-tester-angular": {
+    "firstExampleBytes": 1092,
+    "maxExportNoteBytes": 582
+  },
+  "packages/app/features/checklist-angular": {
+    "maxExportNoteBytes": 668
+  },
+  "packages/app/features/class-schedule-react": {
+    "maxExportNoteBytes": 1026
+  },
+  "packages/app/features/client-search-angular": {
+    "firstExampleBytes": 1212
+  },
+  "packages/app/features/client-search-solid": {
+    "firstExampleBytes": 1034
+  },
+  "packages/app/features/code-block-angular": {
+    "maxExportNoteBytes": 663
+  },
+  "packages/app/features/code-block-react": {
+    "maxExportNoteBytes": 532
+  },
+  "packages/app/features/code-block-solid": {
+    "maxExportNoteBytes": 728
+  },
+  "packages/app/features/code-block-vue": {
+    "maxExportNoteBytes": 568
+  },
+  "packages/app/features/collapsible-section-angular": {
+    "maxExportNoteBytes": 725
+  },
+  "packages/app/features/collapsible-section-solid": {
+    "maxExportNoteBytes": 1034
+  },
+  "packages/app/features/collapsible-section-vue": {
+    "maxExportNoteBytes": 598
+  },
+  "packages/app/features/color-picker-angular": {
+    "maxExportNoteBytes": 723
+  },
+  "packages/app/features/color-picker-react": {
+    "maxExportNoteBytes": 557
+  },
+  "packages/app/features/color-picker-solid": {
+    "maxExportNoteBytes": 765
+  },
+  "packages/app/features/color-picker-vue": {
+    "maxExportNoteBytes": 663
+  },
+  "packages/app/features/color-swatch-picker-angular": {
+    "maxExportNoteBytes": 548
+  },
+  "packages/app/features/color-swatch-picker-solid": {
+    "maxExportNoteBytes": 522
+  },
+  "packages/app/features/comparison-row-angular": {
+    "maxExportNoteBytes": 664
+  },
+  "packages/app/features/contact-display-angular": {
+    "maxExportNoteBytes": 844
+  },
+  "packages/app/features/contact-display-vue": {
+    "maxExportNoteBytes": 559
+  },
+  "packages/app/features/contact-form-angular": {
+    "maxExportNoteBytes": 781
+  },
+  "packages/app/features/contact-form-solid": {
+    "maxExportNoteBytes": 514
+  },
+  "packages/app/features/contact-form-vue": {
+    "maxExportNoteBytes": 515
+  },
+  "packages/app/features/cookie-banner-angular": {
+    "maxExportNoteBytes": 765
+  },
+  "packages/app/features/copy-link-field-angular": {
+    "maxExportNoteBytes": 940
+  },
+  "packages/app/features/copy-link-field-solid": {
+    "maxExportNoteBytes": 1111
+  },
+  "packages/app/features/copy-link-field-vue": {
+    "maxExportNoteBytes": 674
+  },
+  "packages/app/features/countdown-angular": {
+    "maxExportNoteBytes": 647
+  },
+  "packages/app/features/countdown-svelte": {
+    "maxExportNoteBytes": 581
+  },
+  "packages/app/features/countdown-vue": {
+    "maxExportNoteBytes": 519
+  },
+  "packages/app/features/currency-display-solid": {
+    "maxExportNoteBytes": 544
+  },
+  "packages/app/features/danger-zone-angular": {
+    "maxExportNoteBytes": 876
+  },
+  "packages/app/features/data-table-ui-angular": {
+    "summaryBytes": 1235,
+    "maxExportNoteBytes": 887
+  },
+  "packages/app/features/data-table-ui-react": {
+    "summaryBytes": 783,
+    "maxExportNoteBytes": 806
+  },
+  "packages/app/features/data-table-ui-solid": {
+    "summaryBytes": 1031,
+    "maxExportNoteBytes": 890
+  },
+  "packages/app/features/data-table-ui-svelte": {
+    "summaryBytes": 1164
+  },
+  "packages/app/features/data-table-ui-vue": {
+    "summaryBytes": 1027,
+    "maxExportNoteBytes": 839
+  },
+  "packages/app/features/day-timeline-angular": {
+    "maxExportNoteBytes": 585
+  },
+  "packages/app/features/day-timeline-react": {
+    "maxExportNoteBytes": 537
+  },
+  "packages/app/features/day-timeline-solid": {
+    "maxExportNoteBytes": 712
+  },
+  "packages/app/features/detail-header-angular": {
+    "maxExportNoteBytes": 717
+  },
+  "packages/app/features/detail-page-layout-angular": {
+    "firstExampleBytes": 1059,
+    "maxExportNoteBytes": 938
+  },
+  "packages/app/features/diff-viewer-angular": {
+    "maxExportNoteBytes": 597
+  },
+  "packages/app/features/drawing-toolbar-angular": {
+    "maxExportNoteBytes": 694
+  },
+  "packages/app/features/drawing-toolbar-solid": {
+    "maxExportNoteBytes": 975
+  },
+  "packages/app/features/drawing-toolbar-vue": {
+    "maxExportNoteBytes": 685
+  },
+  "packages/app/features/e2e-fixtures-default": {
+    "summaryBytes": 948,
+    "maxExportNoteBytes": 990
+  },
+  "packages/app/features/e2e-fixtures-default#./runtime": {
+    "maxExportNoteBytes": 553,
+    "emDashCount": 2
+  },
+  "packages/app/features/editor-layout-angular": {
+    "maxExportNoteBytes": 647
+  },
+  "packages/app/features/editor-toolbar-angular": {
+    "maxExportNoteBytes": 815
+  },
+  "packages/app/features/editor-toolbar-react": {
+    "summaryBytes": 864
+  },
+  "packages/app/features/editor-toolbar-solid": {
+    "maxExportNoteBytes": 941
+  },
+  "packages/app/features/editor-toolbar-vue": {
+    "maxExportNoteBytes": 579
+  },
+  "packages/app/features/embed-snippet-angular": {
+    "maxExportNoteBytes": 535
+  },
+  "packages/app/features/embed-snippet-solid": {
+    "maxExportNoteBytes": 537
+  },
+  "packages/app/features/embeddable-chat-widget": {
+    "summaryBytes": 842,
+    "maxExportNoteBytes": 520
+  },
+  "packages/app/features/embeddable-chat-widget-angular": {
+    "summaryBytes": 1000,
+    "maxExportNoteBytes": 762
+  },
+  "packages/app/features/embeddable-chat-widget-solid": {
+    "summaryBytes": 999,
+    "maxExportNoteBytes": 660
+  },
+  "packages/app/features/embeddable-chat-widget-svelte": {
+    "summaryBytes": 997,
+    "maxExportNoteBytes": 660
+  },
+  "packages/app/features/embeddable-chat-widget-vue": {
+    "summaryBytes": 998,
+    "maxExportNoteBytes": 710
+  },
+  "packages/app/features/empty-state-angular": {
+    "summaryBytes": 1020,
+    "maxExportNoteBytes": 1025
+  },
+  "packages/app/features/empty-state-react": {
+    "summaryBytes": 908
+  },
+  "packages/app/features/empty-state-solid": {
+    "summaryBytes": 904,
+    "maxExportNoteBytes": 586
+  },
+  "packages/app/features/empty-state-svelte": {
+    "summaryBytes": 1007
+  },
+  "packages/app/features/empty-state-vue": {
+    "summaryBytes": 906,
+    "maxExportNoteBytes": 529
+  },
+  "packages/app/features/exif-panel-angular": {
+    "maxExportNoteBytes": 693
+  },
+  "packages/app/features/exif-panel-react": {
+    "maxExportNoteBytes": 863
+  },
+  "packages/app/features/exif-panel-solid": {
+    "maxExportNoteBytes": 796
+  },
+  "packages/app/features/exif-panel-svelte": {
+    "maxExportNoteBytes": 514
+  },
+  "packages/app/features/exif-panel-vue": {
+    "maxExportNoteBytes": 835
+  },
+  "packages/app/features/faceted-search-angular": {
+    "summaryBytes": 879,
+    "firstExampleBytes": 1154,
+    "maxExportNoteBytes": 532
+  },
+  "packages/app/features/faceted-search-solid": {
+    "maxExportNoteBytes": 776
+  },
+  "packages/app/features/faceted-search-vue": {
+    "maxExportNoteBytes": 616
+  },
+  "packages/app/features/feature-animation-canvas-angular": {
+    "summaryBytes": 865,
+    "maxExportNoteBytes": 1006
+  },
+  "packages/app/features/feature-animation-canvas-solid": {
+    "summaryBytes": 830,
+    "maxExportNoteBytes": 756
+  },
+  "packages/app/features/feature-animation-canvas-svelte": {
+    "summaryBytes": 832,
+    "maxExportNoteBytes": 756
+  },
+  "packages/app/features/feature-animation-canvas-vue": {
+    "summaryBytes": 826,
+    "maxExportNoteBytes": 756
+  },
+  "packages/app/features/feature-audio-effects-rack-angular": {
+    "maxExportNoteBytes": 956
+  },
+  "packages/app/features/feature-audio-effects-rack-solid": {
+    "maxExportNoteBytes": 859
+  },
+  "packages/app/features/feature-audio-effects-rack-vue": {
+    "maxExportNoteBytes": 860
+  },
+  "packages/app/features/feature-audio-mixer-angular": {
+    "maxExportNoteBytes": 594
+  },
+  "packages/app/features/feature-audio-mixer-solid": {
+    "maxExportNoteBytes": 566
+  },
+  "packages/app/features/feature-audio-mixer-vue": {
+    "maxExportNoteBytes": 568
+  },
+  "packages/app/features/feature-audio-waveform-angular": {
+    "maxExportNoteBytes": 654
+  },
+  "packages/app/features/feature-audio-waveform-solid": {
+    "maxExportNoteBytes": 572
+  },
+  "packages/app/features/feature-audio-waveform-vue": {
+    "maxExportNoteBytes": 572
+  },
+  "packages/app/features/feature-barcode-scanner-angular": {
+    "maxExportNoteBytes": 1158
+  },
+  "packages/app/features/feature-barcode-scanner-solid": {
+    "maxExportNoteBytes": 1126
+  },
+  "packages/app/features/feature-barcode-scanner-svelte": {
+    "maxExportNoteBytes": 778
+  },
+  "packages/app/features/feature-barcode-scanner-vue": {
+    "maxExportNoteBytes": 1058
+  },
+  "packages/app/features/feature-canvas-angular": {
+    "summaryBytes": 1539,
+    "maxExportNoteBytes": 807
+  },
+  "packages/app/features/feature-canvas-solid": {
+    "summaryBytes": 1445,
+    "maxExportNoteBytes": 1241
+  },
+  "packages/app/features/feature-canvas-svelte": {
+    "summaryBytes": 1448
+  },
+  "packages/app/features/feature-canvas-vue": {
+    "summaryBytes": 1457,
+    "maxExportNoteBytes": 1223
+  },
+  "packages/app/features/feature-chapter-list-angular": {
+    "maxExportNoteBytes": 785
+  },
+  "packages/app/features/feature-chapter-list-solid": {
+    "maxExportNoteBytes": 921
+  },
+  "packages/app/features/feature-chapter-list-vue": {
+    "maxExportNoteBytes": 589
+  },
+  "packages/app/features/feature-graph-view-angular": {
+    "summaryBytes": 826,
+    "maxExportNoteBytes": 576
+  },
+  "packages/app/features/feature-graph-view-solid": {
+    "summaryBytes": 806,
+    "maxExportNoteBytes": 723
+  },
+  "packages/app/features/feature-graph-view-svelte": {
+    "summaryBytes": 807,
+    "maxExportNoteBytes": 576
+  },
+  "packages/app/features/feature-graph-view-vue": {
+    "summaryBytes": 802,
+    "maxExportNoteBytes": 576
+  },
+  "packages/app/features/feature-image-canvas-angular": {
+    "maxExportNoteBytes": 640
+  },
+  "packages/app/features/feature-image-canvas-solid": {
+    "maxExportNoteBytes": 640
+  },
+  "packages/app/features/feature-image-canvas-svelte": {
+    "maxExportNoteBytes": 640
+  },
+  "packages/app/features/feature-image-canvas-vue": {
+    "maxExportNoteBytes": 640
+  },
+  "packages/app/features/feature-piano-roll-angular": {
+    "maxExportNoteBytes": 567
+  },
+  "packages/app/features/feature-piano-roll-solid": {
+    "maxExportNoteBytes": 893
+  },
+  "packages/app/features/feature-piano-roll-vue": {
+    "maxExportNoteBytes": 577
+  },
+  "packages/app/features/feature-track-lane-angular": {
+    "maxExportNoteBytes": 616
+  },
+  "packages/app/features/feature-track-lane-solid": {
+    "maxExportNoteBytes": 855
+  },
+  "packages/app/features/feature-track-lane-vue": {
+    "maxExportNoteBytes": 540
+  },
+  "packages/app/features/feature-transport-bar-angular": {
+    "maxExportNoteBytes": 868
+  },
+  "packages/app/features/feature-transport-bar-solid": {
+    "maxExportNoteBytes": 664
+  },
+  "packages/app/features/feature-transport-bar-vue": {
+    "maxExportNoteBytes": 769
+  },
+  "packages/app/features/feature-video-scrubber-angular": {
+    "summaryBytes": 845
+  },
+  "packages/app/features/feature-video-scrubber-solid": {
+    "summaryBytes": 805,
+    "maxExportNoteBytes": 640
+  },
+  "packages/app/features/feature-video-scrubber-svelte": {
+    "summaryBytes": 807
+  },
+  "packages/app/features/feature-video-scrubber-vue": {
+    "summaryBytes": 801,
+    "maxExportNoteBytes": 633
+  },
+  "packages/app/features/feature-video-timeline-angular": {
+    "maxExportNoteBytes": 757
+  },
+  "packages/app/features/feature-video-timeline-solid": {
+    "maxExportNoteBytes": 909
+  },
+  "packages/app/features/feature-video-timeline-svelte": {
+    "maxExportNoteBytes": 668
+  },
+  "packages/app/features/feature-video-timeline-vue": {
+    "firstExampleBytes": 1181,
+    "maxExportNoteBytes": 668
+  },
+  "packages/app/features/file-card-angular": {
+    "summaryBytes": 1005,
+    "maxExportNoteBytes": 896
+  },
+  "packages/app/features/file-card-react": {
+    "summaryBytes": 888,
+    "maxExportNoteBytes": 1432
+  },
+  "packages/app/features/file-card-solid": {
+    "summaryBytes": 888,
+    "maxExportNoteBytes": 874
+  },
+  "packages/app/features/file-card-svelte": {
+    "summaryBytes": 889,
+    "maxExportNoteBytes": 580
+  },
+  "packages/app/features/file-card-vue": {
+    "summaryBytes": 886,
+    "maxExportNoteBytes": 876
+  },
+  "packages/app/features/file-dropzone-angular": {
+    "maxExportNoteBytes": 835
+  },
+  "packages/app/features/filter-bar-angular": {
+    "maxExportNoteBytes": 612
+  },
+  "packages/app/features/flashcard-card-angular": {
+    "maxExportNoteBytes": 584
+  },
+  "packages/app/features/flashcard-card-solid": {
+    "maxExportNoteBytes": 577
+  },
+  "packages/app/features/flashcard-card-vue": {
+    "maxExportNoteBytes": 594
+  },
+  "packages/app/features/floating-action-button-angular": {
+    "maxExportNoteBytes": 867
+  },
+  "packages/app/features/floating-action-button-react": {
+    "maxExportNoteBytes": 580
+  },
+  "packages/app/features/floating-action-button-solid": {
+    "maxExportNoteBytes": 791
+  },
+  "packages/app/features/floating-action-button-vue": {
+    "maxExportNoteBytes": 619
+  },
+  "packages/app/features/flow-canvas-angular": {
+    "maxExportNoteBytes": 564
+  },
+  "packages/app/features/flow-canvas-solid": {
+    "maxExportNoteBytes": 1085
+  },
+  "packages/app/features/flow-canvas-vue": {
+    "maxExportNoteBytes": 863
+  },
+  "packages/app/features/footer-angular": {
+    "maxExportNoteBytes": 1026
+  },
+  "packages/app/features/footer-react": {
+    "maxExportNoteBytes": 582
+  },
+  "packages/app/features/footer-solid": {
+    "maxExportNoteBytes": 887
+  },
+  "packages/app/features/footer-vue": {
+    "maxExportNoteBytes": 805
+  },
+  "packages/app/features/forum-thread-row-angular": {
+    "maxExportNoteBytes": 1287
+  },
+  "packages/app/features/forum-thread-row-solid": {
+    "maxExportNoteBytes": 621
+  },
+  "packages/app/features/forum-thread-row-vue": {
+    "maxExportNoteBytes": 622
+  },
+  "packages/app/features/gradebook-angular": {
+    "maxExportNoteBytes": 538
+  },
+  "packages/app/features/graph-view-react": {
+    "maxExportNoteBytes": 576
+  },
+  "packages/app/features/habit-streak-card-angular": {
+    "maxExportNoteBytes": 555
+  },
+  "packages/app/features/habit-streak-card-solid": {
+    "maxExportNoteBytes": 598
+  },
+  "packages/app/features/habit-streak-card-vue": {
+    "maxExportNoteBytes": 615
+  },
+  "packages/app/features/header-angular": {
+    "maxExportNoteBytes": 1328
+  },
+  "packages/app/features/header-react": {
+    "summaryBytes": 3078,
+    "introBytes": 5151
+  },
+  "packages/app/features/header-solid": {
+    "maxExportNoteBytes": 515
+  },
+  "packages/app/features/heatmap-angular": {
+    "maxExportNoteBytes": 515
+  },
+  "packages/app/features/heatmap-solid": {
+    "maxExportNoteBytes": 579
+  },
+  "packages/app/features/heatmap-vue": {
+    "maxExportNoteBytes": 580
+  },
+  "packages/app/features/help-button-angular": {
+    "maxExportNoteBytes": 656
+  },
+  "packages/app/features/hero-metric-card-angular": {
+    "maxExportNoteBytes": 809
+  },
+  "packages/app/features/hero-metric-card-react": {
+    "maxExportNoteBytes": 768
+  },
+  "packages/app/features/home-page-angular": {
+    "maxExportNoteBytes": 545
+  },
+  "packages/app/features/home-page-react": {
+    "maxExportNoteBytes": 514
+  },
+  "packages/app/features/http-inspector-angular": {
+    "firstExampleBytes": 1182
+  },
+  "packages/app/features/http-inspector-solid": {
+    "firstExampleBytes": 1115
+  },
+  "packages/app/features/http-inspector-vue": {
+    "firstExampleBytes": 1229
+  },
+  "packages/app/features/i18n-default": {
+    "summaryBytes": 1470,
+    "maxExportNoteBytes": 620
+  },
+  "packages/app/features/iap": {
+    "maxExportNoteBytes": 593
+  },
+  "packages/app/features/ide-angular": {
+    "maxExportNoteBytes": 918
+  },
+  "packages/app/features/ide-angular#./command-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-angular#./settings-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-panel-logic": {
+    "maxExportNoteBytes": 984
+  },
+  "packages/app/features/ide-panel-logic#./command-metadata": {
+    "summaryBytes": 918,
+    "maxExportNoteBytes": 984,
+    "emDashCount": 3
+  },
+  "packages/app/features/ide-panel-logic#./panels": {
+    "maxExportNoteBytes": 1687,
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-panel-logic#./settings-metadata": {
+    "summaryBytes": 2168,
+    "maxExportNoteBytes": 683,
+    "emDashCount": 7
+  },
+  "packages/app/features/ide-react": {
+    "introBytes": 6834,
+    "maxExportNoteBytes": 692
+  },
+  "packages/app/features/ide-react#./command-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-react#./settings-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-solid#./command-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-solid#./settings-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-svelte": {
+    "maxExportNoteBytes": 962
+  },
+  "packages/app/features/ide-svelte#./command-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-svelte#./settings-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-vue#./command-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/ide-vue#./settings-metadata": {
+    "emDashCount": 1
+  },
+  "packages/app/features/image-canvas-react": {
+    "maxExportNoteBytes": 650
+  },
+  "packages/app/features/image-gallery-editor-angular": {
+    "summaryBytes": 1145,
+    "maxExportNoteBytes": 903
+  },
+  "packages/app/features/image-gallery-editor-react": {
+    "summaryBytes": 932
+  },
+  "packages/app/features/image-gallery-editor-solid": {
+    "summaryBytes": 1057
+  },
+  "packages/app/features/image-gallery-editor-svelte": {
+    "summaryBytes": 1060
+  },
+  "packages/app/features/image-gallery-editor-vue": {
+    "summaryBytes": 1051
+  },
+  "packages/app/features/inbox-row-angular": {
+    "maxExportNoteBytes": 1387
+  },
+  "packages/app/features/info-display-angular": {
+    "maxExportNoteBytes": 628
+  },
+  "packages/app/features/info-display-solid": {
+    "maxExportNoteBytes": 540
+  },
+  "packages/app/features/inline-edit-angular": {
+    "maxExportNoteBytes": 523
+  },
+  "packages/app/features/integration-card-angular": {
+    "maxExportNoteBytes": 741
+  },
+  "packages/app/features/job-listing-row-angular": {
+    "summaryBytes": 878,
+    "maxExportNoteBytes": 1285
+  },
+  "packages/app/features/job-listing-row-solid": {
+    "summaryBytes": 899
+  },
+  "packages/app/features/job-listing-row-svelte": {
+    "summaryBytes": 870
+  },
+  "packages/app/features/job-listing-row-vue": {
+    "summaryBytes": 895,
+    "maxExportNoteBytes": 722
+  },
+  "packages/app/features/join-code-angular": {
+    "maxExportNoteBytes": 894
+  },
+  "packages/app/features/join-code-react": {
+    "maxExportNoteBytes": 845
+  },
+  "packages/app/features/join-code-solid": {
+    "maxExportNoteBytes": 774
+  },
+  "packages/app/features/join-code-vue": {
+    "maxExportNoteBytes": 774
+  },
+  "packages/app/features/kanban-board-angular": {
+    "summaryBytes": 1250,
+    "maxExportNoteBytes": 590
+  },
+  "packages/app/features/kanban-board-react": {
+    "summaryBytes": 903
+  },
+  "packages/app/features/kanban-board-solid": {
+    "summaryBytes": 1117
+  },
+  "packages/app/features/kanban-board-svelte": {
+    "summaryBytes": 1072
+  },
+  "packages/app/features/kanban-board-vue": {
+    "summaryBytes": 1225
+  },
+  "packages/app/features/keyboard-shortcuts-angular": {
+    "maxExportNoteBytes": 1063
+  },
+  "packages/app/features/keyboard-shortcuts-solid": {
+    "maxExportNoteBytes": 1104
+  },
+  "packages/app/features/keyboard-shortcuts-svelte": {
+    "maxExportNoteBytes": 1052
+  },
+  "packages/app/features/keyboard-shortcuts-vue": {
+    "maxExportNoteBytes": 978
+  },
+  "packages/app/features/kpi-card-angular": {
+    "summaryBytes": 1506,
+    "maxExportNoteBytes": 745
+  },
+  "packages/app/features/kpi-card-react": {
+    "summaryBytes": 1023,
+    "maxExportNoteBytes": 522
+  },
+  "packages/app/features/kpi-card-solid": {
+    "summaryBytes": 1224
+  },
+  "packages/app/features/kpi-card-svelte": {
+    "summaryBytes": 1276
+  },
+  "packages/app/features/kpi-card-vue": {
+    "summaryBytes": 1261
+  },
+  "packages/app/features/layer-panel-angular": {
+    "summaryBytes": 1220,
+    "firstExampleBytes": 1461,
+    "maxExportNoteBytes": 786
+  },
+  "packages/app/features/layer-panel-react": {
+    "summaryBytes": 948,
+    "maxExportNoteBytes": 694
+  },
+  "packages/app/features/layer-panel-solid": {
+    "summaryBytes": 1101,
+    "maxExportNoteBytes": 771
+  },
+  "packages/app/features/layer-panel-svelte": {
+    "summaryBytes": 1103,
+    "maxExportNoteBytes": 694
+  },
+  "packages/app/features/layer-panel-vue": {
+    "summaryBytes": 1099,
+    "firstExampleBytes": 1279,
+    "maxExportNoteBytes": 694
+  },
+  "packages/app/features/leaderboard-list-angular": {
+    "maxExportNoteBytes": 784
+  },
+  "packages/app/features/leaderboard-list-svelte": {
+    "summaryBytes": 837
+  },
+  "packages/app/features/leaderboard-row-angular": {
+    "maxExportNoteBytes": 976
+  },
+  "packages/app/features/leaderboard-row-vue": {
+    "maxExportNoteBytes": 620
+  },
+  "packages/app/features/legal-pages-angular": {
+    "summaryBytes": 1151,
+    "introBytes": 4217,
+    "maxExportNoteBytes": 765
+  },
+  "packages/app/features/legal-pages-react": {
+    "summaryBytes": 890,
+    "maxExportNoteBytes": 676
+  },
+  "packages/app/features/legal-pages-solid": {
+    "summaryBytes": 1143,
+    "maxExportNoteBytes": 874
+  },
+  "packages/app/features/legal-pages-svelte": {
+    "summaryBytes": 1145,
+    "maxExportNoteBytes": 767
+  },
+  "packages/app/features/legal-pages-vue": {
+    "summaryBytes": 1139,
+    "maxExportNoteBytes": 868
+  },
+  "packages/app/features/list-item-row-angular": {
+    "summaryBytes": 990,
+    "maxExportNoteBytes": 1446
+  },
+  "packages/app/features/list-item-row-react": {
+    "summaryBytes": 841,
+    "maxExportNoteBytes": 946
+  },
+  "packages/app/features/list-item-row-solid": {
+    "summaryBytes": 952,
+    "maxExportNoteBytes": 572
+  },
+  "packages/app/features/list-item-row-svelte": {
+    "summaryBytes": 955
+  },
+  "packages/app/features/list-item-row-vue": {
+    "summaryBytes": 973,
+    "maxExportNoteBytes": 703
+  },
+  "packages/app/features/listing-card-angular": {
+    "summaryBytes": 1442,
+    "firstExampleBytes": 1418,
+    "maxExportNoteBytes": 629
+  },
+  "packages/app/features/listing-card-react": {
+    "summaryBytes": 947
+  },
+  "packages/app/features/listing-card-solid": {
+    "summaryBytes": 1090,
+    "maxExportNoteBytes": 623
+  },
+  "packages/app/features/listing-card-svelte": {
+    "summaryBytes": 1170
+  },
+  "packages/app/features/listing-card-vue": {
+    "summaryBytes": 1097,
+    "firstExampleBytes": 1200
+  },
+  "packages/app/features/log-viewer-angular": {
+    "maxExportNoteBytes": 714
+  },
+  "packages/app/features/log-viewer-solid": {
+    "maxExportNoteBytes": 517
+  },
+  "packages/app/features/loyalty-tier-badge-angular": {
+    "summaryBytes": 817,
+    "maxExportNoteBytes": 537
+  },
+  "packages/app/features/loyalty-tier-badge-react": {
+    "maxExportNoteBytes": 628
+  },
+  "packages/app/features/loyalty-tier-badge-solid": {
+    "summaryBytes": 802
+  },
+  "packages/app/features/loyalty-tier-badge-svelte": {
+    "summaryBytes": 804
+  },
+  "packages/app/features/loyalty-tier-badge-vue": {
+    "summaryBytes": 798
+  },
+  "packages/app/features/map-drawing-angular": {
+    "summaryBytes": 941
+  },
+  "packages/app/features/map-drawing-react": {
+    "summaryBytes": 774,
+    "maxExportNoteBytes": 1234
+  },
+  "packages/app/features/map-drawing-solid": {
+    "summaryBytes": 837,
+    "maxExportNoteBytes": 1032
+  },
+  "packages/app/features/map-drawing-svelte": {
+    "summaryBytes": 853
+  },
+  "packages/app/features/map-drawing-vue": {
+    "summaryBytes": 868,
+    "maxExportNoteBytes": 1025
+  },
+  "packages/app/features/maps": {
+    "summaryBytes": 1337,
+    "maxExportNoteBytes": 705
+  },
+  "packages/app/features/margin-notes-angular": {
+    "summaryBytes": 1482,
+    "introBytes": 4482,
+    "maxExportNoteBytes": 1000
+  },
+  "packages/app/features/margin-notes-html": {
+    "summaryBytes": 2233,
+    "maxExportNoteBytes": 1493
+  },
+  "packages/app/features/margin-notes-html#./testing": {
+    "summaryBytes": 2213,
+    "firstExampleChars": 2514,
+    "firstExampleBytes": 2514,
+    "introBytes": 4747,
+    "maxExportNoteBytes": 1104
+  },
+  "packages/app/features/margin-notes-react": {
+    "summaryBytes": 1412,
+    "introBytes": 4714,
+    "maxExportNoteBytes": 1000
+  },
+  "packages/app/features/margin-notes-solid": {
+    "summaryBytes": 1166,
+    "introBytes": 4173,
+    "maxExportNoteBytes": 1000
+  },
+  "packages/app/features/margin-notes-svelte": {
+    "summaryBytes": 1168,
+    "introBytes": 4202,
+    "maxExportNoteBytes": 1000
+  },
+  "packages/app/features/margin-notes-vue": {
+    "summaryBytes": 1162,
+    "introBytes": 4260,
+    "maxExportNoteBytes": 1000
+  },
+  "packages/app/features/medication-row-angular": {
+    "maxExportNoteBytes": 732
+  },
+  "packages/app/features/message-bubble-angular": {
+    "summaryBytes": 1000,
+    "maxExportNoteBytes": 557
+  },
+  "packages/app/features/message-bubble-react": {
+    "summaryBytes": 863
+  },
+  "packages/app/features/message-bubble-solid": {
+    "summaryBytes": 1090,
+    "maxExportNoteBytes": 694
+  },
+  "packages/app/features/message-bubble-svelte": {
+    "summaryBytes": 1155
+  },
+  "packages/app/features/message-bubble-vue": {
+    "summaryBytes": 1148
+  },
+  "packages/app/features/message-preview-angular": {
+    "maxExportNoteBytes": 1167
+  },
+  "packages/app/features/mind-map-canvas-angular": {
+    "summaryBytes": 864
+  },
+  "packages/app/features/mind-map-canvas-react": {
+    "summaryBytes": 836,
+    "maxExportNoteBytes": 1056
+  },
+  "packages/app/features/mind-map-canvas-solid": {
+    "summaryBytes": 860,
+    "maxExportNoteBytes": 1089
+  },
+  "packages/app/features/mind-map-canvas-svelte": {
+    "summaryBytes": 862
+  },
+  "packages/app/features/mind-map-canvas-vue": {
+    "summaryBytes": 856,
+    "maxExportNoteBytes": 1089
+  },
+  "packages/app/features/mini-calendar-angular": {
+    "maxExportNoteBytes": 714
+  },
+  "packages/app/features/mini-calendar-solid": {
+    "maxExportNoteBytes": 583
+  },
+  "packages/app/features/moderation-queue-angular": {
+    "maxExportNoteBytes": 747
+  },
+  "packages/app/features/moderation-queue-solid": {
+    "maxExportNoteBytes": 794
+  },
+  "packages/app/features/moderation-queue-vue": {
+    "maxExportNoteBytes": 522
+  },
+  "packages/app/features/muscle-group-badge-angular": {
+    "maxExportNoteBytes": 657
+  },
+  "packages/app/features/nav-chrome-angular": {
+    "maxExportNoteBytes": 561
+  },
+  "packages/app/features/newsletter-signup-angular": {
+    "maxExportNoteBytes": 747
+  },
+  "packages/app/features/newsletter-signup-solid": {
+    "maxExportNoteBytes": 533
+  },
+  "packages/app/features/newsletter-signup-vue": {
+    "maxExportNoteBytes": 534
+  },
+  "packages/app/features/node-editor-panel-angular": {
+    "summaryBytes": 774,
+    "maxExportNoteBytes": 846
+  },
+  "packages/app/features/node-editor-panel-solid": {
+    "summaryBytes": 770,
+    "firstExampleBytes": 1083
+  },
+  "packages/app/features/node-editor-panel-svelte": {
+    "summaryBytes": 772
+  },
+  "packages/app/features/note-card-angular": {
+    "maxExportNoteBytes": 1734
+  },
+  "packages/app/features/note-card-solid": {
+    "maxExportNoteBytes": 800
+  },
+  "packages/app/features/note-card-vue": {
+    "maxExportNoteBytes": 801
+  },
+  "packages/app/features/notification-badge-angular": {
+    "maxExportNoteBytes": 596
+  },
+  "packages/app/features/notification-center-angular": {
+    "firstExampleBytes": 1366,
+    "maxExportNoteBytes": 835
+  },
+  "packages/app/features/notification-center-react": {
+    "firstExampleBytes": 1086
+  },
+  "packages/app/features/notification-center-solid": {
+    "firstExampleBytes": 1152,
+    "maxExportNoteBytes": 619
+  },
+  "packages/app/features/notification-center-svelte": {
+    "firstExampleBytes": 1090
+  },
+  "packages/app/features/notification-center-vue": {
+    "firstExampleBytes": 1238
+  },
+  "packages/app/features/notification-feed-angular": {
+    "maxExportNoteBytes": 655
+  },
+  "packages/app/features/notification-feed-solid": {
+    "maxExportNoteBytes": 838
+  },
+  "packages/app/features/notification-feed-vue": {
+    "maxExportNoteBytes": 588
+  },
+  "packages/app/features/notifications-page-angular": {
+    "maxExportNoteBytes": 797
+  },
+  "packages/app/features/notifications-page-react": {
+    "maxExportNoteBytes": 1122
+  },
+  "packages/app/features/notifications-page-solid": {
+    "maxExportNoteBytes": 659
+  },
+  "packages/app/features/notifications-page-vue": {
+    "maxExportNoteBytes": 632
+  },
+  "packages/app/features/now-playing-bar-angular": {
+    "maxExportNoteBytes": 732
+  },
+  "packages/app/features/now-playing-bar-react": {
+    "maxExportNoteBytes": 846
+  },
+  "packages/app/features/now-playing-bar-solid": {
+    "maxExportNoteBytes": 519
+  },
+  "packages/app/features/nps-distribution-angular": {
+    "maxExportNoteBytes": 873
+  },
+  "packages/app/features/nps-distribution-react": {
+    "maxExportNoteBytes": 873
+  },
+  "packages/app/features/nps-distribution-solid": {
+    "maxExportNoteBytes": 883
+  },
+  "packages/app/features/nps-distribution-svelte": {
+    "maxExportNoteBytes": 873
+  },
+  "packages/app/features/nps-distribution-vue": {
+    "maxExportNoteBytes": 873
+  },
+  "packages/app/features/oauth-buttons-angular": {
+    "summaryBytes": 1660,
+    "maxExportNoteBytes": 626
+  },
+  "packages/app/features/oauth-buttons-react": {
+    "summaryBytes": 1529,
+    "maxExportNoteBytes": 667
+  },
+  "packages/app/features/oauth-buttons-solid": {
+    "summaryBytes": 1701,
+    "maxExportNoteBytes": 667
+  },
+  "packages/app/features/oauth-buttons-svelte": {
+    "summaryBytes": 1647
+  },
+  "packages/app/features/oauth-buttons-vue": {
+    "summaryBytes": 1703,
+    "maxExportNoteBytes": 867
+  },
+  "packages/app/features/oauth-logos-angular": {
+    "summaryBytes": 1283,
+    "maxExportNoteBytes": 535
+  },
+  "packages/app/features/oauth-logos-react": {
+    "summaryBytes": 781
+  },
+  "packages/app/features/oauth-logos-solid": {
+    "summaryBytes": 951
+  },
+  "packages/app/features/oauth-logos-svelte": {
+    "summaryBytes": 902
+  },
+  "packages/app/features/oauth-logos-vue": {
+    "summaryBytes": 912
+  },
+  "packages/app/features/onboarding-modal-angular": {
+    "maxExportNoteBytes": 774
+  },
+  "packages/app/features/onboarding-modal-solid": {
+    "maxExportNoteBytes": 638
+  },
+  "packages/app/features/onboarding-modal-vue": {
+    "maxExportNoteBytes": 663
+  },
+  "packages/app/features/order-timeline-angular": {
+    "maxExportNoteBytes": 656
+  },
+  "packages/app/features/order-timeline-solid": {
+    "maxExportNoteBytes": 780
+  },
+  "packages/app/features/page-chrome-angular": {
+    "maxExportNoteBytes": 896
+  },
+  "packages/app/features/pagination-bar-angular": {
+    "maxExportNoteBytes": 558
+  },
+  "packages/app/features/pagination-bar-solid": {
+    "maxExportNoteBytes": 541
+  },
+  "packages/app/features/password-generator-angular": {
+    "maxExportNoteBytes": 643
+  },
+  "packages/app/features/password-generator-react": {
+    "maxExportNoteBytes": 789
+  },
+  "packages/app/features/password-generator-solid": {
+    "maxExportNoteBytes": 638
+  },
+  "packages/app/features/password-generator-vue": {
+    "maxExportNoteBytes": 639
+  },
+  "packages/app/features/password-strength-meter-angular": {
+    "maxExportNoteBytes": 554
+  },
+  "packages/app/features/password-strength-meter-react": {
+    "maxExportNoteBytes": 536
+  },
+  "packages/app/features/password-strength-meter-solid": {
+    "maxExportNoteBytes": 545
+  },
+  "packages/app/features/password-strength-meter-vue": {
+    "maxExportNoteBytes": 564
+  },
+  "packages/app/features/piano-roll-react": {
+    "maxExportNoteBytes": 763
+  },
+  "packages/app/features/plan-updated-page-angular": {
+    "summaryBytes": 909
+  },
+  "packages/app/features/plan-updated-page-react": {
+    "summaryBytes": 1040,
+    "maxExportNoteBytes": 950
+  },
+  "packages/app/features/plan-updated-page-solid": {
+    "summaryBytes": 926,
+    "maxExportNoteBytes": 1066
+  },
+  "packages/app/features/plan-updated-page-svelte": {
+    "summaryBytes": 932
+  },
+  "packages/app/features/plan-updated-page-vue": {
+    "summaryBytes": 922,
+    "maxExportNoteBytes": 1065
+  },
+  "packages/app/features/presence-indicator-angular": {
+    "maxExportNoteBytes": 660
+  },
+  "packages/app/features/price-range-slider-angular": {
+    "maxExportNoteBytes": 734
+  },
+  "packages/app/features/price-range-slider-solid": {
+    "maxExportNoteBytes": 584
+  },
+  "packages/app/features/pricing-page-angular": {
+    "summaryBytes": 1508,
+    "maxExportNoteBytes": 742
+  },
+  "packages/app/features/pricing-page-react": {
+    "summaryBytes": 1416
+  },
+  "packages/app/features/pricing-page-solid": {
+    "summaryBytes": 1576
+  },
+  "packages/app/features/pricing-page-svelte": {
+    "summaryBytes": 1582
+  },
+  "packages/app/features/pricing-page-vue": {
+    "summaryBytes": 1564
+  },
+  "packages/app/features/pricing-table-angular": {
+    "maxExportNoteBytes": 587
+  },
+  "packages/app/features/progress-bar-angular": {
+    "maxExportNoteBytes": 1086
+  },
+  "packages/app/features/progress-bar-solid": {
+    "maxExportNoteBytes": 761
+  },
+  "packages/app/features/progress-bar-vue": {
+    "maxExportNoteBytes": 599
+  },
+  "packages/app/features/progress-rings-angular": {
+    "maxExportNoteBytes": 548
+  },
+  "packages/app/features/progress-rings-solid": {
+    "maxExportNoteBytes": 552
+  },
+  "packages/app/features/pwa-default": {
+    "maxExportNoteBytes": 746
+  },
+  "packages/app/features/qr-code-angular": {
+    "maxExportNoteBytes": 929
+  },
+  "packages/app/features/qr-code-react": {
+    "maxExportNoteBytes": 875
+  },
+  "packages/app/features/qr-code-solid": {
+    "maxExportNoteBytes": 912
+  },
+  "packages/app/features/qr-code-vue": {
+    "maxExportNoteBytes": 803
+  },
+  "packages/app/features/query-angular": {
+    "summaryBytes": 1682,
+    "introBytes": 9200,
+    "maxExportNoteBytes": 3311
+  },
+  "packages/app/features/query-react": {
+    "summaryBytes": 7288,
+    "introBytes": 15366,
+    "maxExportNoteBytes": 3442
+  },
+  "packages/app/features/query-solid": {
+    "summaryBytes": 1887,
+    "introBytes": 10145,
+    "maxExportNoteBytes": 3557
+  },
+  "packages/app/features/query-svelte": {
+    "summaryBytes": 1285,
+    "introBytes": 6359,
+    "maxExportNoteBytes": 2326
+  },
+  "packages/app/features/query-vue": {
+    "summaryBytes": 2025,
+    "introBytes": 9809,
+    "maxExportNoteBytes": 3346
+  },
+  "packages/app/features/quiz-card-angular": {
+    "maxExportNoteBytes": 694
+  },
+  "packages/app/features/quiz-card-solid": {
+    "maxExportNoteBytes": 773
+  },
+  "packages/app/features/quiz-card-vue": {
+    "maxExportNoteBytes": 552
+  },
+  "packages/app/features/rating-display-angular": {
+    "maxExportNoteBytes": 695
+  },
+  "packages/app/features/rating-display-react": {
+    "maxExportNoteBytes": 596
+  },
+  "packages/app/features/rating-display-solid": {
+    "maxExportNoteBytes": 648
+  },
+  "packages/app/features/rating-display-vue": {
+    "maxExportNoteBytes": 649
+  },
+  "packages/app/features/rating-form-angular": {
+    "maxExportNoteBytes": 617
+  },
+  "packages/app/features/reading-progress-bar-angular": {
+    "maxExportNoteBytes": 812
+  },
+  "packages/app/features/reading-progress-bar-react": {
+    "maxExportNoteBytes": 767
+  },
+  "packages/app/features/reading-progress-bar-solid": {
+    "maxExportNoteBytes": 793
+  },
+  "packages/app/features/reading-progress-bar-svelte": {
+    "maxExportNoteBytes": 623
+  },
+  "packages/app/features/reading-progress-bar-vue": {
+    "maxExportNoteBytes": 623
+  },
+  "packages/app/features/related-items-card-angular": {
+    "maxExportNoteBytes": 1084
+  },
+  "packages/app/features/related-items-card-solid": {
+    "maxExportNoteBytes": 794
+  },
+  "packages/app/features/related-items-card-vue": {
+    "maxExportNoteBytes": 594
+  },
+  "packages/app/features/relative-time-angular": {
+    "maxExportNoteBytes": 700
+  },
+  "packages/app/features/relative-time-react": {
+    "maxExportNoteBytes": 841
+  },
+  "packages/app/features/relative-time-solid": {
+    "maxExportNoteBytes": 732
+  },
+  "packages/app/features/relative-time-svelte": {
+    "maxExportNoteBytes": 700
+  },
+  "packages/app/features/relative-time-vue": {
+    "maxExportNoteBytes": 700
+  },
+  "packages/app/features/reorderable-list-angular": {
+    "summaryBytes": 1038,
+    "maxExportNoteBytes": 1066
+  },
+  "packages/app/features/reorderable-list-react": {
+    "summaryBytes": 833,
+    "maxExportNoteBytes": 814
+  },
+  "packages/app/features/reorderable-list-solid": {
+    "summaryBytes": 1031,
+    "maxExportNoteBytes": 1206
+  },
+  "packages/app/features/reorderable-list-svelte": {
+    "summaryBytes": 1080
+  },
+  "packages/app/features/reorderable-list-vue": {
+    "summaryBytes": 1029,
+    "maxExportNoteBytes": 881
+  },
+  "packages/app/features/reputation-badge-angular": {
+    "summaryBytes": 771,
+    "maxExportNoteBytes": 557
+  },
+  "packages/app/features/reputation-badge-react": {
+    "maxExportNoteBytes": 532
+  },
+  "packages/app/features/reputation-badge-solid": {
+    "maxExportNoteBytes": 526
+  },
+  "packages/app/features/reputation-badge-svelte": {
+    "summaryBytes": 769
+  },
+  "packages/app/features/reputation-badge-vue": {
+    "maxExportNoteBytes": 526
+  },
+  "packages/app/features/root-error-boundary-angular": {
+    "maxExportNoteBytes": 1117
+  },
+  "packages/app/features/root-error-boundary-solid": {
+    "maxExportNoteBytes": 932
+  },
+  "packages/app/features/root-error-boundary-vue": {
+    "maxExportNoteBytes": 818
+  },
+  "packages/app/features/safe-link-angular": {
+    "maxExportNoteBytes": 892
+  },
+  "packages/app/features/safe-link-solid": {
+    "maxExportNoteBytes": 652
+  },
+  "packages/app/features/safe-link-vue": {
+    "maxExportNoteBytes": 761
+  },
+  "packages/app/features/search-ui-angular": {
+    "summaryBytes": 944,
+    "maxExportNoteBytes": 753
+  },
+  "packages/app/features/search-ui-react": {
+    "summaryBytes": 805,
+    "maxExportNoteBytes": 567
+  },
+  "packages/app/features/search-ui-solid": {
+    "summaryBytes": 932,
+    "maxExportNoteBytes": 840
+  },
+  "packages/app/features/search-ui-svelte": {
+    "summaryBytes": 938
+  },
+  "packages/app/features/search-ui-vue": {
+    "summaryBytes": 926,
+    "maxExportNoteBytes": 515
+  },
+  "packages/app/features/secret-row-angular": {
+    "maxExportNoteBytes": 863
+  },
+  "packages/app/features/secret-row-solid": {
+    "maxExportNoteBytes": 790
+  },
+  "packages/app/features/secret-row-vue": {
+    "maxExportNoteBytes": 646
+  },
+  "packages/app/features/section-divider-angular": {
+    "maxExportNoteBytes": 922
+  },
+  "packages/app/features/section-divider-solid": {
+    "maxExportNoteBytes": 681
+  },
+  "packages/app/features/section-divider-vue": {
+    "maxExportNoteBytes": 594
+  },
+  "packages/app/features/service-worker-default": {
+    "maxExportNoteBytes": 865
+  },
+  "packages/app/features/settings-actions-bar-angular": {
+    "maxExportNoteBytes": 767
+  },
+  "packages/app/features/settings-actions-bar-solid": {
+    "maxExportNoteBytes": 595
+  },
+  "packages/app/features/settings-container-angular": {
+    "firstExampleBytes": 1085,
+    "maxExportNoteBytes": 566
+  },
+  "packages/app/features/settings-container-solid": {
+    "maxExportNoteBytes": 713
+  },
+  "packages/app/features/settings-container-vue": {
+    "firstExampleBytes": 1059
+  },
+  "packages/app/features/settings-panel-angular": {
+    "summaryBytes": 2284,
+    "firstExampleBytes": 1287,
+    "introBytes": 4507,
+    "maxExportNoteBytes": 1411
+  },
+  "packages/app/features/settings-panel-angular#./notifications": {
+    "maxExportNoteBytes": 805
+  },
+  "packages/app/features/settings-panel-react": {
+    "summaryBytes": 2015,
+    "maxExportNoteBytes": 1114
+  },
+  "packages/app/features/settings-panel-react#./notifications": {
+    "maxExportNoteBytes": 729
+  },
+  "packages/app/features/settings-panel-solid": {
+    "summaryBytes": 2245,
+    "maxExportNoteBytes": 1106
+  },
+  "packages/app/features/settings-panel-solid#./notifications": {
+    "maxExportNoteBytes": 807
+  },
+  "packages/app/features/settings-panel-svelte": {
+    "summaryBytes": 2146
+  },
+  "packages/app/features/settings-panel-vue": {
+    "summaryBytes": 2308,
+    "introBytes": 4194,
+    "maxExportNoteBytes": 1074
+  },
+  "packages/app/features/settings-panel-vue#./notifications": {
+    "maxExportNoteBytes": 776
+  },
+  "packages/app/features/share-link-card-angular": {
+    "maxExportNoteBytes": 586
+  },
+  "packages/app/features/share-link-card-solid": {
+    "maxExportNoteBytes": 529
+  },
+  "packages/app/features/shell-layout-react": {
+    "summaryBytes": 1624,
+    "maxExportNoteBytes": 516
+  },
+  "packages/app/features/shell-layout-solid": {
+    "maxExportNoteBytes": 590
+  },
+  "packages/app/features/sidebar-layout-angular": {
+    "maxExportNoteBytes": 795
+  },
+  "packages/app/features/sidebar-layout-solid": {
+    "maxExportNoteBytes": 693
+  },
+  "packages/app/features/sidebar-layout-vue": {
+    "maxExportNoteBytes": 532
+  },
+  "packages/app/features/slide-thumbnail-angular": {
+    "maxExportNoteBytes": 782
+  },
+  "packages/app/features/social-share-buttons-angular": {
+    "maxExportNoteBytes": 841
+  },
+  "packages/app/features/social-share-buttons-solid": {
+    "maxExportNoteBytes": 756
+  },
+  "packages/app/features/social-share-buttons-vue": {
+    "maxExportNoteBytes": 582
+  },
+  "packages/app/features/sort-picker-angular": {
+    "maxExportNoteBytes": 599
+  },
+  "packages/app/features/sparkline-angular": {
+    "maxExportNoteBytes": 537
+  },
+  "packages/app/features/spreadsheet-grid-angular": {
+    "firstExampleBytes": 1088,
+    "maxExportNoteBytes": 685
+  },
+  "packages/app/features/spreadsheet-grid-react": {
+    "maxExportNoteBytes": 704
+  },
+  "packages/app/features/spreadsheet-grid-solid": {
+    "maxExportNoteBytes": 582
+  },
+  "packages/app/features/spreadsheet-grid-svelte": {
+    "maxExportNoteBytes": 582
+  },
+  "packages/app/features/spreadsheet-grid-vue": {
+    "maxExportNoteBytes": 582
+  },
+  "packages/app/features/stage-timeline-solid": {
+    "maxExportNoteBytes": 652
+  },
+  "packages/app/features/status-badge-angular": {
+    "summaryBytes": 850,
+    "maxExportNoteBytes": 576
+  },
+  "packages/app/features/status-badge-solid": {
+    "summaryBytes": 771
+  },
+  "packages/app/features/status-badge-svelte": {
+    "summaryBytes": 827
+  },
+  "packages/app/features/status-badge-vue": {
+    "summaryBytes": 843
+  },
+  "packages/app/features/status-summary-angular": {
+    "maxExportNoteBytes": 528
+  },
+  "packages/app/features/status-summary-vue": {
+    "maxExportNoteBytes": 562
+  },
+  "packages/app/features/status-timeline-angular": {
+    "maxExportNoteBytes": 619
+  },
+  "packages/app/features/status-timeline-solid": {
+    "maxExportNoteBytes": 942
+  },
+  "packages/app/features/storefront-chrome-angular": {
+    "maxExportNoteBytes": 851
+  },
+  "packages/app/features/storefront-chrome-react": {
+    "firstExampleBytes": 1088
+  },
+  "packages/app/features/subscription-plan-card-angular": {
+    "maxExportNoteBytes": 909
+  },
+  "packages/app/features/survey-question-angular": {
+    "firstExampleBytes": 1053,
+    "maxExportNoteBytes": 662
+  },
+  "packages/app/features/survey-question-react": {
+    "maxExportNoteBytes": 736
+  },
+  "packages/app/features/tab-filter-angular": {
+    "maxExportNoteBytes": 585
+  },
+  "packages/app/features/tab-filter-solid": {
+    "maxExportNoteBytes": 994
+  },
+  "packages/app/features/tag-input-angular": {
+    "summaryBytes": 999,
+    "firstExampleBytes": 1218,
+    "maxExportNoteBytes": 1043
+  },
+  "packages/app/features/tag-input-react": {
+    "summaryBytes": 3032,
+    "introBytes": 4854,
+    "maxExportNoteBytes": 784
+  },
+  "packages/app/features/tag-input-solid": {
+    "summaryBytes": 972,
+    "firstExampleBytes": 1134,
+    "maxExportNoteBytes": 1043
+  },
+  "packages/app/features/tag-input-svelte": {
+    "summaryBytes": 972,
+    "maxExportNoteBytes": 1042
+  },
+  "packages/app/features/tag-input-vue": {
+    "summaryBytes": 964,
+    "maxExportNoteBytes": 1045
+  },
+  "packages/app/features/thread-tree-react": {
+    "maxExportNoteBytes": 1175
+  },
+  "packages/app/features/three-viewer-angular": {
+    "maxExportNoteBytes": 852
+  },
+  "packages/app/features/three-viewer-react": {
+    "maxExportNoteBytes": 756
+  },
+  "packages/app/features/three-viewer-solid": {
+    "maxExportNoteBytes": 889
+  },
+  "packages/app/features/three-viewer-vue": {
+    "maxExportNoteBytes": 887
+  },
+  "packages/app/features/ticker-row-angular": {
+    "maxExportNoteBytes": 1050
+  },
+  "packages/app/features/ticker-row-solid": {
+    "maxExportNoteBytes": 790
+  },
+  "packages/app/features/ticker-row-vue": {
+    "maxExportNoteBytes": 791
+  },
+  "packages/app/features/time-slot-picker-angular": {
+    "maxExportNoteBytes": 757
+  },
+  "packages/app/features/timeline-angular": {
+    "maxExportNoteBytes": 1077
+  },
+  "packages/app/features/timeline-solid": {
+    "maxExportNoteBytes": 846
+  },
+  "packages/app/features/top-nav-layout-angular": {
+    "maxExportNoteBytes": 738
+  },
+  "packages/app/features/top-nav-layout-solid": {
+    "maxExportNoteBytes": 698
+  },
+  "packages/app/features/top-nav-layout-vue": {
+    "maxExportNoteBytes": 537
+  },
+  "packages/app/features/trace-waterfall-angular": {
+    "maxExportNoteBytes": 955
+  },
+  "packages/app/features/trace-waterfall-react": {
+    "maxExportNoteBytes": 1248
+  },
+  "packages/app/features/trace-waterfall-solid": {
+    "maxExportNoteBytes": 896
+  },
+  "packages/app/features/trace-waterfall-svelte": {
+    "maxExportNoteBytes": 896
+  },
+  "packages/app/features/trace-waterfall-vue": {
+    "maxExportNoteBytes": 896
+  },
+  "packages/app/features/transactions-table-angular": {
+    "firstExampleBytes": 1157
+  },
+  "packages/app/features/transactions-table-react": {
+    "summaryBytes": 881
+  },
+  "packages/app/features/transactions-table-solid": {
+    "summaryBytes": 1150
+  },
+  "packages/app/features/transactions-table-svelte": {
+    "summaryBytes": 1159
+  },
+  "packages/app/features/transactions-table-vue": {
+    "summaryBytes": 1167
+  },
+  "packages/app/features/transport-bar-react": {
+    "maxExportNoteBytes": 670
+  },
+  "packages/app/features/trend-chip-angular": {
+    "maxExportNoteBytes": 619
+  },
+  "packages/app/features/typing-indicator-angular": {
+    "maxExportNoteBytes": 1005
+  },
+  "packages/app/features/typing-indicator-solid": {
+    "maxExportNoteBytes": 626
+  },
+  "packages/app/features/typing-indicator-vue": {
+    "maxExportNoteBytes": 616
+  },
+  "packages/app/features/vendor-card-angular": {
+    "maxExportNoteBytes": 1220
+  },
+  "packages/app/features/vendor-card-solid": {
+    "maxExportNoteBytes": 623
+  },
+  "packages/app/features/vendor-card-vue": {
+    "maxExportNoteBytes": 550
+  },
+  "packages/app/features/video-call-controls-angular": {
+    "maxExportNoteBytes": 835
+  },
+  "packages/app/features/video-call-controls-solid": {
+    "maxExportNoteBytes": 594
+  },
+  "packages/app/features/video-call-controls-vue": {
+    "maxExportNoteBytes": 595
+  },
+  "packages/app/features/video-player-angular": {
+    "maxExportNoteBytes": 549
+  },
+  "packages/app/features/video-scrubber-react": {
+    "maxExportNoteBytes": 606
+  },
+  "packages/app/features/video-timeline-react": {
+    "maxExportNoteBytes": 668
+  },
+  "packages/app/features/vite-config-default": {
+    "summaryBytes": 1022,
+    "introBytes": 11324,
+    "maxExportNoteBytes": 1689
+  },
+  "packages/app/features/vite-config-default#./sveltekit": {
+    "maxExportNoteBytes": 983
+  },
+  "packages/app/features/vote-cluster-angular": {
+    "maxExportNoteBytes": 609
+  },
+  "packages/app/features/vote-cluster-react": {
+    "maxExportNoteBytes": 651
+  },
+  "packages/app/features/vote-cluster-solid": {
+    "maxExportNoteBytes": 621
+  },
+  "packages/app/features/vote-cluster-vue": {
+    "maxExportNoteBytes": 622
+  },
+  "packages/app/features/weather-card-angular": {
+    "maxExportNoteBytes": 603
+  },
+  "packages/app/features/webhook-inspector-angular": {
+    "maxExportNoteBytes": 780
+  },
+  "packages/app/features/webhook-inspector-solid": {
+    "maxExportNoteBytes": 534
+  },
+  "packages/app/features/whiteboard-canvas-angular": {
+    "summaryBytes": 1082,
+    "maxExportNoteBytes": 638
+  },
+  "packages/app/features/whiteboard-canvas-react": {
+    "summaryBytes": 1024,
+    "maxExportNoteBytes": 757
+  },
+  "packages/app/features/whiteboard-canvas-solid": {
+    "summaryBytes": 1024,
+    "maxExportNoteBytes": 788
+  },
+  "packages/app/features/whiteboard-canvas-svelte": {
+    "summaryBytes": 1027
+  },
+  "packages/app/features/whiteboard-canvas-vue": {
+    "summaryBytes": 1018,
+    "maxExportNoteBytes": 787
+  },
+  "packages/app/features/wiki-page-header-angular": {
+    "maxExportNoteBytes": 925
+  },
+  "packages/app/features/wiki-page-header-vue": {
+    "maxExportNoteBytes": 599
+  },
+  "packages/app/features/word-cloud-angular": {
+    "maxExportNoteBytes": 964
+  },
+  "packages/app/features/word-cloud-react": {
+    "maxExportNoteBytes": 960
+  },
+  "packages/app/features/word-cloud-solid": {
+    "maxExportNoteBytes": 960
+  },
+  "packages/app/features/word-cloud-svelte": {
+    "maxExportNoteBytes": 964
+  },
+  "packages/app/features/word-cloud-vue": {
+    "maxExportNoteBytes": 958
+  },
+  "packages/app/frameworks/angular": {
+    "maxExportNoteBytes": 1614
+  },
+  "packages/app/frameworks/angular#./link": {
+    "maxExportNoteBytes": 1314
+  },
+  "packages/app/frameworks/angular-ui": {
+    "summaryBytes": 1277,
+    "maxExportNoteBytes": 1154
+  },
+  "packages/app/frameworks/angular-ui#./components/Tooltip.js": {
+    "maxExportNoteBytes": 853
+  },
+  "packages/app/frameworks/react": {
+    "summaryBytes": 5255,
+    "firstExampleBytes": 1051,
+    "introBytes": 14481,
+    "maxExportNoteBytes": 1995
+  },
+  "packages/app/frameworks/react#./link": {
+    "maxExportNoteBytes": 1101
+  },
+  "packages/app/frameworks/react#./render": {
+    "maxExportNoteBytes": 1271
+  },
+  "packages/app/frameworks/react-native-ui": {
+    "maxExportNoteBytes": 871
+  },
+  "packages/app/frameworks/react-native-ui#./elements": {
+    "maxExportNoteBytes": 871
+  },
+  "packages/app/frameworks/react-ui": {
+    "summaryBytes": 4875,
+    "introBytes": 12380,
+    "maxExportNoteBytes": 1525
+  },
+  "packages/app/frameworks/solid": {
+    "firstExampleBytes": 1042,
+    "maxExportNoteBytes": 1546
+  },
+  "packages/app/frameworks/solid#./link": {
+    "maxExportNoteBytes": 995
+  },
+  "packages/app/frameworks/solid-ui": {
+    "summaryBytes": 885,
+    "maxExportNoteBytes": 1484
+  },
+  "packages/app/frameworks/svelte": {
+    "maxExportNoteBytes": 1589
+  },
+  "packages/app/frameworks/svelte-ui": {
+    "summaryBytes": 1734,
+    "maxExportNoteBytes": 1368
+  },
+  "packages/app/frameworks/vue": {
+    "summaryBytes": 1069,
+    "firstExampleBytes": 1152,
+    "maxExportNoteBytes": 2326
+  },
+  "packages/app/frameworks/vue#./link": {
+    "maxExportNoteBytes": 1124
+  },
+  "packages/app/frameworks/vue#./testing/setup": {
+    "summaryBytes": 861
+  },
+  "packages/app/frameworks/vue-ui": {
+    "maxExportNoteBytes": 1943
+  },
+  "packages/app/frameworks/vue-ui#./components/Tooltip.js": {
+    "maxExportNoteBytes": 572
+  },
+  "packages/app/infrastructure/bond": {
+    "maxExportNoteBytes": 630
+  },
+  "packages/app/infrastructure/bonds-default": {
+    "summaryBytes": 2744,
+    "introBytes": 5489,
+    "maxExportNoteBytes": 1555
+  },
+  "packages/app/infrastructure/bonds-default-angular": {
+    "summaryBytes": 2994,
+    "introBytes": 5743,
+    "maxExportNoteBytes": 1340
+  },
+  "packages/app/infrastructure/bonds-default-react": {
+    "summaryBytes": 3095,
+    "introBytes": 5748
+  },
+  "packages/app/infrastructure/bonds-default-solid": {
+    "summaryBytes": 2785,
+    "introBytes": 5294,
+    "maxExportNoteBytes": 907
+  },
+  "packages/app/infrastructure/bonds-default-svelte": {
+    "summaryBytes": 2780,
+    "introBytes": 5290,
+    "maxExportNoteBytes": 1004
+  },
+  "packages/app/infrastructure/bonds-default-vue": {
+    "summaryBytes": 2773,
+    "introBytes": 5268,
+    "maxExportNoteBytes": 885
+  },
+  "packages/app/locales/author-bio-card": {
+    "emDashCount": 1
+  },
+  "packages/app/locales/common": {
+    "emDashCount": 1
+  },
+  "packages/app/locales/legal-default": {
+    "emDashCount": 1
+  },
+  "packages/app/locales/reputation-badge": {
+    "emDashCount": 1
+  },
+  "packages/app/native/health": {
+    "maxExportNoteBytes": 732
+  },
+  "packages/app/native/network": {
+    "maxExportNoteBytes": 615
+  },
+  "packages/app/native/push": {
+    "maxExportNoteBytes": 1108
+  },
+  "packages/app/utilities/react-ui-kit-components": {
+    "summaryBytes": 1486
+  },
+  "packages/app/utilities/react-ui-kit-components#./icons": {
+    "maxExportNoteBytes": 552
+  },
+  "packages/tooling/eslint-config": {
+    "summaryBytes": 1181,
+    "maxExportNoteBytes": 1060
+  }
+}

@@ -1,5 +1,6 @@
+import { Buffer } from 'node:buffer'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import process from 'node:process'
@@ -9,10 +10,24 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   analyzePackageIndex,
   checkPackageDocsQuality,
+  collectPackageExportNotes,
+  createWorkspaceExportResolver,
+  DEFAULT_MAX_EXAMPLE_BYTES,
   DEFAULT_MAX_EXAMPLE_CHARS,
+  DEFAULT_MAX_EXPORT_NOTE_BYTES,
+  DEFAULT_MAX_INTRO_BYTES,
+  DEFAULT_MAX_SUMMARY_BYTES,
+  DEFAULT_MAX_TOPIC_BYTES,
+  discoverAllWorkspacePackages,
+  discoverLocalePackages,
+  discoverNonLocalePackages,
+  extractExportNotesFromText,
+  extractModuleJsDoc,
+  splitRemarksTopics,
 } from '../check-package-docs-quality.mjs'
 
 const SCRIPT = join(import.meta.dirname, '..', 'check-package-docs-quality.mjs')
+const REPO_ROOT = join(import.meta.dirname, '..', '..')
 const tempRoots = []
 
 afterEach(() => {
@@ -21,7 +36,7 @@ afterEach(() => {
   }
 })
 
-function makeWorkspace(packages, { sizeAllowlist, emDashAllowlist } = {}) {
+function makeWorkspace(packages, { sizeAllowlist, emDashAllowlist, baseline } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'pkg-docs-quality-'))
   tempRoots.push(root)
   mkdirSync(join(root, 'scripts'), { recursive: true })
@@ -35,6 +50,12 @@ function makeWorkspace(packages, { sizeAllowlist, emDashAllowlist } = {}) {
     writeFileSync(
       join(root, 'scripts', 'doc-emdash-allowlist.json'),
       JSON.stringify(emDashAllowlist, null, 2) + '\n',
+    )
+  }
+  if (baseline !== undefined) {
+    writeFileSync(
+      join(root, 'scripts', 'package-docs-baseline.json'),
+      JSON.stringify(baseline, null, 2) + '\n',
     )
   }
   for (const pkg of packages) {
@@ -1174,4 +1195,678 @@ export const ok = true
       expect(validPush.status, validPush.stderr).toBe(0)
     },
   )
+
+  it('discovers nested packages under another package manifest while ignoring fixtures under src/', () => {
+    const root = makeWorkspace([
+      {
+        rel: 'packages/api/testing',
+        name: '@molecule/api-testing',
+        indexSource: `/**
+ * Parent testing utilities package.
+ *
+ * @example
+ * \`\`\`ts
+ * import { createHarness } from '@molecule/api-testing'
+ * createHarness()
+ * \`\`\`
+ *
+ * @module
+ */
+export const createHarness = () => ({})
+`,
+        extraFiles: {
+          'src/fixtures/fake-nested/package.json': JSON.stringify({
+            name: '@molecule/fake-fixture-pkg',
+            version: '1.0.0',
+          }),
+          'src/fixtures/fake-nested/src/index.ts': 'export const ignored = true\n',
+        },
+      },
+      {
+        rel: 'packages/api/testing/mock-server',
+        name: '@molecule/api-mock-server',
+        indexSource: `/**
+ * Nested mock server package.
+ *
+ * @example
+ * \`\`\`ts
+ * import { createMockServer } from '@molecule/api-mock-server'
+ * createMockServer()
+ * \`\`\`
+ *
+ * @module
+ */
+export const createMockServer = () => ({})
+`,
+      },
+    ])
+
+    const nonLocale = discoverNonLocalePackages(root)
+    expect(nonLocale.map((p) => p.pkgRel)).toEqual([
+      'packages/api/testing',
+      'packages/api/testing/mock-server',
+    ])
+
+    const resolver = createWorkspaceExportResolver(root)
+    expect(resolver.resolveSpecifier('@molecule/api-mock-server')).toContain(
+      'packages/api/testing/mock-server/src/index.ts',
+    )
+
+    const cleanRes = checkPackageDocsQuality({ rootDir: root, baseRef: null, registryPath: null })
+    expect(cleanRes.filesChecked).toBe(2)
+    expect(cleanRes.problems).toEqual([])
+
+    // Broken self-import and em-dash inside the nested package both fail closed.
+    writeFileSync(
+      join(root, 'packages/api/testing/mock-server/src/index.ts'),
+      `/**
+ * Nested mock server \u2014 disallowed dash.
+ *
+ * @example
+ * \`\`\`ts
+ * import { nonexistentExport } from '@molecule/api-mock-server'
+ * nonexistentExport()
+ * \`\`\`
+ *
+ * @module
+ */
+export const createMockServer = () => ({})
+`,
+    )
+    const badRes = checkPackageDocsQuality({ rootDir: root, baseRef: null, registryPath: null })
+    expect(
+      badRes.problems.some((p) => p.includes('packages/api/testing/mock-server/src/index.ts')),
+    ).toBe(true)
+    expect(badRes.problems.some((p) => p.includes('em-dash'))).toBe(true)
+    expect(badRes.problems.some((p) => p.includes('nonexistent symbol "nonexistentExport"'))).toBe(
+      true,
+    )
+  })
+
+  it('enforces all 5 authored-doc concision limits with exact file:line, block kind, size, and limit', () => {
+    const longSummary = 'Detailed module overview prose. '.repeat(28).trim()
+    expect(Buffer.byteLength(longSummary, 'utf8')).toBeGreaterThan(DEFAULT_MAX_SUMMARY_BYTES)
+
+    // Multi-byte UTF-8 example: <= 900 chars, yet > 1,024 UTF-8 bytes (each CJK char is 3 bytes).
+    const cjkPayload = '\u6f22'.repeat(350)
+    const multiByteCode = `const text = '${cjkPayload}'\nconsole.log(text)`
+    expect(multiByteCode.length).toBeLessThanOrEqual(DEFAULT_MAX_EXAMPLE_CHARS)
+    expect(Buffer.byteLength(multiByteCode, 'utf8')).toBeGreaterThan(DEFAULT_MAX_EXAMPLE_BYTES)
+
+    const longUntitledRemarks = 'Untitled remarks paragraph before any heading. '.repeat(95).trim()
+    expect(Buffer.byteLength(longUntitledRemarks, 'utf8')).toBeGreaterThan(DEFAULT_MAX_INTRO_BYTES)
+
+    const longTopicBody = '- Repeated behavioral guarantee bullet item. '.repeat(98).trim()
+    expect(Buffer.byteLength(longTopicBody, 'utf8')).toBeGreaterThan(DEFAULT_MAX_TOPIC_BYTES)
+
+    const longExportProse = 'Very long exported declaration usage explanation. '.repeat(13).trim()
+    expect(Buffer.byteLength(longExportProse, 'utf8')).toBeGreaterThan(
+      DEFAULT_MAX_EXPORT_NOTE_BYTES,
+    )
+
+    const longExampleFenceInExport = Array.from(
+      { length: 25 },
+      (_, i) => `const step${i} = 'example-fence-payload-${i}'`,
+    ).join('\n * ')
+
+    const root = makeWorkspace([
+      {
+        rel: 'packages/api/core/over-summary',
+        name: '@molecule/api-over-summary',
+        indexSource: `/**
+ * ${longSummary}
+ *
+ * @example
+ * \`\`\`ts
+ * export const ok = true
+ * \`\`\`
+ *
+ * @module
+ */
+export const ok = true
+`,
+      },
+      {
+        rel: 'packages/api/core/over-multibyte',
+        name: '@molecule/api-over-multibyte',
+        indexSource: `/**
+ * Compact summary.
+ *
+ * @example
+ * \`\`\`ts
+ * ${multiByteCode.split('\n').join('\n * ')}
+ * \`\`\`
+ *
+ * @module
+ */
+export const ok = true
+`,
+      },
+      {
+        rel: 'packages/api/core/over-intro',
+        name: '@molecule/api-over-intro',
+        indexSource: `/**
+ * Compact summary.
+ *
+ * @example
+ * \`\`\`ts
+ * const ok = true
+ * console.log(ok)
+ * \`\`\`
+ *
+ * @remarks
+ * ${longUntitledRemarks}
+ *
+ * \`\`\`md
+ * ### Heading Inside Fence Must Not Split Topics
+ * \`\`\`
+ *
+ * @module
+ */
+export const ok = true
+`,
+      },
+      {
+        rel: 'packages/api/core/over-export',
+        name: '@molecule/api-over-export',
+        indexSource: `/**
+ * Compact summary.
+ *
+ * @example
+ * \`\`\`ts
+ * import { hugeExport, fencedExport } from '@molecule/api-over-export'
+ * console.log(hugeExport, fencedExport)
+ * \`\`\`
+ *
+ * @module
+ */
+export * from './provider.js'
+`,
+        extraFiles: {
+          'src/provider.ts': `/**
+ * ${longExportProse}
+ */
+export function hugeExport(): void {}
+
+/**
+ * Concise export prose whose long example fence is excluded from the 512 B budget.
+ *
+ * @example
+ * \`\`\`ts
+ * ${longExampleFenceInExport}
+ * \`\`\`
+ */
+export function fencedExport(): void {}
+`,
+        },
+      },
+      {
+        rel: 'packages/api/core/over-topic',
+        name: '@molecule/api-over-topic',
+        indexSource: `/**
+ * Compact summary.
+ *
+ * @example
+ * \`\`\`ts
+ * const ok = true
+ * console.log(ok)
+ * \`\`\`
+ *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * ${longTopicBody}
+ *
+ * @module
+ */
+export const ok = true
+`,
+      },
+    ])
+
+    const res = checkPackageDocsQuality({ rootDir: root, baseRef: null, registryPath: null })
+    expect(res.filesChecked).toBe(5)
+
+    // 1. Summary limit
+    expect(
+      res.problems.some((p) =>
+        /packages\/api\/core\/over-summary\/src\/index\.ts:\d+: module summary is \d+ UTF-8 bytes \(limit 768 UTF-8 bytes\)/.test(
+          p,
+        ),
+      ),
+    ).toBe(true)
+
+    // 2. Multi-byte first @example byte limit (> 1,024 B while <= 900 chars)
+    expect(
+      res.problems.some((p) =>
+        /packages\/api\/core\/over-multibyte\/src\/index\.ts:\d+: first @example is \d+ UTF-8 bytes \(limit 1024 UTF-8 bytes\)/.test(
+          p,
+        ),
+      ),
+    ).toBe(true)
+    expect(res.problems.some((p) => p.includes('over-multibyte') && p.includes('chars'))).toBe(
+      false,
+    )
+
+    // 3. Default module intro limit (and ### inside code fence did not split into a topic)
+    expect(
+      res.problems.some((p) =>
+        /packages\/api\/core\/over-intro\/src\/index\.ts:\d+: default module intro .* is \d+ UTF-8 bytes \(limit 4096 UTF-8 bytes\)/.test(
+          p,
+        ),
+      ),
+    ).toBe(true)
+    const introDoc = extractModuleJsDoc(
+      readFileSync(join(root, 'packages/api/core/over-intro/src/index.ts'), 'utf8'),
+    )
+    expect(splitRemarksTopics(introDoc.remarks).topics).toEqual([])
+
+    // 4. Export note limit catches re-exported hugeExport in provider.ts, excludes @example fence on fencedExport
+    expect(
+      res.problems.some((p) =>
+        /packages\/api\/core\/over-export\/src\/provider\.ts:\d+: export note for "hugeExport" is \d+ UTF-8 bytes \(limit 512 UTF-8 bytes\)/.test(
+          p,
+        ),
+      ),
+    ).toBe(true)
+    expect(res.problems.some((p) => p.includes('fencedExport'))).toBe(false)
+
+    // 5. Named ### Topic limit
+    expect(
+      res.problems.some((p) =>
+        /packages\/api\/core\/over-topic\/src\/index\.ts:\d+: @remarks topic "### Behavioral Guarantees" is \d+ UTF-8 bytes \(limit 4096 UTF-8 bytes\)/.test(
+          p,
+        ),
+      ),
+    ).toBe(true)
+  })
+
+  // Initializes temp git repo and spawns multiple CLI checks for the baseline ratchet.
+  it(
+    'enforces strictly shrink-only package-docs-baseline.json ratchet (grow/new/bloat fail, shrink passes)',
+    { timeout: 20_000 },
+    () => {
+      const longSummary = 'Oversized module summary text for migration baseline test. '
+        .repeat(16)
+        .trim()
+      const longSummaryBigger = `${longSummary} Extra sentence that grows summary.`
+      const longTopic = '- Oversized topic entry line for migration baseline test. '
+        .repeat(80)
+        .trim()
+      const longTopicBigger = `${longTopic}\n * - Extra bullet that grows topic.`
+
+      const makeSource = (summary, topic) => `/**
+ * ${summary}
+ *
+ * @example
+ * \`\`\`ts
+ * const ok = true
+ * console.log(ok)
+ * \`\`\`
+ *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * ${topic}
+ *
+ * @module
+ */
+export const ok = true
+`
+      const cleanSource = `/**
+ * Compact summary.
+ *
+ * @example
+ * \`\`\`ts
+ * const ok = true
+ * console.log(ok)
+ * \`\`\`
+ *
+ * @module
+ */
+export const ok = true
+`
+
+      const initialSource = makeSource(longSummary, longTopic)
+      const initialAnalysis = analyzePackageIndex(initialSource, {
+        pkgRel: 'packages/api/core/legacy',
+      })
+      const initialBaseline = {
+        'packages/api/core/legacy': initialAnalysis.computedBaselineEntry,
+      }
+      expect(initialBaseline['packages/api/core/legacy'].summaryBytes).toBeGreaterThan(
+        DEFAULT_MAX_SUMMARY_BYTES,
+      )
+      expect(
+        initialBaseline['packages/api/core/legacy'].topics['Behavioral Guarantees'],
+      ).toBeGreaterThan(DEFAULT_MAX_TOPIC_BYTES)
+
+      const root = makeWorkspace(
+        [
+          {
+            rel: 'packages/api/core/legacy',
+            name: '@molecule/api-legacy',
+            indexSource: initialSource,
+          },
+          { rel: 'packages/api/core/clean', name: '@molecule/api-clean', indexSource: cleanSource },
+        ],
+        { sizeAllowlist: {}, emDashAllowlist: {}, baseline: initialBaseline },
+      )
+      initGitRepo(root)
+
+      // 0. Passes at initial baseline.
+      expect(runGate(root, ['--check', '--base=HEAD', '--registry=none']).status).toBe(0)
+
+      // 1. Growing a baselined metric cap fails vs HEAD.
+      const grownSource = makeSource(longSummaryBigger, longTopicBigger)
+      const grownAnalysis = analyzePackageIndex(grownSource, {
+        pkgRel: 'packages/api/core/legacy',
+      })
+      writeFileSync(join(root, 'packages/api/core/legacy/src/index.ts'), grownSource)
+      writeFileSync(
+        join(root, 'scripts/package-docs-baseline.json'),
+        JSON.stringify(
+          { 'packages/api/core/legacy': grownAnalysis.computedBaselineEntry },
+          null,
+          2,
+        ) + '\n',
+      )
+      const grewRes = runGate(root, ['--check', '--base=HEAD', '--registry=none'])
+      expect(grewRes.status).toBe(1)
+      expect(grewRes.stderr).toContain('package-docs-baseline.json: baseline growth vs HEAD')
+      expect(grewRes.stderr).toContain('summaryBytes cap increased')
+      expect(grewRes.stderr).toContain('topics["Behavioral Guarantees"] cap increased')
+
+      // 2. Adding a new package key to package-docs-baseline.json fails vs HEAD.
+      writeFileSync(join(root, 'packages/api/core/legacy/src/index.ts'), initialSource)
+      writeFileSync(join(root, 'packages/api/core/clean/src/index.ts'), initialSource)
+      writeFileSync(
+        join(root, 'scripts/package-docs-baseline.json'),
+        JSON.stringify(
+          {
+            'packages/api/core/legacy': initialAnalysis.computedBaselineEntry,
+            'packages/api/core/clean': initialAnalysis.computedBaselineEntry,
+          },
+          null,
+          2,
+        ) + '\n',
+      )
+      const newKeyRes = runGate(root, ['--check', '--base=HEAD', '--registry=none'])
+      expect(newKeyRes.status).toBe(1)
+      expect(newKeyRes.stderr).toContain('baseline growth vs HEAD: added "packages/api/core/clean"')
+
+      // 3. Bloat fails when package is remediated but still listed in package-docs-baseline.json.
+      writeFileSync(join(root, 'packages/api/core/legacy/src/index.ts'), cleanSource)
+      writeFileSync(join(root, 'packages/api/core/clean/src/index.ts'), cleanSource)
+      writeFileSync(
+        join(root, 'scripts/package-docs-baseline.json'),
+        JSON.stringify(initialBaseline, null, 2) + '\n',
+      )
+      const bloatRes = runGate(root, ['--check', '--base=HEAD', '--registry=none'])
+      expect(bloatRes.status).toBe(1)
+      expect(bloatRes.stderr).toContain('baseline bloat')
+
+      // 4. Shrinking/removing remediated entries passes vs HEAD.
+      writeFileSync(join(root, 'scripts/package-docs-baseline.json'), '{}\n')
+      const shrunkRes = runGate(root, ['--check', '--base=HEAD', '--registry=none'])
+      expect(shrunkRes.status, shrunkRes.stderr).toBe(0)
+    },
+  )
+
+  it('checks locale packages, subpath @module JSDocs, and registry.json reconciliation', () => {
+    const longSubpathSummary = 'Subpath module summary exceeding byte limit. '.repeat(20).trim()
+    const root = makeWorkspace([
+      {
+        rel: 'packages/api/core/multi',
+        name: '@molecule/api-multi',
+        manifest: {
+          exports: {
+            '.': { types: './dist/index.d.ts', import: './dist/index.js' },
+            './dist': { types: './dist/index.d.ts', import: './dist/index.js' },
+            './express': { types: './dist/express.d.ts', import: './dist/express.js' },
+            './plain': { types: './dist/plain.d.ts', import: './dist/plain.js' },
+          },
+        },
+        indexSource: `/**
+ * Root entry point.
+ *
+ * @example
+ * \`\`\`ts
+ * import { createCore } from '@molecule/api-multi'
+ * createCore()
+ * \`\`\`
+ *
+ * @module
+ */
+export const createCore = () => ({})
+`,
+        extraFiles: {
+          'src/express.ts': `/**
+ * ${longSubpathSummary}
+ *
+ * @module
+ */
+export const createRouter = () => ({})
+`,
+          'src/plain.ts': `// Plain helper without @module JSDoc (ignored for subpath module checks)\nexport const plain = 1\n`,
+        },
+      },
+      {
+        rel: 'packages/app/locales/clean-locale',
+        name: '@molecule/app-locales-clean-locale',
+        indexSource: `/**
+ * Clean locale translations without needing an example.
+ *
+ * @module
+ */
+export const en = { ok: 'OK' }
+`,
+      },
+      {
+        rel: 'packages/app/locales/bad-locale',
+        name: '@molecule/app-locales-bad-locale',
+        indexSource: `/**
+ * Locale module \u2014 disallowed em-dash.
+ *
+ * @module
+ */
+export const en = { ok: 'OK' }
+`,
+      },
+      {
+        rel: 'packages/app/frameworks/private-tool',
+        name: '@molecule/app-private-tool',
+        manifest: { private: true },
+        indexSource: null,
+      },
+    ])
+
+    expect(discoverLocalePackages(root).map((p) => p.pkgRel)).toEqual([
+      'packages/app/locales/bad-locale',
+      'packages/app/locales/clean-locale',
+    ])
+    expect(discoverAllWorkspacePackages(root)).toHaveLength(4)
+
+    const checkRes = checkPackageDocsQuality({ rootDir: root, baseRef: null, registryPath: null })
+    expect(checkRes.filesChecked).toBe(1)
+    expect(checkRes.localePackagesChecked).toBe(2)
+    expect(checkRes.subpathsChecked).toBe(1)
+    expect(
+      checkRes.problems.some(
+        (p) => p.includes('packages/api/core/multi/src/express.ts') && p.includes('module summary'),
+      ),
+    ).toBe(true)
+    expect(
+      checkRes.problems.some(
+        (p) => p.includes('packages/app/locales/bad-locale/src/index.ts') && p.includes('em-dash'),
+      ),
+    ).toBe(true)
+    expect(checkRes.problems.some((p) => p.includes('clean-locale'))).toBe(false)
+    expect(checkRes.problems.some((p) => p.includes('plain.ts'))).toBe(false)
+
+    // Fix bad-locale and express.ts, then verify registry reconciliation (packages + pendingPackages).
+    writeFileSync(
+      join(root, 'packages/app/locales/bad-locale/src/index.ts'),
+      `export const en = { ok: 'OK' }\n`,
+    )
+    writeFileSync(
+      join(root, 'packages/api/core/multi/src/express.ts'),
+      `/**\n * Compact Express subpath.\n *\n * @module\n */\nexport const createRouter = () => ({})\n`,
+    )
+    const regPath = join(root, 'registry.json')
+    writeFileSync(
+      regPath,
+      JSON.stringify(
+        {
+          packages: {
+            '@molecule/api-multi': { path: 'packages/api/core/multi' },
+            '@molecule/app-locales-clean-locale': { path: 'packages/app/locales/clean-locale' },
+          },
+          pendingPackages: {
+            '@molecule/app-locales-bad-locale': { path: 'packages/app/locales/bad-locale' },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+    )
+
+    const reconciled = checkPackageDocsQuality({
+      rootDir: root,
+      baseRef: null,
+      registryPath: regPath,
+    })
+    expect(reconciled.registryReconciled).toBe(true)
+    expect(reconciled.problems).toEqual([])
+
+    // Stale registry entry fails reconciliation.
+    writeFileSync(
+      regPath,
+      JSON.stringify(
+        {
+          packages: {
+            '@molecule/api-multi': { path: 'packages/api/core/multi' },
+            '@molecule/app-locales-clean-locale': { path: 'packages/app/locales/clean-locale' },
+            '@molecule/api-ghost': { path: 'packages/api/core/ghost' },
+          },
+          pendingPackages: {
+            '@molecule/app-locales-bad-locale': { path: 'packages/app/locales/bad-locale' },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+    )
+    const driftRes = checkPackageDocsQuality({
+      rootDir: root,
+      baseRef: null,
+      registryPath: regPath,
+    })
+    expect(
+      driftRes.problems.some(
+        (p) => p.includes('registry reconciliation') && p.includes('@molecule/api-ghost'),
+      ),
+    ).toBe(true)
+
+    // Missing explicit --registry fails closed.
+    const missingRegCli = runGate(root, ['--check', '--registry', join(root, 'missing.json')])
+    expect(missingRegCli.status).toBe(1)
+    expect(missingRegCli.stderr).toContain('--registry: file not found')
+  })
+
+  it('verifies real repo packages: mock-server, comment, and app/core/ui provider + types', () => {
+    // 1. Nested mock-server discovery + zero em-dashes + clean module budgets.
+    const discovered = discoverNonLocalePackages(REPO_ROOT)
+    expect(discovered.some((p) => p.pkgRel === 'packages/api/testing/mock-server')).toBe(true)
+
+    const mockServerIndex = readFileSync(
+      join(REPO_ROOT, 'packages/api/testing/mock-server/src/index.ts'),
+      'utf8',
+    )
+    expect(mockServerIndex).not.toContain('\u2014')
+    const mockServerRes = checkPackageDocsQuality({
+      rootDir: REPO_ROOT,
+      targets: ['packages/api/testing/mock-server'],
+      baseRef: null,
+      registryPath: null,
+    })
+    expect(mockServerRes.problems).toEqual([])
+
+    // 2. Comment resource: compact, deduplicated, zero em-dashes, status precedence first, all module budgets met.
+    const commentIndex = readFileSync(
+      join(REPO_ROOT, 'packages/api/resources/comment/src/index.ts'),
+      'utf8',
+    )
+    expect(commentIndex).not.toContain('\u2014')
+    const commentAnalysis = analyzePackageIndex(commentIndex, {
+      pkgRel: 'packages/api/resources/comment',
+      pkgName: '@molecule/api-resource-comment',
+    })
+    expect(commentAnalysis.summaryBytes).toBeLessThanOrEqual(DEFAULT_MAX_SUMMARY_BYTES)
+    expect(commentAnalysis.firstExampleChars).toBeLessThanOrEqual(DEFAULT_MAX_EXAMPLE_CHARS)
+    expect(commentAnalysis.firstExampleBytes).toBeLessThanOrEqual(DEFAULT_MAX_EXAMPLE_BYTES)
+    expect(commentAnalysis.introBytes).toBeLessThanOrEqual(DEFAULT_MAX_INTRO_BYTES)
+    expect(commentAnalysis.topics).toEqual({})
+    const commentDoc = extractModuleJsDoc(
+      commentIndex,
+      'packages/api/resources/comment/src/index.ts',
+    )
+    const behavioralTopic = splitRemarksTopics(commentDoc.remarks).topics.find(
+      (t) => t.name === 'Behavioral Guarantees',
+    )
+    expect(behavioralTopic).toBeDefined()
+    expect(behavioralTopic.text).toMatch(
+      /^### Behavioral Guarantees\n+- \*\*HTTP status precedence/,
+    )
+    expect(behavioralTopic.text).toContain('POST /:resourceType/:resourceId/comments')
+    expect(behavioralTopic.text).toContain('allowedResourceTypes')
+    expect(behavioralTopic.text).toContain('checked BEFORE access policy')
+    expect(behavioralTopic.text).toContain('GET /:resourceType/:resourceId/comments')
+    expect(behavioralTopic.text).toContain('/comments/:commentId')
+    expect(behavioralTopic.bytes).toBeLessThanOrEqual(DEFAULT_MAX_TOPIC_BYTES)
+
+    const commentRes = checkPackageDocsQuality({
+      rootDir: REPO_ROOT,
+      targets: ['packages/api/resources/comment'],
+      baseRef: null,
+      registryPath: null,
+    })
+    expect(commentRes.problems).toEqual([])
+
+    // 3. app/core/ui provider.ts and types.ts: zero em-dashes, explicit pointers, export notes <= 512 B.
+    const uiProvider = readFileSync(join(REPO_ROOT, 'packages/app/core/ui/src/provider.ts'), 'utf8')
+    const uiTypes = readFileSync(join(REPO_ROOT, 'packages/app/core/ui/src/types.ts'), 'utf8')
+    expect(uiProvider).not.toContain('\u2014')
+    expect(uiTypes).not.toContain('\u2014')
+
+    for (const [label, source] of [
+      ['provider.ts', uiProvider],
+      ['types.ts', uiTypes],
+    ]) {
+      expect(source, `${label} pointers`).toContain('@see UIClassMapPrimitives')
+      expect(source, `${label} pointers`).toContain('@see DisplayBox')
+      expect(source, `${label} pointers`).toContain('@see StyleCondition')
+      expect(source, `${label} pointers`).toContain("cm.display('hidden')")
+      expect(source, `${label} pointers`).toContain('cm.hiddenBelow(bp)')
+      expect(source, `${label} pointers`).toContain('cm.hiddenFrom(bp)')
+      expect(source, `${label} pointers`).toContain('cm.when(condition)')
+    }
+
+    const providerNotes = extractExportNotesFromText(
+      uiProvider,
+      'packages/app/core/ui/src/provider.ts',
+    )
+    const getClassMapNote = providerNotes.find((n) => n.name === 'getClassMap')
+    expect(getClassMapNote).toBeDefined()
+    expect(getClassMapNote.bytes).toBeLessThanOrEqual(DEFAULT_MAX_EXPORT_NOTE_BYTES)
+
+    const uiAllNotes = collectPackageExportNotes(
+      join(REPO_ROOT, 'packages/app/core/ui/src/index.ts'),
+      REPO_ROOT,
+      join(REPO_ROOT, 'packages/app/core/ui'),
+    )
+    const uiClassMapNote = uiAllNotes.find((n) => n.name === 'UIClassMap')
+    expect(uiClassMapNote).toBeDefined()
+    expect(uiClassMapNote.bytes).toBeLessThanOrEqual(DEFAULT_MAX_EXPORT_NOTE_BYTES)
+  })
 })

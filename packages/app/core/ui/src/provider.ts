@@ -56,7 +56,7 @@ export function hasProvider(): boolean {
 }
 
 // ============================================================================
-// CLASS MAP — STYLING-AGNOSTIC CLASS RESOLUTION
+// CLASS MAP: STYLING-AGNOSTIC CLASS RESOLUTION
 // ============================================================================
 
 /**
@@ -77,11 +77,17 @@ export function setClassMap(classMap: UIClassMap): void {
 }
 
 /**
- * Retrieves the bonded UIClassMap, throwing if none is configured.
- * Use this to resolve styling-agnostic class names in components.
+ * Returns the bonded {@link UIClassMap}, throwing if unset. Includes component
+ * resolvers and {@link UIClassMapPrimitives}: `cm.display('hidden')` (`'hidden'`
+ * is a {@link DisplayBox} literal, alongside `cm.hiddenBelow(bp)` /
+ * `cm.hiddenFrom(bp)`) and `cm.when(condition)` ({@link StyleCondition}).
  *
- * @returns The bonded UIClassMap implementation.
- * @throws {Error} If no UIClassMap has been bonded via `setClassMap()`.
+ * @see UIClassMap
+ * @see UIClassMapPrimitives
+ * @see DisplayBox
+ * @see StyleCondition
+ * @returns The bonded UIClassMap.
+ * @throws {Error} If unset via `setClassMap()`.
  */
 export function getClassMap(): UIClassMap {
   const classMap = bondGet<UIClassMap>(BOND_TYPE_CLASSMAP)

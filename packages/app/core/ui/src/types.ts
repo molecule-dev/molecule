@@ -179,7 +179,7 @@ export interface BaseProps {
   /**
    * Automation ID for AI agents and E2E tests. Maps to the `data-mol-id`
    * HTML attribute. Use `molId()` from `./automation.js` to generate
-   * semantic IDs. (Tooling only — screen readers do not expose `data-*`
+   * semantic IDs. (Tooling only: screen readers do not expose `data-*`
    * attributes; accessible names come from labels/`aria-*`.)
    */
   automationId?: string
@@ -413,7 +413,7 @@ export type FieldAlign = 'left' | 'center' | 'right'
  * Where a form control (`Input`, `Select`, `Textarea`) renders its `label`.
  *
  * - `'inside'` (default): compact label anchored at the top-left inside the field
- *   (the Molecule v1 style). Any part of the field — including the label area —
+ *   (the Molecule v1 style). Any part of the field (including the label area)
  *   is clickable and focuses/opens the control.
  * - `'outside'`: block label rendered above the field.
  */
@@ -535,7 +535,7 @@ export interface FloatingInputProps
  */
 export interface TextareaProps extends TextareaElementProps, Pick<TextFieldProps, 'onValueChange'> {
   /**
-   * Text size tier (see {@link TextareaClassOptions.size}) — pass the same
+   * Text size tier (see {@link TextareaClassOptions.size}): pass the same
    * `size` as a neighboring Input or Select for identical font sizes and line heights.
    */
   size?: Size
@@ -770,7 +770,7 @@ export interface RadioGroupProps<T = string> extends BaseProps {
   /**
    * Shared `name` attribute for the group's radio inputs (used for native
    * form submission). When omitted, a unique per-instance name is generated
-   * so separate groups never merge — the visible `label` is deliberately
+   * so separate groups never merge; the visible `label` is deliberately
    * NOT used as the name, because two groups with the same label (e.g. two
    * "Size" pickers) would otherwise form ONE native radio group and
    * deselect each other.
@@ -1849,7 +1849,7 @@ export interface DropdownProps<T = string> extends BaseProps {
 // PAGE SHELL
 // ============================================================================
 
-/** Props for the PageShell component — authenticated page wrapper with navigation. */
+/** Props for the PageShell component: authenticated page wrapper with navigation. */
 export interface PageShellProps extends BaseProps {
   /** Sidebar content (navigation links). */
   sidebar?: Children
@@ -1867,7 +1867,7 @@ export interface PageShellProps extends BaseProps {
 // EMPTY STATE
 // ============================================================================
 
-/** Props for the EmptyState component — shown when a list or section has no data. */
+/** Props for the EmptyState component: shown when a list or section has no data. */
 export interface EmptyStateProps extends BaseProps {
   /** Custom content displayed inside the empty state. */
   children?: Children
@@ -1906,7 +1906,7 @@ export interface PageHeaderProps extends BaseProps {
 }
 
 // ============================================================================
-// CLASS MAP — STYLING-AGNOSTIC CLASS RESOLUTION
+// CLASS MAP: STYLING-AGNOSTIC CLASS RESOLUTION
 // ============================================================================
 
 /**
@@ -1923,7 +1923,7 @@ export type ClassMapValue =
   | Record<string, boolean | undefined | null>
 
 // ============================================================================
-// UTILITY SCALES — Spacing, Typography, Sizing
+// UTILITY SCALES: Spacing, Typography, Sizing
 // ============================================================================
 
 /**
@@ -2078,7 +2078,7 @@ export type MaxWidthScale =
   | TailwindArbitraryBracket
 
 /**
- * Width value — fractional, keyword, or numeric (mapped to spacing scale).
+ * Width value: fractional, keyword, or numeric (mapped to spacing scale).
  */
 export type WidthValue =
   | 'full'
@@ -2096,7 +2096,7 @@ export type WidthValue =
   | TailwindArbitraryBracket
 
 /**
- * Height value — fractional, keyword, or numeric (mapped to spacing scale).
+ * Height value: fractional, keyword, or numeric (mapped to spacing scale).
  */
 export type HeightValue =
   | 'full'
@@ -2310,7 +2310,7 @@ export interface AccordionClassOptions {
 /**
  * Options for resolving tabs (`tabsList`/`tabsTrigger`/`tabsContent`) CSS
  * classes via UIClassMap. Active vs inactive trigger styling is NOT one of
- * these options — it is expressed as `data-[state=active]` CSS attribute
+ * these options: it is expressed as `data-[state=active]` CSS attribute
  * selectors baked into the returned class string, driven by the
  * `data-state="active"|"inactive"` attribute the framework binding already
  * sets on the trigger element (see `@molecule/app-ui-react`'s `Tabs`).
@@ -2389,31 +2389,22 @@ export type ToastPosition =
 export type AccentTone = 'default' | 'primary' | 'info' | 'success' | 'warning' | 'error' | 'custom'
 
 /**
- * UIClassMap interface — the contract for styling-agnostic class resolution.
+ * Styling-agnostic class resolution contract returned by {@link getClassMap}
+ * and implemented by each UI bond (Tailwind, Bootstrap, etc.).
  *
- * Each styling library (Tailwind, Bootstrap, etc.) provides its own UIClassMap
- * implementation. Component resolvers accept GENERIC variant names from
- * `@molecule/app-ui` types and map to library-specific classes internally.
+ * Includes {@link UIClassMapPrimitives}: `cm.display('hidden')` (`'hidden'` is
+ * a {@link DisplayBox} literal, alongside `cm.hiddenBelow(bp)` /
+ * `cm.hiddenFrom(bp)`) and `cm.when(condition)` ({@link StyleCondition}).
  *
- * Framework UI packages (`@molecule/app-ui-react`, etc.) call getClassMap()
- * at render time to resolve classes without knowing which styling library
- * is active.
- *
+ * @see UIClassMapPrimitives
+ * @see DisplayBox
+ * @see StyleCondition
  * @example
  * ```typescript
- * // At app startup:
- * import { setClassMap } from '`@molecule/app-ui`'
- * import { classMap } from '`@molecule/app-ui-tailwind`'
- * setClassMap(classMap)
- *
- * // In framework components:
+ * import { getClassMap } from '@molecule/app-ui'
  * const cm = getClassMap()
- * const classes = cm.cn(cm.button({ variant: 'solid', size: 'md' }), className)
+ * const classes = cm.cn(cm.button({ variant: 'solid', size: 'md' }), cm.display('hidden'))
  * ```
- *
- * The style primitives (spacing, size, colour, type, surfaces, motion and the
- * conditions they apply under) are declared in {@link UIClassMapPrimitives}, which
- * this interface includes and which `cm.when(…)` returns.
  */
 export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives {
   /**
@@ -2675,7 +2666,7 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
   labelBlock: string
   /** Form fieldset wrapper. */
   formFieldset: string
-  /** Fieldset with display:contents — invisible wrapper for disabled state. */
+  /** Fieldset with display:contents (invisible wrapper for disabled state). */
   formFieldsetContents: string
   /** Form field group wrapper. */
   formField: string
@@ -2836,7 +2827,7 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
   /**
    * Readable text colour for content sitting on {@link bgPrimaryContainer}.
    *
-   * The counterpart the theme guarantees contrast against — see the note on
+   * The counterpart the theme guarantees contrast against (see the note on
    * `bgPrimaryContainer`. Note it is NOT interchangeable with `textPrimary`:
    * some themes build a dark primary container and give this a light value, so
    * pairing it with a light tint inverts the problem (measured at 1.07:1 in one
@@ -2895,7 +2886,7 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
   /**
    * Primary-tinted container background, paired with {@link textOnPrimaryContainer}.
    *
-   * Use this pair — never `bgPrimarySubtle` + `textPrimary` — whenever TEXT sits
+   * Use this pair (never `bgPrimarySubtle` + `textPrimary`) whenever TEXT sits
    * on a primary tint. The brand colour as text on a 10% tint of itself is only
    * legible when the brand is already dark: measured across the flagship themes,
    * an amber brand scores 1.98:1 there and no shade of the hue fixes it, because
@@ -2967,7 +2958,7 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
   // ---- Touch / pointer utilities ----
 
   /**
-   * Minimum interactive hit-area for touch (coarse-pointer) devices — WCAG 2.5.5
+   * Minimum interactive hit-area for touch (coarse-pointer) devices (WCAG 2.5.5
    * "Target Size". Resolves to a `>=44x44px` minimum that applies ONLY on
    * coarse-pointer devices, so fine-pointer (mouse) layouts keep their compact
    * control sizing. Compose onto small icon buttons/controls that would otherwise
@@ -2979,7 +2970,7 @@ export interface UIClassMap extends UIClassMapNativeSplit, UIClassMapPrimitives 
 
   /**
    * Compact coarse-pointer hit-area floor (`>=36x36px`) for inline CTAs inside
-   * dense surfaces — banner/notice-card action buttons, chat-card actions —
+   * dense surfaces (banner/notice-card action buttons, chat-card actions)
    * where the full 44px {@link touchTarget} visibly overwhelms the strip or
    * card that hosts them. 36px is still comfortably tappable; reserve the full
    * 44px floor for standalone controls. Like {@link touchTarget} it applies
