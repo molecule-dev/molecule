@@ -1,5 +1,5 @@
 /**
- * DuckDB's SQL capability declaration — what the bond can and cannot reproduce
+ * DuckDB's SQL capability declaration: what the bond can and cannot reproduce
  * from the PostgreSQL-dialect setup library.
  *
  * `@molecule/api-database` defines the contract (`SqlCapabilities`); the same
@@ -25,7 +25,7 @@ import type { SqlCapabilities } from '@molecule/api-database'
  *
  * `fk-referential-action` is deliberately `unsupported`: applying the setup
  * library with the action dropped would make a parent delete fail while child
- * rows exist, where PostgreSQL cascades — a silently changed delete, which this
+ * rows exist, where PostgreSQL cascades: a silently changed delete, which this
  * bond refuses rather than reproduces inexactly.
  */
 export const sqlCapabilities: SqlCapabilities = {

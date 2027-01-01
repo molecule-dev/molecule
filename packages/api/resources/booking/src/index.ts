@@ -51,12 +51,14 @@
  *   are `pending -> confirmed | cancelled` and `confirmed -> completed | cancelled | no-show`.
  *   Terminal states (`completed`, `cancelled`, `no-show`) reject all further transitions and
  *   reschedules with `409`.
- * - **Atomic `409` conflict policy:** `book` and `reschedule` reject overlapping active
- *   (non-cancelled) bookings for the same `(resourceType, resourceId)` with `409`;
- *   `checkAvailability` (`?date=YYYY-MM-DD`, `400` without it) is a display aid only.
- *   `confirm`, `complete`, `cancel`, and `reschedule` run conditional `updateMany` matching
- *   `(id, currentStatus)` and return `409` when a competing concurrent transition already
- *   updated the row.
+ * - **Atomic `409` conflict policy:** `book` and `reschedule` serialize overlapping
+ *   reservation writes per `(resourceType, resourceId)` inside a transaction when available
+ *   with post-write overlap verification, rejecting overlapping active (non-cancelled)
+ *   bookings with `409`; `checkAvailability` (`?date=YYYY-MM-DD`, `400` without it) is a
+ *   display aid only. `confirm`, `complete`, `cancel`, and `reschedule` run conditional
+ *   `updateMany` matching the authorized row snapshot (`id`, `status`, `updatedAt`, plus
+ *   `startTime`/`endTime` on `reschedule`, `confirm`, and `complete`) and return `409` when
+ *   a competing concurrent transition or reschedule already updated the row.
  * - **Setup migration:** `src/__setup__/bookings.sql` ships with this package and must exist
  *   in the target database before use (scaffolded apps apply it automatically).
  *

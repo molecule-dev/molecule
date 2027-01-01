@@ -1,7 +1,7 @@
 /**
  * Process-lifecycle integration for the DuckDB bond.
  *
- * Optional and dynamic — a project without `@molecule/api-process-lifecycle`
+ * Optional and dynamic: a project without `@molecule/api-process-lifecycle`
  * imports this bond unchanged. With the package present, `/health/ready` runs
  * a CRITICAL `SELECT 1` (a DuckDB file can be locked, removed, or its disk
  * full after boot) and the ordered shutdown closes the pool.
@@ -45,6 +45,6 @@ export function registerLifecycleIntegration(resources: {
       })
     })
     .catch((_error) => {
-      // @molecule/api-process-lifecycle is not installed — nothing to wire.
+      // @molecule/api-process-lifecycle is not installed: nothing to wire.
     })
 }

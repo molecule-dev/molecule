@@ -830,6 +830,28 @@ export async function verifyPublishedSite(
     htmlWalkError = formatErr(error)
   }
 
+  if (
+    htmlWalkError === undefined &&
+    options.allowEmptyOutput !== true &&
+    assets.status === 'pass'
+  ) {
+    if (fileCount === 0) {
+      const message = redactSecrets(
+        `Published output directory is empty (0 files emitted): ${sanitizePathForError(emitRoot, secrets)}`,
+        secrets,
+      )
+      assets = { status: 'fail', error: message }
+      failures.push({ check: 'assets', message })
+    } else if (htmlFileCount === 0 && options.allowNoHtml !== true) {
+      const message = redactSecrets(
+        `Published output directory contains no HTML documents: ${sanitizePathForError(emitRoot, secrets)}`,
+        secrets,
+      )
+      assets = { status: 'fail', error: message }
+      failures.push({ check: 'assets', message })
+    }
+  }
+
   let deploymentUrls: PublishedSiteCheckResult
   if (options.allowLocalDeploymentUrls === true) {
     deploymentUrls = { status: 'skipped' }

@@ -867,4 +867,46 @@ describe('repeated paragraphs, lists, headings, empty notes, switch states, and 
       expect(topBeforeRemarks, cssVar).toContain(cssVar)
     }
   })
+
+  it('disambiguates root wrapper id when blocks html already contains the default or custom rootId and keeps data-mn-for synced', () => {
+    const defaultCollision = renderMarginNotes({
+      blocks: [
+        { id: 'b0', html: '<h2 id="margin-notes">Margin Notes</h2>', noteIds: ['s0'] },
+        { id: 'b1', html: '<p>Prose paragraph.</p>', noteIds: ['s0'] },
+      ],
+      notes: [{ id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Note body.</p>' }],
+      kinds,
+    })
+    const fullDefault = parse(defaultCollision.switchesHtml + defaultCollision.html)
+    const defaultIds = [...fullDefault.querySelectorAll('[id]')].map(
+      (el) => el.getAttribute('id') ?? '',
+    )
+    expect(new Set(defaultIds).size).toBe(defaultIds.length)
+    const rootEl = fullDefault.querySelector('[data-mn-root]')
+    expect(rootEl?.getAttribute('id')).toBe('margin-notes-2')
+    expect(fullDefault.querySelector('#margin-notes')?.tagName).toBe('H2')
+    expect(fullDefault.querySelector('#margin-notes-2-note-s0')).not.toBeNull()
+    for (const el of fullDefault.querySelectorAll('[data-mn-for]')) {
+      expect(el.getAttribute('data-mn-for')).toBe('margin-notes-2')
+    }
+
+    const customCollision = renderMarginNotes({
+      id: 'article-notes',
+      blocks: [
+        { id: 'b0', html: '<h2 id="article-notes">Article Notes</h2>', noteIds: ['s0'] },
+        { id: 'b1', html: '<p id="article-notes-2">Second anchor.</p>', noteIds: ['s0'] },
+      ],
+      notes: [{ id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Note body.</p>' }],
+      kinds,
+    })
+    const fullCustom = parse(customCollision.switchesHtml + customCollision.html)
+    const customIds = [...fullCustom.querySelectorAll('[id]')].map(
+      (el) => el.getAttribute('id') ?? '',
+    )
+    expect(new Set(customIds).size).toBe(customIds.length)
+    expect(fullCustom.querySelector('[data-mn-root]')?.getAttribute('id')).toBe('article-notes-3')
+    for (const el of fullCustom.querySelectorAll('[data-mn-for]')) {
+      expect(el.getAttribute('data-mn-for')).toBe('article-notes-3')
+    }
+  })
 })

@@ -4,6 +4,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { authorizeBookingAction } from '../authorizers/index.js'
+import { buildConditionalWhere, nextUpdatedAt } from '../concurrency.js'
 import type { BookingRow, BookingStatus, CancelBookingInput } from '../types.js'
 import { STATUS_TRANSITIONS } from '../types.js'
 import { toBooking } from '../utilities.js'
@@ -79,23 +80,16 @@ export async function cancel(req: MoleculeRequest, res: MoleculeResponse): Promi
       return
     }
 
-    const now = new Date().toISOString()
+    const now = nextUpdatedAt(row.updatedAt)
     const metadata = { ...booking.metadata }
     if (input?.reason) metadata.cancellationReason = input.reason
     const savedMetadata = Object.keys(metadata).length > 0 ? JSON.stringify(metadata) : null
 
-    const updateResult = await updateMany(
-      'bookings',
-      [
-        { field: 'id', operator: '=', value: row.id },
-        { field: 'status', operator: '=', value: row.status },
-      ],
-      {
-        status: 'cancelled',
-        metadata: savedMetadata,
-        updatedAt: now,
-      },
-    )
+    const updateResult = await updateMany('bookings', buildConditionalWhere(row, false), {
+      status: 'cancelled',
+      metadata: savedMetadata,
+      updatedAt: now,
+    })
 
     if (!updateResult || updateResult.affected < 1) {
       const current = await findById<BookingRow>('bookings', row.id)

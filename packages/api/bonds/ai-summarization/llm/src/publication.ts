@@ -16,7 +16,6 @@ import {
   combineSummaryPolicyIds,
   composeSummaryValidators,
   evaluateSummaryValidator,
-  normalizeValidSummaryModel,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
   type StrictSummary,
@@ -31,6 +30,7 @@ import {
   type SummarizeBatchStrictOptions,
   summaryContentKey,
 } from './cache.js'
+import { normalizeValidSummaryModel, sanitizePublicSummaryError } from './metadata.js'
 import { resolveSummarizerIdentity } from './provider-config.js'
 
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
@@ -369,7 +369,7 @@ export function toPublishedSummaryRecord(
   }
 
   if (!result.available) {
-    const error = normalizeOptionalString(result.error)
+    const error = sanitizePublicSummaryError(result.reason, normalizeOptionalString(result.error))
     return Object.freeze({
       id,
       available: false as const,
@@ -625,11 +625,14 @@ export async function createPublishedSummaries(
       if (record.cached) cached += 1
     } else {
       unavailable += 1
+      const diagnosticError =
+        (!strictResult.available ? normalizeOptionalString(strictResult.error) : undefined) ??
+        record.error
       const failure: PublishedSummaryFailure = Object.freeze({
         id: record.id,
         contentKey: record.contentKey,
         reason: record.reason,
-        ...(record.error !== undefined ? { error: record.error } : {}),
+        ...(diagnosticError !== undefined ? { error: diagnosticError } : {}),
         ...(record.cacheKey !== undefined ? { cacheKey: record.cacheKey } : {}),
       })
       if (onFailureCallback) {

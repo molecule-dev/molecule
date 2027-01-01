@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { unbond } from '@molecule/api-bond'
-import { type DatabasePool, findById, setPool, setStore } from '@molecule/api-database'
+import { type DatabasePool, findById, findMany, setPool, setStore } from '@molecule/api-database'
 import { createPool, createStore, translateDdlToSqlite } from '@molecule/api-database-sqlite'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
@@ -396,5 +396,193 @@ describe('@molecule/api-resource-booking real-SQLite authorization and atomic tr
     const ownerComplete = makeRes('owner-1')
     await complete(makeReq({ params: { id: bookingId } }), ownerComplete.res)
     expect(ownerComplete.recorded.statusCode).toBe(200)
+  })
+
+  it('serializes two concurrent overlapping book calls on the same resource (1x201 and 1x409)', async () => {
+    let releaseBarrier!: () => void
+    let arrived = 0
+    const barrier = new Promise<void>((resolve) => {
+      releaseBarrier = resolve
+    })
+
+    // Hold both callers inside authorization so both race into the slot check + insert simultaneously.
+    registerBookingAuthorizer('tool', async () => {
+      arrived += 1
+      if (arrived === 2) releaseBarrier()
+      await barrier
+      return 'allow' as const
+    })
+
+    const reqA = makeRes('borrower-a')
+    const reqB = makeRes('borrower-b')
+
+    await Promise.all([
+      book(
+        makeReq({
+          body: {
+            resourceType: 'tool',
+            resourceId: 'shared-planer-1',
+            startTime: '2027-05-01T10:00:00.000Z',
+            duration: 60,
+          },
+        }),
+        reqA.res,
+      ),
+      book(
+        makeReq({
+          body: {
+            resourceType: 'tool',
+            resourceId: 'shared-planer-1',
+            startTime: '2027-05-01T10:30:00.000Z',
+            duration: 60,
+          },
+        }),
+        reqB.res,
+      ),
+    ])
+
+    const statuses = [reqA.recorded.statusCode, reqB.recorded.statusCode].sort((a, b) => a - b)
+    expect(statuses).toEqual([201, 409])
+
+    const loserBody = (
+      reqA.recorded.statusCode === 409 ? reqA.recorded.body : reqB.recorded.body
+    ) as { errorKey: string }
+    expect(loserBody.errorKey).toBe('booking.error.conflict')
+
+    const persisted = await findMany<BookingRow>('bookings', {
+      where: [
+        { field: 'resourceType', operator: '=', value: 'tool' },
+        { field: 'resourceId', operator: '=', value: 'shared-planer-1' },
+      ],
+    })
+    expect(persisted).toHaveLength(1)
+  })
+
+  it('prevents two concurrent reschedules on the same booking from both succeeding (1x200 and 1x409)', async () => {
+    let releaseBarrier!: () => void
+    let arrived = 0
+    const barrier = new Promise<void>((resolve) => {
+      releaseBarrier = resolve
+    })
+
+    registerBookingAuthorizer('tool', async ({ action }) => {
+      if (action === 'book') return 'allow' as const
+      arrived += 1
+      if (arrived === 2) releaseBarrier()
+      await barrier
+      return 'allow' as const
+    })
+
+    const createdRes = makeRes('requester-1')
+    await book(
+      makeReq({
+        body: {
+          resourceType: 'tool',
+          resourceId: 'router-1',
+          startTime: '2027-05-02T10:00:00.000Z',
+          duration: 60,
+        },
+      }),
+      createdRes.res,
+    )
+    const bookingId = (createdRes.recorded.body as Booking).id
+
+    const resA = makeRes('requester-1')
+    const resB = makeRes('requester-1')
+
+    await Promise.all([
+      reschedule(
+        makeReq({
+          params: { id: bookingId },
+          body: { startTime: '2027-05-03T09:00:00.000Z', duration: 60 },
+        }),
+        resA.res,
+      ),
+      reschedule(
+        makeReq({
+          params: { id: bookingId },
+          body: { startTime: '2027-05-04T14:00:00.000Z', duration: 90 },
+        }),
+        resB.res,
+      ),
+    ])
+
+    const statuses = [resA.recorded.statusCode, resB.recorded.statusCode].sort((a, b) => a - b)
+    expect(statuses).toEqual([200, 409])
+
+    const loserBody = (
+      resA.recorded.statusCode === 409 ? resA.recorded.body : resB.recorded.body
+    ) as { errorKey: string }
+    expect(loserBody.errorKey).toBe('booking.error.cannotReschedule')
+
+    const winnerBody = (
+      resA.recorded.statusCode === 200 ? resA.recorded.body : resB.recorded.body
+    ) as Booking
+    const persisted = await findById<BookingRow>('bookings', bookingId)
+    expect(persisted?.startTime).toBe(winnerBody.startTime)
+    expect(persisted?.duration).toBe(winnerBody.duration)
+  })
+
+  it('rejects confirm with 409 when a concurrent reschedule changes the slot after confirm authorization', async () => {
+    let confirmAuthorized!: () => void
+    const confirmReady = new Promise<void>((resolve) => {
+      confirmAuthorized = resolve
+    })
+    let releaseConfirm!: () => void
+    const allowConfirmCommit = new Promise<void>((resolve) => {
+      releaseConfirm = resolve
+    })
+
+    registerBookingAuthorizer('tool', async ({ action }) => {
+      if (action === 'confirm') {
+        confirmAuthorized()
+        await allowConfirmCommit
+      }
+      return 'allow' as const
+    })
+
+    const createdRes = makeRes('requester-1')
+    await book(
+      makeReq({
+        body: {
+          resourceType: 'tool',
+          resourceId: 'sander-1',
+          startTime: '2027-05-05T10:00:00.000Z',
+          duration: 60,
+        },
+      }),
+      createdRes.res,
+    )
+    const bookingId = (createdRes.recorded.body as Booking).id
+
+    // Start confirm so it loads and authorizes the 10:00 slot, then pause before updateMany.
+    const confirmCall = makeRes('approver-1')
+    const confirmPromise = confirm(makeReq({ params: { id: bookingId } }), confirmCall.res)
+    await confirmReady
+
+    // Requester reschedules the pending booking to a completely different day before confirm commits.
+    const rescheduleCall = makeRes('requester-1')
+    await reschedule(
+      makeReq({
+        params: { id: bookingId },
+        body: { startTime: '2027-05-10T16:00:00.000Z', duration: 120 },
+      }),
+      rescheduleCall.res,
+    )
+    expect(rescheduleCall.recorded.statusCode).toBe(200)
+
+    // Now let confirm attempt to commit; conditional updateMany MUST reject with 409!
+    releaseConfirm()
+    await confirmPromise
+
+    expect(confirmCall.recorded.statusCode).toBe(409)
+    expect((confirmCall.recorded.body as { errorKey: string }).errorKey).toBe(
+      'booking.error.cannotConfirm',
+    )
+
+    const persisted = await findById<BookingRow>('bookings', bookingId)
+    expect(persisted?.status).toBe('pending')
+    expect(persisted?.startTime).toBe('2027-05-10T16:00:00.000Z')
+    expect(persisted?.duration).toBe(120)
   })
 })

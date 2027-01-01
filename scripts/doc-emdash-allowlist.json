@@ -324,7 +324,6 @@
   "packages/api/core/config": 2,
   "packages/api/core/crm": 3,
   "packages/api/core/crypto-prices": 4,
-  "packages/api/core/database": 19,
   "packages/api/core/deploy-rollout": 1,
   "packages/api/core/deploy-target": 9,
   "packages/api/core/directions": 10,

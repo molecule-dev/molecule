@@ -1116,4 +1116,111 @@ describe('ai-summarization-llm provider', () => {
       method: 'extractive',
     })
   })
+
+  it('never attributes attempt 1 model-less text or prefix to attempt 2 model on fallback', async () => {
+    // Case 1: sentences: 2 prefix fallback (attempt 1 model-less 2-sentence over-cap + attempt 2 modeled fragment).
+    let prefixCall = 0
+    const prefixAi: AIProvider = {
+      name: 'mixed-model-prefix-ai',
+      async *chat() {
+        prefixCall += 1
+        if (prefixCall === 1) {
+          yield {
+            type: 'text' as const,
+            content:
+              'Short first sentence. Second sentence pushes the combined reply well beyond the strict word ceiling.',
+          }
+          // Intentionally omit provider.model on attempt 1!
+          yield { type: 'done' as const, usage: { inputTokens: 10, outputTokens: 12 } }
+          return
+        }
+        yield { type: 'text' as const, content: 'Unusable trailing fragment without punctuation' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 10, outputTokens: 6 },
+          provider: { model: 'attempt-2-model' },
+        }
+      },
+    }
+    const prefixRes = await createProvider({ aiProvider: prefixAi }).summarize({
+      text: 'Long source article body.',
+      sentences: 2,
+      maxWords: 5,
+      attempts: 2,
+    })
+    expect(prefixRes.summary).toBe('Short first sentence.')
+    expect(prefixRes.withinCap).toBe(true)
+    expect(prefixRes.model).toBeUndefined()
+
+    // Case 2: sentences: 1 shortest over-cap fallback (attempt 1 model-less over-cap + attempt 2 modeled fragment).
+    let shortestCall = 0
+    const shortestAi: AIProvider = {
+      name: 'mixed-model-shortest-ai',
+      async *chat() {
+        shortestCall += 1
+        if (shortestCall === 1) {
+          yield {
+            type: 'text' as const,
+            content: 'This attempt one sentence exceeds the four word ceiling.',
+          }
+          yield { type: 'done' as const, usage: { inputTokens: 8, outputTokens: 9 } }
+          return
+        }
+        yield { type: 'text' as const, content: 'Incomplete fragment without stop' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 8, outputTokens: 5 },
+          provider: { model: 'attempt-2-model' },
+        }
+      },
+    }
+    const shortestRes = await createProvider({ aiProvider: shortestAi }).summarize({
+      text: 'Long source article body.',
+      format: 'tldr',
+      maxWords: 4,
+      attempts: 2,
+    })
+    expect(shortestRes.summary).toBe('This attempt one sentence exceeds the four word ceiling.')
+    expect(shortestRes.withinCap).toBe(false)
+    expect(shortestRes.model).toBeUndefined()
+  })
+
+  it('preserves cache identity across depth-20 chained transparent wrappers and keeps peerDependencies aligned with core 1.6.0', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { dirname, resolve } = await import('node:path')
+    const { fileURLToPath } = await import('node:url')
+    const pkgJson = JSON.parse(
+      readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../package.json'), 'utf8'),
+    ) as { peerDependencies: Record<string, string> }
+    expect(pkgJson.peerDependencies['@molecule/api-ai-summarization']).toBe('^1.6.0')
+
+    const ai: AIProvider = {
+      name: 'deep-chain-ai',
+      async *chat() {
+        yield { type: 'text' as const, content: 'Concise deep wrapper summary.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 8, outputTokens: 5 },
+          provider: { model: 'deep-chain-model-v1' },
+        }
+      },
+    }
+    const base = createProvider({ aiProvider: ai, model: 'deep-chain-model-v1' })
+    let current = base
+    for (let depth = 1; depth <= 20; depth += 1) {
+      current =
+        depth % 2 === 0
+          ? decorateSummarizer(current, { name: `wrap-${depth}` })
+          : inheritSummarizerIdentity(
+              { name: `inh-${depth}`, summarize: (req) => current.summarize(req) },
+              current,
+            )
+    }
+
+    const resolved = resolveSummarizerIdentity(current)
+    expect(resolved.rootProvider).toBe(base)
+    expect(resolved.model).toBe('deep-chain-model-v1')
+    expect(resolved.llmConfig?.model).toBe('deep-chain-model-v1')
+    expect(resolved.llmConfig?.aiProvider).toBe(ai)
+  })
 })

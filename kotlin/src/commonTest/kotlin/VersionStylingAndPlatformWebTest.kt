@@ -590,6 +590,8 @@ class VersionStylingAndPlatformWebTest {
     assertTrue("role=\"img\" aria-label=\"Edited\"" in rendered.html)
     assertTrue("data-mol-id=\"margin-notes-switches-side\"" in rendered.switchesHtml)
     assertTrue("data-mol-id=\"margin-notes-bar\"" in rendered.html)
+    assertTrue("<div data-mn-block=\"b1\"" in rendered.html)
+    assertFalse("<div data-mn-block id=" in rendered.html)
 
     val anchors = extractMarginNoteAnchors(rendered.html)
     assertEquals(3, anchors.size)

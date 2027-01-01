@@ -819,4 +819,66 @@ describe('parseMarkdownBlocks pieceAttributes', () => {
     expect(xssDoc.html).not.toContain('<script>')
     expect(xssDoc.html).not.toContain('data-mn-target')
   })
+
+  it('allocates headings, footnotes, reserved wrapper ids, and block/piece ids from one shared document namespace', () => {
+    const md = [
+      '## Fn 1',
+      '',
+      'Body referencing a footnote[^1] and again[^1].',
+      '',
+      '## Fnref 1',
+      '',
+      '## Margin Notes',
+      '',
+      '## Block 0',
+      '',
+      '- First list item',
+      '- Second list item',
+      '',
+      '[^1]: Footnote body text.',
+    ].join('\n')
+
+    const collectAllIds = (html: string): string[] =>
+      [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]!)
+
+    // 1. Direct provider.render() keeps footnote ids intact and disambiguates colliding headings.
+    const rendered = provider.render(md)
+    const renderedIds = collectAllIds(rendered.html)
+    expect(new Set(renderedIds).size).toBe(renderedIds.length)
+    expect(renderedIds).toContain('fn-1')
+    expect(renderedIds).toContain('fnref-1')
+    expect(renderedIds).toContain('fnref-1-2')
+    expect(rendered.toc.map((entry) => entry.id)).toEqual([
+      'fn-1-2',
+      'fnref-1-3',
+      'margin-notes-2',
+      'block-0',
+    ])
+    expect(renderedIds).not.toContain('margin-notes')
+
+    // 2. parseMarkdownBlocks() matches rendered ids and keeps all block/piece ids disjoint too.
+    const parsed = parseMarkdownBlocks(md)
+    expect(parsed.html).toBe(rendered.html)
+    expect(parsed.toc).toEqual(rendered.toc)
+    const parsedDomIds = collectAllIds(parsed.html)
+    const allGeneratedBlockAndPieceIds = parsed.blocks.flatMap((b) => [
+      b.id,
+      ...b.pieces.map((p) => p.id),
+    ])
+    for (const domId of parsedDomIds) {
+      expect(allGeneratedBlockAndPieceIds).not.toContain(domId)
+    }
+
+    // 3. Second render pass with pieceAttributes produces the exact same disambiguated heading ids.
+    const firstListPieceId = parsed.blocks.find((b) => b.kind === 'list')!.pieces[0]!.id
+    const annotated = parseMarkdownBlocks(md, {
+      pieceAttributes: {
+        [firstListPieceId]: { 'data-mn-target': true, 'data-mn-notes': 'n1' },
+      },
+    })
+    const annotatedIds = collectAllIds(annotated.html)
+    expect(new Set(annotatedIds).size).toBe(annotatedIds.length)
+    expect(annotatedIds).toEqual(parsedDomIds)
+    expect(annotated.html).toContain('data-mn-target data-mn-notes="n1"')
+  })
 })

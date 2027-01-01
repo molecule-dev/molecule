@@ -11,6 +11,7 @@ import {
   computeContentRevision,
   discoverSkills,
   isValidGlob,
+  normalizeToolInput,
   PLATFORM_PROOF,
   redactSecrets,
   registeredTaskLogCommand,
@@ -2282,6 +2283,56 @@ describe('buildTools', () => {
     expect(result.actualRevision).toBe(formattedRev)
     expect(backend.writeFile).not.toHaveBeenCalled()
     expect(files.get('/test/file.ts')).toBe('export const a = 1;\n')
+  })
+
+  it('edit_file succeeds after normalizeToolInput mirrors nested replacements[] aliases and still fails closed on nested conflicts', async () => {
+    const backend = mockBackend()
+    let written = ''
+    ;(backend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue('const a = 1\nconst b = 2\n')
+    ;(backend.writeFile as ReturnType<typeof vi.fn>).mockImplementation(
+      async (_p: string, c: string) => {
+        written = c
+      },
+    )
+    const editFile = buildTools(backend).find((t) => t.name === 'edit_file')!
+
+    const preNormalized = normalizeToolInput(TOOL_SCHEMAS.edit_file, {
+      path: '/test/file.ts',
+      replacements: [
+        { old_string: 'const a = 1', replacement: 'const a = 10' },
+        { oldString: 'const b = 2\n', replacement: '' },
+      ],
+    })
+    expect(
+      (preNormalized.input.replacements as Array<Record<string, unknown>>)[0]?.new_string,
+    ).toBe('const a = 10')
+    expect(
+      (preNormalized.input.replacements as Array<Record<string, unknown>>)[1]?.new_string,
+    ).toBe('')
+
+    const applied = (await editFile.execute(preNormalized.input)) as Record<string, unknown>
+    expect(applied.ok).toBe(true)
+    expect(written).toBe('const a = 10\n')
+
+    const conflictBackend = mockBackend()
+    ;(conflictBackend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue('const a = 1\n')
+    const conflictEditFile = buildTools(conflictBackend).find((t) => t.name === 'edit_file')!
+    const preNormalizedConflict = normalizeToolInput(TOOL_SCHEMAS.edit_file, {
+      path: '/test/file.ts',
+      replacements: [
+        { old_string: 'const a = 1', newString: 'const a = 2', replacement: 'const a = 3' },
+      ],
+    })
+    const rejected = (await conflictEditFile.execute(preNormalizedConflict.input)) as Record<
+      string,
+      unknown
+    >
+    expect(rejected.ok).toBeUndefined()
+    expect(String(rejected.error)).toContain('Nothing changed')
+    expect(String(rejected.error)).toContain('"newString"')
+    expect(String(rejected.error)).toContain('"replacement"')
+    expect(String(rejected.error)).not.toContain('\u2014')
+    expect(conflictBackend.writeFile).not.toHaveBeenCalled()
   })
 
   it('edit_file auto-applies a UNIQUE whitespace-only mismatch (rescues indentation churn)', async () => {

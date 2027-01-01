@@ -9,6 +9,7 @@ import {
   normalizeExpectedRevision,
   normalizeToolInput,
 } from '../input-normalizer.js'
+import { MULTI_FILE_TOOL_SCHEMAS } from '../multi-file-tools.js'
 import { TOOL_SCHEMAS } from '../schemas.js'
 import { isPlatformProofLaunch, PLATFORM_PROOF } from '../suite-overlap.js'
 
@@ -350,6 +351,130 @@ describe('normalizeEditReplacement and edit_file alias normalization', () => {
       expect(revConflict.error).toContain('"expected_revision"')
       expect(revConflict.error).toContain('"expectedRevision"')
       expect(revConflict.error).not.toContain('\u2014')
+    }
+  })
+
+  it('mirrors unambiguous nested aliases on edit_file replacements[] and expectedRevision without mutating caller input', () => {
+    const editFilesSchema = MULTI_FILE_TOOL_SCHEMAS.edit_files as NormalizableSchema
+    const rawEditFile = {
+      path: 'src/a.ts',
+      expectedRevision: 'rev-1',
+      replacements: [
+        { old_string: 'old1', replacement: 'new1' },
+        { oldString: 'old2', newString: '', replaceAll: true },
+      ],
+    }
+    const norm = normalizeToolInput(editSchema, rawEditFile)
+    expect(norm.input.expected_revision).toBe('rev-1')
+    const reps = norm.input.replacements as Array<Record<string, unknown>>
+    expect(reps[0]?.new_string).toBe('new1')
+    expect(reps[1]?.old_string).toBe('old2')
+    expect(reps[1]?.new_string).toBe('')
+    expect(reps[1]?.replace_all).toBe(true)
+    expect(norm.aliased).toEqual(
+      expect.arrayContaining([
+        'expectedRevision→expected_revision',
+        'replacements[0].replacement→replacements[0].new_string',
+        'replacements[1].oldString→replacements[1].old_string',
+        'replacements[1].newString→replacements[1].new_string',
+        'replacements[1].replaceAll→replacements[1].replace_all',
+      ]),
+    )
+    // Caller objects remain unmutated.
+    expect((rawEditFile.replacements[0] as Record<string, unknown>).new_string).toBeUndefined()
+    expect((rawEditFile as Record<string, unknown>).expected_revision).toBeUndefined()
+
+    // Downstream normalizers accept synthesized canonical keys even after double normalization.
+    const doubleNorm = normalizeToolInput(editSchema, norm.input)
+    const doubleReps = doubleNorm.input.replacements as Array<Record<string, unknown>>
+    expect(normalizeExpectedRevision(doubleNorm.input)).toEqual({ ok: true, value: 'rev-1' })
+    expect(normalizeEditReplacement(doubleReps[0]!)).toMatchObject({
+      ok: true,
+      old_string: 'old1',
+      new_string: 'new1',
+    })
+    expect(normalizeEditReplacement(doubleReps[1]!)).toMatchObject({
+      ok: true,
+      old_string: 'old2',
+      new_string: '',
+      replace_all: true,
+    })
+
+    // Multi-file edit_files mirrors files[].expectedRevision and files[].replacements[].
+    const rawEditFiles = {
+      files: [
+        {
+          path: 'src/a.ts',
+          expectedRevision: 'rev-a',
+          replacements: [{ oldString: 'a', replacement: 'b', replaceAll: false }],
+        },
+      ],
+    }
+    const batchNorm = normalizeToolInput(editFilesSchema, rawEditFiles)
+    const files = batchNorm.input.files as Array<Record<string, unknown>>
+    const fileReps = files[0]?.replacements as Array<Record<string, unknown>>
+    expect(files[0]?.expected_revision).toBe('rev-a')
+    expect(fileReps[0]?.old_string).toBe('a')
+    expect(fileReps[0]?.new_string).toBe('b')
+    expect(fileReps[0]?.replace_all).toBe(false)
+    expect(normalizeExpectedRevision(files[0]!)).toEqual({ ok: true, value: 'rev-a' })
+    expect(normalizeEditReplacement(fileReps[0]!)).toMatchObject({
+      ok: true,
+      old_string: 'a',
+      new_string: 'b',
+      replace_all: false,
+    })
+    expect((rawEditFiles.files[0] as Record<string, unknown>).expected_revision).toBeUndefined()
+    expect(
+      (rawEditFiles.files[0]!.replacements[0] as Record<string, unknown>).new_string,
+    ).toBeUndefined()
+  })
+
+  it('leaves conflicting nested aliases unsynthesized in normalizeToolInput so edit_file and edit_files fail closed', () => {
+    const editFilesSchema = MULTI_FILE_TOOL_SCHEMAS.edit_files as NormalizableSchema
+
+    const editFileConflict = normalizeToolInput(editSchema, {
+      path: 'src/a.ts',
+      expected_revision: 'r1',
+      expectedRevision: 'r2',
+      replacements: [
+        { old_string: 'a', new_string: 'b', replacement: 'c' },
+        { old_string: 'a', newString: 'b', replacement: 'c' },
+        { old_string: 'a', oldString: 'x', new_string: 'b' },
+        { old_string: 'a', new_string: 'b', replace_all: true, replaceAll: false },
+      ],
+    })
+    expect(normalizeExpectedRevision(editFileConflict.input).ok).toBe(false)
+    const reps = editFileConflict.input.replacements as Array<Record<string, unknown>>
+    expect(reps[1]).toBeDefined()
+    expect(reps[1]!.new_string).toBeUndefined()
+    for (const rep of reps) {
+      const checked = normalizeEditReplacement(rep)
+      expect(checked.ok).toBe(false)
+      if (!checked.ok) expect(checked.error).not.toContain('\u2014')
+    }
+
+    const editFilesConflict = normalizeToolInput(editFilesSchema, {
+      files: [
+        {
+          path: 'src/a.ts',
+          expected_revision: 'r1',
+          expectedRevision: 'r2',
+          replacements: [{ oldString: 'a', newString: 'x', replacement: 'y' }],
+        },
+      ],
+    })
+    const files = editFilesConflict.input.files as Array<Record<string, unknown>>
+    const fileReps = files[0]?.replacements as Array<Record<string, unknown>>
+    expect(normalizeExpectedRevision(files[0]!).ok).toBe(false)
+    expect(fileReps[0]).toBeDefined()
+    expect(fileReps[0]!.old_string).toBe('a')
+    expect(fileReps[0]!.new_string).toBeUndefined()
+    const checkedNested = normalizeEditReplacement(fileReps[0]!)
+    expect(checkedNested.ok).toBe(false)
+    if (!checkedNested.ok) {
+      expect(checkedNested.conflictingKeys).toEqual(['newString', 'replacement'])
+      expect(checkedNested.error).not.toContain('\u2014')
     }
   })
 })

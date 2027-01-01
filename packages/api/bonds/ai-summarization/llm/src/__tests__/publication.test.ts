@@ -412,6 +412,7 @@ describe('published summaries helper (M1)', () => {
         yield { type: 'error' as const, message: 'secondary timeout' }
       },
     }
+    const observedDownFailures: PublishedSummaryFailure[] = []
     const allFailed = await createPublishedSummaries(
       [{ id: 'sec-down', input: { text: 'Prose when all providers are down.' } }],
       {
@@ -421,17 +422,21 @@ describe('published summaries helper (M1)', () => {
           createProvider({ aiProvider: alsoFailing, model: 'secondary-failed-v2' }),
         ],
         defaults: { format: 'tldr', maxWords: 12 },
+        onFailure: (f) => observedDownFailures.push(f),
       },
     )
     const downRow = allFailed.byId['sec-down']
     expect(downRow?.available).toBe(false)
     if (downRow && !downRow.available) {
       expect(downRow.reason).toBe('provider-error')
-      expect(downRow.error).toContain('secondary timeout')
+      expect(downRow.error).toBe('Summarization provider failed to generate a summary.')
+      expect(downRow.error).not.toContain('secondary timeout')
       expect('model' in downRow).toBe(false)
       expect('summary' in downRow).toBe(false)
       expect('prompt' in downRow).toBe(false)
     }
+    expect(observedDownFailures).toHaveLength(1)
+    expect(observedDownFailures[0]?.error).toContain('secondary timeout')
   })
 
   it('never extracts or copies source prose or headings when strict retries exhaust', async () => {
@@ -1515,5 +1520,100 @@ describe('published summaries helper (M1)', () => {
       }),
     ).rejects.toThrow()
     expect(createFileSummaryCache(cancelFile).entries()).toEqual({})
+  })
+
+  it('never publishes attempt 1 model-less prefix under attempt 2 model and sanitizes raw sentinel provider exceptions from PublishedSummaryUnavailable', async () => {
+    // 1. Reproduce HIGH #9: attempt 1 returns model-less 2-sentence over-cap text (whose 1-sentence
+    //    prefix fits), attempt 2 returns a modeled unusable fragment. Under requireMetadata: true,
+    //    attempt 1 MUST NOT be published under attempt 2's model and MUST NOT enter the cache.
+    let callIdx = 0
+    const mixedAi: AIProvider = {
+      name: 'provenance-race-ai',
+      async *chat() {
+        callIdx += 1
+        if (callIdx === 1) {
+          yield {
+            type: 'text' as const,
+            content:
+              'Concise lead sentence. Second sentence pushes the whole attempt over the five word ceiling.',
+          }
+          yield { type: 'done' as const, usage: { inputTokens: 8, outputTokens: 12 } }
+          return
+        }
+        yield { type: 'text' as const, content: 'Unusable fragment with no terminal stop' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 8, outputTokens: 6 },
+          provider: { model: 'attempt-2-wrong-model' },
+        }
+      },
+    }
+    const provCache = createFileSummaryCache(tempCacheFile())
+    const provRes = await createPublishedSummaries(
+      [
+        {
+          id: 'sec-prov',
+          input: {
+            text: 'Source prose for provenance test.',
+            sentences: 2,
+            maxWords: 5,
+            attempts: 2,
+          },
+        },
+      ],
+      {
+        cache: provCache,
+        summarizers: [createProvider({ aiProvider: mixedAi })],
+        prompt: 'section-tldr-v1',
+        requireMetadata: true,
+      },
+    )
+    expect(provRes.byId['sec-prov']).toMatchObject({
+      available: false,
+      reason: 'missing-metadata',
+    })
+    expect('model' in provRes.byId['sec-prov']!).toBe(false)
+    expect(provCache.entries()).toEqual({})
+
+    // 2. Raw sentinel exception message MUST NEVER appear in PublishedSummaryUnavailable, while
+    //    remaining available to internal onFailure/onProviderError diagnostics.
+    const SENTINEL = 'SENTINEL_SECRET_UPSTREAM_ERR_98765'
+    const sentinelSummarizer: AISummarizationProvider = {
+      name: 'sentinel-broken',
+      summarize: async () => {
+        throw new Error(SENTINEL)
+      },
+    }
+    const diagFailures: PublishedSummaryFailure[] = []
+    const sentinelPub = await createPublishedSummaries(
+      [{ id: 'sec-err', input: { text: 'Source text.', format: 'tldr', maxWords: 12 } }],
+      {
+        cache: createFileSummaryCache(tempCacheFile()),
+        summarizers: [sentinelSummarizer],
+        prompt: 'section-tldr-v1',
+        requireMetadata: true,
+        onFailure: (f) => diagFailures.push(f),
+      },
+    )
+    const errRow = sentinelPub.byId['sec-err']
+    expect(errRow).toMatchObject({
+      available: false,
+      reason: 'provider-error',
+      error: 'Summarization provider failed to generate a summary.',
+    })
+    expect(JSON.stringify(sentinelPub)).not.toContain(SENTINEL)
+    expect(diagFailures).toHaveLength(1)
+    expect(diagFailures[0]?.error).toContain(SENTINEL)
+
+    // Direct toPublishedSummaryRecord sanitization check.
+    const directSanitized = toPublishedSummaryRecord(
+      { id: 'sec-direct', input: { text: 'Source text.', format: 'tldr', maxWords: 12 } },
+      { available: false, reason: 'provider-error', error: SENTINEL },
+    )
+    expect(directSanitized.available).toBe(false)
+    if (!directSanitized.available) {
+      expect(directSanitized.error).toBe('Summarization provider failed to generate a summary.')
+      expect(directSanitized.error).not.toContain(SENTINEL)
+    }
   })
 })

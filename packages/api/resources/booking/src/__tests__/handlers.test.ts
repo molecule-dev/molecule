@@ -496,6 +496,7 @@ describe('@molecule/api-resource-booking handlers', () => {
         [
           { field: 'id', operator: '=', value: 'booking-1' },
           { field: 'status', operator: '=', value: 'pending' },
+          { field: 'updatedAt', operator: '=', value: BOOKING_ROW.updatedAt },
         ],
         expect.objectContaining({ status: 'cancelled' }),
       )
@@ -649,6 +650,9 @@ describe('@molecule/api-resource-booking handlers', () => {
         [
           { field: 'id', operator: '=', value: 'booking-1' },
           { field: 'status', operator: '=', value: 'pending' },
+          { field: 'startTime', operator: '=', value: BOOKING_ROW.startTime },
+          { field: 'endTime', operator: '=', value: BOOKING_ROW.endTime },
+          { field: 'updatedAt', operator: '=', value: BOOKING_ROW.updatedAt },
         ],
         expect.objectContaining({
           startTime: '2024-06-16T14:00:00.000Z',
@@ -682,6 +686,9 @@ describe('@molecule/api-resource-booking handlers', () => {
         [
           { field: 'id', operator: '=', value: 'booking-1' },
           { field: 'status', operator: '=', value: 'pending' },
+          { field: 'startTime', operator: '=', value: BOOKING_ROW.startTime },
+          { field: 'endTime', operator: '=', value: BOOKING_ROW.endTime },
+          { field: 'updatedAt', operator: '=', value: BOOKING_ROW.updatedAt },
         ],
         expect.objectContaining({ duration: 60 }),
       )
@@ -771,6 +778,9 @@ describe('@molecule/api-resource-booking handlers', () => {
         [
           { field: 'id', operator: '=', value: 'booking-1' },
           { field: 'status', operator: '=', value: 'pending' },
+          { field: 'startTime', operator: '=', value: BOOKING_ROW.startTime },
+          { field: 'endTime', operator: '=', value: BOOKING_ROW.endTime },
+          { field: 'updatedAt', operator: '=', value: BOOKING_ROW.updatedAt },
         ],
         expect.objectContaining({ status: 'confirmed' }),
       )
@@ -863,6 +873,34 @@ describe('@molecule/api-resource-booking handlers', () => {
         [
           { field: 'id', operator: '=', value: 'booking-1' },
           { field: 'status', operator: '=', value: 'confirmed' },
+          { field: 'startTime', operator: '=', value: BOOKING_ROW.startTime },
+          { field: 'endTime', operator: '=', value: BOOKING_ROW.endTime },
+          { field: 'updatedAt', operator: '=', value: BOOKING_ROW.updatedAt },
+        ],
+        expect.objectContaining({ status: 'completed' }),
+      )
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'booking-1', status: 'completed' }),
+      )
+    })
+
+    it('falls back gracefully when updatedAt is omitted on a mocked booking row', async () => {
+      const rowWithoutUpdatedAt = { ...BOOKING_ROW, status: 'confirmed', updatedAt: undefined }
+      mockFindById.mockResolvedValueOnce(rowWithoutUpdatedAt)
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
+
+      const req = mockReq({ params: { id: 'booking-1' } })
+      const res = mockRes()
+
+      await complete(req, res)
+
+      expect(mockUpdateMany).toHaveBeenCalledWith(
+        'bookings',
+        [
+          { field: 'id', operator: '=', value: 'booking-1' },
+          { field: 'status', operator: '=', value: 'confirmed' },
+          { field: 'startTime', operator: '=', value: BOOKING_ROW.startTime },
+          { field: 'endTime', operator: '=', value: BOOKING_ROW.endTime },
         ],
         expect.objectContaining({ status: 'completed' }),
       )

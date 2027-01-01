@@ -343,7 +343,7 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
         "import { getClassMap } from '@molecule/app-ui'\nfunction Card() {\n  const cm = getClassMap()\n  return <div className={cm.cn(cm.flex(), cm.enter({ opacity: 0 }), cm.gap(4))} />\n}",
     },
     {
-      name: 'a font family the app has not declared is named with the declaration that makes the call compile, and nothing is written',
+      name: 'a font family the app has not declared is named with the declaration that makes the call compile, alongside supported utility calls, and nothing is written',
       code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className=\"font-['Inter'] p-4\" />\n}",
       options: tailwindMode,
       settings: appFonts(['Manrope'], ['Inter', 'Noto Sans JP']),
@@ -352,6 +352,7 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
           messageId: 'appFont',
           data: { text: "font-['Inter'] p-4", fonts: "'Inter'", declare: 'Inter: true' },
         },
+        calls('p-4', "cm.sp('p', 4)"),
       ],
       output: null,
     },
@@ -370,6 +371,7 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
             declare: "'Noto Sans JP': true",
           },
         },
+        calls('gap-4', 'cm.gap(4)'),
       ],
       output: null,
     },
@@ -707,7 +709,7 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'a colour the app defines but has not declared for the type checker is named with the declaration to add, and nothing is written',
+      name: 'a colour the app defines but has not declared for the type checker is named with the declaration to add alongside supported utility calls, and nothing is written',
       code: component('return <div className="bg-accent text-on-accent p-4" />'),
       errors: [
         {
@@ -718,7 +720,9 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
             declare: "'accent': true; 'on-accent': true",
           },
         },
+        calls('p-4', "cm.sp('p', 4)"),
       ],
+      output: null,
       options: tailwindMode,
       settings: appColours([], ['accent', 'on-accent']),
     },
@@ -1821,5 +1825,40 @@ describe('single-pass diagnostics for undeclared tokens alongside other remedies
     expect(secondFix.fixed).toBe(false)
     expect(secondFix.output).toBe(firstFix.output)
     expect(secondFix.messages.map((m) => m.messageId)).toEqual(['appColour', 'appFont', 'tailwind'])
+  })
+
+  it('surfaces supported utility remedies in pass 1 alongside missing color or font declarations even when no unsupported utility is present', () => {
+    const colorAndSupported = component('return <div className="bg-accent md:flex p-4" />')
+    const colorMessages = lintPass(colorAndSupported)
+    expect(colorMessages.map((m) => m.messageId)).toEqual(['appColour', 'tailwindCalls'])
+    expect(colorMessages[0]?.message).toContain("'accent'")
+    expect(colorMessages[1]?.message).toContain('"md:flex p-4"')
+    expect(colorMessages[1]?.message).toContain(
+      "cm.cn(cm.when({ bp: 'md' }).flex(), cm.sp('p', 4))",
+    )
+    expect(colorMessages.every((m) => m.fix === undefined)).toBe(true)
+
+    const colorFix = fixPass(colorAndSupported)
+    expect(colorFix.fixed).toBe(false)
+    expect(colorFix.output).toBe(colorAndSupported)
+
+    const fontSwitchAndSupported = component(
+      'return <div className="font-[\'Inter\'] transform p-4" />',
+    )
+    const fontMessages = lintPass(fontSwitchAndSupported)
+    expect(fontMessages.map((m) => m.messageId)).toEqual([
+      'appFont',
+      'drawsNothing',
+      'tailwindCalls',
+    ])
+    expect(fontMessages[1]?.message).toContain('"transform"')
+    expect(fontMessages[2]?.message).toContain("cm.sp('p', 4)")
+    expect(fontMessages.every((m) => m.fix === undefined)).toBe(true)
+
+    const tplColorAndSupported = component('return <div className={`bg-accent p-4 ${extra}`} />')
+    const tplMessages = lintPass(tplColorAndSupported)
+    expect(tplMessages.map((m) => m.messageId)).toEqual(['appColour', 'tailwindCalls'])
+    expect(tplMessages[1]?.message).toContain("cm.sp('p', 4)")
+    expect(tplMessages.every((m) => m.fix === undefined)).toBe(true)
   })
 })

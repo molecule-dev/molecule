@@ -406,7 +406,9 @@ async function summarizeCapped(
       signal: input.signal,
     })
     usage = addUsage(usage, r.usage)
-    const attemptModel = r.model ?? (input.model?.trim() || undefined)
+    const attemptModel =
+      (typeof r.model === 'string' && r.model.trim() ? r.model.trim() : undefined) ??
+      (input.model?.trim() || undefined)
     if (attemptModel) lastModel = attemptModel
 
     const cleaned = hasCaps ? cleanSummary(r.text) : r.text.trim()
@@ -476,12 +478,13 @@ async function summarizeCapped(
 
   // Every attempt ran long: check whether a shorter leading prefix of complete
   // sentences fits all active caps AND any configured validator.
+  // Never substitute another attempt's model onto a candidate that lacked one.
   if (hasCaps && sentences > 1) {
     for (const c of prefixCandidates) {
       for (let k = sentences - 1; k >= 1; k--) {
         const prefix = firstSentences(c.text, k)
         if (!meetsCap(prefix, wordCap, charCap)) continue
-        const model = c.model ?? lastModel
+        const model = c.model
         const checked = evaluateSummaryValidator(validator, prefix, {
           constraints,
           text: input.text,
@@ -547,7 +550,9 @@ async function summarizeCapped(
       ),
     )
   }
-  const shortestModel = shortest.model ?? lastModel
+  // Retain ONLY the chosen candidate's own attempt model (never borrow lastModel
+  // from a later attempt that produced a different response).
+  const shortestModel = shortest.model
   if (input.onCapFailure === 'empty') {
     return {
       summary: '',
@@ -721,8 +726,12 @@ export function decorateSummarizer(
             ? result.attempts
             : 1
         totalUsage = addUsage(totalUsage, result?.usage)
-        if (typeof result?.model === 'string' && result.model.trim()) {
-          lastModel = result.model.trim()
+        const attemptModel =
+          (typeof result?.model === 'string' && result.model.trim()
+            ? result.model.trim()
+            : undefined) ?? effectiveModel
+        if (attemptModel) {
+          lastModel = attemptModel
         }
         const normalized =
           typeof result?.summary === 'string' ? result.summary.trim().replace(/\s+/g, ' ') : ''
@@ -738,20 +747,22 @@ export function decorateSummarizer(
           text: effectiveInput.text,
           format: effectiveInput.format,
           focus: effectiveInput.focus,
-          model: lastModel,
+          model: attemptModel,
           policyId: effectivePolicyId,
           source: 'fresh',
         })
         if (checked.valid) {
-          return {
+          const accepted: SummarizeResult = {
             ...result,
             summary: normalized,
             withinCap: true,
             attempts: totalAttempts,
             constraints,
-            ...(lastModel ? { model: lastModel } : {}),
+            ...(attemptModel ? { model: attemptModel } : {}),
             ...(totalUsage ? { usage: totalUsage } : {}),
           }
+          if (!attemptModel) delete accepted.model
+          return accepted
         }
         rejectedByValidator = true
         lastReason = checked.reason ?? 'Summary did not satisfy validation policy.'

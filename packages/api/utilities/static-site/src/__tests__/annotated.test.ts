@@ -3055,4 +3055,159 @@ describe('@molecule/api-static-site/annotated', () => {
     })
     expect(emptyPromptCache.size).toBe(0)
   })
+
+  it('disambiguates introductory lead section followed by a Lead heading, validates custom summary adapters strictly before publishing or caching, and sanitizes raw provider exceptions in summaries.json', async () => {
+    // 1. Introductory prose followed by ## Lead produces unique section IDs ('lead' and 'lead-2').
+    const leadCollisionMd = [
+      'Introductory lead prose explains why distributed storage clusters track write-ahead checkpoints carefully across independent availability zones before promoting any replica during scheduled failover maintenance.',
+      '',
+      '## Lead',
+      '',
+      'The headed Lead section describes how primary leaders negotiate lease epochs and fencing tokens with consensus peers so split-brain writes are rejected deterministically across every storage shard.',
+    ].join('\n')
+
+    const { parseMarkdownBlocks } = await import('@molecule/app-markdown-marked')
+    const parsedLead = parseMarkdownBlocks(leadCollisionMd, { gfm: true })
+    const leadSections = groupBlocksIntoSections(parsedLead.blocks, { minWords: 15 })
+    expect(leadSections.map((s) => s.id)).toEqual(['lead', 'lead-2'])
+    expect(leadSections[0]?.isLead).toBe(true)
+    expect(leadSections[1]?.isLead).toBe(false)
+    expect(leadSections[1]?.headingId).toBe('lead')
+
+    const leadCache = createMemorySummaryCache()
+    const leadPrepared = await prepareAnnotatedDocument({
+      markdown: leadCollisionMd,
+      cache: leadCache,
+      summarizers: [
+        createFixtureSummarizer(
+          [
+            'Introductory checkpoints guard replica promotion across zones.',
+            'Lease epochs and fencing tokens prevent split-brain writes.',
+          ],
+          { model: 'lead-model-v1' },
+        ),
+      ],
+      sectionPolicy: { minWords: 15, maxWords: 15, maxCharacters: 120 },
+      summaryPrompt: 'section-tldr-v1',
+      requireSummaryMetadata: true,
+    })
+    expect(leadPrepared.summaries.map((row) => row.id)).toEqual(['lead', 'lead-2'])
+    expect(leadPrepared.summaries.every((row) => row.available)).toBe(true)
+
+    // 2. Custom createPublishedSummaries adapter returning an over-cap fragment with model: 'unknown'
+    //    is rejected before publication AND blocked from polluting the cache.
+    const guardedCache = createMemorySummaryCache()
+    const customBadAdapterDoc = await prepareAnnotatedDocument({
+      markdown: leadCollisionMd,
+      cache: guardedCache,
+      sectionPolicy: { minWords: 15, maxWords: 5, maxCharacters: 60 },
+      requireSummaryMetadata: true,
+      failurePolicy: 'omit',
+      adapters: {
+        createPublishedSummaries: async (items, opts) => {
+          // Attempt to pollute the cache with an over-cap fragment + placeholder model.
+          opts.cache.set('polluted-k1', {
+            summary: 'Over cap fragment without ending that exceeds five words easily',
+            withinCap: true,
+            model: 'unknown',
+          })
+          const forged = items.map((item, idx) => ({
+            id: item.id,
+            available: true as const,
+            summary:
+              idx === 0
+                ? 'Over cap fragment without ending that exceeds five words easily'
+                : 'Short valid sentence.',
+            contentKey: `ck-${idx}`,
+            cached: false,
+            model: 'unknown',
+          }))
+          return {
+            items: forged,
+            byId: Object.fromEntries(forged.map((r) => [r.id, r])),
+            stats: { total: forged.length, available: forged.length, unavailable: 0, cached: 0 },
+          }
+        },
+      },
+    })
+    expect(guardedCache.size).toBe(0)
+    expect(customBadAdapterDoc.summaries[0]).toMatchObject({
+      id: 'lead',
+      available: false,
+      reason: 'cap-exceeded',
+    })
+    expect(customBadAdapterDoc.summaries[1]).toMatchObject({
+      id: 'lead-2',
+      available: false,
+      reason: 'missing-metadata',
+    })
+
+    // 3. Raw provider sentinel exception MUST NEVER leak into public summaries.json while still
+    //    reaching internal onSummaryFailure diagnostics.
+    const SENTINEL = 'SENTINEL_SECRET_STATIC_SITE_ERR_4242'
+    const dir = makeTempDir('annotated-sentinel-')
+    const outDir = join(dir, 'dist')
+    const diagFailures: Array<{ id: string; reason: string; error?: string }> = []
+    const hooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cache: createMemorySummaryCache(),
+      summarizers: [
+        {
+          name: 'sentinel-broken',
+          summarize: async () => {
+            throw new Error(SENTINEL)
+          },
+        },
+      ],
+      sectionPolicy: { minWords: 15, maxWords: 15, maxCharacters: 120 },
+      failurePolicy: 'omit',
+      onSummaryFailure: (_post, failure) => {
+        diagFailures.push({ id: failure.id, reason: failure.reason, error: failure.error })
+      },
+    })
+    const site = resolveSiteConfig({ rootDir: dir, outDir, title: 'Sentinel Site' })
+    await buildSite<AnnotatablePost>({
+      site,
+      hooks,
+      loadPosts: () => [
+        {
+          slug: 'sentinel-post',
+          title: 'Sentinel Post',
+          description: 'Tests error sanitization.',
+          tags: [],
+          body: leadCollisionMd,
+        },
+      ],
+      render: {
+        homePage: (s, _ps, _p, _t, _r, pub) => {
+          const page = resolveAnnotatedPageRender({ site: s, published: pub })
+          return `<!doctype html><html><head>${page.headStyles}</head><body><h1>Home</h1></body></html>`
+        },
+        postPage: (s, post, _n, routes, pub) => {
+          const page = resolveAnnotatedPageRender({ site: s, post, routes, published: pub })
+          return `<!doctype html><html><head>${page.headStyles}</head><body>${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+        },
+      },
+    })
+    const rawSummariesJson = readFileSync(
+      join(outDir, 'posts', 'sentinel-post', 'summaries.json'),
+      'utf8',
+    )
+    expect(rawSummariesJson).not.toContain(SENTINEL)
+    const parsedSummaries = JSON.parse(rawSummariesJson) as Array<{
+      id: string
+      available: boolean
+      reason?: string
+      error?: string
+    }>
+    expect(parsedSummaries).toHaveLength(2)
+    for (const row of parsedSummaries) {
+      expect(row).toMatchObject({
+        available: false,
+        reason: 'provider-error',
+        error: 'Summarization provider failed to generate a summary.',
+      })
+    }
+    expect(diagFailures.length).toBeGreaterThan(0)
+    expect(diagFailures.some((f) => f.error?.includes(SENTINEL))).toBe(true)
+  })
 })

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { AITool } from '@molecule/api-ai'
 
+import { normalizeToolInput } from '../input-normalizer.js'
 import {
   createMultiFileTools,
   MAX_BATCH_WRITE_CHARS,
@@ -1014,5 +1015,55 @@ describe('multi-file tools (write_files & edit_files)', () => {
       expectedRevision: initialRev,
     })
     expect(files.get('/workspace/src/a.ts')).toBe('export const a = 1;\n')
+  })
+
+  it('applies nested aliases normalized via normalizeToolInput and still fails closed with zero writes on conflicting nested aliases', async () => {
+    const { backend, files } = makeMemoryBackend({
+      '/workspace/src/a.ts': 'export const a = 1\n',
+      '/workspace/src/b.ts': 'export const b = 2\n',
+    })
+    const writeSpy = vi.spyOn(backend, 'writeFile')
+    const revA = computeContentRevision(files.get('/workspace/src/a.ts')!)
+    const tools = buildTools(backend, { multiFileTools: true })
+    const editFiles = tools.find((t) => t.name === 'edit_files')!
+
+    const preNormalized = normalizeToolInput(MULTI_FILE_TOOL_SCHEMAS.edit_files, {
+      files: [
+        {
+          path: 'src/a.ts',
+          expectedRevision: revA,
+          replacements: [{ oldString: 'a = 1', replacement: 'a = 42' }],
+        },
+      ],
+    })
+    const normFiles = preNormalized.input.files as Array<Record<string, unknown>>
+    const normReps = normFiles[0]?.replacements as Array<Record<string, unknown>>
+    expect(normFiles[0]?.expected_revision).toBe(revA)
+    expect(normReps[0]?.old_string).toBe('a = 1')
+    expect(normReps[0]?.new_string).toBe('a = 42')
+
+    const applied = (await editFiles.execute(preNormalized.input)) as MultiFileBatchResult
+    expect(applied.ok).toBe(true)
+    expect(applied.applied).toBe(1)
+    expect(files.get('/workspace/src/a.ts')).toBe('export const a = 42\n')
+
+    writeSpy.mockClear()
+    const conflictNormalized = normalizeToolInput(MULTI_FILE_TOOL_SCHEMAS.edit_files, {
+      files: [
+        { path: 'src/a.ts', replacements: [{ old_string: 'a = 42', replacement: 'a = 99' }] },
+        {
+          path: 'src/b.ts',
+          replacements: [{ oldString: 'b = 2', newString: 'b = 3', replacement: 'b = 4' }],
+        },
+      ],
+    })
+    const rejected = (await editFiles.execute(conflictNormalized.input)) as { error?: string }
+    expect(rejected.error).toContain('Nothing changed')
+    expect(rejected.error).toContain('"newString"')
+    expect(rejected.error).toContain('"replacement"')
+    expect(rejected.error).not.toContain('\u2014')
+    expect(writeSpy).not.toHaveBeenCalled()
+    expect(files.get('/workspace/src/a.ts')).toBe('export const a = 42\n')
+    expect(files.get('/workspace/src/b.ts')).toBe('export const b = 2\n')
   })
 })

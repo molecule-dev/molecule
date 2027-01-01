@@ -1576,6 +1576,19 @@ export function groupBlocksIntoSections(
     isLead: boolean
     blocks: AnnotatedMarkdownBlock[]
   }> = []
+  const usedSectionIds = new Set<string>()
+  const reserveSectionId = (rawId: string): string => {
+    const base = rawId.trim() || 'section'
+    if (!usedSectionIds.has(base)) {
+      usedSectionIds.add(base)
+      return base
+    }
+    let suffix = 2
+    while (usedSectionIds.has(`${base}-${suffix}`)) suffix += 1
+    const unique = `${base}-${suffix}`
+    usedSectionIds.add(unique)
+    return unique
+  }
   let current: {
     id: string
     heading?: string
@@ -1592,7 +1605,7 @@ export function groupBlocksIntoSections(
           ? block.headingId.trim()
           : undefined) ?? extractOpeningHeadingId(block.html)
       current = {
-        id: resolvedHeadingId ?? block.id,
+        id: reserveSectionId(resolvedHeadingId ?? block.id),
         heading: block.text,
         ...(resolvedHeadingId !== undefined ? { headingId: resolvedHeadingId } : {}),
         depth: block.depth,
@@ -1603,7 +1616,7 @@ export function groupBlocksIntoSections(
       continue
     }
     if (!current) {
-      current = { id: leadSectionId, isLead: true, blocks: [] }
+      current = { id: reserveSectionId(leadSectionId), isLead: true, blocks: [] }
       sections.push(current)
     }
     current.blocks.push(block)
@@ -1692,6 +1705,7 @@ export function summaryToAuxiliaryProvenance(
 function enforceSummaryFailurePolicy(
   items: readonly AnnotatedPublishedSummary[],
   policy: SummaryFailurePolicy,
+  diagnosticErrors?: ReadonlyMap<string, string>,
 ): void {
   if (policy === 'omit') return
   const blocking = items.filter((row) => {
@@ -1706,9 +1720,11 @@ function enforceSummaryFailurePolicy(
   })
   if (blocking.length === 0) return
   const detail = blocking
-    .map((row) =>
-      row.available ? '' : `${row.id} (${row.reason}${row.error ? `: ${row.error}` : ''})`,
-    )
+    .map((row) => {
+      if (row.available) return ''
+      const errDetail = diagnosticErrors?.get(row.id) ?? row.error
+      return `${row.id} (${row.reason}${errDetail ? `: ${errDetail}` : ''})`
+    })
     .filter(Boolean)
     .join(', ')
   throw new Error(`Summary publication failed under policy "${policy}": ${detail}`)
@@ -2002,32 +2018,205 @@ function combineAnnotatedPolicyIds(...ids: Array<string | undefined>): string | 
   return unique.length === 1 ? unique[0] : unique.join('+')
 }
 
-/** Evaluates word, character, and sentence caps for deterministic fixture summary responses. */
-function fixtureSatisfiesCaps(summary: string, input: AnnotatedSummarizeInput): boolean {
-  const trimmed = summary.trim()
+const ANNOTATED_FUNCTION_WORDS = new Set(
+  'a an the and or but nor of to in on at by for with from into onto as than that which who whose whom is are was were be been its their his her our your my each every this these those so if then'.split(
+    ' ',
+  ),
+)
+const ANNOTATED_NON_TERMINAL_ABBREVIATION =
+  /(?:^|[\s(])(?:(?:[Ee]\.[Gg]|[Ii]\.[Ee]|[Vv][Ss])|(?:Dr|Mr|Mrs|Ms|Prof))\.$/
+const ANNOTATED_EXTRA_TERMINAL_PUNCT = String.fromCodePoint(0x3002, 0xff01, 0xff1f, 0x0964, 0x061f)
+const ANNOTATED_EXTRA_CLOSING_CHARS = String.fromCodePoint(
+  0x201d,
+  0x2019,
+  0x300d,
+  0x300f,
+  0x3011,
+  0xff09,
+)
+const ANNOTATED_TERMINAL_PUNCT_END_RE = new RegExp(
+  `[.!?${ANNOTATED_EXTRA_TERMINAL_PUNCT}]["')\\]${ANNOTATED_EXTRA_CLOSING_CHARS}]*$`,
+)
+const ANNOTATED_TRAILING_PUNCT_RE = new RegExp(
+  `[.!?"')\\]${ANNOTATED_EXTRA_TERMINAL_PUNCT}${ANNOTATED_EXTRA_CLOSING_CHARS}]+$`,
+)
+const ANNOTATED_FALLBACK_SENTENCE_SPLIT_RE = new RegExp(
+  `(?<=[.!?${ANNOTATED_EXTRA_TERMINAL_PUNCT}]["')\\]${ANNOTATED_EXTRA_CLOSING_CHARS}]*)\\s+(?=["'(${String.fromCodePoint(0x201c, 0x2018)}]?[A-Z0-9])`,
+)
+const ANNOTATED_SENTENCE_SEGMENTER =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('en', { granularity: 'sentence' })
+    : null
+
+const ANNOTATED_PLACEHOLDER_MODEL_VALUES = new Set([
+  'unknown',
+  'unknown model',
+  'unspecified',
+  'unidentified',
+  'none',
+  'null',
+  'undefined',
+  'n/a',
+  'na',
+  '-',
+])
+
+const ANNOTATED_SAFE_MISSING_METADATA_ERROR_RE =
+  /^Summary(?: for "[^"]+")? is missing required (?:model(?: \(received placeholder "(?:unknown|unknown model|unspecified|unidentified|none|null|undefined|n\/a|na|-)"\))?(?: and )?)?(?:prompt)? metadata$/
+
+/** Trims an optional string value, collapsing blank or non-string values to `undefined`. */
+function normalizeOptionalAnnotatedText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+/** Rejects blank or placeholder model ids (matching `@molecule/api-ai-summarization`). */
+function normalizeValidAnnotatedSummaryModel(value: unknown): string | undefined {
+  const trimmed = normalizeOptionalAnnotatedText(value)
+  if (!trimmed) return undefined
+  return ANNOTATED_PLACEHOLDER_MODEL_VALUES.has(trimmed.toLowerCase()) ? undefined : trimmed
+}
+
+/** Sanitizes an unavailable summary error for public publication outputs (`summaries.json`). */
+function sanitizeAnnotatedPublicSummaryError(
+  reason: string,
+  rawError?: string,
+): string | undefined {
+  const trimmed = normalizeOptionalAnnotatedText(rawError) ?? ''
+  switch (reason) {
+    case 'provider-error':
+      return 'Summarization provider failed to generate a summary.'
+    case 'provider-missing':
+      return trimmed ? 'Summarization provider is not configured.' : undefined
+    case 'cap-exceeded':
+      return trimmed ? 'Summary exceeded configured length limits.' : undefined
+    case 'missing-metadata':
+      return trimmed && ANNOTATED_SAFE_MISSING_METADATA_ERROR_RE.test(trimmed)
+        ? trimmed
+        : 'Summary is missing required metadata.'
+    case 'invalid-output':
+      return trimmed || undefined
+    case 'empty-input':
+    case 'offline-cache-miss':
+      return undefined
+    default:
+      return trimmed ? 'Summary unavailable.' : undefined
+  }
+}
+
+/** Returns a sanitized copy of an unavailable summary row for public JSON emission. */
+function sanitizeAnnotatedSummaryRowForPublic(
+  row: AnnotatedPublishedSummary,
+): AnnotatedPublishedSummary {
+  if (row.available) return row
+  const safeError = sanitizeAnnotatedPublicSummaryError(row.reason, row.error)
+  if (safeError === row.error) return row
+  return Object.freeze({
+    id: row.id,
+    available: false as const,
+    contentKey: row.contentKey,
+    cached: false as const,
+    reason: row.reason,
+    ...(safeError !== undefined ? { error: safeError } : {}),
+    ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
+  })
+}
+
+/** Segments text into sentences while rejoining non-terminal abbreviations such as `e.g.` and `Dr.`. */
+function segmentAnnotatedSentences(text: string): string[] {
+  const rawParts = ANNOTATED_SENTENCE_SEGMENTER
+    ? Array.from(ANNOTATED_SENTENCE_SEGMENTER.segment(text), (entry) => entry.segment)
+    : text.split(ANNOTATED_FALLBACK_SENTENCE_SPLIT_RE)
+  const merged: string[] = []
+  for (const part of rawParts) {
+    const trimmed = part.trim()
+    if (!trimmed) continue
+    const prev = merged[merged.length - 1]
+    if (prev && ANNOTATED_NON_TERMINAL_ABBREVIATION.test(prev)) {
+      merged[merged.length - 1] = `${prev} ${trimmed}`
+    } else {
+      merged.push(trimmed)
+    }
+  }
+  return merged
+}
+
+/** Returns up to the first `n` complete sentences (dropping any trailing fragment). */
+function firstAnnotatedSentences(text: string, n: number): string {
+  if (!text.trim() || n <= 0) return ''
+  const parts = segmentAnnotatedSentences(text)
+  const out: string[] = []
+  for (const p of parts) {
+    if (!ANNOTATED_TERMINAL_PUNCT_END_RE.test(p) || out.length === n) break
+    out.push(p)
+  }
+  return out.join(' ')
+}
+
+/** Evaluates word, character, and complete-sentence caps matching `satisfiesSummaryCaps`. */
+function satisfiesAnnotatedSummaryCaps(
+  summary: string,
+  input: Pick<AnnotatedSummarizeInput, 'maxWords' | 'maxCharacters' | 'sentences' | 'format'>,
+): boolean {
+  const trimmed = summary.trim().replace(/\s+/g, ' ')
   if (!trimmed) return false
-  if (input.maxWords !== undefined && countWhitespaceWords(trimmed) > input.maxWords) {
-    return false
-  }
-  if (input.maxCharacters !== undefined && [...trimmed].length > input.maxCharacters) {
-    return false
-  }
+  const maxWords =
+    typeof input.maxWords === 'number' && Number.isFinite(input.maxWords) && input.maxWords > 0
+      ? Math.floor(input.maxWords)
+      : undefined
+  const maxCharacters =
+    typeof input.maxCharacters === 'number' &&
+    Number.isFinite(input.maxCharacters) &&
+    input.maxCharacters > 0
+      ? Math.floor(input.maxCharacters)
+      : undefined
+  const explicitSentences =
+    typeof input.sentences === 'number' && Number.isFinite(input.sentences) && input.sentences > 0
+      ? Math.floor(input.sentences)
+      : undefined
+  const hasHardCap = Boolean(
+    maxWords || maxCharacters || explicitSentences || input.format === 'tldr',
+  )
+  if (!hasHardCap) return true
+  if (!ANNOTATED_TERMINAL_PUNCT_END_RE.test(trimmed)) return false
+  if (maxWords && countWhitespaceWords(trimmed) > maxWords) return false
+  if (maxCharacters && Array.from(trimmed).length > maxCharacters) return false
+  const last = trimmed.replace(ANNOTATED_TRAILING_PUNCT_RE, '').split(/\s+/).pop()?.toLowerCase()
+  if (!last || ANNOTATED_FUNCTION_WORDS.has(last)) return false
+  const effectiveSentences = explicitSentences ?? 1
+  const kept = firstAnnotatedSentences(trimmed, effectiveSentences)
+  return Boolean(kept && kept === trimmed)
+}
+
+/** Classifies whether a rejected summary failed length/sentence caps or output shape. */
+function classifyAnnotatedSummaryFailure(
+  summary: string,
+  withinCap: boolean | undefined,
+  input: Pick<AnnotatedSummarizeInput, 'maxWords' | 'maxCharacters' | 'sentences' | 'format'>,
+): 'cap-exceeded' | 'invalid-output' {
+  const trimmed = summary.trim().replace(/\s+/g, ' ')
+  if (!trimmed) return withinCap === false ? 'cap-exceeded' : 'invalid-output'
+  if (withinCap === false) return 'cap-exceeded'
+  if (input.maxWords && countWhitespaceWords(trimmed) > input.maxWords) return 'cap-exceeded'
+  if (input.maxCharacters && Array.from(trimmed).length > input.maxCharacters) return 'cap-exceeded'
   const effectiveSentences =
     input.sentences ??
     (input.format === 'tldr' || input.maxWords !== undefined || input.maxCharacters !== undefined
       ? 1
       : undefined)
-  if (effectiveSentences !== undefined) {
-    if (!/[.!?…]["')\]»”’]*$/.test(trimmed)) return false
-    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
-      const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
-      const count = [...segmenter.segment(trimmed)].filter(
-        (s) => s.segment.trim().length > 0,
-      ).length
-      if (count > effectiveSentences) return false
-    }
+  if (effectiveSentences) {
+    const completeSegments = segmentAnnotatedSentences(trimmed).filter((seg) =>
+      ANNOTATED_TERMINAL_PUNCT_END_RE.test(seg),
+    )
+    if (completeSegments.length > effectiveSentences) return 'cap-exceeded'
   }
-  return true
+  return 'invalid-output'
+}
+
+/** Evaluates word, character, and sentence caps for deterministic fixture summary responses. */
+function fixtureSatisfiesCaps(summary: string, input: AnnotatedSummarizeInput): boolean {
+  return satisfiesAnnotatedSummaryCaps(summary, input)
 }
 
 /**
@@ -2419,6 +2608,7 @@ export async function prepareAnnotatedDocument(
     }))
 
   let summaryItems: readonly AnnotatedPublishedSummary[] = []
+  const diagnosticSummaryErrors = new Map<string, string>()
   if (summaryCandidates.length > 0) {
     const explicitlyEmptySummarizers =
       options.summarizer === undefined &&
@@ -2476,38 +2666,160 @@ export async function prepareAnnotatedDocument(
         openFileCache ??= mod.createFileSummaryCache
       }
 
-      const cache: AnnotatedSummaryCache =
+      const rawCache: AnnotatedSummaryCache =
         options.cache ??
         (options.cacheFilePath ? openFileCache!(options.cacheFilePath) : createMemorySummaryCache())
+      const requireSummaryMetadata = options.requireSummaryMetadata ?? true
+      const capSpec = {
+        format,
+        maxWords,
+        maxCharacters,
+        ...(sectionPolicy?.sentences !== undefined ? { sentences: sectionPolicy.sentences } : {}),
+      }
+      const candidateById = new Map(summaryCandidates.map((entry) => [entry.id, entry.input]))
+      const candidateByContentKey = new Map(
+        summaryCandidates.map((entry) => [computeSummaryContentKey(entry.input), entry.input]),
+      )
+
+      // Guard cache admission so custom createPublishedSummaries adapters cannot
+      // persist over-cap, fragment, validator-rejected, or placeholder-metadata rows.
+      const guardedCache: AnnotatedSummaryCache = {
+        get file() {
+          return rawCache.file
+        },
+        get: (key) => rawCache.get(key),
+        entries: () => rawCache.entries(),
+        save: () => rawCache.save(),
+        set: (key, value) => {
+          const normalized =
+            typeof value?.summary === 'string' ? value.summary.trim().replace(/\s+/g, ' ') : ''
+          if (value?.withinCap === false || !satisfiesAnnotatedSummaryCaps(normalized, capSpec)) {
+            return
+          }
+          if (effectiveValidator) {
+            const matchedInput = value.contentKey
+              ? candidateByContentKey.get(value.contentKey)
+              : undefined
+            const checked = evaluateAnnotatedValidator(effectiveValidator, normalized, {
+              constraints: {
+                maxWords,
+                maxCharacters,
+                sentences: sectionPolicy?.sentences ?? 1,
+                maxAttempts: maxAttempts ?? 3,
+              },
+              text: matchedInput?.text ?? '',
+              format,
+              focus: sectionPolicy?.focus,
+              model: normalizeOptionalAnnotatedText(value.model),
+              policyId: effectivePolicyId,
+              source: 'fresh',
+            })
+            if (!checked.valid) return
+          }
+          const validModel = normalizeValidAnnotatedSummaryModel(value.model)
+          const validPrompt = normalizeOptionalAnnotatedText(value.prompt)
+          if (requireSummaryMetadata && (!validModel || !validPrompt)) {
+            return
+          }
+          const nextEntry: AnnotatedCachedSummary = {
+            ...value,
+            summary: normalized,
+            withinCap: true,
+            ...(validModel !== undefined ? { model: validModel } : {}),
+            ...(validPrompt !== undefined ? { prompt: validPrompt } : {}),
+          }
+          if (validModel === undefined) {
+            delete (nextEntry as { model?: string }).model
+          }
+          rawCache.set(key, nextEntry)
+        },
+      }
+
       const summaryPrompt = options.summaryPrompt ?? DEFAULT_SUMMARY_PROMPT
       const namedSummarizers = (options.summarizers ?? []).map(ensureNamedSummaryProvider)
       const namedSummarizer =
         options.summarizer !== undefined
           ? ensureNamedSummaryProvider(options.summarizer)
           : undefined
+      const reportedFailureIds = new Set<string>()
 
       const bundle = await publishSummaries(summaryCandidates, {
-        cache,
+        cache: guardedCache,
         ...(namedSummarizer !== undefined ? { summarizer: namedSummarizer } : {}),
         summarizers: namedSummarizers,
         ...(options.offline !== undefined ? { offline: options.offline } : {}),
         ...(options.concurrency !== undefined ? { concurrency: options.concurrency } : {}),
         prompt: summaryPrompt,
-        requireMetadata: options.requireSummaryMetadata ?? true,
+        requireMetadata: requireSummaryMetadata,
         saveCache: options.saveCache ?? Boolean(options.cacheFilePath && !options.cache),
-        ...(options.onSummaryFailure ? { onFailure: options.onSummaryFailure } : {}),
+        onFailure: (failure) => {
+          reportedFailureIds.add(failure.id)
+          const err = normalizeOptionalAnnotatedText(failure.error)
+          if (err) diagnosticSummaryErrors.set(failure.id, err)
+          if (options.onSummaryFailure) {
+            options.onSummaryFailure(failure)
+          }
+        },
         ...(effectiveValidator ? { validateSummary: effectiveValidator } : {}),
         ...(effectivePolicyId !== undefined ? { policyId: effectivePolicyId } : {}),
       })
-      if (effectiveValidator) {
-        const candidateById = new Map(summaryCandidates.map((entry) => [entry.id, entry.input]))
-        summaryItems = bundle.items.map((row) => {
-          if (!row.available) return row
+
+      // Enforce strict caps, validator, required metadata, and public error
+      // sanitization uniformly across both default and custom summary adapters.
+      summaryItems = Object.freeze(
+        bundle.items.map((row) => {
           const candidateInput = candidateById.get(row.id)
-          const checked = evaluateAnnotatedValidator(
-            effectiveValidator,
-            row.summary.trim().replace(/\s+/g, ' '),
-            {
+          const fallbackContentKey = candidateInput
+            ? computeSummaryContentKey(candidateInput)
+            : row.contentKey
+
+          if (!row.available) {
+            const rawError = normalizeOptionalAnnotatedText(row.error)
+            if (rawError && !diagnosticSummaryErrors.has(row.id)) {
+              diagnosticSummaryErrors.set(row.id, rawError)
+            }
+            if (!reportedFailureIds.has(row.id) && options.onSummaryFailure) {
+              reportedFailureIds.add(row.id)
+              options.onSummaryFailure({
+                id: row.id,
+                contentKey: row.contentKey || fallbackContentKey,
+                reason: row.reason,
+                ...(rawError !== undefined ? { error: rawError } : {}),
+                ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
+              })
+            }
+            return sanitizeAnnotatedSummaryRowForPublic(row)
+          }
+
+          const normalizedSummary =
+            typeof row.summary === 'string' ? row.summary.trim().replace(/\s+/g, ' ') : ''
+          const effectiveCaps = candidateInput ?? capSpec
+          if (
+            !normalizedSummary ||
+            !satisfiesAnnotatedSummaryCaps(normalizedSummary, effectiveCaps)
+          ) {
+            const reason = classifyAnnotatedSummaryFailure(normalizedSummary, true, effectiveCaps)
+            const rejected: AnnotatedPublishedSummaryUnavailable = Object.freeze({
+              id: row.id,
+              available: false as const,
+              contentKey: row.contentKey || fallbackContentKey,
+              cached: false as const,
+              reason,
+              ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
+            })
+            if (options.onSummaryFailure) {
+              options.onSummaryFailure({
+                id: rejected.id,
+                contentKey: rejected.contentKey,
+                reason: rejected.reason,
+                ...(rejected.cacheKey !== undefined ? { cacheKey: rejected.cacheKey } : {}),
+              })
+            }
+            return rejected
+          }
+
+          if (effectiveValidator) {
+            const checked = evaluateAnnotatedValidator(effectiveValidator, normalizedSummary, {
               constraints: {
                 maxWords,
                 maxCharacters,
@@ -2517,39 +2829,91 @@ export async function prepareAnnotatedDocument(
               text: candidateInput?.text ?? '',
               format,
               focus: sectionPolicy?.focus,
-              model: row.model,
+              model: normalizeOptionalAnnotatedText(row.model),
               policyId: effectivePolicyId,
               source: row.cached ? 'cached' : 'fresh',
-            },
-          )
-          if (checked.valid) return row
-          const rejected: AnnotatedPublishedSummaryUnavailable = Object.freeze({
+            })
+            if (!checked.valid) {
+              const rejected: AnnotatedPublishedSummaryUnavailable = Object.freeze({
+                id: row.id,
+                available: false as const,
+                contentKey: row.contentKey || fallbackContentKey,
+                cached: false as const,
+                reason: 'invalid-output',
+                ...(checked.reason ? { error: checked.reason } : {}),
+                ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
+              })
+              if (checked.reason) diagnosticSummaryErrors.set(rejected.id, checked.reason)
+              if (options.onSummaryFailure) {
+                options.onSummaryFailure({
+                  id: rejected.id,
+                  contentKey: rejected.contentKey,
+                  reason: rejected.reason,
+                  ...(rejected.error !== undefined ? { error: rejected.error } : {}),
+                  ...(rejected.cacheKey !== undefined ? { cacheKey: rejected.cacheKey } : {}),
+                })
+              }
+              return rejected
+            }
+          }
+
+          const rawModel = normalizeOptionalAnnotatedText(row.model)
+          const validModel = normalizeValidAnnotatedSummaryModel(row.model)
+          const validPrompt = normalizeOptionalAnnotatedText(row.prompt)
+          if (requireSummaryMetadata && (!validModel || !validPrompt)) {
+            const missing: string[] = []
+            if (!validModel) {
+              missing.push(rawModel ? `model (received placeholder "${rawModel}")` : 'model')
+            }
+            if (!validPrompt) {
+              missing.push('prompt')
+            }
+            const err = `Summary for "${row.id}" is missing required ${missing.join(' and ')} metadata`
+            const rejected: AnnotatedPublishedSummaryUnavailable = Object.freeze({
+              id: row.id,
+              available: false as const,
+              contentKey: row.contentKey || fallbackContentKey,
+              cached: false as const,
+              reason: 'missing-metadata',
+              error: err,
+              ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
+            })
+            diagnosticSummaryErrors.set(rejected.id, err)
+            if (options.onSummaryFailure) {
+              options.onSummaryFailure({
+                id: rejected.id,
+                contentKey: rejected.contentKey,
+                reason: rejected.reason,
+                error: err,
+                ...(rejected.cacheKey !== undefined ? { cacheKey: rejected.cacheKey } : {}),
+              })
+            }
+            return rejected
+          }
+
+          return Object.freeze({
             id: row.id,
-            available: false as const,
-            contentKey: row.contentKey,
-            cached: false as const,
-            reason: 'invalid-output',
-            ...(checked.reason ? { error: checked.reason } : {}),
+            available: true as const,
+            summary: normalizedSummary,
+            contentKey: row.contentKey || fallbackContentKey,
+            cached: Boolean(row.cached),
+            ...(validModel !== undefined ? { model: validModel } : {}),
+            ...(validPrompt !== undefined ? { prompt: validPrompt } : {}),
+            ...(row.method === 'abstractive' || row.method === 'extractive'
+              ? { method: row.method }
+              : {}),
             ...(row.cacheKey !== undefined ? { cacheKey: row.cacheKey } : {}),
           })
-          if (options.onSummaryFailure) {
-            options.onSummaryFailure({
-              id: rejected.id,
-              contentKey: rejected.contentKey,
-              reason: rejected.reason,
-              ...(rejected.error !== undefined ? { error: rejected.error } : {}),
-              ...(rejected.cacheKey !== undefined ? { cacheKey: rejected.cacheKey } : {}),
-            })
-          }
-          return rejected
-        })
-      } else {
-        summaryItems = bundle.items
-      }
+        }),
+      )
     }
   }
 
-  enforceSummaryFailurePolicy(summaryItems, options.failurePolicy ?? 'omit')
+  enforceSummaryFailurePolicy(
+    summaryItems,
+    options.failurePolicy ?? 'omit',
+    diagnosticSummaryErrors,
+  )
 
   // Strict provenance isolating original prose from auxiliary summaries while preserving chronology.
   const auxiliary: AnnotatedAuxiliaryProvenanceInput[] = summaryItems.map(
@@ -2942,7 +3306,8 @@ export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = Annotat
         const postDir = toSafeRelPath(routes.postPath(post.slug))
         const prefix = postDir ? `${postDir}/` : ''
         files[`${prefix}provenance.json`] = `${JSON.stringify(annotated.provenance, null, 2)}\n`
-        files[`${prefix}summaries.json`] = `${JSON.stringify(annotated.summaries, null, 2)}\n`
+        const publicSummaries = annotated.summaries.map(sanitizeAnnotatedSummaryRowForPublic)
+        files[`${prefix}summaries.json`] = `${JSON.stringify(publicSummaries, null, 2)}\n`
         for (const artifact of annotated.transcriptArtifacts) {
           files[`${prefix}transcripts/${artifact.outputName}`] = artifact.text
         }

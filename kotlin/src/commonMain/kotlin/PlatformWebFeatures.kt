@@ -682,7 +682,7 @@ fun renderHtmlMarginNotes(
             }
           val notesAttr = if (interactive) " data-mn-notes=\"${escapeHtml(ids.joinToString(" "))}\" tabindex=\"0\"" else ""
           val markedAttr = if (block.marked) " data-mn-marked" else ""
-          "<div data-mn-block id=\"${escapeHtml(block.id)}\"$notesAttr$markedAttr" +
+          "<div data-mn-block=\"${escapeHtml(block.id)}\"$notesAttr$markedAttr" +
             " data-mol-id=\"margin-notes-block-${escapeHtml(block.id)}\">$mark${block.html}</div>"
         }
       val gutter =
@@ -734,7 +734,8 @@ fun renderHtmlMarginNotes(
   )
 }
 
-private val BLOCK_OPEN_TAG_REGEX = Regex("""<div\s+data-mn-block\b([^>]*)>""", RegexOption.IGNORE_CASE)
+private val BLOCK_OPEN_TAG_REGEX =
+  Regex("""<div\s+data-mn-block(?:="([^"]*)")?(?=[\s>])([^>]*)>""", RegexOption.IGNORE_CASE)
 private val ID_ATTR_REGEX = Regex("""\bid="([^"]*)"""")
 private val NOTES_ATTR_REGEX = Regex("""\bdata-mn-notes="([^"]*)"""")
 
@@ -743,8 +744,10 @@ fun extractMarginNoteAnchors(renderedHtml: String): List<MarginNoteAnchor> =
   BLOCK_OPEN_TAG_REGEX
     .findAll(renderedHtml)
     .mapNotNull { match ->
-      val attrs = match.groupValues[1]
-      val blockId = ID_ATTR_REGEX.find(attrs)?.groupValues?.get(1) ?: return@mapNotNull null
+      val blockAttrId = match.groupValues[1].takeIf { it.isNotEmpty() }
+      val attrs = match.groupValues[2]
+      val blockId =
+        blockAttrId ?: ID_ATTR_REGEX.find(attrs)?.groupValues?.get(1) ?: return@mapNotNull null
       val noteIds =
         NOTES_ATTR_REGEX
           .find(attrs)

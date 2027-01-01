@@ -816,7 +816,8 @@ export const noRawClassNames = {
       }
       // A colour or font family the app has not declared would not compile as a call: report all
       // independent remedies on this node in a single pass (undeclared colours, undeclared fonts,
-      // draws-nothing tokens, and genuinely unsupported tokens) without attaching an autofix.
+      // draws-nothing tokens, supported utilities, and genuinely unsupported tokens) without
+      // attaching an autofix.
       const undeclared =
         typeof undeclaredColours === 'function' ? undeclaredColours(offenders) : null
       const undeclaredFamilies =
@@ -859,12 +860,17 @@ export const noRawClassNames = {
         const remaining = offenders.filter((token) => !isUndeclaredToken(token))
         const remainingDrawsNothing = remaining.filter(drawsNothing)
         const remainingSupported = []
+        const remainingSupportedTokens = []
         const remainingUnsupported = []
         for (const token of remaining) {
           if (drawsNothing(token)) continue
           const call = typeof classCallSource === 'function' ? classCallSource(token) : null
-          if (call) remainingSupported.push(call)
-          else if (isClass(token) || everyClass) remainingUnsupported.push(token)
+          if (call) {
+            remainingSupported.push(call)
+            remainingSupportedTokens.push(token)
+          } else if (isClass(token) || everyClass) {
+            remainingUnsupported.push(token)
+          }
         }
         if (remainingDrawsNothing.length) {
           const textNothing = remainingDrawsNothing.join(' ')
@@ -902,6 +908,24 @@ export const noRawClassNames = {
             const unsupportedKind =
               tailwindMode && remainingUnsupported.every(isClass) ? 'tailwind' : 'raw'
             report(node, unsupportedKind, remainingUnsupported.join(' '))
+          }
+        } else if (remainingSupportedTokens.length) {
+          const supportedKind =
+            tailwindMode && remainingSupportedTokens.every(isClass) ? 'tailwind' : 'raw'
+          const read = rewriteOf(node, remainingSupportedTokens, verdict.named === true, text)
+          if (read?.shown) {
+            context.report({
+              node,
+              messageId: read.deferred
+                ? `${supportedKind}Deferred`
+                : read.loadTime
+                  ? `${supportedKind}Constant`
+                  : `${supportedKind}Calls`,
+              data: { text: remainingSupportedTokens.join(' '), calls: read.shown },
+              fix: null,
+            })
+          } else {
+            report(node, supportedKind, remainingSupportedTokens.join(' '))
           }
         }
         return own()

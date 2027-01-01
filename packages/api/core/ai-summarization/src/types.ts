@@ -172,9 +172,10 @@ export interface SummarizeResult {
   /**
    * Optional machine-readable rejection hint reported when a provider exhausted
    * retries without a valid candidate (`'invalid-output'` when rejected by a
-   * validation predicate rather than length caps).
+   * validation predicate or `'missing-metadata'` when required provenance
+   * metadata was absent).
    */
-  rejectionReason?: 'cap-exceeded' | 'invalid-output'
+  rejectionReason?: 'cap-exceeded' | 'invalid-output' | 'missing-metadata'
   /**
    * Optional validation failure message reported when a configured
    * {@link SummaryValidator} rejected all candidate outputs.
@@ -266,6 +267,12 @@ export interface StrictSummaryUnavailable {
   attempts?: number
   constraints?: SummarizeConstraints
   usage?: TokenUsage
+  /**
+   * Internal diagnostic error detail when a provider failed or validation
+   * rejected the entry. Must be sanitized (for example via
+   * `sanitizePublicSummaryError`) before emitting to public artifacts such as
+   * `summaries.json`.
+   */
   error?: string
 }
 

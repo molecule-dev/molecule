@@ -4,14 +4,14 @@
  * Same contract as the sqlite/pglite bonds' migrators: every `*.sql` file in a
  * directory runs in lexical order; "already exists" errors from a re-run are
  * warnings; any other error fails the run with every broken file named. There
- * is no `CREATE DATABASE` step — DuckDB creates the file when it opens. Each
+ * is no `CREATE DATABASE` step: DuckDB creates the file when it opens. Each
  * file runs ONCE, inside one transaction, recorded in the
  * `_molecule_migrations` ledger.
  *
  * DuckDB natively supports `ADD COLUMN IF NOT EXISTS`, `DROP COLUMN IF
  * EXISTS`, `gen_random_uuid()`, `now()` and `CREATE TABLE IF NOT EXISTS`, so
  * the sqlite bond's column-reconciliation machinery is not needed here. What the
- * translation does — and refuses — is documented on `translateDdlToDuckdb`:
+ * translation does (and refuses) is documented on `translateDdlToDuckdb`:
  * `jsonb`, index `USING <method>` and partial indexes are translated without
  * changing behaviour, while an `ON DELETE`/`ON UPDATE` referential action throws
  * `UnsupportedSqlFeatureError` (DuckDB cannot reproduce it).
@@ -37,7 +37,7 @@ import { translateDdlToDuckdb } from './utilities.js'
 export const MIGRATION_LEDGER = '_molecule_migrations'
 
 /**
- * A pool that can run migrations — `DatabasePool` plus the interactive
+ * A pool that can run migrations: `DatabasePool` plus the interactive
  * transaction every bond in the `database` category implements (the interface
  * marks it optional; no bond ships without it, and the runner needs it).
  */
@@ -48,7 +48,7 @@ export type MigratablePool = DatabasePool & {
 
 /**
  * Returns true when `err` looks like an "already exists" / duplicate-object
- * idempotency error — the class of error an `IF NOT EXISTS` migration is
+ * idempotency error: the class of error an `IF NOT EXISTS` migration is
  * EXPECTED to hit on a re-run. DuckDB errors carry no code, so this matches
  * the message text (the same approach the sqlite bond takes).
  *
@@ -79,7 +79,7 @@ export interface MigrationOptions {
  * @param migrationsDir - Absolute path to the directory of ordered `*.sql` files.
  * @param options - Ledger namespace for multi-directory apps.
  * @returns Resolves when every file is applied or recorded.
- * @throws {Error} When any file fails with a non-idempotency error — every
+ * @throws {Error} When any file fails with a non-idempotency error: every
  *   broken file is named in the one error, so a single boot log reports all.
  */
 export async function applyMigrations(

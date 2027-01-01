@@ -524,6 +524,57 @@ function renderNote(
   )
 }
 
+const HTML_OPEN_TAG_RE = /<[a-zA-Z][a-zA-Z0-9:-]*\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g
+const HTML_ID_ATTR_RE = /\s+id\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i
+
+/** Collects every existing `id="..."` attribute value from opening tags in an HTML fragment. */
+function collectHtmlElementIds(html: string, out: Set<string>): void {
+  HTML_OPEN_TAG_RE.lastIndex = 0
+  let tagMatch: RegExpExecArray | null
+  while ((tagMatch = HTML_OPEN_TAG_RE.exec(html)) !== null) {
+    const idMatch = HTML_ID_ATTR_RE.exec(tagMatch[0])
+    const value = idMatch?.[1] ?? idMatch?.[2] ?? idMatch?.[3]
+    if (value) out.add(value)
+  }
+}
+
+/**
+ * Resolves a unique wrapper root id disjoint from all existing `id="..."` values
+ * inside rendered block and note HTML (checking both the root id itself and
+ * every generated `${rootId}-note-${noteId}` gutter note id).
+ */
+function resolveUniqueRootId(
+  preferred: string,
+  blocks: RenderMarginNotesOptions['blocks'],
+  notes: readonly MarginNote[],
+  placedIds: ReadonlySet<string>,
+): string {
+  const existingIds = new Set<string>()
+  for (const block of blocks) {
+    collectHtmlElementIds(block.html, existingIds)
+  }
+  for (const note of notes) {
+    if (placedIds.has(note.id)) {
+      collectHtmlElementIds(note.html, existingIds)
+    }
+  }
+  const hasCollision = (candidate: string): boolean => {
+    const escaped = escapeHtml(candidate)
+    if (existingIds.has(candidate) || existingIds.has(escaped)) return true
+    for (const noteId of placedIds) {
+      const noteDomId = `${candidate}-note-${noteId}`
+      if (existingIds.has(noteDomId) || existingIds.has(escapeHtml(noteDomId))) return true
+    }
+    return false
+  }
+  if (!hasCollision(preferred)) return preferred
+  let suffix = 2
+  while (hasCollision(`${preferred}-${suffix}`)) {
+    suffix += 1
+  }
+  return `${preferred}-${suffix}`
+}
+
 /**
  * Renders single-node HTML (`align: 'row' | 'first-target'`, `collision: 'space-targets' | 'stack'`);
  * accent slots (`data-mn-accent="1".."3"`) follow declared `kinds` order with zero inline `style`,
@@ -556,7 +607,8 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
   const isShown = (note: MarginNote): boolean =>
     !switchable.has(note.kind) || shown.includes(note.kind)
   const tapOnly = new Set(activeKinds.filter((k) => k.panel === 'tap').map((k) => k.id))
-  const rootId = escapeHtml(id)
+  const resolvedId = resolveUniqueRootId(id, blocks, notes, placedIds)
+  const rootId = escapeHtml(resolvedId)
   // A mark carries no meaning on its own: named, it is an image; unnamed, it is decoration.
   const markNamed = typeof markLabel === 'string' && markLabel.trim().length > 0
   const markAttrs = markNamed
@@ -606,7 +658,7 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
         t('marginNotes.aria.panel', undefined, { defaultValue: 'Notes for this section' }),
       )}" data-mol-id="margin-notes-panel">` +
       `<button type="button" data-mn-dismiss hidden data-mol-id="margin-notes-dismiss">${dismiss}</button></div>` +
-      `${renderSwitches(activeKinds, shown, id, 'bar', kinds)}</div>`
+      `${renderSwitches(activeKinds, shown, resolvedId, 'bar', kinds)}</div>`
   }
 
   const alignAttr = align === 'first-target' ? ' data-mn-align="first-target"' : ''
@@ -620,7 +672,7 @@ export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMa
 
   return {
     html,
-    switchesHtml: hasNotes ? renderSwitches(activeKinds, shown, id, 'side', kinds) : '',
+    switchesHtml: hasNotes ? renderSwitches(activeKinds, shown, resolvedId, 'side', kinds) : '',
     hasNotes,
   }
 }

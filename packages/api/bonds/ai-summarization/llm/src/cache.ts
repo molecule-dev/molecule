@@ -26,7 +26,6 @@ import {
   getProvider as getSummarizerProvider,
   isAbortError,
   normalizeSummaryPolicyId,
-  normalizeValidSummaryModel,
   requireProvider,
   resolveEffectiveConstraints,
   satisfiesSummaryCaps,
@@ -42,6 +41,7 @@ import {
 } from '@molecule/api-ai-summarization'
 import { t } from '@molecule/api-i18n'
 
+import { normalizeValidSummaryModel } from './metadata.js'
 import { resolveSummarizerIdentity } from './provider-config.js'
 
 export {
@@ -405,6 +405,8 @@ export interface SummarizeCachedResult extends SummarizeResult {
   key: string
   /** Actual model id reported by the provider or stored in the cache entry. */
   model?: string
+  /** Optional rejection reason when strict caps, validation, or required metadata failed. */
+  rejectionReason?: 'cap-exceeded' | 'invalid-output' | 'missing-metadata'
 }
 
 /**
@@ -805,6 +807,10 @@ export async function summarizeCached(
         if (entry.withinCap === false) return false
         if (!satisfiesSummaryCaps(normalized, validationCaps)) return false
       }
+      if (options.requireMetadata === true) {
+        if (!normalizeValidSummaryModel(entry.model)) return false
+        if (!normalizePrompt(entry.prompt)) return false
+      }
       if (validator) {
         if (entry.withinCap === false) return false
         const checked = evaluateSummaryValidator(validator, normalized, {
@@ -869,7 +875,10 @@ export async function summarizeCached(
     matchedKey: string,
     cacheModel: string | undefined,
   ): SummarizeCachedResult => {
-    const hitModel = normalizeModel(entry.model) ?? cacheModel
+    const hitModel =
+      options.requireMetadata === true
+        ? normalizeValidSummaryModel(entry.model)
+        : (normalizeModel(entry.model) ?? cacheModel)
     const hitPrompt = normalizePrompt(entry.prompt)
     const hitMethod = normalizeMethod(entry.method)
     return {
@@ -997,7 +1006,9 @@ export async function summarizeCached(
 
     throwIfAborted(baseCallInput.signal)
 
-    const effectiveModel = normalizeModel(result.model) ?? cacheModel
+    const rawEffectiveModel = normalizeModel(result.model) ?? cacheModel
+    const validEffectiveModel = normalizeValidSummaryModel(rawEffectiveModel)
+    const effectivePrompt = callerPrompt ?? normalizePrompt(result.prompt)
     const effectiveConstraints = options.strictCap
       ? { ...originalConstraints }
       : (result.constraints ?? { ...originalConstraints })
@@ -1010,7 +1021,7 @@ export async function summarizeCached(
       text: baseCallInput.text,
       format: baseCallInput.format,
       focus: baseCallInput.focus,
-      model: effectiveModel,
+      model: rawEffectiveModel,
       policyId: cachePolicyId,
       source: 'fresh',
     })
@@ -1019,37 +1030,72 @@ export async function summarizeCached(
         ? result.withinCap !== false && strictValid && validatorCheck.valid
         : result.withinCap
     if (effectiveWithinCap !== false && normalizedSummary) {
-      const effectivePrompt = callerPrompt ?? normalizePrompt(result.prompt)
+      if (options.requireMetadata === true && (!validEffectiveModel || !effectivePrompt)) {
+        const missing: string[] = []
+        if (!validEffectiveModel) {
+          missing.push(
+            rawEffectiveModel ? `model (received placeholder "${rawEffectiveModel}")` : 'model',
+          )
+        }
+        if (!effectivePrompt) {
+          missing.push('prompt')
+        }
+        const rejected: SummarizeCachedResult = {
+          ...result,
+          summary: '',
+          withinCap: false,
+          constraints: { ...originalConstraints },
+          rejectionReason: 'missing-metadata',
+          validationError: `Summary is missing required ${missing.join(' and ')} metadata`,
+          cached: false,
+          key,
+        }
+        if (validEffectiveModel) {
+          rejected.model = validEffectiveModel
+        } else {
+          delete rejected.model
+        }
+        delete rejected.prompt
+        lastFallbackResult = rejected
+        continue
+      }
+      const admittedModel =
+        options.requireMetadata === true ? validEffectiveModel : rawEffectiveModel
       const effectiveMethod = normalizeMethod(result.method)
       options.cache.set(key, {
         summary: result.summary,
         withinCap: effectiveWithinCap,
-        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(admittedModel ? { model: admittedModel } : {}),
         ...(cacheProvider ? { provider: cacheProvider } : {}),
         ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
         ...(cachePolicyId ? { policyId: cachePolicyId } : {}),
         ...(effectiveMethod ? { method: effectiveMethod } : {}),
         contentKey,
       })
-      return {
+      const accepted: SummarizeCachedResult = {
         ...result,
         withinCap: effectiveWithinCap,
         constraints: effectiveConstraints,
-        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(admittedModel ? { model: admittedModel } : {}),
         ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
         ...(effectiveMethod ? { method: effectiveMethod } : {}),
         cached: false,
         key,
       }
+      if (!admittedModel) delete accepted.model
+      if (!effectivePrompt) delete accepted.prompt
+      return accepted
     }
 
     if (options.strictCap || !validatorCheck.valid) {
+      const fallbackModel =
+        options.requireMetadata === true ? validEffectiveModel : rawEffectiveModel
       lastFallbackResult = {
         ...result,
         summary: '',
         withinCap: false,
         constraints: { ...originalConstraints },
-        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(fallbackModel ? { model: fallbackModel } : {}),
         ...(!validatorCheck.valid
           ? {
               rejectionReason: 'invalid-output' as const,
@@ -1059,16 +1105,44 @@ export async function summarizeCached(
         cached: false,
         key,
       }
+      if (!fallbackModel) delete lastFallbackResult.model
+      delete lastFallbackResult.prompt
+    } else if (options.requireMetadata === true && (!validEffectiveModel || !effectivePrompt)) {
+      const missing: string[] = []
+      if (!validEffectiveModel) {
+        missing.push(
+          rawEffectiveModel ? `model (received placeholder "${rawEffectiveModel}")` : 'model',
+        )
+      }
+      if (!effectivePrompt) {
+        missing.push('prompt')
+      }
+      lastFallbackResult = {
+        ...result,
+        summary: '',
+        withinCap: false,
+        constraints: { ...originalConstraints },
+        rejectionReason: 'missing-metadata',
+        validationError: `Summary is missing required ${missing.join(' and ')} metadata`,
+        cached: false,
+        key,
+      }
+      if (validEffectiveModel) {
+        lastFallbackResult.model = validEffectiveModel
+      } else {
+        delete lastFallbackResult.model
+      }
       delete lastFallbackResult.prompt
     } else {
       lastFallbackResult = {
         ...result,
         withinCap: effectiveWithinCap,
         constraints: effectiveConstraints,
-        ...(effectiveModel ? { model: effectiveModel } : {}),
+        ...(rawEffectiveModel ? { model: rawEffectiveModel } : {}),
         cached: false,
         key,
       }
+      if (!rawEffectiveModel) delete lastFallbackResult.model
     }
   }
 
@@ -1418,7 +1492,7 @@ export async function summarizeCachedStrict(
           format: callInput.format,
           focus: callInput.focus,
           model: normalizeModel(entry.model) ?? cacheModel,
-          policyId: cachePolicyId,
+          policyId: cachePolicyId ?? normalizeSummaryPolicyId(entry.policyId),
           source: 'cached',
         })
         if (!checked.valid) return false

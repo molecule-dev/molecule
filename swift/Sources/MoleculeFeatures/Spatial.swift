@@ -515,7 +515,7 @@ public struct MarginDocument: Sendable {
           block.marked
           ? "<span data-mn-mark\(mark) data-mol-id=\"margin-notes-mark-\(key)\"></span>" : ""
         return
-          "<div data-mn-block id=\"\(key)\"\(attr)\(block.marked ? " data-mn-marked" : "") data-mol-id=\"margin-notes-block-\(key)\">\(icon)\(block.html)</div>"
+          "<div data-mn-block=\"\(key)\"\(attr)\(block.marked ? " data-mn-marked" : "") data-mol-id=\"margin-notes-block-\(key)\">\(icon)\(block.html)</div>"
       }.joined()
       let gutter =
         hasNotes

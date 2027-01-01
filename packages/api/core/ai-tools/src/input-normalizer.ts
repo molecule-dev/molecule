@@ -224,7 +224,11 @@ export function normalizeExpectedRevision(
   raw: Record<string, unknown>,
   label?: string,
 ): { ok: true; value?: unknown } | { ok: false; error: string } {
-  const hasSnake = Object.hasOwn(raw, 'expected_revision') && raw.expected_revision !== undefined
+  const synthesized = synthesizedByInput.get(raw)
+  const hasSnake =
+    !synthesized?.has('expected_revision') &&
+    Object.hasOwn(raw, 'expected_revision') &&
+    raw.expected_revision !== undefined
   const hasCamel = Object.hasOwn(raw, 'expectedRevision') && raw.expectedRevision !== undefined
   if (hasSnake && hasCamel && raw.expected_revision !== raw.expectedRevision) {
     const prefix = label ? `${label}: ` : ''
@@ -246,6 +250,78 @@ export function normalizeExpectedRevision(
   }
 }
 
+/**
+ * Mirrors unambiguous `expectedRevision` onto `expected_revision` on `target`,
+ * recording the synthesized key while leaving conflicting values unsynthesized
+ * so {@link normalizeExpectedRevision} still fails closed.
+ *
+ * @param target - Cloned input or file-entry object to enrich in place.
+ * @param synthesized - Set tracking keys synthesized onto `target`.
+ * @param labelPrefix - Optional path prefix for `aliased` log entries.
+ * @param aliased - Output list of `alias→canonical` mappings applied.
+ */
+function mirrorExpectedRevisionAlias(
+  target: Record<string, unknown>,
+  synthesized: Set<string>,
+  labelPrefix: string,
+  aliased: string[],
+): void {
+  if (Object.hasOwn(target, 'expected_revision') && target.expected_revision !== undefined) return
+  if (
+    !Object.hasOwn(target, 'expectedRevision') ||
+    target.expectedRevision === undefined ||
+    target.expectedRevision === null
+  ) {
+    return
+  }
+  target.expected_revision = target.expectedRevision
+  synthesized.add('expected_revision')
+  aliased.push(`${labelPrefix}expectedRevision→${labelPrefix}expected_revision`)
+}
+
+/**
+ * Returns a shallow clone of a nested edit replacement object with unambiguous
+ * caller-supplied aliases (`oldString`, `newString`/`replacement`, `replaceAll`)
+ * mirrored onto their canonical keys (`old_string`, `new_string`, `replace_all`).
+ * Conflicting alias pairs are left unsynthesized so downstream edit handlers
+ * still fail closed with zero disk writes.
+ *
+ * @param rawItem - Element from `replacements[]`.
+ * @param labelPrefix - Path prefix for `aliased` log entries.
+ * @param aliased - Output list of `alias→canonical` mappings applied.
+ * @returns Cloned and normalized replacement entry, or `rawItem` if not an object.
+ */
+function normalizeNestedEditReplacement(
+  rawItem: unknown,
+  labelPrefix: string,
+  aliased: string[],
+): unknown {
+  if (typeof rawItem !== 'object' || rawItem === null || Array.isArray(rawItem)) {
+    return rawItem
+  }
+  const source = rawItem as Record<string, unknown>
+  const item: Record<string, unknown> = { ...source }
+  const itemSynthesized = new Set<string>(synthesizedByInput.get(source))
+
+  for (const group of EDIT_REPLACEMENT_KEY_GROUPS) {
+    const canonical = group.canonical
+    if (Object.hasOwn(item, canonical) && item[canonical] !== undefined) continue
+    const matched = group.keys.filter(
+      (alias) => alias !== canonical && Object.hasOwn(item, alias) && item[alias] !== undefined,
+    )
+    if (matched.length === 0) continue
+    const firstVal = item[matched[0]!]
+    if (matched.some((alias) => item[alias] !== firstVal)) continue
+    if (firstVal === null) continue
+    item[canonical] = firstVal
+    itemSynthesized.add(canonical)
+    aliased.push(`${labelPrefix}${matched[0]!}→${labelPrefix}${canonical}`)
+  }
+
+  if (itemSynthesized.size > 0) synthesizedByInput.set(item, itemSynthesized)
+  return item
+}
+
 /** Options shared by {@link guardToolExecute} and {@link guardAITool}. */
 export interface GuardOptions {
   /**
@@ -265,16 +341,16 @@ export interface GuardOptions {
  * @returns The normalized input plus the missing-required and aliased lists.
  */
 export function normalizeToolInput(schema: NormalizableSchema, raw: unknown): NormalizedInput {
-  const input: Record<string, unknown> =
-    typeof raw === 'object' && raw !== null && !Array.isArray(raw)
-      ? { ...(raw as Record<string, unknown>) }
-      : {}
+  const rawIsObj = typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+  const input: Record<string, unknown> = rawIsObj ? { ...(raw as Record<string, unknown>) } : {}
 
   const properties = schema.parameters?.properties ?? {}
   const declared = Object.keys(properties)
   const declaredSet = new Set(declared)
   const aliased: string[] = []
-  const synthesized = new Set<string>()
+  const synthesized = new Set<string>(
+    rawIsObj ? synthesizedByInput.get(raw as Record<string, unknown>) : undefined,
+  )
 
   for (const key of declared) {
     const candidates = [...caseVariants(key), ...(PARAM_ALIASES[key] ?? [])]
@@ -306,6 +382,40 @@ export function normalizeToolInput(schema: NormalizableSchema, raw: unknown): No
       break
     }
   }
+
+  // Mirror unambiguous nested aliases on edit_file (replacements[] and expectedRevision)
+  // and edit_files (files[].expectedRevision and files[].replacements[]) so outer holds
+  // and pre-tool hooks inspect canonical fields while conflicting aliases still fail closed.
+  if (schema.name === 'edit_file') {
+    mirrorExpectedRevisionAlias(input, synthesized, '', aliased)
+    if (Array.isArray(input.replacements)) {
+      input.replacements = input.replacements.map((item, idx) =>
+        normalizeNestedEditReplacement(item, `replacements[${idx}].`, aliased),
+      )
+    }
+  } else if (schema.name === 'edit_files' && Array.isArray(input.files)) {
+    input.files = input.files.map((rawEntry, fileIdx) => {
+      if (typeof rawEntry !== 'object' || rawEntry === null || Array.isArray(rawEntry)) {
+        return rawEntry
+      }
+      const sourceEntry = rawEntry as Record<string, unknown>
+      const entry: Record<string, unknown> = { ...sourceEntry }
+      const entrySynthesized = new Set<string>(synthesizedByInput.get(sourceEntry))
+      mirrorExpectedRevisionAlias(entry, entrySynthesized, `files[${fileIdx}].`, aliased)
+      if (Array.isArray(entry.replacements)) {
+        entry.replacements = entry.replacements.map((item, repIdx) =>
+          normalizeNestedEditReplacement(
+            item,
+            `files[${fileIdx}].replacements[${repIdx}].`,
+            aliased,
+          ),
+        )
+      }
+      if (entrySynthesized.size > 0) synthesizedByInput.set(entry, entrySynthesized)
+      return entry
+    })
+  }
+
   if (synthesized.size > 0) synthesizedByInput.set(input, synthesized)
 
   // A declared string that arrived as a number/boolean is stringified rather

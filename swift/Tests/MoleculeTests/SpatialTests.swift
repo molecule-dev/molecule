@@ -152,6 +152,8 @@ final class SpatialTests: XCTestCase {
         locale: "en", overrides: ["marginNotes.dismiss": "Close & hide"]))
     XCTAssertTrue(output.hasNotes)
     XCTAssertTrue(output.html.contains("id=\"root&#39;1\" data-mn-has-notes"))
+    XCTAssertTrue(output.html.contains("<div data-mn-block=\"p1\""))
+    XCTAssertFalse(output.html.contains("<div data-mn-block id="))
     XCTAssertTrue(output.html.contains("data-mn-notes=\"a b\" tabindex=\"0\""))
     XCTAssertTrue(output.html.contains("role=\"img\" aria-label=\"A &quot;quote&quot;\""))
     XCTAssertTrue(

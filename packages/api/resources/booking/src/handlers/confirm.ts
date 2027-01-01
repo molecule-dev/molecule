@@ -4,6 +4,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { authorizeBookingAction } from '../authorizers/index.js'
+import { buildConditionalWhere, nextUpdatedAt } from '../concurrency.js'
 import type { BookingRow, BookingStatus } from '../types.js'
 import { STATUS_TRANSITIONS } from '../types.js'
 import { toBooking } from '../utilities.js'
@@ -77,19 +78,12 @@ export async function confirm(req: MoleculeRequest, res: MoleculeResponse): Prom
       return
     }
 
-    const now = new Date().toISOString()
+    const now = nextUpdatedAt(row.updatedAt)
 
-    const updateResult = await updateMany(
-      'bookings',
-      [
-        { field: 'id', operator: '=', value: row.id },
-        { field: 'status', operator: '=', value: row.status },
-      ],
-      {
-        status: 'confirmed',
-        updatedAt: now,
-      },
-    )
+    const updateResult = await updateMany('bookings', buildConditionalWhere(row, true), {
+      status: 'confirmed',
+      updatedAt: now,
+    })
 
     if (!updateResult || updateResult.affected < 1) {
       const current = await findById<BookingRow>('bookings', row.id)

@@ -733,23 +733,56 @@ interface RenderCapture {
 }
 
 /**
+ * Pre-reserves every generated footnote DOM id (`fn-<label>` and
+ * `fnref-<label>[repeat]`) into the shared document id namespace so headings
+ * such as `## Fn 1` or `## Fnref 1` never collide with footnote anchors.
+ *
+ * @param tokens - Lexed top-level document tokens.
+ * @param usedIds - Shared per-document id set.
+ */
+function reserveFootnoteIds(tokens: readonly Token[], usedIds: Set<string>): void {
+  for (const token of tokens) {
+    if (token.type !== 'footnotes' || !isFootnotesToken(token)) continue
+    for (const item of token.items) {
+      const raw = item.label.toLowerCase()
+      usedIds.add(`fn-${raw}`)
+      for (let index = 0; index < item.refs.length; index += 1) {
+        usedIds.add(`fnref-${raw}${repeatSuffix(index)}`)
+      }
+    }
+  }
+}
+
+/**
+ * Default wrapper id reserved across the document id namespace so headings
+ * such as `## Margin Notes` never collide with default margin-notes root wrappers.
+ */
+const RESERVED_WRAPPER_IDS = ['margin-notes'] as const
+
+/**
  * Creates a fresh `Marked` instance with all Molecule sanitization, heading-id,
  * element-attribute, per-piece annotation, and GFM footnote extensions wired.
  *
  * @param opts - Resolved options.
  * @param capture - Optional capture maps populated during rendering.
  * @param annotations - Optional per-piece render-time attribute lookups.
+ * @param usedIds - Shared per-document DOM id set reserving headings, footnotes, wrappers, and blocks.
  * @returns The `Marked` instance and its per-document `toc` accumulator.
  */
 function createMarkedInstance(
   opts: ResolvedOptions,
   capture?: RenderCapture,
   annotations?: PieceAnnotations,
+  usedIds: Set<string> = new Set(RESERVED_WRAPPER_IDS),
 ): { marked: Marked; toc: TocEntry[] } {
   const toc: TocEntry[] = []
-  // One slugger per document: core's rule, or the configured `slugify` as the base, with the
-  // same unique suffixes either way.
-  const uniqueSlug = createHeadingSlugger(opts.slugOverride)
+  // One shared document id namespace: heading slugs are generated with core's rule
+  // (or configured `slugify`) and disambiguated against footnotes, reserved wrapper ids,
+  // and all previously emitted headings.
+  const uniqueSlug = (text: string): string => {
+    const base = createHeadingSlugger(opts.slugOverride)(text)
+    return reserveUniqueId(base, usedIds)
+  }
   const elementAttributes = opts.elementAttributes
   const linkAttrs = opts.linkTarget === '_blank' ? ' target="_blank" rel="noopener noreferrer"' : ''
 
@@ -1052,6 +1085,14 @@ function createMarkedInstance(
     ],
   }
   marked.use(markedFootnote())
+  marked.use({
+    hooks: {
+      processAllTokens(tokens) {
+        reserveFootnoteIds(tokens, usedIds)
+        return tokens
+      },
+    },
+  })
   marked.use(footnoteRenderers)
 
   return { marked, toc }
@@ -1066,7 +1107,8 @@ function createMarkedInstance(
  * @returns The HTML and the table of contents.
  */
 function renderDocument(markdown: string, opts: ResolvedOptions): RenderedMarkdown {
-  const { marked, toc } = createMarkedInstance(opts)
+  const usedIds = new Set<string>(RESERVED_WRAPPER_IDS)
+  const { marked, toc } = createMarkedInstance(opts, undefined, undefined, usedIds)
   const html = marked.parse(markdown) as string
   return { html, toc }
 }
@@ -1436,11 +1478,13 @@ export function parseMarkdownBlocks(
     tokenHtml: new WeakMap(),
     tableRows: new WeakMap(),
   }
-  const { marked, toc } = createMarkedInstance(opts, capture)
+  const usedIds = new Set<string>(RESERVED_WRAPPER_IDS)
+  const { marked, toc } = createMarkedInstance(opts, capture, undefined, usedIds)
   const tokens = marked.lexer(String(markdown ?? ''))
   if (marked.defaults.walkTokens) {
     marked.walkTokens(tokens, marked.defaults.walkTokens)
   }
+  reserveFootnoteIds(tokens, usedIds)
   // `marked-footnote` attaches the `footnotes` block token at index 0 during
   // lexing and relies on `marked.parse`'s renderer/walk pass to emit it at the
   // end of the document; preserve document order (content first, footnotes last)
@@ -1489,11 +1533,9 @@ export function parseMarkdownBlocks(
     })
   }
 
-  // Reserve all TOC / heading `#id` values first so every generated block id (`block-<n>`)
-  // and nested piece id (`block-<n>-p<k>`) is strictly disjoint from public heading anchors,
-  // even for headings such as `# Block 0`, `# Block 1`, `# Block 3 p0`, or repeated headings.
-  const reservedHeadingIds = new Set<string>(toc.map((entry) => entry.id))
-  const usedIds = new Set<string>(reservedHeadingIds)
+  // All reserved wrapper ids, footnote ids (`fn-*`, `fnref-*`), and heading `#id`
+  // values are already claimed in `usedIds`, so every generated `block-<n>` and
+  // `block-<n>-p<k>` id is strictly disjoint across the whole document namespace.
   const assignedIds = renderedBlocks.map((_entry, index) => reserveGeneratedBlockId(index, usedIds))
 
   for (let index = 0; index < renderedBlocks.length; index++) {
@@ -1561,7 +1603,14 @@ export function parseMarkdownBlocks(
         tokenHtml: new WeakMap(),
         tableRows: new WeakMap(),
       }
-      const { marked: annotatedMarked } = createMarkedInstance(opts, annotatedCapture, annotations)
+      const annotatedUsedIds = new Set<string>(RESERVED_WRAPPER_IDS)
+      reserveFootnoteIds(tokens, annotatedUsedIds)
+      const { marked: annotatedMarked } = createMarkedInstance(
+        opts,
+        annotatedCapture,
+        annotations,
+        annotatedUsedIds,
+      )
       for (let blockIdx = 0; blockIdx < renderedBlocks.length; blockIdx++) {
         const entry = renderedBlocks[blockIdx]!
         const block = blocks[blockIdx]!

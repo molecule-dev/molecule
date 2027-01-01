@@ -4,7 +4,7 @@
  *
  * Resource and template setup migrations are authored in PostgreSQL dialect and
  * every database bond applies them after its own translation. Some constructs do
- * not merely need different syntax — they carry behaviour a provider cannot
+ * not merely need different syntax: they carry behaviour a provider cannot
  * reproduce at all: an `ON DELETE`/`ON UPDATE` referential action (`CASCADE`,
  * `SET NULL`, `SET DEFAULT`) and a UNIQUE partial index. Silently dropping either
  * changes what the database enforces (a cascade becomes a refusing delete; a
@@ -23,7 +23,7 @@
  * declaration, the requirement and the diagnostic. The SQL lexing and analysis
  * that produce them is compilation work, and it lives in the compiler that does
  * the generating (`mlcl/src/lib/sql-requirements.ts`) and in the bond that
- * translates or refuses at runtime — never here. A core package contains
+ * translates or refuses at runtime, never here. A core package contains
  * contracts and accessors only (molecule AGENTS.md Rule 4).
  *
  * @module
@@ -39,18 +39,18 @@
 export type SqlFeature =
   /** `ON DELETE`/`ON UPDATE` `CASCADE`, `SET NULL` or `SET DEFAULT` on a foreign key. */
   | 'fk-referential-action'
-  /** `CREATE INDEX ... WHERE <predicate>` — a non-unique partial index. */
+  /** `CREATE INDEX ... WHERE <predicate>`: a non-unique partial index. */
   | 'partial-index'
-  /** `CREATE UNIQUE INDEX ... WHERE <predicate>` — a UNIQUE partial index. */
+  /** `CREATE UNIQUE INDEX ... WHERE <predicate>`: a UNIQUE partial index. */
   | 'unique-partial-index'
 
 /**
  * How a provider handles a {@link SqlFeature}:
  *
- * - `native` — the engine accepts the construct and enforces it as written.
- * - `translated` — the bond rewrites the construct into an equivalent one that
+ * - `native`: the engine accepts the construct and enforces it as written.
+ * - `translated`: the bond rewrites the construct into an equivalent one that
  *   preserves the observable behaviour (query results, constraint enforcement).
- * - `unsupported` — the bond cannot preserve the behaviour; an app that needs
+ * - `unsupported`: the bond cannot preserve the behaviour; an app that needs
  *   this construct must select a different database provider.
  */
 export type SqlSupport = 'native' | 'translated' | 'unsupported'

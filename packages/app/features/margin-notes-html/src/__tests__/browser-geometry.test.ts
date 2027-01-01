@@ -5016,4 +5016,57 @@ describe('margin-notes-html real browser computed geometry', () => {
       }
     },
   )
+
+  it(
+    'aligns assertMarginNotesPhonePanel dismissal expectations when a block carries multiple tap-kind notes and one tap kind is enabled',
+    { timeout: 30_000 },
+    async () => {
+      const rendered = renderMarginNotes({
+        blocks: [
+          {
+            id: 'b0',
+            section: 'sec-1',
+            html: '<p>Paragraph with two distinct tap notes on the same block.</p>',
+            noteIds: ['cite-1', 'prompt-1'],
+            marked: true,
+          },
+        ],
+        notes: [
+          { id: 'cite-1', kind: 'citation', label: 'Citation', html: '<p>Source citation.</p>' },
+          { id: 'prompt-1', kind: 'prompt', label: 'Prompt', html: '<p>Prompt detail.</p>' },
+        ],
+        kinds: [
+          { id: 'citation', label: 'Citations', defaultOn: true, panel: 'tap' },
+          { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+        ],
+      })
+      const html = `<!doctype html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><style>${marginNotesCss}</style></head><body><main>${rendered.switchesHtml}${rendered.html}</main><script>${marginNotesScript}</script></body></html>`
+
+      const phoneCtx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const phone = await phoneCtx.newPage()
+      try {
+        await phone.setContent(html, { waitUntil: 'load' })
+        await phone.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+        // Citation (tap) is ON, Prompt (tap) is OFF, both attached to block b0.
+        // Dismissing b0 dismisses both same-block tap notes together and closes the panel.
+        const result = await assertMarginNotesPhonePanel(phone, {
+          tapKindId: 'prompt',
+          requireTapKind: true,
+        })
+        expect(result.dismissVerified).toEqual({
+          secondTap: true,
+          escape: true,
+          dismissButton: true,
+        })
+      } finally {
+        await phone.close()
+        await phoneCtx.close()
+      }
+    },
+  )
 })

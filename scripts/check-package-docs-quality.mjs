@@ -5,8 +5,8 @@
  *
  * Enforces authored-documentation quality and concision across all workspace
  * packages (including nested packages such as `packages/api/testing/mock-server`,
- * locale packages, and concrete subpath entry points carrying a top-level
- * `@module` JSDoc):
+ * locale packages, and all concrete subpath entry points, checking module JSDoc
+ * when present and exported declaration notes unconditionally):
  * 1. Module-level `@example` coverage inside the top-level `@module` JSDoc on
  *    non-locale root entry points (rejects method-level `@example` masquerading
  *    as module usage, empty `@example` tags, comment-only executable blocks,
@@ -129,11 +129,18 @@ const BASELINE_NUMERIC_FIELDS = [
   'firstExampleChars',
   'firstExampleBytes',
   'introBytes',
-  'maxExportNoteBytes',
   'emDashCount',
 ]
+const MODULE_ONLY_BASELINE_FIELDS = [
+  'summaryBytes',
+  'firstExampleChars',
+  'firstExampleBytes',
+  'introBytes',
+  'emDashCount',
+  'topics',
+]
 const ROOT_NON_LOCALE_FORBIDDEN_BASELINE_FIELDS = new Set(['firstExampleChars', 'emDashCount'])
-const ALLOWED_BASELINE_FIELDS = new Set([...BASELINE_NUMERIC_FIELDS, 'topics'])
+const ALLOWED_BASELINE_FIELDS = new Set([...BASELINE_NUMERIC_FIELDS, 'exportNotes', 'topics'])
 
 /**
  * Normalizes path separators to forward slashes.
@@ -1453,6 +1460,68 @@ function checkBaselineMetric(params, problems) {
 }
 
 /**
+ * Checks exported declaration JSDoc usage notes against `maxExportNoteBytes`
+ * using per-export baseline caps (`baselineEntry.exportNotes`) so a newly
+ * added oversized export cannot hide behind another export's legacy baseline.
+ *
+ * @param exportNotes - Collected export note descriptors for the entry point.
+ * @param context - File label, baseline key, cap limit, and baseline entry.
+ * @param problems - Output array of problem messages.
+ * @returns Observed maximum byte size and sorted over-budget export map.
+ */
+function checkExportNotes(exportNotes, context, problems) {
+  const { indexRel, baselineKey, maxExportNoteBytes, baselineEntry } = context
+  const baselineExportNotes = isPlainObject(baselineEntry.exportNotes)
+    ? baselineEntry.exportNotes
+    : {}
+  const maxBytesByName = new Map()
+  const overBudgetExportNotes = {}
+  let observedMaxExportNoteBytes = 0
+
+  for (const note of exportNotes) {
+    if (note.bytes > observedMaxExportNoteBytes) observedMaxExportNoteBytes = note.bytes
+    const prevMax = maxBytesByName.get(note.name) ?? 0
+    if (note.bytes > prevMax) maxBytesByName.set(note.name, note.bytes)
+
+    if (note.bytes > maxExportNoteBytes) {
+      const prevOver = overBudgetExportNotes[note.name] ?? 0
+      if (note.bytes > prevOver) overBudgetExportNotes[note.name] = note.bytes
+
+      const noteCap = baselineExportNotes[note.name]
+      if (noteCap === undefined) {
+        problems.push(
+          `${note.fileRel}:${note.line}: export note for "${note.name}" is ${note.bytes} UTF-8 bytes (limit ${maxExportNoteBytes} UTF-8 bytes); tighten the export JSDoc or move detail to a named ### <Topic> section`,
+        )
+      } else if (note.bytes > noteCap) {
+        problems.push(
+          `${note.fileRel}:${note.line}: export note for "${note.name}" grew from ${noteCap} to ${note.bytes} UTF-8 bytes (limit ${maxExportNoteBytes} UTF-8 bytes)`,
+        )
+      }
+    }
+  }
+
+  for (const exportName of Object.keys(baselineExportNotes)) {
+    const observed = maxBytesByName.get(exportName)
+    if (observed === undefined) {
+      problems.push(
+        `${indexRel}: baseline bloat: export note "${exportName}" no longer exists; remove exportNotes["${exportName}"] for "${baselineKey}" from package-docs-baseline.json`,
+      )
+    } else if (observed <= maxExportNoteBytes) {
+      problems.push(
+        `${indexRel}: baseline bloat: export note for "${exportName}" is now ${observed} UTF-8 bytes (<= ${maxExportNoteBytes} UTF-8 bytes); remove exportNotes["${exportName}"] for "${baselineKey}" from package-docs-baseline.json`,
+      )
+    }
+  }
+
+  const sortedOverBudget = {}
+  for (const name of Object.keys(overBudgetExportNotes).sort()) {
+    sortedOverBudget[name] = overBudgetExportNotes[name]
+  }
+
+  return { observedMaxExportNoteBytes, overBudgetExportNotes: sortedOverBudget }
+}
+
+/**
  * Analyzes a single entry point source file (`src/index.ts` or a concrete
  * subpath entry point) against all doc quality and authored-doc concision rules.
  *
@@ -1485,6 +1554,10 @@ export function analyzePackageIndex(text, options) {
   const baselineEntry = isPlainObject(baseline[baselineKey]) ? baseline[baselineKey] : {}
   const useLegacyRootAllowlists = !isLocale && !isSubpath
   const moduleDoc = extractModuleJsDoc(text, indexRel)
+  const exportNotes =
+    options.exportNotes !== undefined
+      ? options.exportNotes
+      : extractExportNotesFromText(text, indexRel)
 
   if (!moduleDoc) {
     if (requireExample) {
@@ -1496,11 +1569,24 @@ export function analyzePackageIndex(text, options) {
       } else {
         problems.push(`${indexRel}: missing top-level @module JSDoc with an @example block`)
       }
-    } else if (Object.keys(baselineEntry).length > 0) {
-      problems.push(
-        `${indexRel}: baseline bloat: no top-level @module JSDoc present; remove "${baselineKey}" from package-docs-baseline.json`,
-      )
+    } else {
+      for (const field of MODULE_ONLY_BASELINE_FIELDS) {
+        if (Object.hasOwn(baselineEntry, field)) {
+          problems.push(
+            `${indexRel}: baseline bloat: no top-level @module JSDoc present; remove "${field}" for "${baselineKey}" from package-docs-baseline.json`,
+          )
+        }
+      }
     }
+
+    const { observedMaxExportNoteBytes, overBudgetExportNotes } = checkExportNotes(
+      exportNotes,
+      { indexRel, baselineKey, maxExportNoteBytes, baselineEntry },
+      problems,
+    )
+    const computed =
+      Object.keys(overBudgetExportNotes).length > 0 ? { exportNotes: overBudgetExportNotes } : null
+
     return {
       problems,
       hasModuleDoc: false,
@@ -1508,11 +1594,12 @@ export function analyzePackageIndex(text, options) {
       firstExampleBytes: 0,
       summaryBytes: 0,
       introBytes: 0,
-      maxExportNoteBytes: 0,
+      maxExportNoteBytes: observedMaxExportNoteBytes,
+      exportNotes: overBudgetExportNotes,
       topics: {},
       emDashCount: 0,
       lang: null,
-      computedBaselineEntry: null,
+      computedBaselineEntry: computed,
     }
   }
 
@@ -1747,38 +1834,11 @@ export function analyzePackageIndex(text, options) {
   )
 
   // 3. Exported declarations' authored JSDoc usage notes (excluding @example fences).
-  const exportNotes =
-    options.exportNotes !== undefined
-      ? options.exportNotes
-      : extractExportNotesFromText(text, indexRel)
-  let observedMaxExportNoteBytes = 0
-  for (const note of exportNotes) {
-    if (note.bytes > observedMaxExportNoteBytes) observedMaxExportNoteBytes = note.bytes
-  }
-  const exportNoteCap = baselineEntry.maxExportNoteBytes
-  if (observedMaxExportNoteBytes > maxExportNoteBytes) {
-    if (exportNoteCap === undefined) {
-      for (const note of exportNotes) {
-        if (note.bytes > maxExportNoteBytes) {
-          problems.push(
-            `${note.fileRel}:${note.line}: export note for "${note.name}" is ${note.bytes} UTF-8 bytes (limit ${maxExportNoteBytes} UTF-8 bytes); tighten the export JSDoc or move detail to a named ### <Topic> section`,
-          )
-        }
-      }
-    } else if (observedMaxExportNoteBytes > exportNoteCap) {
-      for (const note of exportNotes) {
-        if (note.bytes > exportNoteCap) {
-          problems.push(
-            `${note.fileRel}:${note.line}: export note for "${note.name}" grew above baseline cap ${exportNoteCap} to ${note.bytes} UTF-8 bytes (limit ${maxExportNoteBytes} UTF-8 bytes)`,
-          )
-        }
-      }
-    }
-  } else if (exportNoteCap !== undefined) {
-    problems.push(
-      `${indexRel}: baseline bloat: max export note is now ${observedMaxExportNoteBytes} UTF-8 bytes (<= ${maxExportNoteBytes} UTF-8 bytes); remove "maxExportNoteBytes" for "${baselineKey}" from package-docs-baseline.json`,
-    )
-  }
+  const { observedMaxExportNoteBytes, overBudgetExportNotes } = checkExportNotes(
+    exportNotes,
+    { indexRel, baselineKey, maxExportNoteBytes, baselineEntry },
+    problems,
+  )
 
   // 4. Named ### <Topic> blocks inside @remarks.
   const baselineTopics = isPlainObject(baselineEntry.topics) ? baselineEntry.topics : {}
@@ -1820,8 +1880,8 @@ export function analyzePackageIndex(text, options) {
   }
   if (firstExampleBytes > maxExampleBytes) computed.firstExampleBytes = firstExampleBytes
   if (introBytes > maxIntroBytes) computed.introBytes = introBytes
-  if (observedMaxExportNoteBytes > maxExportNoteBytes) {
-    computed.maxExportNoteBytes = observedMaxExportNoteBytes
+  if (Object.keys(overBudgetExportNotes).length > 0) {
+    computed.exportNotes = overBudgetExportNotes
   }
   if (!useLegacyRootAllowlists && emDashCount > 0) {
     computed.emDashCount = emDashCount
@@ -1841,6 +1901,7 @@ export function analyzePackageIndex(text, options) {
     summaryBytes,
     introBytes,
     maxExportNoteBytes: observedMaxExportNoteBytes,
+    exportNotes: overBudgetExportNotes,
     topics: overBudgetTopics,
     emDashCount,
     lang: firstFence ? firstFence.lang : null,
@@ -2047,9 +2108,24 @@ export function checkBaselineMonotonicity(label, current, baseRaw, baseRef) {
     return [`${label}: base revision ${baseRef} must contain a JSON object`]
   }
 
+  const baseUsesLegacyExportSchema =
+    Object.values(base).some(
+      (entry) => isPlainObject(entry) && Object.hasOwn(entry, 'maxExportNoteBytes'),
+    ) &&
+    !Object.values(current).some(
+      (entry) => isPlainObject(entry) && Object.hasOwn(entry, 'maxExportNoteBytes'),
+    )
+
   const violations = []
   for (const [entryKey, curEntry] of Object.entries(current)) {
     if (!Object.hasOwn(base, entryKey)) {
+      const isLegacySubpathExportMigration =
+        baseUsesLegacyExportSchema &&
+        entryKey.includes('#') &&
+        isPlainObject(curEntry) &&
+        Object.keys(curEntry).length === 1 &&
+        Object.hasOwn(curEntry, 'exportNotes')
+      if (isLegacySubpathExportMigration) continue
       violations.push(
         `${label}: baseline growth vs ${baseRef}: added "${entryKey}"; baseline is strictly shrink-only, remediate instead of adding entries`,
       )
@@ -2072,6 +2148,41 @@ export function checkBaselineMonotonicity(label, current, baseRaw, baseRef) {
         violations.push(
           `${label}: baseline growth vs ${baseRef}: "${entryKey}".${field} cap increased from ${baseEntry[field]} to ${curEntry[field]}`,
         )
+      }
+    }
+
+    if (Object.hasOwn(curEntry, 'exportNotes') && isPlainObject(curEntry.exportNotes)) {
+      const baseExportNotes = isPlainObject(baseEntry.exportNotes) ? baseEntry.exportNotes : null
+      const legacyMaxCap =
+        !baseExportNotes && typeof baseEntry.maxExportNoteBytes === 'number'
+          ? baseEntry.maxExportNoteBytes
+          : null
+      for (const [exportName, curCap] of Object.entries(curEntry.exportNotes)) {
+        if (baseExportNotes) {
+          if (!Object.hasOwn(baseExportNotes, exportName)) {
+            violations.push(
+              `${label}: baseline growth vs ${baseRef}: added export note "${exportName}" (${JSON.stringify(curCap)}) for "${entryKey}"`,
+            )
+          } else if (
+            typeof curCap === 'number' &&
+            typeof baseExportNotes[exportName] === 'number' &&
+            curCap > baseExportNotes[exportName]
+          ) {
+            violations.push(
+              `${label}: baseline growth vs ${baseRef}: "${entryKey}".exportNotes["${exportName}"] cap increased from ${baseExportNotes[exportName]} to ${curCap}`,
+            )
+          }
+        } else if (legacyMaxCap !== null) {
+          if (typeof curCap === 'number' && curCap > legacyMaxCap) {
+            violations.push(
+              `${label}: baseline growth vs ${baseRef}: "${entryKey}".exportNotes["${exportName}"] cap (${curCap}) exceeds legacy maxExportNoteBytes (${legacyMaxCap})`,
+            )
+          }
+        } else {
+          violations.push(
+            `${label}: baseline growth vs ${baseRef}: added export note "${exportName}" (${JSON.stringify(curCap)}) for "${entryKey}"`,
+          )
+        }
       }
     }
 
@@ -2260,7 +2371,6 @@ function validateBaselineEntries(baseline, context) {
     firstExampleChars: maxChars,
     firstExampleBytes: maxExampleBytes,
     introBytes: maxIntroBytes,
-    maxExportNoteBytes,
     emDashCount: 0,
   }
 
@@ -2292,6 +2402,26 @@ function validateBaselineEntries(baseline, context) {
         problems.push(
           `package-docs-baseline.json: invalid field "${field}" on root non-locale entry "${entryKey}" (governed by ${legacyFile})`,
         )
+        continue
+      }
+      if (field === 'exportNotes') {
+        if (!isPlainObject(value) || Object.keys(value).length === 0) {
+          problems.push(
+            `package-docs-baseline.json: invalid "exportNotes" in entry "${entryKey}" (must be a non-empty object)`,
+          )
+          continue
+        }
+        for (const [exportName, noteCap] of Object.entries(value)) {
+          if (
+            typeof noteCap !== 'number' ||
+            !Number.isInteger(noteCap) ||
+            noteCap <= maxExportNoteBytes
+          ) {
+            problems.push(
+              `package-docs-baseline.json: invalid export note cap "${entryKey}".exportNotes["${exportName}"]: ${JSON.stringify(noteCap)} (must be an integer > ${maxExportNoteBytes})`,
+            )
+          }
+        }
         continue
       }
       if (field === 'topics') {
@@ -2499,18 +2629,10 @@ export function checkPackageDocsQuality(options = {}) {
       computedBaseline[pkg.pkgRel] = analysis.computedBaselineEntry
     }
 
-    // Inspect concrete subpath entry points carrying a top-level @module JSDoc.
+    // Inspect all concrete subpath entry points (checking module JSDoc when
+    // present, and always checking exported declaration usage notes).
     for (const subpath of discoverPackageSubpathEntries(rootDir, pkg)) {
       const subText = readFileSync(subpath.sourceAbs, 'utf8')
-      const subModuleDoc = extractModuleJsDoc(subText, subpath.sourceRel)
-      if (!subModuleDoc) {
-        if (Object.hasOwn(baseline, subpath.baselineKey)) {
-          problems.push(
-            `${subpath.sourceRel}: baseline bloat: subpath has no top-level @module JSDoc; remove "${subpath.baselineKey}" from package-docs-baseline.json`,
-          )
-        }
-        continue
-      }
       activeBaselineKeys.add(subpath.baselineKey)
       subpathsChecked += 1
       const subExportNotes = collectPackageExportNotes(subpath.sourceAbs, rootDir, pkgAbs)

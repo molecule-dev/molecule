@@ -66,8 +66,6 @@ interface StoredIdentityRecord extends SummarizerIdentityOverrides {
 const llmProviderConfigs = new WeakMap<AISummarizationProvider, LlmSummarizationConfig>()
 const summarizerIdentities = new WeakMap<AISummarizationProvider, StoredIdentityRecord>()
 
-const MAX_IDENTITY_CHAIN_DEPTH = 16
-
 /** Trims an optional string value, collapsing blank or non-string values to `undefined`. */
 function normalizeOptionalText(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
@@ -170,10 +168,10 @@ export function resolveSummarizerIdentity(
     config?: LlmSummarizationConfig
     meta?: StoredIdentityRecord
   }> = []
-  const visited = new Set<object>()
+  const visited = new WeakSet<object>()
   let current: AISummarizationProvider | undefined = provider
 
-  for (let depth = 0; depth < MAX_IDENTITY_CHAIN_DEPTH && current; depth += 1) {
+  while (current) {
     if (visited.has(current)) break
     visited.add(current)
 

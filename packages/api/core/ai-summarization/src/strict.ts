@@ -513,6 +513,43 @@ export function isValidSummaryModel(value: unknown): boolean {
   return normalizeValidSummaryModel(value) !== undefined
 }
 
+const SAFE_MISSING_METADATA_ERROR_RE =
+  /^Summary(?: for "[^"]+")? is missing required (?:model(?: \(received placeholder "(?:unknown|unknown model|unspecified|unidentified|none|null|undefined|n\/a|na|-)"\))?(?: and )?)?(?:prompt)? metadata$/
+
+/**
+ * Maps an internal summary failure reason and optional raw error detail to a
+ * safe generic message suitable for public publication outputs (such as
+ * `PublishedSummaryUnavailable` or `summaries.json`). Never echoes raw provider
+ * exceptions, credentials, or upstream payloads into public artifacts.
+ *
+ * @param reason - Machine-readable unavailability reason.
+ * @param rawError - Optional internal error or validation detail.
+ * @returns Safe public message, or `undefined` when no public message is needed.
+ */
+export function sanitizePublicSummaryError(
+  reason: SummaryUnavailableReason,
+  rawError?: string,
+): string | undefined {
+  const trimmed = typeof rawError === 'string' ? rawError.trim() : ''
+  switch (reason) {
+    case 'provider-error':
+      return 'Summarization provider failed to generate a summary.'
+    case 'provider-missing':
+      return trimmed ? 'Summarization provider is not configured.' : undefined
+    case 'cap-exceeded':
+      return trimmed ? 'Summary exceeded configured length limits.' : undefined
+    case 'missing-metadata':
+      return trimmed && SAFE_MISSING_METADATA_ERROR_RE.test(trimmed)
+        ? trimmed
+        : 'Summary is missing required metadata.'
+    case 'invalid-output':
+      return trimmed || undefined
+    case 'empty-input':
+    case 'offline-cache-miss':
+      return undefined
+  }
+}
+
 /**
  * Normalizes optional safe prompt provenance metadata.
  *
@@ -663,7 +700,7 @@ export async function summarizeStrict(
         if (input.signal?.aborted) throwIfAborted(input.signal)
         throw error
       }
-      const message = error instanceof Error ? error.message : String(error)
+      const message = (error instanceof Error ? error.message : String(error)).trim()
       const reason: SummaryUnavailableReason = isProviderMissingError(error)
         ? 'provider-missing'
         : 'provider-error'
@@ -672,7 +709,7 @@ export async function summarizeStrict(
         reason,
         ...(requestedModel ? { model: requestedModel } : {}),
         constraints: constraintsSnapshot(),
-        error: message,
+        ...(message ? { error: message } : {}),
       }
       lastFailure = failure
       if (reason !== 'provider-missing') lastNonMissingFailure = failure

@@ -1690,7 +1690,7 @@ export const en = { ok: 'OK' }
     const checkRes = checkPackageDocsQuality({ rootDir: root, baseRef: null, registryPath: null })
     expect(checkRes.filesChecked).toBe(1)
     expect(checkRes.localePackagesChecked).toBe(2)
-    expect(checkRes.subpathsChecked).toBe(1)
+    expect(checkRes.subpathsChecked).toBe(2)
     expect(
       checkRes.problems.some(
         (p) => p.includes('packages/api/core/multi/src/express.ts') && p.includes('module summary'),
@@ -1868,5 +1868,123 @@ export const en = { ok: 'OK' }
     const uiClassMapNote = uiAllNotes.find((n) => n.name === 'UIClassMap')
     expect(uiClassMapNote).toBeDefined()
     expect(uiClassMapNote.bytes).toBeLessThanOrEqual(DEFAULT_MAX_EXPORT_NOTE_BYTES)
+
+    // 4. Comment ./express subpath carries behavioral guarantees (400 vs 404) with zero em-dashes.
+    const commentRouter = readFileSync(
+      join(REPO_ROOT, 'packages/api/resources/comment/src/router.ts'),
+      'utf8',
+    )
+    expect(commentRouter).not.toContain('\u2014')
+    const routerDoc = extractModuleJsDoc(
+      commentRouter,
+      'packages/api/resources/comment/src/router.ts',
+    )
+    expect(routerDoc).not.toBeNull()
+    const routerBehavioral = splitRemarksTopics(routerDoc.remarks).topics.find(
+      (t) => t.name === 'Behavioral Guarantees',
+    )
+    expect(routerBehavioral).toBeDefined()
+    expect(routerBehavioral.text).toContain('400')
+    expect(routerBehavioral.text).toContain('404')
+    expect(routerBehavioral.text).toContain('allowedResourceTypes')
+    expect(routerBehavioral.text).toContain('checked BEFORE access policy')
+
+    // 5. mock-server ./browser subpath has zero em-dashes.
+    const mockServerBrowser = readFileSync(
+      join(REPO_ROOT, 'packages/api/testing/mock-server/src/browser/index.ts'),
+      'utf8',
+    )
+    expect(mockServerBrowser).not.toContain('\u2014')
+  })
+
+  it('tracks per-export exportNotes baselines so a new 600 B export cannot hide behind an 800 B legacy export, and checks subpaths without @module JSDoc', () => {
+    const legacyNote800 = 'Legacy exported function usage guidance prose for baseline test. '
+      .repeat(13)
+      .trim()
+    const newNote600 = 'Newly added exported function usage guidance prose exceeding limit. '
+      .repeat(10)
+      .trim()
+    expect(Buffer.byteLength(legacyNote800, 'utf8')).toBeGreaterThan(750)
+    expect(Buffer.byteLength(newNote600, 'utf8')).toBeGreaterThan(550)
+    expect(Buffer.byteLength(newNote600, 'utf8')).toBeLessThan(
+      Buffer.byteLength(legacyNote800, 'utf8'),
+    )
+
+    const root = makeWorkspace(
+      [
+        {
+          rel: 'packages/api/core/per-export',
+          name: '@molecule/api-per-export',
+          manifest: {
+            exports: {
+              '.': { types: './dist/index.d.ts', import: './dist/index.js' },
+              './plain': { types: './dist/plain.d.ts', import: './dist/plain.js' },
+            },
+          },
+          indexSource: `/**
+ * Package verifying per-export baselines and plain subpaths.
+ *
+ * @example
+ * \`\`\`ts
+ * import { legacyFn } from '@molecule/api-per-export'
+ * legacyFn()
+ * \`\`\`
+ *
+ * @module
+ */
+
+/**
+ * ${legacyNote800}
+ */
+export function legacyFn(): void {}
+
+/**
+ * ${newNote600}
+ */
+export function newFn(): void {}
+`,
+          extraFiles: {
+            'src/plain.ts': `// Subpath intentionally without a top-level @module JSDoc block.
+/**
+ * ${newNote600}
+ */
+export function plainSubpathOversized(): void {}
+`,
+          },
+        },
+      ],
+      {
+        sizeAllowlist: {},
+        emDashAllowlist: {},
+        baseline: {
+          'packages/api/core/per-export': {
+            exportNotes: {
+              legacyFn: Buffer.byteLength(legacyNote800, 'utf8'),
+            },
+          },
+        },
+      },
+    )
+
+    const res = checkPackageDocsQuality({ rootDir: root, baseRef: null, registryPath: null })
+    // legacyFn is baselined at ~800 B so it passes; newFn (~600 B) MUST fail instead of hiding behind legacyFn.
+    expect(res.problems.some((p) => p.includes('export note for "legacyFn"'))).toBe(false)
+    expect(
+      res.problems.some(
+        (p) =>
+          p.includes('packages/api/core/per-export/src/index.ts') &&
+          p.includes('export note for "newFn"') &&
+          p.includes('limit 512 UTF-8 bytes'),
+      ),
+    ).toBe(true)
+    // Subpath without @module JSDoc MUST still fail for its oversized export note.
+    expect(
+      res.problems.some(
+        (p) =>
+          p.includes('packages/api/core/per-export/src/plain.ts') &&
+          p.includes('export note for "plainSubpathOversized"') &&
+          p.includes('limit 512 UTF-8 bytes'),
+      ),
+    ).toBe(true)
   })
 })

@@ -1942,4 +1942,38 @@ describe('verifyPublishedSite: inspectable publication verification composition'
     expect(aggErr!.message).toContain('[REDACTED]')
     expect(aggErr!.message).not.toContain('top_secret_policy_value_12345')
   })
+
+  it('rejects empty output directories and HTML-less output directories unless explicitly opted out', async () => {
+    const root = makeTempDir()
+    const emptyDir = join(root, 'empty-dist')
+    mkdirSync(emptyDir, { recursive: true })
+
+    // 1. Completely empty directory MUST fail verifyPublishedSite and reject assertPublishedSite.
+    const emptyRes = await verifyPublishedSite(emptyDir)
+    expect(emptyRes.ok).toBe(false)
+    expect(emptyRes.fileCount).toBe(0)
+    expect(emptyRes.htmlFileCount).toBe(0)
+    expect(emptyRes.checks.assets.status).toBe('fail')
+    expect(emptyRes.checks.assets.error).toContain('empty (0 files emitted)')
+    await expect(assertPublishedSite(emptyDir)).rejects.toThrow(/empty \(0 files emitted\)/)
+
+    // Explicit opt-out allows intentionally empty output when requested.
+    const optedOutEmpty = await verifyPublishedSite(emptyDir, { allowEmptyOutput: true })
+    expect(optedOutEmpty.ok).toBe(true)
+
+    // 2. Output directory with only non-HTML assets fails unless allowNoHtml: true.
+    const cssOnlyDir = join(root, 'css-only-dist')
+    mkdirSync(cssOnlyDir, { recursive: true })
+    writeFileSync(join(cssOnlyDir, 'site.css'), 'body { margin: 0; }\n')
+
+    const noHtmlRes = await verifyPublishedSite(cssOnlyDir)
+    expect(noHtmlRes.ok).toBe(false)
+    expect(noHtmlRes.fileCount).toBe(1)
+    expect(noHtmlRes.htmlFileCount).toBe(0)
+    expect(noHtmlRes.checks.assets.status).toBe('fail')
+    expect(noHtmlRes.checks.assets.error).toContain('no HTML documents')
+
+    const allowNoHtmlRes = await verifyPublishedSite(cssOnlyDir, { allowNoHtml: true })
+    expect(allowNoHtmlRes.ok).toBe(true)
+  })
 })

@@ -2401,8 +2401,24 @@ export async function assertMarginNotesPhonePanel(
           .trim()
           .split(/\s+/)
           .filter(Boolean)
+        // Mirror client.ts dismissPinned(): dismissing a tapped target also
+        // dismisses any enabled tap-kind notes attached to that same target.
+        const dismissedSameBlockTapIds = new Set(
+          (targetEl?.getAttribute('data-mn-notes') ?? '')
+            .trim()
+            .split(/\s+/)
+            .filter((tid) => {
+              if (!tid) return false
+              const tn = r?.querySelector<HTMLElement>(`[data-mn-note=${JSON.stringify(tid)}]`)
+              const tk = tn?.getAttribute('data-mn-kind') ?? ''
+              return tapKindSet.has(tk) && shownKinds.has(tk)
+            }),
+        )
+        const countedRowNoteIds = new Set<string>()
         let remainingEnabledCount = 0
         for (const rid of rowNoteIds) {
+          if (countedRowNoteIds.has(rid) || dismissedSameBlockTapIds.has(rid)) continue
+          countedRowNoteIds.add(rid)
           const rn = r?.querySelector<HTMLElement>(`[data-mn-note=${JSON.stringify(rid)}]`)
           if (!rn) continue
           const rk = rn.getAttribute('data-mn-kind') ?? ''

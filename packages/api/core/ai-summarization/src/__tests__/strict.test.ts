@@ -17,6 +17,7 @@ import {
   meetsCap,
   normalizeValidSummaryModel,
   resolveEffectiveConstraints,
+  sanitizePublicSummaryError,
   satisfiesSummaryCaps,
   summarizeStrict,
 } from '../strict.js'
@@ -799,5 +800,38 @@ describe('summarizeStrict and cap validators', () => {
     expect(indexSrc.slice(0, 1600)).toContain('summarizeStrict')
     expect(indexSrc.slice(0, 1600)).toContain('requireMetadata')
     expect(indexSrc.slice(0, 1600)).toContain('validateSummary')
+  })
+
+  it('sanitizes raw provider exceptions into safe generic messages for public publication outputs', () => {
+    const sentinel = 'SENTINEL_SECRET_KEY=sk-live-99999 upstream stack trace'
+    const providerErrMsg = sanitizePublicSummaryError('provider-error', sentinel)
+    expect(providerErrMsg).toBe('Summarization provider failed to generate a summary.')
+    expect(providerErrMsg).not.toContain('SENTINEL_SECRET_KEY')
+    expect(providerErrMsg).not.toContain('sk-live-99999')
+
+    const missingErrMsg = sanitizePublicSummaryError(
+      'provider-missing',
+      'OPENAI_API_KEY is missing in /etc/secrets',
+    )
+    expect(missingErrMsg).toBe('Summarization provider is not configured.')
+    expect(missingErrMsg).not.toContain('OPENAI_API_KEY')
+    expect(sanitizePublicSummaryError('provider-missing')).toBeUndefined()
+
+    expect(sanitizePublicSummaryError('cap-exceeded', sentinel)).toBe(
+      'Summary exceeded configured length limits.',
+    )
+    expect(sanitizePublicSummaryError('empty-input', sentinel)).toBeUndefined()
+    expect(sanitizePublicSummaryError('offline-cache-miss', sentinel)).toBeUndefined()
+    expect(
+      sanitizePublicSummaryError(
+        'missing-metadata',
+        'Summary for "intro" is missing required model (received placeholder "unknown") and prompt metadata',
+      ),
+    ).toBe(
+      'Summary for "intro" is missing required model (received placeholder "unknown") and prompt metadata',
+    )
+    expect(sanitizePublicSummaryError('missing-metadata', sentinel)).toBe(
+      'Summary is missing required metadata.',
+    )
   })
 })

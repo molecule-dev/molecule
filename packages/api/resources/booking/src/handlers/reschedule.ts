@@ -4,6 +4,13 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { authorizeBookingAction } from '../authorizers/index.js'
+import {
+  BookingConflictError,
+  buildConditionalWhere,
+  nextUpdatedAt,
+  withOptionalTransaction,
+  withResourceLock,
+} from '../concurrency.js'
 import { isValidDateString, MAX_BOOKING_DURATION_MINUTES } from '../dateValidation.js'
 import type { BookingRow, RescheduleBookingInput } from '../types.js'
 import { computeEndTime, toBooking } from '../utilities.js'
@@ -106,46 +113,76 @@ export async function reschedule(req: MoleculeRequest, res: MoleculeResponse): P
 
     const newDuration = input.duration ?? row.duration
     const newEndTime = computeEndTime(input.startTime, newDuration)
+    const now = nextUpdatedAt(row.updatedAt)
 
-    // Check for conflicts excluding the current booking
-    const existingRows = await findMany<BookingRow>('bookings', {
-      where: [
-        { field: 'resourceType', operator: '=', value: row.resourceType },
-        { field: 'resourceId', operator: '=', value: row.resourceId },
-        { field: 'startTime', operator: '<', value: newEndTime },
-        { field: 'endTime', operator: '>', value: input.startTime },
-      ],
-    })
+    const outcome = await withResourceLock(row.resourceType, row.resourceId, () =>
+      withOptionalTransaction(async ({ inTransaction, hasRealPool }) => {
+        // Check for conflicts excluding the current booking
+        const existingRows = await findMany<BookingRow>('bookings', {
+          where: [
+            { field: 'resourceType', operator: '=', value: row.resourceType },
+            { field: 'resourceId', operator: '=', value: row.resourceId },
+            { field: 'startTime', operator: '<', value: newEndTime },
+            { field: 'endTime', operator: '>', value: input.startTime },
+          ],
+        })
 
-    const hasConflict = existingRows.some((b) => b.id !== row.id && b.status !== 'cancelled')
+        const hasConflict = existingRows.some((b) => b.id !== row.id && b.status !== 'cancelled')
+        if (hasConflict) {
+          throw new BookingConflictError()
+        }
 
-    if (hasConflict) {
-      res.status(409).json({
-        error: t('booking.error.conflict', undefined, {
-          defaultValue: 'The requested time slot is not available',
-        }),
-        errorKey: 'booking.error.conflict',
-      })
-      return
-    }
+        const updateResult = await updateMany('bookings', buildConditionalWhere(row, true), {
+          startTime: input.startTime,
+          endTime: newEndTime,
+          duration: newDuration,
+          updatedAt: now,
+        })
 
-    const now = new Date().toISOString()
+        if (!updateResult || updateResult.affected < 1) {
+          return { updated: false as const }
+        }
 
-    const updateResult = await updateMany(
-      'bookings',
-      [
-        { field: 'id', operator: '=', value: row.id },
-        { field: 'status', operator: '=', value: row.status },
-      ],
-      {
-        startTime: input.startTime,
-        endTime: newEndTime,
-        duration: newDuration,
-        updatedAt: now,
-      },
+        // Post-update overlap verification against real databases: roll back
+        // (or compensate when non-transactional) if another writer committed
+        // an overlapping slot concurrently.
+        if (hasRealPool) {
+          const overlappingAfterUpdate = await findMany<BookingRow>('bookings', {
+            where: [
+              { field: 'resourceType', operator: '=', value: row.resourceType },
+              { field: 'resourceId', operator: '=', value: row.resourceId },
+              { field: 'startTime', operator: '<', value: newEndTime },
+              { field: 'endTime', operator: '>', value: input.startTime },
+            ],
+          })
+          const peerConflict = overlappingAfterUpdate.some(
+            (b) => b.id !== row.id && b.status !== 'cancelled',
+          )
+          if (peerConflict) {
+            if (!inTransaction) {
+              await updateMany(
+                'bookings',
+                [
+                  { field: 'id', operator: '=', value: row.id },
+                  { field: 'updatedAt', operator: '=', value: now },
+                ],
+                {
+                  startTime: row.startTime,
+                  endTime: row.endTime,
+                  duration: row.duration,
+                  updatedAt: nextUpdatedAt(now),
+                },
+              )
+            }
+            throw new BookingConflictError()
+          }
+        }
+
+        return { updated: true as const }
+      }),
     )
 
-    if (!updateResult || updateResult.affected < 1) {
+    if (!outcome.updated) {
       const current = await findById<BookingRow>('bookings', row.id)
       const currentStatus =
         current?.status && current.status !== row.status ? current.status : 'concurrent'
@@ -174,6 +211,15 @@ export async function reschedule(req: MoleculeRequest, res: MoleculeResponse): P
 
     res.json(toBooking(updatedRow))
   } catch (error) {
+    if (error instanceof BookingConflictError) {
+      res.status(409).json({
+        error: t('booking.error.conflict', undefined, {
+          defaultValue: 'The requested time slot is not available',
+        }),
+        errorKey: 'booking.error.conflict',
+      })
+      return
+    }
     logger.error('Failed to reschedule booking', { bookingId: req.params.id, error })
     res.status(500).json({
       error: t('booking.error.rescheduleFailed', undefined, {

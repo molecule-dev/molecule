@@ -1,33 +1,56 @@
 {
   "packages/api/ai/moderation-pipeline": {
-    "maxExportNoteBytes": 591
+    "exportNotes": {
+      "classify": 591
+    }
   },
   "packages/api/ai/workflow-engine": {
-    "maxExportNoteBytes": 621
+    "exportNotes": {
+      "safeEvaluateCondition": 621,
+      "unsafeEvaluateCondition": 575
+    }
   },
   "packages/api/bonds/accounting/quickbooks": {
     "introBytes": 7357,
-    "maxExportNoteBytes": 1421
+    "exportNotes": {
+      "QuickBooksApiError": 624,
+      "quickBooksRequest": 864,
+      "verifyWebhookSignature": 1421
+    }
   },
   "packages/api/bonds/accounting/xero": {
     "firstExampleBytes": 1480,
     "introBytes": 5237,
-    "maxExportNoteBytes": 1401
+    "exportNotes": {
+      "XeroApiError": 669,
+      "verifyWebhookSignature": 1401,
+      "xeroRequest": 793
+    }
   },
   "packages/api/bonds/activity/http": {
-    "maxExportNoteBytes": 561
+    "exportNotes": {
+      "createHttpSink": 561
+    }
   },
   "packages/api/bonds/agent-runtime/pi": {
     "introBytes": 5154,
-    "maxExportNoteBytes": 632
+    "exportNotes": {
+      "DEFAULT_MODEL_MAP": 632
+    }
   },
   "packages/api/bonds/agent-transcript/autodetect": {
     "summaryBytes": 1088,
-    "maxExportNoteBytes": 1174
+    "exportNotes": {
+      "prepareTranscriptArtifacts": 804,
+      "readTranscriptFiles": 1174,
+      "resolveTranscriptFilePath": 852
+    }
   },
   "packages/api/bonds/ai-agents/llm": {
     "introBytes": 5520,
-    "maxExportNoteBytes": 980
+    "exportNotes": {
+      "AgentRunError": 980
+    }
   },
   "packages/api/bonds/ai-decisions/intern-decision": {
     "introBytes": 4227
@@ -39,14 +62,18 @@
     "introBytes": 4488
   },
   "packages/api/bonds/ai-decisions/llm": {
-    "maxExportNoteBytes": 541
+    "exportNotes": {
+      "extractJsonObject": 541
+    }
   },
   "packages/api/bonds/ai-embeddings/embeddinggemma": {
     "introBytes": 4635
   },
   "packages/api/bonds/ai-image-generation/fal": {
     "introBytes": 5845,
-    "maxExportNoteBytes": 655
+    "exportNotes": {
+      "FalImageError": 655
+    }
   },
   "packages/api/bonds/ai-image-generation/minimax": {
     "introBytes": 4623
@@ -54,7 +81,11 @@
   "packages/api/bonds/ai-image-generation/replicate": {
     "firstExampleBytes": 1122,
     "introBytes": 4724,
-    "maxExportNoteBytes": 849
+    "exportNotes": {
+      "ReplicateFailureReason": 560,
+      "ReplicateImageError": 849,
+      "ReplicateInputDialect": 514
+    }
   },
   "packages/api/bonds/ai-image-generation/vllm-omni": {
     "introBytes": 5911
@@ -64,28 +95,51 @@
     "firstExampleBytes": 1050
   },
   "packages/api/bonds/ai-speech/assemblyai": {
-    "maxExportNoteBytes": 858
+    "exportNotes": {
+      "AssemblyAIApiError": 858
+    }
   },
   "packages/api/bonds/ai-speech/deepgram": {
-    "maxExportNoteBytes": 905
+    "exportNotes": {
+      "DeepgramApiError": 905
+    }
   },
   "packages/api/bonds/ai-speech/whistle": {
-    "maxExportNoteBytes": 530
+    "exportNotes": {
+      "decodeWavToMono16k": 530
+    }
   },
   "packages/api/bonds/ai-summarization/llm": {
-    "summaryBytes": 1978,
-    "maxExportNoteBytes": 1821
+    "summaryBytes": 1591,
+    "exportNotes": {
+      "PublishedSummaryFailurePolicy": 675,
+      "createProvider": 1530,
+      "createPublishedSummaries": 1821,
+      "decorateSummarizer": 823,
+      "summarizeBatchStrict": 680,
+      "summarizeCached": 1137,
+      "summarizeCachedStrict": 1773,
+      "toPublishedSummaryRecord": 790,
+      "withSummaryPolicy": 700
+    }
   },
   "packages/api/bonds/ai-vector-store/upstash": {
-    "maxExportNoteBytes": 531
+    "exportNotes": {
+      "UpstashVectorApiError": 531
+    }
   },
   "packages/api/bonds/ai-vector-store/weaviate": {
     "summaryBytes": 1011,
-    "maxExportNoteBytes": 572
+    "exportNotes": {
+      "toWeaviateClassName": 572
+    }
   },
   "packages/api/bonds/ai-video-generation/kandinsky": {
     "introBytes": 4848,
-    "maxExportNoteBytes": 674
+    "exportNotes": {
+      "framesForDuration": 674,
+      "kandinskyDimension": 524
+    }
   },
   "packages/api/bonds/ai-video-generation/ltx": {
     "introBytes": 4884
@@ -95,55 +149,101 @@
   },
   "packages/api/bonds/ai/bedrock": {
     "introBytes": 5721,
-    "maxExportNoteBytes": 734
+    "exportNotes": {
+      "BedrockApiError": 556,
+      "bedrockFetch": 650,
+      "buildConverseRequest": 642,
+      "parseConverseStream": 683,
+      "resolveCredentials": 678,
+      "signAwsRequest": 734,
+      "toConverseMessages": 562
+    }
   },
   "packages/api/bonds/ai/groq": {
     "firstExampleBytes": 1246,
     "introBytes": 5384,
-    "maxExportNoteBytes": 623
+    "exportNotes": {
+      "GroqApiError": 536,
+      "listModels": 623
+    }
   },
   "packages/api/bonds/ai/mistral": {
-    "maxExportNoteBytes": 656
+    "exportNotes": {
+      "MistralApiError": 656,
+      "jsonResponseFormat": 535,
+      "listModels": 614
+    }
   },
   "packages/api/bonds/ai/openrouter": {
     "introBytes": 5710,
-    "maxExportNoteBytes": 588
+    "exportNotes": {
+      "OpenRouterApiError": 588,
+      "listModels": 534
+    }
   },
   "packages/api/bonds/analytics/amplitude": {
     "introBytes": 4930,
-    "maxExportNoteBytes": 564
+    "exportNotes": {
+      "AmplitudeApiError": 564,
+      "uploadEvents": 528
+    }
   },
   "packages/api/bonds/analytics/axiom": {
     "introBytes": 4368
   },
   "packages/api/bonds/analytics/ga4": {
     "introBytes": 7129,
-    "maxExportNoteBytes": 1165
+    "exportNotes": {
+      "Ga4ApiError": 547,
+      "createProvider": 671,
+      "normalizeGa4EventName": 548,
+      "normalizeGa4Params": 1165,
+      "resolveGa4Connection": 582,
+      "toGa4ClientId": 526
+    }
   },
   "packages/api/bonds/analytics/http": {
     "summaryBytes": 778
   },
   "packages/api/bonds/analytics/mixpanel": {
-    "maxExportNoteBytes": 664
+    "exportNotes": {
+      "createProvider": 664
+    }
   },
   "packages/api/bonds/analytics/plausible": {
     "summaryBytes": 957,
     "introBytes": 6866,
-    "maxExportNoteBytes": 941
+    "exportNotes": {
+      "createProvider": 514,
+      "sendPlausibleEvent": 941
+    }
   },
   "packages/api/bonds/analytics/posthog": {
-    "maxExportNoteBytes": 737
+    "exportNotes": {
+      "createProvider": 737
+    }
   },
   "packages/api/bonds/analytics/segment": {
     "firstExampleBytes": 1196,
     "introBytes": 4901,
-    "maxExportNoteBytes": 513
+    "exportNotes": {
+      "SegmentApiError": 513
+    }
   },
   "packages/api/bonds/archive/zip": {
-    "maxExportNoteBytes": 669
+    "exportNotes": {
+      "create": 669,
+      "extract": 588
+    }
   },
   "packages/api/bonds/bank-connections/plaid": {
-    "maxExportNoteBytes": 1594
+    "exportNotes": {
+      "PlaidApiError": 646,
+      "PlaidWebhookVerificationFailure": 718,
+      "plaidRequest": 659,
+      "syncTransactions": 541,
+      "verifyWebhookJwt": 1594
+    }
   },
   "packages/api/bonds/calendar/google": {
     "summaryBytes": 887
@@ -152,263 +252,493 @@
     "summaryBytes": 955
   },
   "packages/api/bonds/captcha/hcaptcha": {
-    "maxExportNoteBytes": 738
+    "exportNotes": {
+      "HCaptchaApiError": 552,
+      "siteverify": 738
+    }
   },
   "packages/api/bonds/captcha/recaptcha": {
     "introBytes": 4671,
-    "maxExportNoteBytes": 930
+    "exportNotes": {
+      "RecaptchaApiError": 607,
+      "siteverify": 930
+    }
   },
   "packages/api/bonds/captcha/turnstile": {
-    "maxExportNoteBytes": 740
+    "exportNotes": {
+      "TurnstileApiError": 597,
+      "siteverify": 740
+    }
   },
   "packages/api/bonds/channel/capture": {
-    "maxExportNoteBytes": 538
+    "exportNotes": {
+      "createChannelCaptureProvider": 538
+    }
   },
   "packages/api/bonds/channel/discord": {
-    "maxExportNoteBytes": 582
+    "exportNotes": {
+      "DiscordConfig": 582
+    }
   },
   "packages/api/bonds/channel/teams": {
     "firstExampleBytes": 1185,
     "introBytes": 4148,
-    "maxExportNoteBytes": 696
+    "exportNotes": {
+      "TeamsApiError": 696
+    }
   },
   "packages/api/bonds/cms/contentful": {
     "introBytes": 4476,
-    "maxExportNoteBytes": 692
+    "exportNotes": {
+      "ContentfulApiError": 590,
+      "contentfulCollection": 692,
+      "resolveContentfulRequestConfig": 603
+    }
   },
   "packages/api/bonds/cms/ghost": {
     "introBytes": 5560,
-    "maxExportNoteBytes": 856
+    "exportNotes": {
+      "GhostApiError": 660,
+      "ghostBrowse": 856,
+      "planPages": 525
+    }
   },
   "packages/api/bonds/cms/sanity": {
     "introBytes": 4198,
-    "maxExportNoteBytes": 664
+    "exportNotes": {
+      "SanityApiError": 553,
+      "resolveSanityRequestConfig": 632,
+      "sanityQuery": 664
+    }
   },
   "packages/api/bonds/cms/strapi": {
     "firstExampleBytes": 1289,
     "introBytes": 6738,
-    "maxExportNoteBytes": 814
+    "exportNotes": {
+      "StrapiApiError": 798,
+      "resolveStrapiRequestConfig": 604,
+      "strapiContent": 814
+    }
   },
   "packages/api/bonds/code-sandbox/docker": {
     "introBytes": 5639,
-    "maxExportNoteBytes": 1405
+    "exportNotes": {
+      "resolvePublishPorts": 557,
+      "withTransientRetry": 1405
+    }
   },
   "packages/api/bonds/code-sandbox/e2b": {
     "summaryBytes": 1148,
     "introBytes": 9963,
-    "maxExportNoteBytes": 756
+    "exportNotes": {
+      "E2BSandboxProvider": 575,
+      "NON_PUBLIC_IPV4_CIDRS": 756
+    }
   },
   "packages/api/bonds/code-sandbox/flyio": {
     "firstExampleBytes": 1466,
     "introBytes": 24445,
-    "maxExportNoteBytes": 2434
+    "exportNotes": {
+      "FLY_EXEC_MAX_ARG_BYTES": 530,
+      "FlyNetworkPolicyRule": 573,
+      "FlyNetworkPolicySelector": 572,
+      "LAUNCH_WAIT_SECONDS": 708,
+      "assertPrivateRoutesForEnv": 1272,
+      "buildCaptureCommand": 693,
+      "buildEgressProbeCommand": 516,
+      "createProvider": 523,
+      "describePublicReach": 952,
+      "execCommand": 658,
+      "extractPolicyId": 656,
+      "extractPolicyPorts": 1113,
+      "isMachineWarmingUp": 775,
+      "isRetryableStatus": 537,
+      "isTransientExecPrecondition": 1538,
+      "mapMachineState": 1000,
+      "mergeEgressPorts": 2434,
+      "parseEgressAllowedPorts": 857,
+      "parseEgressProbeTargets": 697,
+      "parsePrivateServices": 809,
+      "renderEnvExports": 551,
+      "resolveTemplateStorage": 534,
+      "retryDelayMs": 530,
+      "unexpectedPolicyPorts": 915,
+      "verdictForProbeExit": 1003
+    }
   },
   "packages/api/bonds/commerce-platform/shopify": {
     "firstExampleBytes": 1452,
     "introBytes": 6008,
-    "maxExportNoteBytes": 1176
+    "exportNotes": {
+      "quoteSearchValue": 600,
+      "shopifyGraphql": 1039,
+      "verifyWebhookSignature": 1176
+    }
   },
   "packages/api/bonds/commerce-platform/woocommerce": {
     "firstExampleBytes": 1346,
     "introBytes": 7183,
-    "maxExportNoteBytes": 1188
+    "exportNotes": {
+      "isWebhookPing": 573,
+      "quoteSearchValue": 516,
+      "verifyWebhookSignature": 1188
+    }
   },
   "packages/api/bonds/crm/hubspot": {
     "firstExampleBytes": 1430,
     "introBytes": 5412,
-    "maxExportNoteBytes": 813
+    "exportNotes": {
+      "HubSpotApiError": 614,
+      "hubspotRequest": 658,
+      "verifyWebhookSignature": 813
+    }
   },
   "packages/api/bonds/crm/salesforce": {
     "firstExampleBytes": 1310,
     "introBytes": 6848,
-    "maxExportNoteBytes": 854
+    "exportNotes": {
+      "SalesforceApiError": 734,
+      "escapeSoqlString": 645,
+      "salesforceRequest": 854
+    }
   },
   "packages/api/bonds/database/duckdb": {
     "summaryBytes": 774,
     "introBytes": 4314,
-    "maxExportNoteBytes": 2225
+    "exportNotes": {
+      "ConnectionLock": 786,
+      "acquireInstance": 825,
+      "applyMigrations": 582,
+      "coerceDuckdbParam": 619,
+      "createMigrator": 529,
+      "normalizeDuckdbRows": 603,
+      "parseJsonColumns": 634,
+      "runDuckdbQuery": 879,
+      "translateDdlToDuckdb": 2225
+    }
   },
   "packages/api/bonds/database/duckdb#./capabilities.js": {
-    "summaryBytes": 898,
-    "emDashCount": 1
-  },
-  "packages/api/bonds/database/duckdb#./lifecycle.js": {
-    "emDashCount": 1
+    "summaryBytes": 895
   },
   "packages/api/bonds/database/duckdb#./migrator.js": {
-    "summaryBytes": 932,
-    "maxExportNoteBytes": 585,
-    "emDashCount": 3
+    "summaryBytes": 923,
+    "exportNotes": {
+      "applyMigrations": 582,
+      "createMigrator": 529
+    }
   },
   "packages/api/bonds/database/duckdb#./pool.js": {
-    "maxExportNoteBytes": 879
+    "exportNotes": {
+      "runDuckdbQuery": 879
+    }
   },
   "packages/api/bonds/database/duckdb#./queue.js": {
-    "maxExportNoteBytes": 786
+    "exportNotes": {
+      "ConnectionLock": 786
+    }
   },
   "packages/api/bonds/database/duckdb#./utilities.js": {
-    "maxExportNoteBytes": 2225
-  },
-  "packages/api/bonds/database/motherduck#./store.js": {
-    "emDashCount": 1
+    "exportNotes": {
+      "coerceDuckdbParam": 619,
+      "normalizeDuckdbRows": 603,
+      "parseJsonColumns": 634,
+      "translateDdlToDuckdb": 2225
+    }
   },
   "packages/api/bonds/database/pglite": {
     "introBytes": 4216,
-    "maxExportNoteBytes": 682
+    "exportNotes": {
+      "ConnectionLock": 682,
+      "createMigrator": 559
+    }
   },
   "packages/api/bonds/database/postgresql": {
-    "maxExportNoteBytes": 1139
+    "exportNotes": {
+      "deriveSsl": 1139,
+      "isLocalUrl": 697
+    }
   },
   "packages/api/bonds/database/sqlite": {
     "introBytes": 4562,
-    "maxExportNoteBytes": 3116
+    "exportNotes": {
+      "coerceSqliteParam": 568,
+      "convertPlaceholders": 1099,
+      "createMigrator": 634,
+      "normalizeSqliteRows": 531,
+      "translateDdlToSqlite": 3116
+    }
   },
   "packages/api/bonds/database/sqlite#./utilities.js": {
-    "maxExportNoteBytes": 3116
+    "exportNotes": {
+      "coerceSqliteParam": 568,
+      "convertPlaceholders": 1099,
+      "normalizeSqliteRows": 531,
+      "translateDdlToSqlite": 3116
+    }
   },
   "packages/api/bonds/database/turso": {
-    "maxExportNoteBytes": 949
+    "exportNotes": {
+      "TursoSqlError": 606,
+      "encodeValue": 820,
+      "executePipeline": 744,
+      "resolveEndpoint": 627,
+      "toHttpUrl": 543,
+      "toQueryResult": 637,
+      "toSqliteErrorCode": 949
+    }
   },
   "packages/api/bonds/deploy-rollout/default": {
-    "maxExportNoteBytes": 628
+    "exportNotes": {
+      "runGrowThenShrink": 572,
+      "runInPlace": 628
+    }
   },
   "packages/api/bonds/deploy-rollout/fly": {
-    "maxExportNoteBytes": 616
+    "exportNotes": {
+      "assertHomogeneousFlyMachines": 616
+    }
   },
   "packages/api/bonds/deploy-target/s3": {
     "summaryBytes": 784
   },
   "packages/api/bonds/directions/mapbox": {
     "firstExampleBytes": 1131,
-    "maxExportNoteBytes": 663
+    "exportNotes": {
+      "MapboxDirectionsApiError": 663
+    }
   },
   "packages/api/bonds/directions/osrm": {
     "introBytes": 4198,
-    "maxExportNoteBytes": 632
+    "exportNotes": {
+      "OsrmApiError": 598,
+      "resolveOsrmBaseUrl": 632
+    }
   },
   "packages/api/bonds/document-text/pdfjs": {
-    "maxExportNoteBytes": 595
+    "exportNotes": {
+      "PdfjsDocumentTextProvider": 595
+    }
   },
   "packages/api/bonds/documents/confluence": {
     "introBytes": 7111,
-    "maxExportNoteBytes": 826
+    "exportNotes": {
+      "ConfluenceApiError": 777,
+      "confluenceRequest": 576,
+      "confluenceSend": 647,
+      "toStoragePiece": 826
+    }
   },
   "packages/api/bonds/documents/notion": {
     "introBytes": 4849,
-    "maxExportNoteBytes": 663
+    "exportNotes": {
+      "NotionApiError": 636,
+      "notionRequest": 546,
+      "notionSend": 663,
+      "toNotionBlock": 624
+    }
   },
   "packages/api/bonds/email-marketing/klaviyo": {
     "firstExampleBytes": 1134,
     "introBytes": 5871,
-    "maxExportNoteBytes": 811
+    "exportNotes": {
+      "KlaviyoApiError": 637,
+      "klaviyoRequest": 811
+    }
   },
   "packages/api/bonds/email-marketing/loops": {
     "firstExampleBytes": 1173,
     "introBytes": 4726,
-    "maxExportNoteBytes": 645
+    "exportNotes": {
+      "loopsRequest": 645
+    }
   },
   "packages/api/bonds/email-marketing/mailchimp": {
     "firstExampleBytes": 1113,
     "introBytes": 4400,
-    "maxExportNoteBytes": 723
+    "exportNotes": {
+      "MailchimpApiError": 608,
+      "mailchimpRequest": 723
+    }
   },
   "packages/api/bonds/email-verification/default": {
-    "maxExportNoteBytes": 731
+    "exportNotes": {
+      "createAutoEmailVerificationStore": 731,
+      "createDatabaseEmailVerificationStore": 687,
+      "createProvider": 726
+    }
   },
   "packages/api/bonds/emails-inbound/agentmail": {
-    "maxExportNoteBytes": 1563
+    "exportNotes": {
+      "downloadAttachment": 569,
+      "parseWebhookPayload": 1563,
+      "replyTo": 632,
+      "verifySignature": 1393
+    }
   },
   "packages/api/bonds/emails-inbound/mailgun": {
-    "maxExportNoteBytes": 1650
+    "exportNotes": {
+      "parseEventWebhook": 598,
+      "parseWebhookPayload": 740,
+      "verifySignature": 1650,
+      "verifySignatureFields": 708
+    }
   },
   "packages/api/bonds/emails-inbound/ses": {
-    "maxExportNoteBytes": 1820
+    "exportNotes": {
+      "isAllowedSigningCertUrl": 575,
+      "parseRawMimeContent": 530,
+      "parseWebhookPayload": 768,
+      "verifySignature": 1820
+    }
   },
   "packages/api/bonds/emails/brevo": {
-    "maxExportNoteBytes": 564
+    "exportNotes": {
+      "BrevoApiError": 564
+    }
   },
   "packages/api/bonds/emails/postmark": {
-    "maxExportNoteBytes": 631
+    "exportNotes": {
+      "PostmarkApiError": 631
+    }
   },
   "packages/api/bonds/emails/resend": {
-    "maxExportNoteBytes": 526
+    "exportNotes": {
+      "ResendApiError": 526
+    }
   },
   "packages/api/bonds/emails/sendgrid": {
-    "maxExportNoteBytes": 729
+    "exportNotes": {
+      "getClient": 729
+    }
   },
   "packages/api/bonds/emails/ses": {
-    "maxExportNoteBytes": 1047
+    "exportNotes": {
+      "getSesClient": 1047
+    }
   },
   "packages/api/bonds/encryption/aes": {
     "introBytes": 4987,
-    "maxExportNoteBytes": 563
+    "exportNotes": {
+      "createProvider": 563,
+      "provider": 516
+    }
   },
   "packages/api/bonds/esign/docusign": {
-    "maxExportNoteBytes": 788
+    "exportNotes": {
+      "DocuSignApiError": 560,
+      "docusignRequest": 788
+    }
   },
   "packages/api/bonds/esign/hellosign": {
-    "maxExportNoteBytes": 686
+    "exportNotes": {
+      "processWebhook": 686
+    }
   },
   "packages/api/bonds/external-auth/auth0": {
     "summaryBytes": 2158,
     "introBytes": 5690,
-    "maxExportNoteBytes": 908
+    "exportNotes": {
+      "Auth0ApiError": 688,
+      "verifyAuth0Token": 908
+    }
   },
   "packages/api/bonds/external-auth/clerk": {
     "summaryBytes": 1854,
     "introBytes": 6788,
-    "maxExportNoteBytes": 1135
+    "exportNotes": {
+      "ClerkApiError": 624,
+      "ClerkSettings": 549,
+      "banUser": 598,
+      "clerkRequest": 868,
+      "configureClerk": 638,
+      "provider": 629,
+      "updateUserMetadata": 584,
+      "verifySessionToken": 1135
+    }
   },
   "packages/api/bonds/external-auth/firebase": {
     "summaryBytes": 1527,
     "introBytes": 5139,
-    "maxExportNoteBytes": 1103
+    "exportNotes": {
+      "FirebaseAuthApiError": 573,
+      "getFirebaseSigningKey": 689,
+      "lookupFirebaseAccount": 659,
+      "verifyFirebaseIdToken": 1103
+    }
   },
   "packages/api/bonds/external-auth/supabase": {
     "summaryBytes": 1120,
-    "maxExportNoteBytes": 647
+    "exportNotes": {
+      "getAnonClient": 647
+    }
   },
   "packages/api/bonds/feature-flags/launchdarkly": {
     "summaryBytes": 1164,
     "introBytes": 6337,
-    "maxExportNoteBytes": 685
+    "exportNotes": {
+      "LaunchDarklyApiError": 685
+    }
   },
   "packages/api/bonds/feature-flags/openfeature": {
     "firstExampleBytes": 1160,
     "introBytes": 4973,
-    "maxExportNoteBytes": 648
+    "exportNotes": {
+      "OpenFeatureApiError": 648
+    }
   },
   "packages/api/bonds/feature-flags/posthog": {
     "introBytes": 5247,
-    "maxExportNoteBytes": 588
+    "exportNotes": {
+      "PostHogApiError": 588
+    }
   },
   "packages/api/bonds/hotels/amadeus": {
     "summaryBytes": 853,
-    "maxExportNoteBytes": 1051
+    "exportNotes": {
+      "AmadeusHotelsConfig": 1051
+    }
   },
   "packages/api/bonds/http/axios": {
-    "maxExportNoteBytes": 708
+    "exportNotes": {
+      "sanitizeRequestOptions": 708
+    }
   },
   "packages/api/bonds/http/relay": {
     "summaryBytes": 872,
-    "maxExportNoteBytes": 769
+    "exportNotes": {
+      "RelayErrorKind": 769
+    }
   },
   "packages/api/bonds/image/cloudinary": {
-    "maxExportNoteBytes": 633
+    "exportNotes": {
+      "signCloudinaryParams": 633
+    }
   },
   "packages/api/bonds/impersonation/default": {
     "summaryBytes": 881
   },
   "packages/api/bonds/instance-leadership/postgresql": {
-    "maxExportNoteBytes": 530
+    "exportNotes": {
+      "createPostgresLockFactory": 530
+    }
   },
   "packages/api/bonds/ip-geolocation/ipinfo": {
     "introBytes": 4161,
-    "maxExportNoteBytes": 855
+    "exportNotes": {
+      "IpinfoApiError": 611,
+      "createProvider": 578,
+      "fetchIpinfoBatch": 855,
+      "toIpGeoLocation": 743
+    }
   },
   "packages/api/bonds/ip-geolocation/maxmind": {
     "introBytes": 5286,
-    "maxExportNoteBytes": 1078
+    "exportNotes": {
+      "MaxMindApiError": 820,
+      "createProvider": 710,
+      "fetchMaxMind": 825,
+      "toIpGeoLocation": 1078
+    }
   },
   "packages/api/bonds/kyc/onfido": {
     "summaryBytes": 1986,
@@ -418,277 +748,546 @@
   "packages/api/bonds/kyc/persona": {
     "summaryBytes": 1229,
     "introBytes": 4682,
-    "maxExportNoteBytes": 702
+    "exportNotes": {
+      "verifyPersonaSignature": 702
+    }
   },
   "packages/api/bonds/kyc/stripe-identity": {
     "summaryBytes": 802
   },
   "packages/api/bonds/logger/loglevel": {
-    "maxExportNoteBytes": 836
+    "exportNotes": {
+      "createLogger": 836
+    }
   },
   "packages/api/bonds/malware-scan/virustotal": {
     "introBytes": 4833,
-    "maxExportNoteBytes": 683
+    "exportNotes": {
+      "VirusTotalApiError": 683
+    }
   },
   "packages/api/bonds/mcp/http": {
     "firstExampleBytes": 1281
   },
   "packages/api/bonds/media-streaming/hls": {
-    "maxExportNoteBytes": 544
+    "exportNotes": {
+      "assertSafePathComponent": 544
+    }
   },
   "packages/api/bonds/media-streaming/mux": {
     "firstExampleBytes": 1329,
     "introBytes": 5643,
-    "maxExportNoteBytes": 729
+    "exportNotes": {
+      "classifyMediaInput": 547,
+      "verifyWebhookEvent": 729,
+      "waitForUploadAsset": 546
+    }
   },
   "packages/api/bonds/mentions/default": {
     "introBytes": 4620,
-    "maxExportNoteBytes": 520
+    "exportNotes": {
+      "isSafeMentionUrl": 520
+    }
   },
   "packages/api/bonds/metrics/prometheus": {
-    "maxExportNoteBytes": 749
+    "exportNotes": {
+      "createHttpMetricsMiddleware": 749
+    }
   },
   "packages/api/bonds/middleware/body-parser-express": {
-    "maxExportNoteBytes": 693
+    "exportNotes": {
+      "provider": 693,
+      "uploadParserFactory": 522
+    }
   },
   "packages/api/bonds/monitoring/datadog": {
     "introBytes": 4967,
-    "maxExportNoteBytes": 750
+    "exportNotes": {
+      "createProvider": 750
+    }
   },
   "packages/api/bonds/monitoring/opentelemetry": {
     "introBytes": 4697,
-    "maxExportNoteBytes": 772
+    "exportNotes": {
+      "OpenTelemetryApiError": 689,
+      "createProvider": 614,
+      "parseKeyValueEntries": 772,
+      "resolveResource": 597,
+      "resolveSignalUrl": 705
+    }
   },
   "packages/api/bonds/nutrition-database/open-food-facts": {
-    "maxExportNoteBytes": 589
+    "exportNotes": {
+      "OpenFoodFactsConfig": 589
+    }
   },
   "packages/api/bonds/oauth/apple": {
     "summaryBytes": 1382,
-    "maxExportNoteBytes": 1232
+    "exportNotes": {
+      "getAuthorizeUrl": 1232,
+      "verify": 789
+    }
   },
   "packages/api/bonds/oauth/discord": {
-    "maxExportNoteBytes": 678
+    "exportNotes": {
+      "getAuthorizeUrl": 678,
+      "verify": 588
+    }
   },
   "packages/api/bonds/oauth/facebook": {
-    "maxExportNoteBytes": 653
+    "exportNotes": {
+      "getAuthorizeUrl": 653,
+      "verify": 595
+    }
   },
   "packages/api/bonds/oauth/github": {
-    "maxExportNoteBytes": 896
+    "exportNotes": {
+      "getAuthorizeUrl": 550,
+      "verify": 896
+    }
   },
   "packages/api/bonds/oauth/gitlab": {
-    "maxExportNoteBytes": 611
+    "exportNotes": {
+      "getAuthorizeUrl": 611,
+      "verify": 544
+    }
   },
   "packages/api/bonds/oauth/google": {
     "summaryBytes": 2913,
-    "maxExportNoteBytes": 1136
+    "exportNotes": {
+      "getAuthorizeUrl": 1136,
+      "verify": 683
+    }
   },
   "packages/api/bonds/oauth/linkedin": {
-    "maxExportNoteBytes": 740
+    "exportNotes": {
+      "getAuthorizeUrl": 740,
+      "verify": 611
+    }
   },
   "packages/api/bonds/oauth/microsoft": {
     "summaryBytes": 2003,
-    "maxExportNoteBytes": 1230
+    "exportNotes": {
+      "MicrosoftOAuthCodeRejectedError": 536,
+      "allowedIssuers": 1230,
+      "getAuthorizeUrl": 1166,
+      "verify": 1096
+    }
   },
   "packages/api/bonds/oauth/slack": {
     "summaryBytes": 820,
-    "maxExportNoteBytes": 706
+    "exportNotes": {
+      "getAuthorizeUrl": 706,
+      "verify": 692
+    }
   },
   "packages/api/bonds/oauth/twitter": {
     "summaryBytes": 1969,
-    "maxExportNoteBytes": 936
+    "exportNotes": {
+      "getAuthorizeUrl": 936,
+      "verify": 732
+    }
   },
   "packages/api/bonds/ocr/teleocr": {
-    "maxExportNoteBytes": 622
+    "exportNotes": {
+      "TELEOCR_PROMPTS": 622
+    }
   },
   "packages/api/bonds/ocr/textract": {
-    "maxExportNoteBytes": 523
+    "exportNotes": {
+      "buildTextractClient": 523
+    }
   },
   "packages/api/bonds/passkeys/webauthn": {
-    "maxExportNoteBytes": 679
+    "exportNotes": {
+      "assertRpBinding": 542,
+      "getRpConfig": 529,
+      "verifyAuthentication": 679,
+      "verifyRegistration": 556
+    }
   },
   "packages/api/bonds/payments/apple": {
-    "maxExportNoteBytes": 1592
+    "exportNotes": {
+      "decodeAndVerifyJWS": 1592,
+      "describeAppleStatus": 642,
+      "getAutoRenewStatus": 617,
+      "normalizeSubscription": 1021,
+      "parseV2Notification": 1341,
+      "verifyReceipt": 579
+    }
   },
   "packages/api/bonds/payments/capture": {
     "introBytes": 5088,
-    "maxExportNoteBytes": 569
+    "exportNotes": {
+      "PaymentsCaptureErrorKey": 569
+    }
   },
   "packages/api/bonds/payments/google": {
-    "maxExportNoteBytes": 550
+    "exportNotes": {
+      "normalizeSubscription": 550,
+      "verifySubscription": 545
+    }
   },
   "packages/api/bonds/payments/paddle": {
     "summaryBytes": 1237,
     "introBytes": 6751,
-    "maxExportNoteBytes": 1142
+    "exportNotes": {
+      "PaddleApiError": 678,
+      "authenticateWebhook": 735,
+      "cancelSubscription": 609,
+      "createPortalSession": 513,
+      "createTransaction": 600,
+      "getSettledTransaction": 946,
+      "mapEventType": 940,
+      "parseWebhookEvent": 807,
+      "resolveEnvironment": 611,
+      "toSubscriptionEvent": 568,
+      "updateSubscription": 533,
+      "verifyWebhookSignature": 1142
+    }
   },
   "packages/api/bonds/payments/paypal": {
     "introBytes": 5154,
-    "maxExportNoteBytes": 1041
+    "exportNotes": {
+      "createOrder": 1041,
+      "createPlan": 818,
+      "createSubscription": 859,
+      "getAccessToken": 522,
+      "normalizeSubscription": 522,
+      "normalizeSubscriptionStatus": 778,
+      "reviseSubscription": 514,
+      "verifyWebhookSignature": 996
+    }
   },
   "packages/api/bonds/payments/polar": {
     "summaryBytes": 1296,
     "introBytes": 7927,
-    "maxExportNoteBytes": 1282
+    "exportNotes": {
+      "PolarApiError": 593,
+      "authenticateWebhook": 734,
+      "createCheckoutSession": 634,
+      "createCustomerSession": 671,
+      "isSubscriptionActive": 627,
+      "mapSubscriptionEventType": 1184,
+      "parseWebhookEvent": 1282,
+      "updateSubscription": 691,
+      "verifyWebhookSignature": 730
+    }
   },
   "packages/api/bonds/payments/revenuecat": {
     "introBytes": 5483,
-    "maxExportNoteBytes": 1098
+    "exportNotes": {
+      "authenticateWebhook": 851,
+      "findSubscription": 717,
+      "getSubscriber": 632,
+      "mapEventType": 736,
+      "normalizeSubscription": 619,
+      "parseWebhookEvent": 570,
+      "verifyWebhookSignature": 1098,
+      "willSubscriptionRenew": 548
+    }
   },
   "packages/api/bonds/payments/stripe": {
-    "maxExportNoteBytes": 2180,
+    "exportNotes": {
+      "chargeOffSession": 2180,
+      "createCheckoutSession": 1373,
+      "createSetupIntent": 596,
+      "reportUsageOverage": 2054
+    },
     "topics": {
       "Notes": 5904
     }
   },
   "packages/api/bonds/phone-verification/sms": {
-    "maxExportNoteBytes": 562
+    "exportNotes": {
+      "createDatabasePhoneVerificationStore": 562
+    }
   },
   "packages/api/bonds/pii/default": {
     "firstExampleBytes": 1032,
     "introBytes": 6211,
-    "maxExportNoteBytes": 566
+    "exportNotes": {
+      "redactObject": 566
+    }
   },
   "packages/api/bonds/process-lifecycle/express": {
-    "maxExportNoteBytes": 1410
+    "exportNotes": {
+      "HealthcheckDeclaration": 576,
+      "createDrainHeaderMiddleware": 518,
+      "installGracefulShutdown": 1410,
+      "mountLifecycleRoutes": 838
+    }
   },
   "packages/api/bonds/project-archive-external-state/pglite": {
-    "maxExportNoteBytes": 558
+    "exportNotes": {
+      "dumpDataDir": 558,
+      "inflateDump": 543
+    }
   },
   "packages/api/bonds/project-archive/object-storage": {
     "summaryBytes": 1065,
     "introBytes": 8072,
-    "maxExportNoteBytes": 959
+    "exportNotes": {
+      "ArchiveOrphanCleanup": 553,
+      "provider": 959
+    }
   },
   "packages/api/bonds/project-management/jira": {
     "firstExampleBytes": 1347,
     "introBytes": 7518,
-    "maxExportNoteBytes": 1103
+    "exportNotes": {
+      "jiraRequest": 881,
+      "verifyWebhookSignature": 1103
+    }
   },
   "packages/api/bonds/project-management/linear": {
     "firstExampleBytes": 1231,
     "introBytes": 5124,
-    "maxExportNoteBytes": 1376
+    "exportNotes": {
+      "LinearApiError": 700,
+      "linearRequest": 957,
+      "verifyWebhookSignature": 1376
+    }
   },
   "packages/api/bonds/push-notifications/apns": {
-    "maxExportNoteBytes": 1054
+    "exportNotes": {
+      "ApnsPushError": 668,
+      "buildApnsRequest": 1054
+    }
   },
   "packages/api/bonds/push-notifications/onesignal": {
     "summaryBytes": 1344,
     "firstExampleBytes": 1291,
     "introBytes": 5799,
-    "maxExportNoteBytes": 1386
+    "exportNotes": {
+      "OneSignalApiError": 546,
+      "buildOneSignalNotification": 1386,
+      "createNotification": 935
+    }
   },
   "packages/api/bonds/push-notifications/web-push": {
-    "maxExportNoteBytes": 519
+    "exportNotes": {
+      "provider": 519
+    }
   },
   "packages/api/bonds/queue/memory": {
-    "maxExportNoteBytes": 518
+    "exportNotes": {
+      "createProvider": 518
+    }
   },
   "packages/api/bonds/queue/rabbitmq": {
-    "maxExportNoteBytes": 928
+    "exportNotes": {
+      "createProvider": 928
+    }
   },
   "packages/api/bonds/queue/redis": {
-    "maxExportNoteBytes": 901
+    "exportNotes": {
+      "createProvider": 901
+    }
   },
   "packages/api/bonds/rate-limit/database": {
-    "maxExportNoteBytes": 786
+    "exportNotes": {
+      "createProvider": 786
+    }
   },
   "packages/api/bonds/realtime/ably": {
     "summaryBytes": 1683,
     "introBytes": 6620,
-    "maxExportNoteBytes": 749
+    "exportNotes": {
+      "AblyApiError": 526,
+      "encodeAblyData": 532,
+      "parseAblyWebhook": 571,
+      "signAblyTokenRequest": 749,
+      "verifyAblyWebhookSignature": 586
+    }
   },
   "packages/api/bonds/realtime/pusher": {
     "summaryBytes": 1547,
     "introBytes": 4876,
-    "maxExportNoteBytes": 587
+    "exportNotes": {
+      "PusherApiError": 587
+    }
   },
   "packages/api/bonds/realtime/sse": {
-    "maxExportNoteBytes": 544
+    "exportNotes": {
+      "createSseHandler": 544
+    }
   },
   "packages/api/bonds/realtime/yjs": {
-    "maxExportNoteBytes": 874
+    "exportNotes": {
+      "YjsInboundMessage": 580,
+      "YjsOutboundMessage": 517,
+      "YjsTransport": 603,
+      "clientIdToAwarenessId": 874
+    }
   },
   "packages/api/bonds/scheduling/calcom": {
     "firstExampleBytes": 1429,
     "introBytes": 5474,
-    "maxExportNoteBytes": 1171
+    "exportNotes": {
+      "CALCOM_API_VERSIONS": 581,
+      "CalcomApiError": 559,
+      "calcomRequest": 668,
+      "verifyWebhookSignature": 1171
+    }
   },
   "packages/api/bonds/scheduling/calendly": {
     "introBytes": 7028,
-    "maxExportNoteBytes": 1227
+    "exportNotes": {
+      "CalendlyApiError": 562,
+      "calendlyRequest": 685,
+      "createSchedulingLink": 527,
+      "getInviteeLinks": 528,
+      "verifyWebhookSignature": 1227
+    }
   },
   "packages/api/bonds/search/algolia": {
     "introBytes": 5732,
-    "maxExportNoteBytes": 751
+    "exportNotes": {
+      "AlgoliaApiError": 537,
+      "algoliaRequest": 588,
+      "waitForAlgoliaTask": 751
+    }
   },
   "packages/api/bonds/secrets/1password": {
-    "maxExportNoteBytes": 701
+    "exportNotes": {
+      "OnePasswordApiError": 604,
+      "createOnePasswordProvider": 701
+    }
   },
   "packages/api/bonds/secrets/aws": {
     "introBytes": 4605,
-    "maxExportNoteBytes": 659
+    "exportNotes": {
+      "AwsSecretsApiError": 651,
+      "createAwsSecretsProvider": 659
+    }
   },
   "packages/api/bonds/secrets/infisical": {
-    "maxExportNoteBytes": 609
+    "exportNotes": {
+      "InfisicalApiError": 609,
+      "InfisicalProviderOptions": 522,
+      "createInfisicalProvider": 530
+    }
   },
   "packages/api/bonds/shipping/easypost": {
-    "maxExportNoteBytes": 935
+    "exportNotes": {
+      "createShipment": 935
+    }
   },
   "packages/api/bonds/shipping/shippo": {
-    "maxExportNoteBytes": 925
+    "exportNotes": {
+      "createLabel": 925,
+      "createShipment": 924
+    }
   },
   "packages/api/bonds/sitemap/xml": {
-    "maxExportNoteBytes": 563
+    "exportNotes": {
+      "toRFC822": 563
+    }
   },
   "packages/api/bonds/sms/plivo": {
     "summaryBytes": 1014,
     "firstExampleBytes": 1167,
     "introBytes": 4451,
-    "maxExportNoteBytes": 1219
+    "exportNotes": {
+      "createProvider": 570,
+      "verifyWebhookSignatureV2": 979,
+      "verifyWebhookSignatureV3": 1219
+    }
   },
   "packages/api/bonds/sms/sns": {
-    "maxExportNoteBytes": 679
+    "exportNotes": {
+      "AwsSnsApiError": 586,
+      "createProvider": 679
+    }
   },
   "packages/api/bonds/sms/telnyx": {
-    "maxExportNoteBytes": 792
+    "exportNotes": {
+      "TelnyxApiError": 526,
+      "createProvider": 638,
+      "parseWebhookEvent": 594,
+      "verifyWebhookSignature": 792
+    }
   },
   "packages/api/bonds/sms/twilio": {
-    "maxExportNoteBytes": 647
+    "exportNotes": {
+      "createProvider": 647
+    }
   },
   "packages/api/bonds/sms/vonage": {
     "summaryBytes": 801,
-    "maxExportNoteBytes": 633
+    "exportNotes": {
+      "createProvider": 633
+    }
   },
   "packages/api/bonds/spreadsheets/google-sheets": {
     "introBytes": 5117,
-    "maxExportNoteBytes": 778
+    "exportNotes": {
+      "GoogleSheetsApiError": 778,
+      "createProvider": 552,
+      "sheetsRequest": 622
+    }
   },
   "packages/api/bonds/sso/okta": {
     "introBytes": 5864,
-    "maxExportNoteBytes": 1664
+    "exportNotes": {
+      "OktaApiError": 979,
+      "exchangeCode": 1664,
+      "getAuthorizationUrl": 1413,
+      "toSsoProfile": 824,
+      "verifyIdToken": 1384
+    }
   },
   "packages/api/bonds/sso/workos": {
     "introBytes": 4551,
-    "maxExportNoteBytes": 915
+    "exportNotes": {
+      "WorkOSApiError": 684,
+      "createWebhookSignatureHeader": 562,
+      "exchangeCode": 915,
+      "getAuthorizationUrl": 799,
+      "listConnections": 848,
+      "verifyWebhookSignature": 910
+    }
   },
   "packages/api/bonds/support/intercom": {
     "firstExampleBytes": 1149,
     "introBytes": 5354,
-    "maxExportNoteBytes": 1295
+    "exportNotes": {
+      "IntercomApiError": 639,
+      "createIdentityVerificationHash": 624,
+      "intercomRequest": 711,
+      "verifyWebhookSignature": 1295
+    }
   },
   "packages/api/bonds/support/zendesk": {
     "introBytes": 5626,
-    "maxExportNoteBytes": 1357
+    "exportNotes": {
+      "ZendeskApiError": 646,
+      "verifyWebhookSignature": 1357,
+      "zendeskRequest": 652
+    }
   },
   "packages/api/bonds/tax/avalara": {
     "firstExampleBytes": 1130,
     "introBytes": 6470,
-    "maxExportNoteBytes": 1216
+    "exportNotes": {
+      "AvalaraApiError": 959,
+      "createProvider": 748,
+      "fetchAvalaraRate": 643,
+      "fetchAvalaraTransaction": 539,
+      "parseAvalaraRate": 642,
+      "parseAvalaraTransaction": 1027,
+      "toAvalaraTransactionRequest": 1216
+    }
   },
   "packages/api/bonds/tax/taxjar": {
     "firstExampleBytes": 1026,
-    "maxExportNoteBytes": 815
+    "exportNotes": {
+      "TaxJarApiError": 815,
+      "fetchTaxJarRate": 706,
+      "parseTaxJarRate": 537,
+      "parseTaxJarTax": 582
+    }
   },
   "packages/api/bonds/travel/amadeus": {
     "summaryBytes": 1067
@@ -696,82 +1295,151 @@
   "packages/api/bonds/uploads/azure-blob": {
     "summaryBytes": 770,
     "introBytes": 5178,
-    "maxExportNoteBytes": 793
+    "exportNotes": {
+      "AzureBlobApiError": 559,
+      "azureFetch": 596,
+      "configFromEnv": 793,
+      "createProvider": 527,
+      "upload": 697
+    }
   },
   "packages/api/bonds/uploads/encrypted": {
     "introBytes": 4760
   },
   "packages/api/bonds/uploads/filesystem": {
     "summaryBytes": 1142,
-    "maxExportNoteBytes": 594
+    "exportNotes": {
+      "getFileStream": 531,
+      "upload": 594
+    }
   },
   "packages/api/bonds/uploads/gcs": {
     "introBytes": 5867,
-    "maxExportNoteBytes": 575
+    "exportNotes": {
+      "GcsApiError": 533,
+      "upload": 575
+    }
   },
   "packages/api/bonds/uploads/mirror": {
     "introBytes": 4389
   },
   "packages/api/bonds/uploads/s3": {
     "introBytes": 7123,
-    "maxExportNoteBytes": 640
+    "exportNotes": {
+      "bucketProtectionMeets": 640,
+      "configFromEnv": 515,
+      "upload": 613
+    }
   },
   "packages/api/bonds/video-meetings/google-meet": {
     "summaryBytes": 1692,
     "firstExampleBytes": 1351,
     "introBytes": 4902,
-    "maxExportNoteBytes": 921
+    "exportNotes": {
+      "GoogleMeetApiError": 560,
+      "GoogleMeetVideoMeetingsConfig": 760,
+      "createProvider": 921
+    }
   },
   "packages/api/bonds/video-meetings/zoom": {
-    "maxExportNoteBytes": 619
+    "exportNotes": {
+      "ZoomVideoMeetingsConfig": 619
+    }
   },
   "packages/api/bonds/video-rooms/livekit": {
-    "maxExportNoteBytes": 713
+    "exportNotes": {
+      "createProvider": 713
+    }
   },
   "packages/api/bonds/weather/openweather": {
-    "maxExportNoteBytes": 710
+    "exportNotes": {
+      "owmCodeToWmoCode": 710
+    }
   },
   "packages/api/bonds/web-content/readability": {
-    "maxExportNoteBytes": 743
+    "exportNotes": {
+      "extractReadable": 743
+    }
   },
   "packages/api/bonds/web-search/exa": {
-    "maxExportNoteBytes": 620
+    "exportNotes": {
+      "ExaApiError": 620
+    }
   },
   "packages/api/bonds/web-search/firecrawl": {
-    "maxExportNoteBytes": 706
+    "exportNotes": {
+      "FirecrawlApiError": 548,
+      "scrapeUrl": 706
+    }
   },
   "packages/api/bonds/web-search/tavily": {
-    "maxExportNoteBytes": 634
+    "exportNotes": {
+      "TavilyApiError": 587,
+      "TavilyErrorCode": 634
+    }
   },
   "packages/api/bonds/webhook/capture": {
-    "maxExportNoteBytes": 576
+    "exportNotes": {
+      "createWebhookCaptureProvider": 576
+    }
   },
   "packages/api/bonds/workflow/inngest": {
     "introBytes": 5290,
-    "maxExportNoteBytes": 839
+    "exportNotes": {
+      "sendInngestEvents": 686,
+      "verifyInngestSignature": 839
+    }
   },
   "packages/api/bonds/workflow/trigger-dev": {
     "introBytes": 4821,
-    "maxExportNoteBytes": 882
+    "exportNotes": {
+      "TriggerDevApiError": 724,
+      "batchTriggerTasks": 601,
+      "cancelRun": 532,
+      "getRun": 656,
+      "triggerTask": 882,
+      "triggerTasks": 707
+    }
   },
   "packages/api/ci/gitlab": {
     "summaryBytes": 788,
-    "maxExportNoteBytes": 634
+    "exportNotes": {
+      "deployJob": 634,
+      "mergePipelines": 620,
+      "toYAML": 543,
+      "validatePipeline": 598
+    }
   },
   "packages/api/ci/gitlab#./pipelines": {
-    "maxExportNoteBytes": 634
+    "exportNotes": {
+      "deployJob": 634,
+      "mergePipelines": 620
+    }
   },
   "packages/api/core/activity": {
-    "maxExportNoteBytes": 663
+    "exportNotes": {
+      "record": 663
+    }
   },
   "packages/api/core/agent-transcript": {
     "summaryBytes": 981
   },
   "packages/api/core/ai": {
-    "maxExportNoteBytes": 988
+    "exportNotes": {
+      "AiStreamStallEvent": 800,
+      "ProviderResponseMeta": 857,
+      "estimateImageInputTokens": 876,
+      "getProvider": 988,
+      "requireProvider": 598,
+      "setProvider": 925
+    }
   },
   "packages/api/core/ai-agents": {
-    "maxExportNoteBytes": 856
+    "exportNotes": {
+      "getProvider": 711,
+      "requireProvider": 710,
+      "setProvider": 856
+    }
   },
   "packages/api/core/ai-decisions": {
     "summaryBytes": 1835,
@@ -784,21 +1452,158 @@
   "packages/api/core/ai-speech": {
     "firstExampleBytes": 1158,
     "introBytes": 4202,
-    "maxExportNoteBytes": 607
+    "exportNotes": {
+      "TranscriptionStreamEvent": 607
+    }
   },
   "packages/api/core/ai-summarization": {
-    "maxExportNoteBytes": 1309
+    "exportNotes": {
+      "isProviderMissingError": 526,
+      "resolveEffectiveConstraints": 731,
+      "summarizeStrict": 846
+    }
   },
   "packages/api/core/ai-tools": {
     "introBytes": 12724,
-    "maxExportNoteBytes": 8523
+    "exportNotes": {
+      "EMPTY_PAGE_CAUSE_TESTS": 1192,
+      "InstalledPackageFacts": 637,
+      "LocatedCommandSegment": 593,
+      "MAX_HTML_INLINE_CHARS": 1024,
+      "MAX_READ_CALL_CHARS": 1216,
+      "MAX_READ_RETURN_CHARS": 668,
+      "PLATFORM_PROOF": 570,
+      "PLAYWRIGHT_FAILURES_INLINE_ENV": 938,
+      "PlaywrightReportStatus": 731,
+      "SERVER_PROGRAM": 616,
+      "SUITE_OVER_BUDGET_ADVICE": 737,
+      "SuiteBudgetPin": 625,
+      "SuiteSummary": 546,
+      "TRACE_NOTE_LOOP_REPEATS": 539,
+      "TraceCountMatch": 544,
+      "TraceCountMismatch": 881,
+      "TraceMissingText": 1249,
+      "TraceReadContradiction": 637,
+      "TraceRunFailure": 684,
+      "addedRedactionMask": 678,
+      "browserProbeRefusal": 514,
+      "checkBlockedCommand": 877,
+      "classifyRunFailure": 581,
+      "commandCutRun": 1878,
+      "commandRunsNoTests": 1317,
+      "commandStartsWithCdInto": 1234,
+      "commandSubstitutions": 551,
+      "commandTimeoutSeconds": 892,
+      "commandWritesReportTo": 545,
+      "countMismatchSentence": 557,
+      "createDeferredToolCatalog": 697,
+      "createPlaywrightFeedback": 593,
+      "cutRunFacts": 640,
+      "cutRunSentence": 840,
+      "diagnosisTraceCommand": 4015,
+      "diffLineCount": 536,
+      "earlyReturnCause": 2277,
+      "emptyCallError": 638,
+      "executedCommands": 1202,
+      "expandBraceGlob": 1029,
+      "failedRequest": 565,
+      "failureCausesNote": 2088,
+      "failureTraceNote": 8523,
+      "failuresByCause": 1452,
+      "findPathArgs": 833,
+      "findPatternArgs": 1075,
+      "foregroundBrowserProbe": 848,
+      "foregroundServerCommand": 763,
+      "fusedLine": 638,
+      "guardToolExecute": 762,
+      "hiddenBoxNote": 849,
+      "htmlOutline": 819,
+      "inlineLocalScriptCommand": 964,
+      "installedPackageWriteRefusal": 2039,
+      "isCommandTimeout": 678,
+      "isCredentialExchangePath": 708,
+      "isDiagnosisRun": 3234,
+      "isPlaywrightRunCommand": 734,
+      "isReadOnlyInspection": 1229,
+      "isValidGlob": 965,
+      "leadingSleepPeek": 852,
+      "literalDirPrefix": 2352,
+      "logShowsInlineFailureBodies": 2164,
+      "matchingExcludedTitles": 1158,
+      "missingHeaderNote": 1554,
+      "moleculeDistReadNote": 752,
+      "nativeCheckObservations": 789,
+      "normalizeEditReplacement": 578,
+      "outputFilterAfterRunner": 1285,
+      "outputIsWithheldUntilExit": 632,
+      "outputRedirectTarget": 1115,
+      "parsePlaywrightCheckAnnotations": 547,
+      "pathArgError": 581,
+      "pipelineExitCodeNote": 877,
+      "playwrightAttemptTimings": 906,
+      "printsOnlySource": 549,
+      "readPlaywrightRunReport": 539,
+      "redactSecrets": 553,
+      "redactSecretsInCode": 1139,
+      "registeredTaskLogCommand": 767,
+      "repeatedSuiteRunError": 559,
+      "repeatingFailure": 1670,
+      "repeatingFailureNote": 2528,
+      "reportTestArtifactDir": 598,
+      "rerunOfRunningSuite": 1661,
+      "resolvePlaywrightSelectionPaths": 907,
+      "runPlaywrightFeedback": 669,
+      "runningCauseCommand": 721,
+      "runningLogReadCommand": 942,
+      "runningOutputSliceCommand": 985,
+      "runsInCommandPosition": 541,
+      "sameModuleNote": 610,
+      "scopedRerunCommand": 3088,
+      "searchTimeoutError": 609,
+      "selectFeedbackSpecs": 551,
+      "sliceLines": 602,
+      "specFilesSelected": 1160,
+      "stalledDocumentSubresource": 948,
+      "standaloneBrowserLeak": 626,
+      "statementArgumentEnd": 1297,
+      "statementBoundary": 1804,
+      "streamingBackgroundCommand": 4581,
+      "suiteRecordsTraces": 667,
+      "suiteRunBudgetCommand": 1273,
+      "suiteRunConfigCommand": 1054,
+      "suiteRunDirectory": 728,
+      "suiteRunExitCode": 893,
+      "suiteRunInTheWay": 702,
+      "suiteRunPipelinePlacement": 969,
+      "suiteRunPriorityLaunch": 1468,
+      "suiteRunStatements": 725,
+      "suiteSummary": 579,
+      "summarizePlaywrightReport": 607,
+      "taskStopCommand": 1100,
+      "taskStopScript": 984,
+      "traceArtifactsScript": 2203,
+      "truncateMiddle": 1177,
+      "universalCause": 1919,
+      "whitespaceTolerantReplace": 1008,
+      "withPlaywrightRunReport": 1306,
+      "withRunEnv": 932,
+      "withSuiteConfig": 1015,
+      "withoutSuiteTimeout": 564,
+      "withoutTimeoutWrapper": 1184
+    }
   },
   "packages/api/core/analytics": {
-    "maxExportNoteBytes": 763
+    "exportNotes": {
+      "trackBondFailure": 763
+    }
   },
   "packages/api/core/archive": {
     "firstExampleBytes": 1036,
-    "maxExportNoteBytes": 1111
+    "exportNotes": {
+      "ArchiveErrorCode": 1111,
+      "ArchiveProvider": 608,
+      "normalizeArchivePath": 964
+    }
   },
   "packages/api/core/bank-connections": {
     "summaryBytes": 993,
@@ -810,7 +1615,15 @@
   "packages/api/core/code-sandbox": {
     "summaryBytes": 1341,
     "introBytes": 5188,
-    "maxExportNoteBytes": 857
+    "exportNotes": {
+      "HibernationOutcome": 857,
+      "ProductionHostingCapabilities": 853,
+      "SandboxCapacity": 598,
+      "SandboxDescriptor": 523,
+      "SandboxIdleAction": 544,
+      "SandboxProvider": 617,
+      "SandboxTemplate": 528
+    }
   },
   "packages/api/core/commerce-platform": {
     "firstExampleBytes": 1367
@@ -819,66 +1632,105 @@
     "firstExampleBytes": 1271
   },
   "packages/api/core/database": {
-    "introBytes": 5932,
-    "maxExportNoteBytes": 1386
+    "introBytes": 5870,
+    "exportNotes": {
+      "findMany": 1386,
+      "findOne": 582,
+      "updateMany": 548,
+      "withTransaction": 844
+    }
   },
   "packages/api/core/database#./query-guards.js": {
-    "summaryBytes": 975,
-    "maxExportNoteBytes": 537,
-    "emDashCount": 2
+    "summaryBytes": 970,
+    "exportNotes": {
+      "assertFindManyOptions": 521,
+      "assertWhereConditions": 534
+    }
   },
   "packages/api/core/database#./sql-compatibility.js": {
-    "summaryBytes": 1511,
-    "emDashCount": 2
+    "summaryBytes": 1505
   },
   "packages/api/core/deploy-target": {
     "summaryBytes": 834,
-    "maxExportNoteBytes": 590
+    "exportNotes": {
+      "DeployOrigin": 590,
+      "DeployUnmatchedPaths": 559
+    }
   },
   "packages/api/core/directions": {
     "firstExampleBytes": 1151,
     "introBytes": 4349,
-    "maxExportNoteBytes": 694
+    "exportNotes": {
+      "getDistanceMatrix": 694,
+      "getRoute": 685
+    }
   },
   "packages/api/core/drug-database": {
-    "maxExportNoteBytes": 573
+    "exportNotes": {
+      "DrugDatabaseProvider": 573
+    }
   },
   "packages/api/core/email-marketing": {
     "firstExampleBytes": 1386,
-    "maxExportNoteBytes": 520
+    "exportNotes": {
+      "MarketingContactNotFoundError": 520
+    }
   },
   "packages/api/core/email-templates": {
-    "maxExportNoteBytes": 541
+    "exportNotes": {
+      "sendTemplate": 541
+    }
   },
   "packages/api/core/emails-inbound": {
-    "maxExportNoteBytes": 678
+    "exportNotes": {
+      "InboundEmailProvider": 678
+    }
   },
   "packages/api/core/encryption": {
     "firstExampleBytes": 1260,
     "introBytes": 5385,
-    "maxExportNoteBytes": 1833
+    "exportNotes": {
+      "ENCRYPTED_STREAM_FORMAT": 1833,
+      "EncryptionStreamErrorCode": 1510
+    }
   },
   "packages/api/core/entitlements": {
-    "maxExportNoteBytes": 840
+    "exportNotes": {
+      "EffectivePlanKeyResolver": 840,
+      "buildLimitError": 522,
+      "defineTiers": 547,
+      "getCachedPlanKey": 526,
+      "getCachedPlanState": 789
+    }
   },
   "packages/api/core/external-auth": {
-    "maxExportNoteBytes": 513
+    "exportNotes": {
+      "verifyUserToken": 513
+    }
   },
   "packages/api/core/git-provider": {
     "summaryBytes": 899
   },
   "packages/api/core/hotels": {
-    "maxExportNoteBytes": 541
+    "exportNotes": {
+      "bookHotel": 541
+    }
   },
   "packages/api/core/i18n": {
-    "maxExportNoteBytes": 1028
+    "exportNotes": {
+      "t": 1028
+    }
   },
   "packages/api/core/icalendar": {
     "firstExampleBytes": 1098,
-    "maxExportNoteBytes": 824
+    "exportNotes": {
+      "ICalEvent": 824
+    }
   },
   "packages/api/core/impersonation": {
-    "maxExportNoteBytes": 922
+    "exportNotes": {
+      "ImpersonationErrorCode": 922
+    }
   },
   "packages/api/core/instance-leadership": {
     "summaryBytes": 851
@@ -886,14 +1738,27 @@
   "packages/api/core/ip-geolocation": {
     "firstExampleBytes": 1342,
     "introBytes": 4897,
-    "maxExportNoteBytes": 1630
+    "exportNotes": {
+      "GeoHeaderSource": 649,
+      "extractGeoFromHeaders": 1630,
+      "isBogonIp": 737,
+      "lookupIpBatch": 555,
+      "normalizeGeoFields": 527,
+      "normalizeIp": 931
+    }
   },
   "packages/api/core/jwt": {
-    "introBytes": 4657,
-    "maxExportNoteBytes": 2240
+    "introBytes": 4631,
+    "exportNotes": {
+      "sign": 2240,
+      "verify": 516
+    }
   },
   "packages/api/core/malware-scan": {
-    "maxExportNoteBytes": 601
+    "exportNotes": {
+      "assertCleanBuffer": 561,
+      "scanBuffer": 601
+    }
   },
   "packages/api/core/mcp": {
     "firstExampleBytes": 1232
@@ -902,82 +1767,134 @@
     "firstExampleBytes": 1152
   },
   "packages/api/core/metrics": {
-    "maxExportNoteBytes": 585
+    "exportNotes": {
+      "MetricLabels": 524,
+      "setProvider": 585
+    }
   },
   "packages/api/core/model-hosting": {
     "summaryBytes": 1541,
     "introBytes": 4529
   },
   "packages/api/core/moderation": {
-    "maxExportNoteBytes": 694
+    "exportNotes": {
+      "ContentClassifierProvider": 694
+    }
   },
   "packages/api/core/nutrition-database": {
-    "maxExportNoteBytes": 551
+    "exportNotes": {
+      "NutritionFacts": 551
+    }
   },
   "packages/api/core/oauth": {
     "firstExampleBytes": 1126,
-    "maxExportNoteBytes": 884
+    "exportNotes": {
+      "OAuthVerifier": 884
+    }
   },
   "packages/api/core/paracrine": {
     "summaryBytes": 1765,
-    "maxExportNoteBytes": 663
+    "exportNotes": {
+      "ParacrineProvider": 663
+    }
   },
   "packages/api/core/passkeys": {
-    "maxExportNoteBytes": 657
+    "exportNotes": {
+      "PasskeyProvider": 573,
+      "verifyAuthentication": 657,
+      "verifyRegistration": 552
+    }
   },
   "packages/api/core/password": {
-    "maxExportNoteBytes": 1074
+    "exportNotes": {
+      "compare": 555,
+      "hash": 1074
+    }
   },
   "packages/api/core/payments": {
     "firstExampleBytes": 1441,
     "introBytes": 5474,
-    "maxExportNoteBytes": 1357
+    "exportNotes": {
+      "PurchaseVerifier": 597,
+      "SubscriptionVerifier": 946,
+      "isConfigNotConfiguredError": 1357,
+      "resolveBillingPortalReturnUrl": 664,
+      "resolveCheckoutRedirectUrls": 939
+    }
   },
   "packages/api/core/phone-verification": {
     "firstExampleBytes": 1438
   },
   "packages/api/core/pii": {
     "firstExampleBytes": 1098,
-    "maxExportNoteBytes": 553
+    "exportNotes": {
+      "PiiRedactMode": 553
+    }
   },
   "packages/api/core/process-lifecycle": {
-    "maxExportNoteBytes": 586
+    "exportNotes": {
+      "WarmupStep": 586
+    }
   },
   "packages/api/core/project-archive": {
     "introBytes": 10106,
-    "maxExportNoteBytes": 3131
+    "exportNotes": {
+      "ARCHIVE_FORMAT_VERSION": 732,
+      "ArchiveManifest": 985,
+      "ArchivePart": 616,
+      "ArchiveStatus": 801,
+      "ProjectArchiveProvider": 3131,
+      "ProjectExternalStateProvider": 841
+    }
   },
   "packages/api/core/project-management": {
     "firstExampleBytes": 1338
   },
   "packages/api/core/push-notifications": {
-    "maxExportNoteBytes": 594
+    "exportNotes": {
+      "sendToDevice": 594,
+      "sendToDevices": 575
+    }
   },
   "packages/api/core/rate-limit": {
-    "maxExportNoteBytes": 847
+    "exportNotes": {
+      "createRateLimitMiddleware": 799,
+      "reserveBuckets": 847
+    }
   },
   "packages/api/core/realtime": {
     "summaryBytes": 1278,
-    "maxExportNoteBytes": 584
+    "exportNotes": {
+      "onJoinRequest": 584
+    }
   },
   "packages/api/core/scheduler": {
-    "maxExportNoteBytes": 864
+    "exportNotes": {
+      "SchedulerTaskRunLock": 864
+    }
   },
   "packages/api/core/scheduling": {
     "firstExampleBytes": 1474
   },
   "packages/api/core/secrets": {
-    "maxExportNoteBytes": 580
+    "exportNotes": {
+      "configNotConfiguredError": 580
+    }
   },
   "packages/api/core/short-links": {
     "firstExampleBytes": 1104,
-    "maxExportNoteBytes": 574
+    "exportNotes": {
+      "validateTargetUrl": 574
+    }
   },
   "packages/api/core/spreadsheets": {
     "firstExampleBytes": 1266
   },
   "packages/api/core/sso": {
-    "maxExportNoteBytes": 843
+    "exportNotes": {
+      "exchangeCode": 843,
+      "getAuthorizationUrl": 614
+    }
   },
   "packages/api/core/store-credit": {
     "firstExampleBytes": 1458,
@@ -988,39 +1905,67 @@
   },
   "packages/api/core/tax": {
     "firstExampleBytes": 1036,
-    "maxExportNoteBytes": 600
+    "exportNotes": {
+      "calculateTax": 600
+    }
   },
   "packages/api/core/text-provenance": {
     "summaryBytes": 1036,
-    "maxExportNoteBytes": 1494,
+    "exportNotes": {
+      "createAttributionProjection": 673,
+      "projectAuxiliarySpans": 568,
+      "serializeAttributionProjection": 1494,
+      "withPublishedAuxiliary": 566
+    },
     "topics": {
       "Behavioral Guarantees": 4412
     }
   },
   "packages/api/core/travel": {
-    "maxExportNoteBytes": 576
+    "exportNotes": {
+      "TravelProvider": 576
+    }
   },
   "packages/api/core/two-factor": {
     "introBytes": 5249
   },
   "packages/api/core/uploads": {
-    "maxExportNoteBytes": 1943,
+    "exportNotes": {
+      "AbortHandler": 897,
+      "BLOCKED_UPLOAD_TYPES": 591,
+      "UploadAbortedError": 1266,
+      "discardUploads": 540,
+      "receiveUploads": 1943,
+      "sendUpload": 957
+    },
     "topics": {
       "Notes": 4600
     }
   },
   "packages/api/core/uptime": {
-    "maxExportNoteBytes": 809
+    "exportNotes": {
+      "deriveProbeStatus": 809,
+      "ipv6ToBytes": 558,
+      "isPublicIpv6": 621
+    }
   },
   "packages/api/core/wearable": {
-    "maxExportNoteBytes": 616
+    "exportNotes": {
+      "WearableProvider": 616
+    }
   },
   "packages/api/infrastructure/bond": {
-    "maxExportNoteBytes": 562
+    "exportNotes": {
+      "getAnalytics": 562
+    }
   },
   "packages/api/infrastructure/bonds-default-express": {
     "summaryBytes": 1119,
-    "maxExportNoteBytes": 933
+    "exportNotes": {
+      "createMigratorPglite": 933,
+      "setupDatabasePglite": 784,
+      "setupPaymentsCapture": 552
+    }
   },
   "packages/api/infrastructure/bonds-default-express#./billing": {
     "emDashCount": 4
@@ -1028,62 +1973,127 @@
   "packages/api/infrastructure/resource": {
     "summaryBytes": 2496,
     "introBytes": 5024,
-    "maxExportNoteBytes": 1398
+    "exportNotes": {
+      "MoleculeRequest": 952,
+      "create": 907,
+      "del": 921,
+      "rateLimitResourceRoute": 645,
+      "read": 736,
+      "respondError": 1398,
+      "update": 962
+    }
   },
   "packages/api/infrastructure/server-default-express": {
     "summaryBytes": 1016,
-    "maxExportNoteBytes": 1923
+    "exportNotes": {
+      "classifyTaggedError": 969,
+      "createServerFactory": 924,
+      "errorMiddleware": 1923,
+      "securityHeadersMiddleware": 1076
+    }
   },
   "packages/api/infrastructure/server-default-fastify": {
-    "maxExportNoteBytes": 920
+    "exportNotes": {
+      "createServer": 920
+    }
   },
   "packages/api/infrastructure/server-default-nestjs": {
-    "maxExportNoteBytes": 1428
+    "exportNotes": {
+      "createServer": 1428
+    }
   },
   "packages/api/middleware/billing-routes": {
-    "maxExportNoteBytes": 2145
+    "exportNotes": {
+      "createBillingRoutes": 2145
+    }
   },
   "packages/api/middleware/body-parser": {
-    "maxExportNoteBytes": 736
+    "exportNotes": {
+      "UploadParserFactory": 736
+    }
   },
   "packages/api/middleware/cors": {
-    "maxExportNoteBytes": 525
+    "exportNotes": {
+      "createDefaultCorsOptions": 525
+    }
   },
   "packages/api/middleware/validation": {
-    "maxExportNoteBytes": 610
+    "exportNotes": {
+      "validate": 610
+    }
   },
   "packages/api/resources/ai-conversation": {
-    "maxExportNoteBytes": 1054
+    "exportNotes": {
+      "authUser": 744,
+      "ensureProjectAccess": 1054,
+      "routes": 675
+    }
   },
   "packages/api/resources/ai-models": {
-    "maxExportNoteBytes": 77847
+    "exportNotes": {
+      "EffortLevel": 899,
+      "MODELS": 77847,
+      "effectiveLongContextPricing": 767,
+      "effectiveModelRegion": 537,
+      "isFreeTierEligible": 617,
+      "modelRegionRates": 1625,
+      "priceMultiplierAt": 1268,
+      "resolveSelectableModelId": 559,
+      "withEffectivePricing": 663
+    }
   },
   "packages/api/resources/api-key": {
-    "maxExportNoteBytes": 533
+    "exportNotes": {
+      "constantTimeEqual": 533
+    }
   },
   "packages/api/resources/article": {
     "summaryBytes": 9103,
     "introBytes": 9553,
-    "maxExportNoteBytes": 1390
+    "exportNotes": {
+      "checkArticleResourceAccess": 807,
+      "createArticleHandlers": 758,
+      "getFeed": 690,
+      "migrateArticleCommentResourceIds": 1390,
+      "popularTags": 637,
+      "registerArticleResourceAccess": 887,
+      "uniqueArticleSlug": 527
+    }
   },
   "packages/api/resources/article#./express": {
-    "maxExportNoteBytes": 1366
+    "exportNotes": {
+      "createArticleRouter": 1366
+    }
   },
   "packages/api/resources/cart": {
-    "maxExportNoteBytes": 757
+    "exportNotes": {
+      "addItem": 757
+    }
   },
   "packages/api/resources/comment": {
-    "maxExportNoteBytes": 1046
+    "exportNotes": {
+      "authorizeCommentResource": 947,
+      "canAccessCommentResource": 872,
+      "createComment": 1046,
+      "createNumberedComment": 560,
+      "deleteComment": 768,
+      "getCommentsByResource": 583,
+      "registerResourceAccessPolicy": 611
+    }
   },
   "packages/api/resources/comment#./express": {
-    "maxExportNoteBytes": 1665
+    "exportNotes": {
+      "createCommentRouter": 1665
+    }
   },
   "packages/api/resources/device": {
     "summaryBytes": 1094,
     "introBytes": 4360
   },
   "packages/api/resources/device-auth-token": {
-    "maxExportNoteBytes": 541
+    "exportNotes": {
+      "constantTimeEqual": 541
+    }
   },
   "packages/api/resources/event-type#./mount.js": {
     "emDashCount": 4
@@ -1099,242 +2109,490 @@
   },
   "packages/api/resources/follow": {
     "summaryBytes": 1692,
-    "maxExportNoteBytes": 998
+    "exportNotes": {
+      "follow": 998,
+      "getFollowedIds": 609
+    }
   },
   "packages/api/resources/grade": {
-    "maxExportNoteBytes": 831
+    "exportNotes": {
+      "authenticate": 785,
+      "courseAverage": 686,
+      "create": 831,
+      "isGradeAdmin": 572,
+      "list": 716,
+      "read": 568,
+      "requireAdmin": 537,
+      "requireSelfOrAdmin": 576,
+      "transcript": 597,
+      "update": 756
+    }
   },
   "packages/api/resources/inventory": {
-    "maxExportNoteBytes": 851
+    "exportNotes": {
+      "assertInventoryAdmin": 634,
+      "assertReservationActor": 851,
+      "isInventoryAdmin": 685,
+      "routes": 609
+    }
   },
   "packages/api/resources/invoice#./mount.js": {
     "emDashCount": 6
   },
   "packages/api/resources/message": {
-    "maxExportNoteBytes": 516
+    "exportNotes": {
+      "sendMessage": 516
+    }
   },
   "packages/api/resources/notification": {
-    "maxExportNoteBytes": 796
+    "exportNotes": {
+      "getSessionUserId": 796
+    }
   },
   "packages/api/resources/order": {
-    "maxExportNoteBytes": 1909
+    "exportNotes": {
+      "ORDER_ITEMS_IN_ORDER": 547,
+      "OrderMerchantAuthorizer": 745,
+      "create": 1909,
+      "setOrderMerchantAuthorizer": 550
+    }
   },
   "packages/api/resources/payment": {
-    "maxExportNoteBytes": 788
+    "exportNotes": {
+      "registerPlans": 788
+    }
   },
   "packages/api/resources/product": {
-    "maxExportNoteBytes": 597
+    "exportNotes": {
+      "isProductAdmin": 597,
+      "requireAdmin": 531
+    }
   },
   "packages/api/resources/project": {
-    "maxExportNoteBytes": 1031
+    "exportNotes": {
+      "authUser": 1031,
+      "read": 542,
+      "routes": 546
+    }
   },
   "packages/api/resources/reaction": {
-    "maxExportNoteBytes": 551
+    "exportNotes": {
+      "canAccessReactionResource": 551
+    }
   },
   "packages/api/resources/reputation": {
-    "maxExportNoteBytes": 516
+    "exportNotes": {
+      "recordEvent": 516
+    }
   },
   "packages/api/resources/room-type": {
-    "maxExportNoteBytes": 757
+    "exportNotes": {
+      "create": 650,
+      "del": 584,
+      "isRoomTypeAdmin": 606,
+      "requireAdmin": 516,
+      "update": 757
+    }
   },
   "packages/api/resources/share": {
     "introBytes": 4271,
-    "maxExportNoteBytes": 676
+    "exportNotes": {
+      "ShareAdminAuthorizer": 676,
+      "requestHandlerMap": 643,
+      "setShareAdminAuthorizer": 522
+    }
   },
   "packages/api/resources/status-page": {
     "summaryBytes": 1230,
-    "maxExportNoteBytes": 885
+    "exportNotes": {
+      "createRequestHandlerMap": 885,
+      "isStatusAdmin": 612,
+      "requireAdmin": 522
+    }
   },
   "packages/api/resources/streak": {
-    "maxExportNoteBytes": 591
+    "exportNotes": {
+      "freeze": 573,
+      "record": 591
+    }
   },
   "packages/api/resources/subscriber": {
     "summaryBytes": 855,
-    "maxExportNoteBytes": 687
+    "exportNotes": {
+      "isSubscriberAdmin": 590,
+      "requireAdmin": 517,
+      "routes": 687
+    }
   },
   "packages/api/resources/tag": {
-    "maxExportNoteBytes": 803
+    "exportNotes": {
+      "addTag": 803,
+      "create": 670,
+      "isTagAdmin": 582,
+      "removeTag": 757
+    }
   },
   "packages/api/resources/task#./mount.js": {
     "emDashCount": 6
   },
   "packages/api/resources/template": {
-    "maxExportNoteBytes": 1172
+    "exportNotes": {
+      "listTemplates": 1172
+    }
   },
   "packages/api/resources/trash": {
-    "maxExportNoteBytes": 839
+    "exportNotes": {
+      "RestoreCallback": 574,
+      "isTrashAdmin": 532,
+      "list": 839,
+      "restoreFromTrash": 593,
+      "trashCount": 709
+    }
   },
   "packages/api/resources/user": {
     "summaryBytes": 15110,
     "introBytes": 15952,
-    "maxExportNoteBytes": 2277,
+    "exportNotes": {
+      "UserRequestHandlerMap": 912,
+      "checkPassword": 743,
+      "createAccount": 1976,
+      "createRequestHandlerMap": 682,
+      "createResource": 1209,
+      "getPublicProfiles": 639,
+      "issueSession": 790,
+      "provisionUser": 2277,
+      "signIn": 1173,
+      "verifyUserTwoFactor": 1068
+    },
     "topics": {
-      "Behavioral Guarantees": 12232
+      "Behavioral Guarantees": 12209
+    }
+  },
+  "packages/api/resources/user#./mount.js": {
+    "exportNotes": {
+      "mountDefaultUserAuthRoutes": 524,
+      "mountDefaultUserOAuthLoginRoute": 1109,
+      "mountDefaultUserVerifyPaymentRoutes": 950
     }
   },
   "packages/api/resources/version-history": {
     "firstExampleBytes": 1298,
-    "maxExportNoteBytes": 673
+    "exportNotes": {
+      "isVersionAuthorized": 673,
+      "isVersionHistoryAdmin": 556,
+      "restore": 580,
+      "restoreVersion": 627,
+      "versionHistoryAdmin": 537
+    }
   },
   "packages/api/resources/wiki-page#./mount.js": {
     "emDashCount": 7
   },
   "packages/api/staging/docker-compose": {
-    "maxExportNoteBytes": 1431
+    "exportNotes": {
+      "fallbackPort": 776,
+      "generateApiDeploymentArtifacts": 550,
+      "generateAppDockerfile": 803,
+      "generateComposeFile": 1431,
+      "generateNginxConf": 632,
+      "isContainerHealthy": 789
+    }
   },
   "packages/api/testing": {
-    "maxExportNoteBytes": 827
+    "exportNotes": {
+      "expectJsonResponse": 827
+    }
   },
   "packages/api/testing#./http": {
-    "maxExportNoteBytes": 827
+    "exportNotes": {
+      "expectJsonResponse": 827
+    }
   },
   "packages/api/testing/mock-server": {
-    "maxExportNoteBytes": 695
-  },
-  "packages/api/testing/mock-server#./browser": {
-    "emDashCount": 1
+    "exportNotes": {
+      "applyDelay": 519,
+      "loadFixturesFromDirectory": 695
+    }
   },
   "packages/api/testing/mock-server#./fixtures": {
-    "maxExportNoteBytes": 695
+    "exportNotes": {
+      "loadFixturesFromDirectory": 695
+    }
   },
   "packages/api/testing/mock-server#./server": {
-    "maxExportNoteBytes": 519
+    "exportNotes": {
+      "applyDelay": 519
+    }
   },
   "packages/api/utilities/activity-capture": {
     "summaryBytes": 910,
-    "maxExportNoteBytes": 748
+    "exportNotes": {
+      "setupActivityCapture": 748
+    }
   },
   "packages/api/utilities/animation-renderer": {
-    "maxExportNoteBytes": 604
+    "exportNotes": {
+      "AnimationLayer": 604,
+      "Keyframe": 582,
+      "snapshotAtTime": 523
+    }
   },
   "packages/api/utilities/audio-render": {
     "introBytes": 4201,
-    "maxExportNoteBytes": 829
+    "exportNotes": {
+      "cancelRender": 763,
+      "getRenderStatus": 829,
+      "renderAudio": 636,
+      "resolveMediaSource": 582,
+      "sanitizeAudioPath": 607
+    }
   },
   "packages/api/utilities/breach-check": {
-    "maxExportNoteBytes": 994
+    "exportNotes": {
+      "checkPassword": 994,
+      "findCountForSuffix": 628
+    }
   },
   "packages/api/utilities/database-remote": {
     "summaryBytes": 3137,
-    "maxExportNoteBytes": 1621
+    "exportNotes": {
+      "connectRemote": 1621,
+      "serverTarget": 513
+    }
   },
   "packages/api/utilities/export-pptx": {
-    "maxExportNoteBytes": 700
+    "exportNotes": {
+      "createPptxExportHandler": 700
+    }
   },
   "packages/api/utilities/feed-podcast": {
-    "maxExportNoteBytes": 770
+    "exportNotes": {
+      "createPodcastFeedHandler": 528,
+      "formatItunesDuration": 538,
+      "serializePodcastRss": 770
+    }
   },
   "packages/api/utilities/feed-rss": {
-    "maxExportNoteBytes": 992
+    "exportNotes": {
+      "createFeedHandler": 992,
+      "serializeAtom1": 895,
+      "serializeRss2": 757,
+      "wrapCdata": 724
+    }
   },
   "packages/api/utilities/feed-rss-parser": {
-    "maxExportNoteBytes": 635
+    "exportNotes": {
+      "detectFeedFormat": 537,
+      "sanitizeHtml": 635
+    }
   },
   "packages/api/utilities/formula-engine": {
     "summaryBytes": 1452,
-    "maxExportNoteBytes": 624
+    "exportNotes": {
+      "topologicalSort": 624
+    }
   },
   "packages/api/utilities/git-workspace": {
     "summaryBytes": 1128,
     "introBytes": 23627,
-    "maxExportNoteBytes": 6288
+    "exportNotes": {
+      "DEFAULT_SKIP_DIRS": 1765,
+      "GitExec": 791,
+      "bundleRepo": 2403,
+      "checkpointRepo": 5292,
+      "discoverRepos": 4229,
+      "headOnRemote": 4784,
+      "restoreRepo": 6069,
+      "verifyBundle": 2370,
+      "verifyBundleRestorable": 1357,
+      "verifyWorkspaceReconstruction": 6288
+    }
   },
   "packages/api/utilities/image-compositor": {
-    "maxExportNoteBytes": 543
+    "exportNotes": {
+      "compositeImage": 543
+    }
   },
   "packages/api/utilities/imap": {
-    "maxExportNoteBytes": 597
+    "exportNotes": {
+      "connectImap": 597
+    }
   },
   "packages/api/utilities/leaderboard": {
     "summaryBytes": 800,
-    "maxExportNoteBytes": 604
+    "exportNotes": {
+      "deleteEvents": 604,
+      "recordMetric": 567,
+      "resolveWindow": 515,
+      "rollupLeaderboard": 571
+    }
   },
   "packages/api/utilities/link-preview": {
     "summaryBytes": 1380,
-    "maxExportNoteBytes": 1258
+    "exportNotes": {
+      "fetchHtml": 968,
+      "getLinkPreview": 1258,
+      "hostResolvesToPrivate": 596,
+      "isPrivateHost": 526
+    }
   },
   "packages/api/utilities/oembed": {
     "summaryBytes": 1677,
-    "maxExportNoteBytes": 1591
+    "exportNotes": {
+      "fetchText": 936,
+      "hostResolvesToPrivate": 596,
+      "isPrivateHost": 526,
+      "isPrivateIPv6": 827,
+      "oembed": 1591
+    }
   },
   "packages/api/utilities/openapi": {
     "summaryBytes": 948,
     "firstExampleBytes": 1100,
-    "maxExportNoteBytes": 689
+    "exportNotes": {
+      "createOpenApiHandler": 533,
+      "validateRequest": 689
+    }
   },
   "packages/api/utilities/payroll-tax-us": {
     "summaryBytes": 979,
-    "maxExportNoteBytes": 720
+    "exportNotes": {
+      "calculateFederal": 560,
+      "calculatePayrollTax": 557,
+      "calculateSocialSecurity": 543,
+      "resolveTaxYear": 720
+    }
   },
   "packages/api/utilities/proxy-agent": {
     "summaryBytes": 907,
-    "maxExportNoteBytes": 841
+    "exportNotes": {
+      "getProxyAgent": 841,
+      "getProxyAgents": 723
+    }
   },
   "packages/api/utilities/qr-code": {
-    "maxExportNoteBytes": 581
+    "exportNotes": {
+      "renderPng": 581
+    }
   },
   "packages/api/utilities/quiz-grading": {
     "summaryBytes": 812,
-    "maxExportNoteBytes": 536
+    "exportNotes": {
+      "gradeMultiChoice": 536
+    }
   },
   "packages/api/utilities/rank-score": {
-    "maxExportNoteBytes": 685
+    "exportNotes": {
+      "redditHotScore": 685
+    }
   },
   "packages/api/utilities/realtime-rooms": {
-    "maxExportNoteBytes": 729
+    "exportNotes": {
+      "assertCanAct": 612,
+      "subscribe": 729
+    }
   },
   "packages/api/utilities/recurring-schedule": {
     "summaryBytes": 1037
   },
   "packages/api/utilities/semantic-search": {
-    "maxExportNoteBytes": 564
+    "exportNotes": {
+      "indexDocuments": 564,
+      "search": 519
+    }
   },
   "packages/api/utilities/slug": {
     "summaryBytes": 1074,
-    "maxExportNoteBytes": 598
+    "exportNotes": {
+      "uniqueSlug": 598
+    }
   },
   "packages/api/utilities/spaced-repetition": {
-    "maxExportNoteBytes": 755
+    "exportNotes": {
+      "reviewSm2": 755
+    }
   },
   "packages/api/utilities/stack-fingerprint": {
-    "maxExportNoteBytes": 1050
+    "exportNotes": {
+      "fingerprintError": 1050,
+      "normalizeFrame": 683,
+      "parseStackFrames": 707
+    }
   },
   "packages/api/utilities/staging-state": {
-    "maxExportNoteBytes": 556
+    "exportNotes": {
+      "allocatePort": 556
+    }
   },
   "packages/api/utilities/static-site": {
     "summaryBytes": 1059,
-    "maxExportNoteBytes": 1069
+    "exportNotes": {
+      "PublishedSiteAssets": 668,
+      "assertSafeOutDir": 769,
+      "buildSite": 1069,
+      "composeBuildSiteHooks": 878,
+      "createPublishedSiteAssets": 595
+    }
   },
   "packages/api/utilities/static-site#./annotated": {
-    "summaryBytes": 3483,
+    "summaryBytes": 2429,
     "firstExampleChars": 4515,
     "firstExampleBytes": 4515,
-    "introBytes": 8018,
-    "maxExportNoteBytes": 1724
+    "introBytes": 6964,
+    "exportNotes": {
+      "createAnnotatedAssetTags": 798,
+      "createAnnotatedSiteHooks": 646,
+      "createChronologicalProvenanceProvider": 570,
+      "createFixtureSummarizer": 1475,
+      "groupBlocksIntoSections": 891,
+      "prepareAnnotatedDocument": 1724,
+      "resolveAnnotatedPageRender": 889,
+      "resolveDeclaredTranscripts": 592
+    }
   },
   "packages/api/utilities/static-site#./dev": {
-    "maxExportNoteBytes": 647
+    "exportNotes": {
+      "createStaticPreviewServer": 647
+    }
   },
   "packages/api/utilities/static-site#./testing": {
     "summaryBytes": 1946,
-    "maxExportNoteBytes": 1096
+    "exportNotes": {
+      "assertStaticSiteLocalhostUrlPolicy": 1096,
+      "registerStaticSiteConformanceSuite": 668
+    }
   },
   "packages/api/utilities/static-verify": {
-    "summaryBytes": 1596,
+    "summaryBytes": 1550,
     "firstExampleBytes": 1268,
-    "maxExportNoteBytes": 811
+    "exportNotes": {
+      "assertNoLocalDeploymentUrls": 651,
+      "assertOutputOwnership": 777,
+      "copyPublicDirSafely": 689,
+      "publishStagedBuild": 681,
+      "verifyHtmlDeploymentUrls": 580,
+      "verifyStagedOutput": 811
+    }
   },
   "packages/api/utilities/validation": {
-    "maxExportNoteBytes": 770
+    "exportNotes": {
+      "getValidProps": 528,
+      "sanitizeHtml": 770
+    }
   },
   "packages/api/utilities/video-render": {
     "introBytes": 4756,
-    "maxExportNoteBytes": 582
+    "exportNotes": {
+      "resolveMediaSource": 582
+    }
   },
   "packages/api/utilities/wallet-pass": {
     "summaryBytes": 1129,
-    "maxExportNoteBytes": 951
+    "exportNotes": {
+      "GoogleWalletClass": 642,
+      "GoogleWalletPassType": 900,
+      "createGoogleWalletJwt": 951
+    }
   },
   "packages/app/bonds/ai-chat/http": {
     "introBytes": 4148
@@ -1342,42 +2600,71 @@
   "packages/app/bonds/analytics/ga4": {
     "summaryBytes": 1270,
     "introBytes": 5056,
-    "maxExportNoteBytes": 1614
+    "exportNotes": {
+      "createProvider": 1614
+    }
   },
   "packages/app/bonds/analytics/mixpanel": {
-    "maxExportNoteBytes": 1216
+    "exportNotes": {
+      "createProvider": 1216
+    }
   },
   "packages/app/bonds/analytics/plausible": {
-    "maxExportNoteBytes": 1743
+    "exportNotes": {
+      "buildEventPayload": 1117,
+      "createProvider": 1743,
+      "normalizeDomain": 693,
+      "sendEvent": 954
+    }
   },
   "packages/app/bonds/analytics/posthog": {
-    "maxExportNoteBytes": 1406
+    "exportNotes": {
+      "createProvider": 1406
+    }
   },
   "packages/app/bonds/audio/howler": {
-    "maxExportNoteBytes": 789
+    "exportNotes": {
+      "createHowlerPlayer": 789,
+      "createProvider": 524
+    }
   },
   "packages/app/bonds/code-editor/monaco": {
-    "maxExportNoteBytes": 862
+    "exportNotes": {
+      "preloadMonaco": 862
+    }
   },
   "packages/app/bonds/drag-drop/dndkit": {
     "summaryBytes": 1030,
-    "maxExportNoteBytes": 516
+    "exportNotes": {
+      "sortableListSensors": 516
+    }
   },
   "packages/app/bonds/drag-drop/dndkit-angular": {
     "summaryBytes": 822,
-    "maxExportNoteBytes": 659
+    "exportNotes": {
+      "SortableList": 659,
+      "useSortableItem": 591
+    }
   },
   "packages/app/bonds/drag-drop/dndkit-solid": {
-    "maxExportNoteBytes": 531
+    "exportNotes": {
+      "SortableList": 531
+    }
   },
   "packages/app/bonds/drag-drop/dndkit-vue": {
-    "maxExportNoteBytes": 581
+    "exportNotes": {
+      "SortableList": 581
+    }
   },
   "packages/app/bonds/e2e/playwright": {
     "summaryBytes": 1141,
     "firstExampleBytes": 1078,
     "introBytes": 5182,
-    "maxExportNoteBytes": 896
+    "exportNotes": {
+      "buildBrowserReadinessEnv": 716,
+      "checkBrowserReady": 896,
+      "ensureBrowserReady": 731
+    }
   },
   "packages/app/bonds/e2e/preview": {
     "summaryBytes": 1664,
@@ -1387,32 +2674,46 @@
     "emDashCount": 1
   },
   "packages/app/bonds/error-tracking/console": {
-    "maxExportNoteBytes": 556
+    "exportNotes": {
+      "createProvider": 556
+    }
   },
   "packages/app/bonds/fonts/ionicons": {
-    "maxExportNoteBytes": 698
+    "exportNotes": {
+      "font": 698
+    }
   },
   "packages/app/bonds/fonts/source-sans-3": {
     "summaryBytes": 856
   },
   "packages/app/bonds/http/axios": {
-    "maxExportNoteBytes": 770
+    "exportNotes": {
+      "createAxiosClient": 770
+    }
   },
   "packages/app/bonds/i18n/i18next": {
-    "maxExportNoteBytes": 533
+    "exportNotes": {
+      "createI18nextProvider": 533
+    }
   },
   "packages/app/bonds/icons/molecule": {
-    "maxExportNoteBytes": 589
+    "exportNotes": {
+      "rotate": 589
+    }
   },
   "packages/app/bonds/keyboard-shortcuts/hotkeys": {
-    "maxExportNoteBytes": 725
+    "exportNotes": {
+      "createProvider": 725
+    }
   },
   "packages/app/bonds/local-database/sqlite-wasm": {
     "summaryBytes": 1229
   },
   "packages/app/bonds/markdown/marked": {
-    "summaryBytes": 1806,
-    "maxExportNoteBytes": 1143
+    "summaryBytes": 1788,
+    "exportNotes": {
+      "parseMarkdownBlocks": 1143
+    }
   },
   "packages/app/bonds/realtime/socketio": {
     "summaryBytes": 1091
@@ -1421,242 +2722,509 @@
     "summaryBytes": 1491,
     "firstExampleBytes": 1209,
     "introBytes": 6148,
-    "maxExportNoteBytes": 579
+    "exportNotes": {
+      "SseRequestError": 516,
+      "createSseProvider": 579
+    }
   },
   "packages/app/bonds/realtime/ws": {
-    "maxExportNoteBytes": 538
+    "exportNotes": {
+      "createWsProvider": 538
+    }
   },
   "packages/app/bonds/routing/angular-router": {
     "summaryBytes": 1183,
-    "maxExportNoteBytes": 1801
+    "exportNotes": {
+      "ListRouteNav": 1713,
+      "createAngularRouter": 1128,
+      "defineRoute": 1071,
+      "lazyPage": 1457,
+      "provideMoleculeRouter": 1801,
+      "useConsumedSearchParam": 1143,
+      "useIsActive": 545,
+      "useListRoute": 1202,
+      "useMoleculeRouter": 919
+    }
   },
   "packages/app/bonds/routing/next": {
-    "maxExportNoteBytes": 1241
+    "exportNotes": {
+      "MoleculeRouterProvider": 914,
+      "createNextHistory": 1241,
+      "createNextRouter": 1031,
+      "useMoleculeRouter": 983
+    }
   },
   "packages/app/bonds/routing/react-navigation": {
-    "maxExportNoteBytes": 723
+    "exportNotes": {
+      "NavigationRef": 620,
+      "createReactNavigationRouter": 660,
+      "useMoleculeRouter": 723
+    }
   },
   "packages/app/bonds/routing/react-router": {
     "summaryBytes": 5059,
     "introBytes": 9252,
-    "maxExportNoteBytes": 1781
+    "exportNotes": {
+      "ListRouteNav": 707,
+      "MoleculeRouterProvider": 1781,
+      "createReactRouter": 744,
+      "defineRoute": 958,
+      "lazyPage": 727,
+      "useConsumedSearchParam": 849,
+      "useListRoute": 1061,
+      "useMoleculeRouter": 1074
+    }
   },
   "packages/app/bonds/routing/solid-router": {
-    "maxExportNoteBytes": 1741
+    "exportNotes": {
+      "ListRouteNav": 707,
+      "MoleculeRouterProvider": 1741,
+      "createSolidRouter": 941,
+      "defineRoute": 1193,
+      "lazyPage": 1235,
+      "useConsumedSearchParam": 797,
+      "useListRoute": 908,
+      "useMoleculeRouter": 1011
+    }
   },
   "packages/app/bonds/routing/sveltekit": {
     "summaryBytes": 1306,
-    "maxExportNoteBytes": 1542
+    "exportNotes": {
+      "KitPageState": 515,
+      "createSvelteKitNavigation": 932,
+      "createSvelteKitRouter": 1542,
+      "useConsumedSearchParam": 1118,
+      "useIsActive": 668,
+      "useListRoute": 1497,
+      "useMoleculeNavigate": 517,
+      "useMoleculeQuery": 571,
+      "useMoleculeRouter": 646
+    }
   },
   "packages/app/bonds/routing/vue-router": {
-    "maxExportNoteBytes": 1457
+    "exportNotes": {
+      "ListRouteNav": 1298,
+      "MoleculeRouterProvider": 945,
+      "createVueRouter": 788,
+      "defineRoute": 1200,
+      "lazyPage": 1457,
+      "useConsumedSearchParam": 773,
+      "useListRoute": 1142,
+      "useMoleculeRouter": 689,
+      "useMoleculeRouterProvider": 679,
+      "vueRouterHistory": 687
+    }
   },
   "packages/app/bonds/theme/css-variables": {
-    "maxExportNoteBytes": 893
+    "exportNotes": {
+      "CSSVariablesThemeStrategy": 893,
+      "generateThemesCSS": 719
+    }
   },
   "packages/app/bonds/ui/nativewind#./preset": {
     "summaryBytes": 1345
   },
   "packages/app/bonds/ui/tailwind": {
     "introBytes": 6190,
-    "maxExportNoteBytes": 1170
+    "exportNotes": {
+      "DRAWS_NOTHING": 591,
+      "argDomain": 636,
+      "classCallOf": 775,
+      "classCallSource": 1170,
+      "classListCalls": 522,
+      "gridResponsiveCols": 809,
+      "parsePrimitive": 561,
+      "reject": 519,
+      "tabsTrigger": 526
+    }
   },
   "packages/app/core/ai-chat": {
-    "maxExportNoteBytes": 1055
+    "exportNotes": {
+      "CardEvent": 559,
+      "ChatErrorMeta": 524,
+      "convergeHistory": 1055,
+      "localOnlyMessages": 651
+    }
   },
   "packages/app/core/ai-models": {
-    "maxExportNoteBytes": 815
+    "exportNotes": {
+      "isFreeTierModel": 815,
+      "loadAIModelCatalog": 593,
+      "nativeEffortName": 699,
+      "partitionByDeprecation": 596
+    }
   },
   "packages/app/core/analytics": {
-    "maxExportNoteBytes": 983
+    "exportNotes": {
+      "AutoTrackingOptions": 930,
+      "setupAutoTracking": 983,
+      "snapshotAnalyticsSdkUrls": 900
+    }
   },
   "packages/app/core/auth": {
     "summaryBytes": 19207,
     "introBytes": 24786,
-    "maxExportNoteBytes": 3825
+    "exportNotes": {
+      "AuthClientConfig": 3065,
+      "AuthError": 1450,
+      "AuthEventListener": 1279,
+      "AuthProfileConstraint": 1312,
+      "AuthProfileShape": 1329,
+      "AuthStatus": 1049,
+      "RegisterData": 1486,
+      "RegisterExtraShape": 570,
+      "createBrowserStorageAdapter": 3825,
+      "createJWTAuthClient": 1716,
+      "getClient": 525,
+      "register": 685
+    }
   },
   "packages/app/core/client-search": {
-    "maxExportNoteBytes": 629
+    "exportNotes": {
+      "parseQuery": 629
+    }
   },
   "packages/app/core/e2e": {
     "summaryBytes": 1847,
     "introBytes": 5649,
-    "maxExportNoteBytes": 1061
+    "exportNotes": {
+      "e2eDevServers": 721,
+      "e2eRunnerDefaults": 1061
+    }
   },
   "packages/app/core/fonts": {
     "summaryBytes": 1648,
     "introBytes": 6633,
-    "maxExportNoteBytes": 1223
+    "exportNotes": {
+      "resolveFontBasePath": 591,
+      "setFont": 1223
+    }
   },
   "packages/app/core/forms": {
-    "maxExportNoteBytes": 1195
+    "exportNotes": {
+      "FormValuesConstraint": 1195,
+      "validateValue": 535
+    }
   },
   "packages/app/core/http": {
     "summaryBytes": 3339,
     "introBytes": 12455,
-    "maxExportNoteBytes": 1978
+    "exportNotes": {
+      "HttpClient": 773,
+      "HttpError": 1379,
+      "awaitAuthGate": 825,
+      "getClient": 1200,
+      "isAuthFailure": 516,
+      "post": 527,
+      "reserveKeepalive": 719,
+      "serverErrorMessage": 799,
+      "setAuthGate": 1978,
+      "setAuthTokenSource": 1561,
+      "unwrapList": 1742,
+      "unwrapSingle": 1034
+    }
   },
   "packages/app/core/i18n": {
-    "maxExportNoteBytes": 720
+    "exportNotes": {
+      "I18nError": 720,
+      "deepMerge": 582,
+      "t": 540
+    }
   },
   "packages/app/core/live-preview": {
-    "maxExportNoteBytes": 925
+    "exportNotes": {
+      "PREVIEW_CACHE_BUSTER_PARAM": 548,
+      "PreviewProvider": 925,
+      "withCacheBuster": 526
+    }
   },
   "packages/app/core/local-database": {
-    "maxExportNoteBytes": 580
+    "exportNotes": {
+      "runMigrations": 580
+    }
   },
   "packages/app/core/logger": {
-    "maxExportNoteBytes": 1017
+    "exportNotes": {
+      "createRemoteTransport": 606,
+      "snapshotCredentials": 1017
+    }
   },
   "packages/app/core/markdown": {
-    "maxExportNoteBytes": 821
+    "exportNotes": {
+      "createHeadingSlugger": 821,
+      "isRefusedMarkdownUrl": 635,
+      "isSafeMarkdownUrl": 696
+    }
   },
   "packages/app/core/query": {
     "summaryBytes": 1347,
     "introBytes": 6442,
-    "maxExportNoteBytes": 1707
+    "exportNotes": {
+      "QueryResource": 1425,
+      "createQueryResource": 1707
+    }
   },
   "packages/app/core/realtime": {
-    "maxExportNoteBytes": 649
+    "exportNotes": {
+      "PresenceChangeHandler": 649
+    }
   },
   "packages/app/core/routing": {
-    "maxExportNoteBytes": 719
+    "exportNotes": {
+      "ListRouteResult": 719,
+      "createConsumedSearchParam": 529,
+      "createHistoryRouter": 531,
+      "followRouterLink": 608,
+      "resolveLinkPath": 565,
+      "resolveListRoute": 691,
+      "toHistoryStateRecord": 531
+    }
   },
   "packages/app/core/state": {
-    "maxExportNoteBytes": 666
+    "exportNotes": {
+      "OptimisticCommit": 634,
+      "createLazyStore": 546,
+      "createOptimisticValue": 666
+    }
   },
   "packages/app/core/storage": {
-    "maxExportNoteBytes": 1115
+    "exportNotes": {
+      "PreferenceStore": 1115,
+      "StorageCodec": 767,
+      "createStringCodec": 873
+    }
   },
   "packages/app/core/styling": {
-    "maxExportNoteBytes": 975
+    "exportNotes": {
+      "cn": 975
+    }
   },
   "packages/app/core/ui": {
     "summaryBytes": 4086,
     "introBytes": 11722,
-    "maxExportNoteBytes": 1245
+    "exportNotes": {
+      "BoxShadow": 716,
+      "FormProps": 581,
+      "InputProps": 561,
+      "KitEvent": 575,
+      "StyleCondition": 839,
+      "calculateOverlayPosition": 664,
+      "collectFormSubmission": 662,
+      "createEchoClassMap": 787,
+      "fieldLayout": 1245
+    }
   },
   "packages/app/core/utilities": {
-    "maxExportNoteBytes": 650
+    "exportNotes": {
+      "getErrorMessage": 650,
+      "openUrl": 554,
+      "retry": 605,
+      "timeAgo": 585
+    }
   },
   "packages/app/core/version": {
-    "maxExportNoteBytes": 614
+    "exportNotes": {
+      "summarizeReleaseNotes": 614
+    }
   },
   "packages/app/core/version#./build": {
     "emDashCount": 1
   },
   "packages/app/features/achievement-card-angular": {
-    "maxExportNoteBytes": 795
+    "exportNotes": {
+      "AchievementCard": 795
+    }
   },
   "packages/app/features/action-menu-angular": {
-    "maxExportNoteBytes": 768
+    "exportNotes": {
+      "ActionMenu": 768
+    }
   },
   "packages/app/features/action-menu-solid": {
-    "maxExportNoteBytes": 602
+    "exportNotes": {
+      "ActionMenu": 602
+    }
   },
   "packages/app/features/activity-feed-angular": {
-    "maxExportNoteBytes": 828
+    "exportNotes": {
+      "ActivityFeed": 828,
+      "ActivityFeedItem": 646
+    }
   },
   "packages/app/features/activity-feed-solid": {
-    "maxExportNoteBytes": 627
+    "exportNotes": {
+      "ActivityFeed": 627
+    }
   },
   "packages/app/features/activity-timeline-angular": {
-    "maxExportNoteBytes": 607
+    "exportNotes": {
+      "ActivityTimeline": 552,
+      "ActivityTimelineRow": 607
+    }
   },
   "packages/app/features/activity-timeline-solid": {
-    "maxExportNoteBytes": 587
+    "exportNotes": {
+      "ActivityTimeline": 587
+    }
   },
   "packages/app/features/address-display-angular": {
-    "maxExportNoteBytes": 520
+    "exportNotes": {
+      "AddressDisplay": 520
+    }
   },
   "packages/app/features/address-display-solid": {
-    "maxExportNoteBytes": 530
+    "exportNotes": {
+      "AddressDisplay": 530
+    }
   },
   "packages/app/features/adjustment-slider-angular": {
-    "maxExportNoteBytes": 1004
+    "exportNotes": {
+      "AdjustmentSlider": 1004
+    }
   },
   "packages/app/features/adjustment-slider-react": {
-    "maxExportNoteBytes": 1608
+    "exportNotes": {
+      "AdjustmentSlider": 1608
+    }
   },
   "packages/app/features/adjustment-slider-solid": {
-    "maxExportNoteBytes": 1085
+    "exportNotes": {
+      "AdjustmentSlider": 1085
+    }
   },
   "packages/app/features/adjustment-slider-vue": {
-    "maxExportNoteBytes": 973
+    "exportNotes": {
+      "AdjustmentSlider": 973
+    }
   },
   "packages/app/features/admin-table-angular": {
-    "maxExportNoteBytes": 678
+    "exportNotes": {
+      "AdminTable": 595,
+      "AdminTableRowActions": 678
+    }
   },
   "packages/app/features/amount-input-angular": {
-    "maxExportNoteBytes": 616
+    "exportNotes": {
+      "AmountInput": 616
+    }
   },
   "packages/app/features/analytics-angular": {
-    "maxExportNoteBytes": 532
+    "exportNotes": {
+      "AnalyticsRouteListener": 532
+    }
   },
   "packages/app/features/animation-canvas-react": {
-    "maxExportNoteBytes": 756
+    "exportNotes": {
+      "AnimationCanvas": 597,
+      "cubicBezier": 756
+    }
   },
   "packages/app/features/annotation-pin-angular": {
-    "maxExportNoteBytes": 1036
+    "exportNotes": {
+      "AnnotationLayer": 1036,
+      "AnnotationPin": 894
+    }
   },
   "packages/app/features/annotation-pin-react": {
-    "maxExportNoteBytes": 1178
+    "exportNotes": {
+      "AnnotationLayer": 1178,
+      "AnnotationPin": 723
+    }
   },
   "packages/app/features/annotation-pin-solid": {
-    "maxExportNoteBytes": 1205
+    "exportNotes": {
+      "AnnotationLayer": 1205,
+      "AnnotationPin": 716
+    }
   },
   "packages/app/features/annotation-pin-vue": {
-    "maxExportNoteBytes": 1185
+    "exportNotes": {
+      "AnnotationLayer": 1185,
+      "AnnotationPin": 724
+    }
   },
   "packages/app/features/announcement-bar-angular": {
-    "maxExportNoteBytes": 858
+    "exportNotes": {
+      "AnnouncementBar": 858
+    }
   },
   "packages/app/features/announcement-bar-solid": {
-    "maxExportNoteBytes": 720
+    "exportNotes": {
+      "AnnouncementBar": 720
+    }
   },
   "packages/app/features/announcement-bar-vue": {
-    "maxExportNoteBytes": 534
+    "exportNotes": {
+      "AnnouncementBar": 534
+    }
   },
   "packages/app/features/audio-effects-rack-react": {
-    "maxExportNoteBytes": 822
+    "exportNotes": {
+      "AudioEffectsRack": 822
+    }
   },
   "packages/app/features/audio-mixer-react": {
-    "maxExportNoteBytes": 544
+    "exportNotes": {
+      "AudioMixer": 544
+    }
   },
   "packages/app/features/audio-player-angular": {
-    "maxExportNoteBytes": 730
+    "exportNotes": {
+      "AudioPlayer": 730
+    }
   },
   "packages/app/features/audio-recorder-angular": {
-    "maxExportNoteBytes": 623
+    "exportNotes": {
+      "AudioRecorder": 623
+    }
   },
   "packages/app/features/audio-recorder-solid": {
-    "maxExportNoteBytes": 728
+    "exportNotes": {
+      "AudioRecorder": 728
+    }
   },
   "packages/app/features/audio-recorder-vue": {
-    "maxExportNoteBytes": 767
+    "exportNotes": {
+      "AudioRecorder": 767
+    }
   },
   "packages/app/features/audio-waveform-react": {
-    "maxExportNoteBytes": 568
+    "exportNotes": {
+      "AudioWaveform": 568
+    }
   },
   "packages/app/features/audit-log-row-angular": {
-    "maxExportNoteBytes": 609
+    "exportNotes": {
+      "AuditLogRow": 609
+    }
   },
   "packages/app/features/audit-log-row-solid": {
-    "maxExportNoteBytes": 515
+    "exportNotes": {
+      "AuditLogRow": 515
+    }
   },
   "packages/app/features/audit-log-row-vue": {
-    "maxExportNoteBytes": 548
+    "exportNotes": {
+      "AuditLogRow": 548
+    }
   },
   "packages/app/features/auth-modal-angular": {
-    "maxExportNoteBytes": 654
+    "exportNotes": {
+      "AuthModal": 654,
+      "AuthModalMount": 539
+    }
   },
   "packages/app/features/auth-shell-angular": {
     "summaryBytes": 1230,
-    "maxExportNoteBytes": 536
+    "exportNotes": {
+      "AuthFormStateProvider": 536
+    }
   },
   "packages/app/features/auth-shell-react": {
     "summaryBytes": 1265,
-    "maxExportNoteBytes": 580
+    "exportNotes": {
+      "AuthShellSplitRowProps": 580
+    }
   },
   "packages/app/features/auth-shell-solid": {
     "summaryBytes": 1217
@@ -1668,86 +3236,135 @@
     "summaryBytes": 1420
   },
   "packages/app/features/auth-ui-angular": {
-    "maxExportNoteBytes": 904
+    "exportNotes": {
+      "OAuthButtons": 904
+    }
   },
   "packages/app/features/auth-ui-react": {
-    "maxExportNoteBytes": 975
+    "exportNotes": {
+      "OAuthButtons": 975
+    }
   },
   "packages/app/features/auth-ui-solid": {
-    "maxExportNoteBytes": 1038
+    "exportNotes": {
+      "OAuthButtons": 1038
+    }
   },
   "packages/app/features/auth-ui-vue": {
-    "maxExportNoteBytes": 1220
+    "exportNotes": {
+      "OAuthButtons": 1220
+    }
   },
   "packages/app/features/author-bio-card-angular": {
-    "maxExportNoteBytes": 908
+    "exportNotes": {
+      "AuthorBioCard": 908
+    }
   },
   "packages/app/features/author-bio-card-react": {
-    "maxExportNoteBytes": 1144
+    "exportNotes": {
+      "AuthorBioCard": 1144
+    }
   },
   "packages/app/features/author-bio-card-solid": {
-    "maxExportNoteBytes": 716
+    "exportNotes": {
+      "AuthorBioCard": 716
+    }
   },
   "packages/app/features/author-bio-card-vue": {
-    "maxExportNoteBytes": 868
+    "exportNotes": {
+      "AuthorBioCard": 868
+    }
   },
   "packages/app/features/avatar-stack-angular": {
-    "maxExportNoteBytes": 579
+    "exportNotes": {
+      "UserChip": 579
+    }
   },
   "packages/app/features/barcode-scanner-react": {
-    "maxExportNoteBytes": 790
+    "exportNotes": {
+      "BarcodeScanner": 727,
+      "buildZxingHints": 790
+    }
   },
   "packages/app/features/bias-indicator-angular": {
-    "maxExportNoteBytes": 845
+    "exportNotes": {
+      "BiasIndicator": 845
+    }
   },
   "packages/app/features/bias-indicator-react": {
-    "maxExportNoteBytes": 972
+    "exportNotes": {
+      "BiasIndicator": 972
+    }
   },
   "packages/app/features/bias-indicator-solid": {
-    "maxExportNoteBytes": 661
+    "exportNotes": {
+      "BiasIndicator": 661
+    }
   },
   "packages/app/features/bias-indicator-vue": {
-    "maxExportNoteBytes": 700
+    "exportNotes": {
+      "BiasIndicator": 700
+    }
   },
   "packages/app/features/billing-angular": {
     "summaryBytes": 1148
   },
   "packages/app/features/billing-react": {
     "summaryBytes": 1337,
-    "maxExportNoteBytes": 715
+    "exportNotes": {
+      "PricingPage": 715
+    }
   },
   "packages/app/features/billing-solid": {
     "summaryBytes": 1148,
-    "maxExportNoteBytes": 715
+    "exportNotes": {
+      "PricingPage": 715
+    }
   },
   "packages/app/features/billing-svelte": {
     "summaryBytes": 1145
   },
   "packages/app/features/billing-vue": {
     "summaryBytes": 1147,
-    "maxExportNoteBytes": 715
+    "exportNotes": {
+      "PricingPage": 715
+    }
   },
   "packages/app/features/breadcrumb-angular": {
-    "maxExportNoteBytes": 741
+    "exportNotes": {
+      "Breadcrumb": 741
+    }
   },
   "packages/app/features/breadcrumb-solid": {
-    "maxExportNoteBytes": 859
+    "exportNotes": {
+      "Breadcrumb": 859
+    }
   },
   "packages/app/features/breadcrumb-vue": {
-    "maxExportNoteBytes": 555
+    "exportNotes": {
+      "Breadcrumb": 555
+    }
   },
   "packages/app/features/bulk-action-toolbar-angular": {
-    "maxExportNoteBytes": 858
+    "exportNotes": {
+      "BulkActionToolbar": 858
+    }
   },
   "packages/app/features/bulk-action-toolbar-solid": {
-    "maxExportNoteBytes": 1142
+    "exportNotes": {
+      "BulkActionToolbar": 1142
+    }
   },
   "packages/app/features/bulk-action-toolbar-vue": {
-    "maxExportNoteBytes": 585
+    "exportNotes": {
+      "BulkActionToolbar": 585
+    }
   },
   "packages/app/features/canvas-engine-angular": {
     "summaryBytes": 1446,
-    "maxExportNoteBytes": 713
+    "exportNotes": {
+      "CanvasEngine": 713
+    }
   },
   "packages/app/features/canvas-engine-react": {
     "summaryBytes": 1332
@@ -1762,24 +3379,42 @@
     "summaryBytes": 1387
   },
   "packages/app/features/canvas-logic": {
-    "maxExportNoteBytes": 565
+    "exportNotes": {
+      "fitToBounds": 565
+    }
+  },
+  "packages/app/features/canvas-logic#./whiteboard": {
+    "exportNotes": {
+      "buildStrokePath": 527,
+      "segmentsIntersect": 546
+    }
   },
   "packages/app/features/canvas-react": {
     "summaryBytes": 1445,
-    "maxExportNoteBytes": 570
+    "exportNotes": {
+      "useCanvasViewport": 570
+    }
   },
   "packages/app/features/card-grid-solid": {
-    "maxExportNoteBytes": 533
+    "exportNotes": {
+      "BentoGrid": 533
+    }
   },
   "packages/app/features/carousel-angular": {
-    "maxExportNoteBytes": 576
+    "exportNotes": {
+      "Carousel": 576
+    }
   },
   "packages/app/features/chapter-list-react": {
-    "maxExportNoteBytes": 573
+    "exportNotes": {
+      "ChapterList": 573
+    }
   },
   "packages/app/features/chart-wrapper-angular": {
     "summaryBytes": 903,
-    "maxExportNoteBytes": 914
+    "exportNotes": {
+      "ChartCard": 914
+    }
   },
   "packages/app/features/chart-wrapper-react": {
     "summaryBytes": 769
@@ -1795,17 +3430,27 @@
     "firstExampleBytes": 1180
   },
   "packages/app/features/charts": {
-    "maxExportNoteBytes": 719
+    "exportNotes": {
+      "createSimpleChartProvider": 719,
+      "provider": 566
+    }
   },
   "packages/app/features/chatbot-tester-angular": {
     "firstExampleBytes": 1092,
-    "maxExportNoteBytes": 582
+    "exportNotes": {
+      "ChatbotTester": 582,
+      "ChatbotTesterMessages": 544
+    }
   },
   "packages/app/features/checklist-angular": {
-    "maxExportNoteBytes": 668
+    "exportNotes": {
+      "Checklist": 668
+    }
   },
   "packages/app/features/class-schedule-react": {
-    "maxExportNoteBytes": 1026
+    "exportNotes": {
+      "ClassSchedule": 1026
+    }
   },
   "packages/app/features/client-search-angular": {
     "firstExampleBytes": 1212
@@ -1814,515 +3459,868 @@
     "firstExampleBytes": 1034
   },
   "packages/app/features/code-block-angular": {
-    "maxExportNoteBytes": 663
+    "exportNotes": {
+      "CodeBlock": 663
+    }
   },
   "packages/app/features/code-block-react": {
-    "maxExportNoteBytes": 532
+    "exportNotes": {
+      "CodeBlock": 532
+    }
   },
   "packages/app/features/code-block-solid": {
-    "maxExportNoteBytes": 728
+    "exportNotes": {
+      "CodeBlock": 728
+    }
   },
   "packages/app/features/code-block-vue": {
-    "maxExportNoteBytes": 568
+    "exportNotes": {
+      "CodeBlock": 568
+    }
   },
   "packages/app/features/collapsible-section-angular": {
-    "maxExportNoteBytes": 725
+    "exportNotes": {
+      "CollapsibleSection": 725,
+      "ShowMore": 584
+    }
   },
   "packages/app/features/collapsible-section-solid": {
-    "maxExportNoteBytes": 1034
+    "exportNotes": {
+      "CollapsibleSection": 597,
+      "ShowMore": 1034
+    }
   },
   "packages/app/features/collapsible-section-vue": {
-    "maxExportNoteBytes": 598
+    "exportNotes": {
+      "CollapsibleSection": 598
+    }
   },
   "packages/app/features/color-picker-angular": {
-    "maxExportNoteBytes": 723
+    "exportNotes": {
+      "ColorPicker": 723
+    }
   },
   "packages/app/features/color-picker-react": {
-    "maxExportNoteBytes": 557
+    "exportNotes": {
+      "ColorPicker": 557
+    }
   },
   "packages/app/features/color-picker-solid": {
-    "maxExportNoteBytes": 765
+    "exportNotes": {
+      "ColorPicker": 765
+    }
   },
   "packages/app/features/color-picker-vue": {
-    "maxExportNoteBytes": 663
+    "exportNotes": {
+      "ColorPicker": 663
+    }
   },
   "packages/app/features/color-swatch-picker-angular": {
-    "maxExportNoteBytes": 548
+    "exportNotes": {
+      "ColorSwatchPicker": 548
+    }
   },
   "packages/app/features/color-swatch-picker-solid": {
-    "maxExportNoteBytes": 522
+    "exportNotes": {
+      "ColorSwatchPicker": 522
+    }
   },
   "packages/app/features/comparison-row-angular": {
-    "maxExportNoteBytes": 664
+    "exportNotes": {
+      "ComparisonRow": 664
+    }
   },
   "packages/app/features/contact-display-angular": {
-    "maxExportNoteBytes": 844
+    "exportNotes": {
+      "ContactDisplay": 844
+    }
   },
   "packages/app/features/contact-display-vue": {
-    "maxExportNoteBytes": 559
+    "exportNotes": {
+      "ContactDisplay": 559
+    }
   },
   "packages/app/features/contact-form-angular": {
-    "maxExportNoteBytes": 781
+    "exportNotes": {
+      "ContactForm": 781
+    }
   },
   "packages/app/features/contact-form-solid": {
-    "maxExportNoteBytes": 514
+    "exportNotes": {
+      "ContactForm": 514
+    }
   },
   "packages/app/features/contact-form-vue": {
-    "maxExportNoteBytes": 515
+    "exportNotes": {
+      "ContactForm": 515
+    }
   },
   "packages/app/features/cookie-banner-angular": {
-    "maxExportNoteBytes": 765
+    "exportNotes": {
+      "CookieBanner": 765
+    }
   },
   "packages/app/features/copy-link-field-angular": {
-    "maxExportNoteBytes": 940
+    "exportNotes": {
+      "CopyLinkField": 940
+    }
   },
   "packages/app/features/copy-link-field-solid": {
-    "maxExportNoteBytes": 1111
+    "exportNotes": {
+      "CopyLinkField": 1111
+    }
   },
   "packages/app/features/copy-link-field-vue": {
-    "maxExportNoteBytes": 674
+    "exportNotes": {
+      "CopyLinkField": 674
+    }
   },
   "packages/app/features/countdown-angular": {
-    "maxExportNoteBytes": 647
+    "exportNotes": {
+      "Countdown": 647,
+      "useCountdown": 582
+    }
   },
   "packages/app/features/countdown-svelte": {
-    "maxExportNoteBytes": 581
+    "exportNotes": {
+      "useCountdown": 581
+    }
   },
   "packages/app/features/countdown-vue": {
-    "maxExportNoteBytes": 519
+    "exportNotes": {
+      "useCountdown": 519
+    }
   },
   "packages/app/features/currency-display-solid": {
-    "maxExportNoteBytes": 544
+    "exportNotes": {
+      "CurrencyDisplay": 544
+    }
   },
   "packages/app/features/danger-zone-angular": {
-    "maxExportNoteBytes": 876
+    "exportNotes": {
+      "DangerZoneSection": 876
+    }
   },
   "packages/app/features/data-table-ui-angular": {
     "summaryBytes": 1235,
-    "maxExportNoteBytes": 887
+    "exportNotes": {
+      "DataTableCard": 887,
+      "RowWithActions": 591,
+      "TableToolbar": 532
+    }
   },
   "packages/app/features/data-table-ui-react": {
     "summaryBytes": 783,
-    "maxExportNoteBytes": 806
+    "exportNotes": {
+      "DataTableCard": 806
+    }
   },
   "packages/app/features/data-table-ui-solid": {
     "summaryBytes": 1031,
-    "maxExportNoteBytes": 890
+    "exportNotes": {
+      "DataTableCard": 890
+    }
   },
   "packages/app/features/data-table-ui-svelte": {
     "summaryBytes": 1164
   },
   "packages/app/features/data-table-ui-vue": {
     "summaryBytes": 1027,
-    "maxExportNoteBytes": 839
+    "exportNotes": {
+      "DataTableCard": 839
+    }
   },
   "packages/app/features/day-timeline-angular": {
-    "maxExportNoteBytes": 585
+    "exportNotes": {
+      "DayTimeline": 585
+    }
   },
   "packages/app/features/day-timeline-react": {
-    "maxExportNoteBytes": 537
+    "exportNotes": {
+      "DayTimeline": 537
+    }
   },
   "packages/app/features/day-timeline-solid": {
-    "maxExportNoteBytes": 712
+    "exportNotes": {
+      "DayTimeline": 712
+    }
   },
   "packages/app/features/detail-header-angular": {
-    "maxExportNoteBytes": 717
+    "exportNotes": {
+      "DetailHeader": 717
+    }
   },
   "packages/app/features/detail-page-layout-angular": {
     "firstExampleBytes": 1059,
-    "maxExportNoteBytes": 938
+    "exportNotes": {
+      "DetailPageLayout": 938
+    }
   },
   "packages/app/features/diff-viewer-angular": {
-    "maxExportNoteBytes": 597
+    "exportNotes": {
+      "DiffViewer": 597
+    }
   },
   "packages/app/features/drawing-toolbar-angular": {
-    "maxExportNoteBytes": 694
+    "exportNotes": {
+      "DrawingToolbar": 694
+    }
   },
   "packages/app/features/drawing-toolbar-solid": {
-    "maxExportNoteBytes": 975
+    "exportNotes": {
+      "DrawingToolbar": 975
+    }
   },
   "packages/app/features/drawing-toolbar-vue": {
-    "maxExportNoteBytes": 685
+    "exportNotes": {
+      "DrawingToolbar": 685
+    }
   },
   "packages/app/features/e2e-fixtures-default": {
     "summaryBytes": 948,
-    "maxExportNoteBytes": 990
+    "exportNotes": {
+      "expectHttpResponse": 990,
+      "installE2ERuntime": 553,
+      "test": 532,
+      "withConsoleGuard": 581
+    }
   },
   "packages/app/features/e2e-fixtures-default#./runtime": {
-    "maxExportNoteBytes": 553,
+    "exportNotes": {
+      "installE2ERuntime": 553
+    },
     "emDashCount": 2
   },
   "packages/app/features/editor-layout-angular": {
-    "maxExportNoteBytes": 647
+    "exportNotes": {
+      "EditorLayout": 647
+    }
   },
   "packages/app/features/editor-toolbar-angular": {
-    "maxExportNoteBytes": 815
+    "exportNotes": {
+      "EditorToolbar": 815
+    }
   },
   "packages/app/features/editor-toolbar-react": {
     "summaryBytes": 864
   },
   "packages/app/features/editor-toolbar-solid": {
-    "maxExportNoteBytes": 941
+    "exportNotes": {
+      "EditorToolbar": 941
+    }
   },
   "packages/app/features/editor-toolbar-vue": {
-    "maxExportNoteBytes": 579
+    "exportNotes": {
+      "EditorToolbar": 579
+    }
   },
   "packages/app/features/embed-snippet-angular": {
-    "maxExportNoteBytes": 535
+    "exportNotes": {
+      "EmbedSnippet": 535
+    }
   },
   "packages/app/features/embed-snippet-solid": {
-    "maxExportNoteBytes": 537
+    "exportNotes": {
+      "EmbedSnippet": 537
+    }
   },
   "packages/app/features/embeddable-chat-widget": {
     "summaryBytes": 842,
-    "maxExportNoteBytes": 520
+    "exportNotes": {
+      "EmbeddableChatLauncher": 520,
+      "mountEmbeddableChatWidget": 516
+    }
   },
   "packages/app/features/embeddable-chat-widget-angular": {
     "summaryBytes": 1000,
-    "maxExportNoteBytes": 762
+    "exportNotes": {
+      "EmbeddableChatLauncher": 762,
+      "EmbeddableChatPanel": 723,
+      "EmbeddableChatWidget": 654,
+      "mountEmbeddableChatWidget": 760
+    }
   },
   "packages/app/features/embeddable-chat-widget-solid": {
     "summaryBytes": 999,
-    "maxExportNoteBytes": 660
+    "exportNotes": {
+      "EmbeddableChatWidget": 527,
+      "mountEmbeddableChatWidget": 660
+    }
   },
   "packages/app/features/embeddable-chat-widget-svelte": {
     "summaryBytes": 997,
-    "maxExportNoteBytes": 660
+    "exportNotes": {
+      "mountEmbeddableChatWidget": 660
+    }
   },
   "packages/app/features/embeddable-chat-widget-vue": {
     "summaryBytes": 998,
-    "maxExportNoteBytes": 710
+    "exportNotes": {
+      "EmbeddableChatLauncher": 519,
+      "mountEmbeddableChatWidget": 710
+    }
   },
   "packages/app/features/empty-state-angular": {
     "summaryBytes": 1020,
-    "maxExportNoteBytes": 1025
+    "exportNotes": {
+      "CtaCard": 866,
+      "EmptyState": 1025
+    }
   },
   "packages/app/features/empty-state-react": {
     "summaryBytes": 908
   },
   "packages/app/features/empty-state-solid": {
     "summaryBytes": 904,
-    "maxExportNoteBytes": 586
+    "exportNotes": {
+      "CtaCard": 551,
+      "EmptyState": 586
+    }
   },
   "packages/app/features/empty-state-svelte": {
     "summaryBytes": 1007
   },
   "packages/app/features/empty-state-vue": {
     "summaryBytes": 906,
-    "maxExportNoteBytes": 529
+    "exportNotes": {
+      "EmptyState": 529
+    }
   },
   "packages/app/features/exif-panel-angular": {
-    "maxExportNoteBytes": 693
+    "exportNotes": {
+      "ExifPanel": 693,
+      "formatTimestamp": 514
+    }
   },
   "packages/app/features/exif-panel-react": {
-    "maxExportNoteBytes": 863
+    "exportNotes": {
+      "ExifPanel": 863,
+      "formatTimestamp": 514
+    }
   },
   "packages/app/features/exif-panel-solid": {
-    "maxExportNoteBytes": 796
+    "exportNotes": {
+      "ExifPanel": 796,
+      "formatTimestamp": 514
+    }
   },
   "packages/app/features/exif-panel-svelte": {
-    "maxExportNoteBytes": 514
+    "exportNotes": {
+      "formatTimestamp": 514
+    }
   },
   "packages/app/features/exif-panel-vue": {
-    "maxExportNoteBytes": 835
+    "exportNotes": {
+      "ExifPanel": 835,
+      "formatTimestamp": 514
+    }
   },
   "packages/app/features/faceted-search-angular": {
     "summaryBytes": 879,
     "firstExampleBytes": 1154,
-    "maxExportNoteBytes": 532
+    "exportNotes": {
+      "FilterPill": 532
+    }
   },
   "packages/app/features/faceted-search-solid": {
-    "maxExportNoteBytes": 776
+    "exportNotes": {
+      "FilterPill": 557,
+      "SegmentedControl": 776
+    }
   },
   "packages/app/features/faceted-search-vue": {
-    "maxExportNoteBytes": 616
+    "exportNotes": {
+      "FilterPill": 616
+    }
   },
   "packages/app/features/feature-animation-canvas-angular": {
     "summaryBytes": 865,
-    "maxExportNoteBytes": 1006
+    "exportNotes": {
+      "AnimationCanvas": 1006,
+      "cubicBezier": 756
+    }
   },
   "packages/app/features/feature-animation-canvas-solid": {
     "summaryBytes": 830,
-    "maxExportNoteBytes": 756
+    "exportNotes": {
+      "AnimationCanvas": 632,
+      "cubicBezier": 756
+    }
   },
   "packages/app/features/feature-animation-canvas-svelte": {
     "summaryBytes": 832,
-    "maxExportNoteBytes": 756
+    "exportNotes": {
+      "cubicBezier": 756
+    }
   },
   "packages/app/features/feature-animation-canvas-vue": {
     "summaryBytes": 826,
-    "maxExportNoteBytes": 756
+    "exportNotes": {
+      "AnimationCanvas": 634,
+      "cubicBezier": 756
+    }
   },
   "packages/app/features/feature-audio-effects-rack-angular": {
-    "maxExportNoteBytes": 956
+    "exportNotes": {
+      "AudioEffectsRack": 956
+    }
   },
   "packages/app/features/feature-audio-effects-rack-solid": {
-    "maxExportNoteBytes": 859
+    "exportNotes": {
+      "AudioEffectsRack": 859
+    }
   },
   "packages/app/features/feature-audio-effects-rack-vue": {
-    "maxExportNoteBytes": 860
+    "exportNotes": {
+      "AudioEffectsRack": 860
+    }
   },
   "packages/app/features/feature-audio-mixer-angular": {
-    "maxExportNoteBytes": 594
+    "exportNotes": {
+      "AudioMixer": 594
+    }
   },
   "packages/app/features/feature-audio-mixer-solid": {
-    "maxExportNoteBytes": 566
+    "exportNotes": {
+      "AudioMixer": 566
+    }
   },
   "packages/app/features/feature-audio-mixer-vue": {
-    "maxExportNoteBytes": 568
+    "exportNotes": {
+      "AudioMixer": 568
+    }
   },
   "packages/app/features/feature-audio-waveform-angular": {
-    "maxExportNoteBytes": 654
+    "exportNotes": {
+      "AudioWaveform": 654
+    }
   },
   "packages/app/features/feature-audio-waveform-solid": {
-    "maxExportNoteBytes": 572
+    "exportNotes": {
+      "AudioWaveform": 572
+    }
   },
   "packages/app/features/feature-audio-waveform-vue": {
-    "maxExportNoteBytes": 572
+    "exportNotes": {
+      "AudioWaveform": 572
+    }
   },
   "packages/app/features/feature-barcode-scanner-angular": {
-    "maxExportNoteBytes": 1158
+    "exportNotes": {
+      "BarcodeScanner": 1158,
+      "buildZxingHints": 778
+    }
   },
   "packages/app/features/feature-barcode-scanner-solid": {
-    "maxExportNoteBytes": 1126
+    "exportNotes": {
+      "BarcodeScanner": 1126,
+      "buildZxingHints": 778
+    }
   },
   "packages/app/features/feature-barcode-scanner-svelte": {
-    "maxExportNoteBytes": 778
+    "exportNotes": {
+      "buildZxingHints": 778
+    }
   },
   "packages/app/features/feature-barcode-scanner-vue": {
-    "maxExportNoteBytes": 1058
+    "exportNotes": {
+      "BarcodeScanner": 1058,
+      "buildZxingHints": 778
+    }
   },
   "packages/app/features/feature-canvas-angular": {
     "summaryBytes": 1539,
-    "maxExportNoteBytes": 807
+    "exportNotes": {
+      "CanvasNode": 807,
+      "CanvasSurface": 576
+    }
   },
   "packages/app/features/feature-canvas-solid": {
     "summaryBytes": 1445,
-    "maxExportNoteBytes": 1241
+    "exportNotes": {
+      "CanvasEdge": 612,
+      "CanvasNode": 1241,
+      "CanvasSurface": 722
+    }
   },
   "packages/app/features/feature-canvas-svelte": {
     "summaryBytes": 1448
   },
   "packages/app/features/feature-canvas-vue": {
     "summaryBytes": 1457,
-    "maxExportNoteBytes": 1223
+    "exportNotes": {
+      "CanvasEdge": 588,
+      "CanvasNode": 1223,
+      "CanvasSurface": 760
+    }
   },
   "packages/app/features/feature-chapter-list-angular": {
-    "maxExportNoteBytes": 785
+    "exportNotes": {
+      "ChapterList": 785
+    }
   },
   "packages/app/features/feature-chapter-list-solid": {
-    "maxExportNoteBytes": 921
+    "exportNotes": {
+      "ChapterList": 921
+    }
   },
   "packages/app/features/feature-chapter-list-vue": {
-    "maxExportNoteBytes": 589
+    "exportNotes": {
+      "ChapterList": 589
+    }
   },
   "packages/app/features/feature-graph-view-angular": {
     "summaryBytes": 826,
-    "maxExportNoteBytes": 576
+    "exportNotes": {
+      "GraphView": 545,
+      "forceLayout": 576
+    }
   },
   "packages/app/features/feature-graph-view-solid": {
     "summaryBytes": 806,
-    "maxExportNoteBytes": 723
+    "exportNotes": {
+      "GraphView": 723,
+      "forceLayout": 576
+    }
   },
   "packages/app/features/feature-graph-view-svelte": {
     "summaryBytes": 807,
-    "maxExportNoteBytes": 576
+    "exportNotes": {
+      "forceLayout": 576
+    }
   },
   "packages/app/features/feature-graph-view-vue": {
     "summaryBytes": 802,
-    "maxExportNoteBytes": 576
+    "exportNotes": {
+      "forceLayout": 576
+    }
   },
   "packages/app/features/feature-image-canvas-angular": {
-    "maxExportNoteBytes": 640
+    "exportNotes": {
+      "screenToCanvas": 640
+    }
   },
   "packages/app/features/feature-image-canvas-solid": {
-    "maxExportNoteBytes": 640
+    "exportNotes": {
+      "ImageCanvas": 561,
+      "screenToCanvas": 640
+    }
   },
   "packages/app/features/feature-image-canvas-svelte": {
-    "maxExportNoteBytes": 640
+    "exportNotes": {
+      "screenToCanvas": 640
+    }
   },
   "packages/app/features/feature-image-canvas-vue": {
-    "maxExportNoteBytes": 640
+    "exportNotes": {
+      "ImageCanvas": 562,
+      "screenToCanvas": 640
+    }
   },
   "packages/app/features/feature-piano-roll-angular": {
-    "maxExportNoteBytes": 567
+    "exportNotes": {
+      "PianoRoll": 567
+    }
   },
   "packages/app/features/feature-piano-roll-solid": {
-    "maxExportNoteBytes": 893
+    "exportNotes": {
+      "PianoRoll": 893
+    }
   },
   "packages/app/features/feature-piano-roll-vue": {
-    "maxExportNoteBytes": 577
+    "exportNotes": {
+      "PianoRoll": 577
+    }
   },
   "packages/app/features/feature-track-lane-angular": {
-    "maxExportNoteBytes": 616
+    "exportNotes": {
+      "TrackLane": 616
+    }
   },
   "packages/app/features/feature-track-lane-solid": {
-    "maxExportNoteBytes": 855
+    "exportNotes": {
+      "TrackLane": 855
+    }
   },
   "packages/app/features/feature-track-lane-vue": {
-    "maxExportNoteBytes": 540
+    "exportNotes": {
+      "TrackLane": 540
+    }
   },
   "packages/app/features/feature-transport-bar-angular": {
-    "maxExportNoteBytes": 868
+    "exportNotes": {
+      "TransportBar": 868
+    }
   },
   "packages/app/features/feature-transport-bar-solid": {
-    "maxExportNoteBytes": 664
+    "exportNotes": {
+      "TransportBar": 664
+    }
   },
   "packages/app/features/feature-transport-bar-vue": {
-    "maxExportNoteBytes": 769
+    "exportNotes": {
+      "TransportBar": 769
+    }
   },
   "packages/app/features/feature-video-scrubber-angular": {
     "summaryBytes": 845
   },
   "packages/app/features/feature-video-scrubber-solid": {
     "summaryBytes": 805,
-    "maxExportNoteBytes": 640
+    "exportNotes": {
+      "VideoScrubber": 640
+    }
   },
   "packages/app/features/feature-video-scrubber-svelte": {
     "summaryBytes": 807
   },
   "packages/app/features/feature-video-scrubber-vue": {
     "summaryBytes": 801,
-    "maxExportNoteBytes": 633
+    "exportNotes": {
+      "VideoScrubber": 633
+    }
   },
   "packages/app/features/feature-video-timeline-angular": {
-    "maxExportNoteBytes": 757
+    "exportNotes": {
+      "VideoTimeline": 757,
+      "computeRippleUpdates": 668
+    }
   },
   "packages/app/features/feature-video-timeline-solid": {
-    "maxExportNoteBytes": 909
+    "exportNotes": {
+      "VideoTimeline": 909,
+      "computeRippleUpdates": 668
+    }
   },
   "packages/app/features/feature-video-timeline-svelte": {
-    "maxExportNoteBytes": 668
+    "exportNotes": {
+      "computeRippleUpdates": 668
+    }
   },
   "packages/app/features/feature-video-timeline-vue": {
     "firstExampleBytes": 1181,
-    "maxExportNoteBytes": 668
+    "exportNotes": {
+      "VideoTimeline": 599,
+      "computeRippleUpdates": 668
+    }
   },
   "packages/app/features/file-card-angular": {
     "summaryBytes": 1005,
-    "maxExportNoteBytes": 896
+    "exportNotes": {
+      "FileCard": 896,
+      "bytes": 580,
+      "sizeParts": 518
+    }
   },
   "packages/app/features/file-card-react": {
     "summaryBytes": 888,
-    "maxExportNoteBytes": 1432
+    "exportNotes": {
+      "FileCard": 1432,
+      "bytes": 580,
+      "sizeParts": 518
+    }
   },
   "packages/app/features/file-card-solid": {
     "summaryBytes": 888,
-    "maxExportNoteBytes": 874
+    "exportNotes": {
+      "FileCard": 874,
+      "bytes": 580,
+      "sizeParts": 518
+    }
   },
   "packages/app/features/file-card-svelte": {
     "summaryBytes": 889,
-    "maxExportNoteBytes": 580
+    "exportNotes": {
+      "bytes": 580,
+      "sizeParts": 518
+    }
   },
   "packages/app/features/file-card-vue": {
     "summaryBytes": 886,
-    "maxExportNoteBytes": 876
+    "exportNotes": {
+      "FileCard": 876,
+      "bytes": 580,
+      "sizeParts": 518
+    }
   },
   "packages/app/features/file-dropzone-angular": {
-    "maxExportNoteBytes": 835
+    "exportNotes": {
+      "FileDropzone": 835
+    }
   },
   "packages/app/features/filter-bar-angular": {
-    "maxExportNoteBytes": 612
+    "exportNotes": {
+      "FilterBar": 612
+    }
   },
   "packages/app/features/flashcard-card-angular": {
-    "maxExportNoteBytes": 584
+    "exportNotes": {
+      "FlashcardCard": 584
+    }
   },
   "packages/app/features/flashcard-card-solid": {
-    "maxExportNoteBytes": 577
+    "exportNotes": {
+      "FlashcardCard": 577
+    }
   },
   "packages/app/features/flashcard-card-vue": {
-    "maxExportNoteBytes": 594
+    "exportNotes": {
+      "FlashcardCard": 594
+    }
   },
   "packages/app/features/floating-action-button-angular": {
-    "maxExportNoteBytes": 867
+    "exportNotes": {
+      "FloatingActionButton": 867
+    }
   },
   "packages/app/features/floating-action-button-react": {
-    "maxExportNoteBytes": 580
+    "exportNotes": {
+      "FloatingActionButton": 580
+    }
   },
   "packages/app/features/floating-action-button-solid": {
-    "maxExportNoteBytes": 791
+    "exportNotes": {
+      "FloatingActionButton": 791
+    }
   },
   "packages/app/features/floating-action-button-vue": {
-    "maxExportNoteBytes": 619
+    "exportNotes": {
+      "FloatingActionButton": 619
+    }
   },
   "packages/app/features/flow-canvas-angular": {
-    "maxExportNoteBytes": 564
+    "exportNotes": {
+      "FlowCanvas": 564
+    }
   },
   "packages/app/features/flow-canvas-solid": {
-    "maxExportNoteBytes": 1085
+    "exportNotes": {
+      "FlowCanvas": 1085
+    }
   },
   "packages/app/features/flow-canvas-vue": {
-    "maxExportNoteBytes": 863
+    "exportNotes": {
+      "FlowCanvas": 863
+    }
   },
   "packages/app/features/footer-angular": {
-    "maxExportNoteBytes": 1026
+    "exportNotes": {
+      "AppFooter": 1026
+    }
   },
   "packages/app/features/footer-react": {
-    "maxExportNoteBytes": 582
+    "exportNotes": {
+      "AppFooter": 582,
+      "LegalModal": 540
+    }
   },
   "packages/app/features/footer-solid": {
-    "maxExportNoteBytes": 887
+    "exportNotes": {
+      "AppFooter": 887,
+      "LegalModal": 567
+    }
   },
   "packages/app/features/footer-vue": {
-    "maxExportNoteBytes": 805
+    "exportNotes": {
+      "AppFooter": 805,
+      "LegalModal": 559
+    }
   },
   "packages/app/features/forum-thread-row-angular": {
-    "maxExportNoteBytes": 1287
+    "exportNotes": {
+      "ForumThreadRow": 1287
+    }
   },
   "packages/app/features/forum-thread-row-solid": {
-    "maxExportNoteBytes": 621
+    "exportNotes": {
+      "ForumThreadRow": 621
+    }
   },
   "packages/app/features/forum-thread-row-vue": {
-    "maxExportNoteBytes": 622
+    "exportNotes": {
+      "ForumThreadRow": 622
+    }
   },
   "packages/app/features/gradebook-angular": {
-    "maxExportNoteBytes": 538
+    "exportNotes": {
+      "GpaCard": 517,
+      "Gradebook": 538
+    }
   },
   "packages/app/features/graph-view-react": {
-    "maxExportNoteBytes": 576
+    "exportNotes": {
+      "GraphView": 525,
+      "forceLayout": 576
+    }
   },
   "packages/app/features/habit-streak-card-angular": {
-    "maxExportNoteBytes": 555
+    "exportNotes": {
+      "HabitStreakCard": 555
+    }
   },
   "packages/app/features/habit-streak-card-solid": {
-    "maxExportNoteBytes": 598
+    "exportNotes": {
+      "HabitStreakCard": 598
+    }
   },
   "packages/app/features/habit-streak-card-vue": {
-    "maxExportNoteBytes": 615
+    "exportNotes": {
+      "HabitStreakCard": 615
+    }
   },
   "packages/app/features/header-angular": {
-    "maxExportNoteBytes": 1328
+    "exportNotes": {
+      "AppHeader": 1328
+    }
   },
   "packages/app/features/header-react": {
     "summaryBytes": 3078,
     "introBytes": 5151
   },
   "packages/app/features/header-solid": {
-    "maxExportNoteBytes": 515
+    "exportNotes": {
+      "AppHeader": 515
+    }
   },
   "packages/app/features/heatmap-angular": {
-    "maxExportNoteBytes": 515
+    "exportNotes": {
+      "Heatmap": 515
+    }
   },
   "packages/app/features/heatmap-solid": {
-    "maxExportNoteBytes": 579
+    "exportNotes": {
+      "Heatmap": 579
+    }
   },
   "packages/app/features/heatmap-vue": {
-    "maxExportNoteBytes": 580
+    "exportNotes": {
+      "Heatmap": 580
+    }
   },
   "packages/app/features/help-button-angular": {
-    "maxExportNoteBytes": 656
+    "exportNotes": {
+      "HelpButton": 656
+    }
   },
   "packages/app/features/hero-metric-card-angular": {
-    "maxExportNoteBytes": 809
+    "exportNotes": {
+      "HeroMetricCard": 809
+    }
   },
   "packages/app/features/hero-metric-card-react": {
-    "maxExportNoteBytes": 768
+    "exportNotes": {
+      "HeroMetricCard": 768
+    }
   },
   "packages/app/features/home-page-angular": {
-    "maxExportNoteBytes": 545
+    "exportNotes": {
+      "Home": 545
+    }
   },
   "packages/app/features/home-page-react": {
-    "maxExportNoteBytes": 514
+    "exportNotes": {
+      "Home": 514
+    }
   },
   "packages/app/features/http-inspector-angular": {
     "firstExampleBytes": 1182
@@ -2335,13 +4333,33 @@
   },
   "packages/app/features/i18n-default": {
     "summaryBytes": 1470,
-    "maxExportNoteBytes": 620
+    "exportNotes": {
+      "PackageLocaleBond": 620
+    }
+  },
+  "packages/app/features/i18n-default#./offered.js": {
+    "exportNotes": {
+      "PackageLocaleBond": 620,
+      "setupI18nDefault": 517
+    }
+  },
+  "packages/app/features/i18n-default#./setup.js": {
+    "exportNotes": {
+      "PackageLocaleBond": 620,
+      "setupI18nDefault": 774
+    }
   },
   "packages/app/features/iap": {
-    "maxExportNoteBytes": 593
+    "exportNotes": {
+      "getErrorMessage": 593
+    }
   },
   "packages/app/features/ide-angular": {
-    "maxExportNoteBytes": 918
+    "exportNotes": {
+      "useContextSessionUsage": 918,
+      "useKeyboardShortcuts": 552,
+      "useMediaQueryMatch": 573
+    }
   },
   "packages/app/features/ide-angular#./command-metadata": {
     "emDashCount": 1
@@ -2350,25 +4368,115 @@
     "emDashCount": 1
   },
   "packages/app/features/ide-panel-logic": {
-    "maxExportNoteBytes": 984
+    "exportNotes": {
+      "AutoCommitAction": 733,
+      "ChatUserIdentity": 702,
+      "DEFAULT_AUTO_COMMIT_SECONDS": 539,
+      "PreviewRenderState": 558,
+      "SETTINGS": 569,
+      "USER_ACCENT_STYLE": 603,
+      "activityFromEvent": 582,
+      "allowanceResetCountdown": 681,
+      "applyTestRunEvent": 528,
+      "chatCardStyle": 970,
+      "collectClientInfo": 680,
+      "commandDescription": 984,
+      "formatChatRelativeTime": 678,
+      "isShortcutBlockedByFocus": 525,
+      "matchesSideChannelCommand": 577,
+      "parseTestCommand": 531,
+      "planChatTimestamps": 826,
+      "settingDescription": 640,
+      "settingLabel": 683,
+      "shareRoleLabel": 622,
+      "shareSubheading": 535,
+      "streamingActivityLabel": 685
+    }
   },
   "packages/app/features/ide-panel-logic#./command-metadata": {
     "summaryBytes": 918,
-    "maxExportNoteBytes": 984,
+    "exportNotes": {
+      "commandDescription": 984,
+      "matchesSideChannelCommand": 577
+    },
     "emDashCount": 3
   },
   "packages/app/features/ide-panel-logic#./panels": {
-    "maxExportNoteBytes": 1687,
+    "exportNotes": {
+      "EffortCommand": 684,
+      "UpgradeCtaContext": 841,
+      "buildChatTimeline": 1584,
+      "buildHelpText": 714,
+      "buildNewSkillTemplate": 596,
+      "buildSettingsList": 655,
+      "cardCoveredByLimit": 518,
+      "cardEventToSystemCard": 987,
+      "cardSegmentsAround": 730,
+      "collectUndoTargets": 532,
+      "commandDescription": 984,
+      "compareModels": 829,
+      "composerKeyAction": 533,
+      "contextCategoryLabel": 530,
+      "diffLineCount": 541,
+      "effectiveModeModelId": 1174,
+      "effortModeStatusLine": 531,
+      "estimateStreamTokens": 677,
+      "estimateTurnTokens": 952,
+      "filterCommandMenu": 733,
+      "freeTierLockReason": 1187,
+      "freeTierModeModelId": 602,
+      "freeTierUsableMode": 634,
+      "fuzzyScore": 515,
+      "isModeModelLocked": 750,
+      "isSkippedByUser": 522,
+      "isStaleAnonymousLimit": 972,
+      "loadProjectSkills": 634,
+      "loadProjectSkillsResilient": 1502,
+      "matchesSideChannelCommand": 577,
+      "mergeContextHistory": 756,
+      "modelHasPeakPricing": 544,
+      "modelPeakMultiplier": 690,
+      "modelPeakWindowLabels": 553,
+      "modelRegionLabel": 708,
+      "modelTotalCost": 785,
+      "modelUsageRate": 1406,
+      "moleculeDocPath": 730,
+      "normalizeAskUserInput": 582,
+      "pickRelevantSkill": 1467,
+      "pickerCurrentModelId": 710,
+      "previewTargetOrigin": 827,
+      "readFileLabelEntries": 641,
+      "resolveRemovedModelFallback": 701,
+      "routeComposerSubmit": 657,
+      "shouldShowTestsBar": 828,
+      "soundEventDescription": 542,
+      "soundEventLabel": 579,
+      "str": 610,
+      "streamEventEffects": 621,
+      "stripCommitCoauthorTrailer": 1229,
+      "suggestRelevantSkills": 756,
+      "timelineSortKey": 1687,
+      "tipText": 1019,
+      "viewerCommandAllowed": 583,
+      "watchExpandState": 674
+    },
     "emDashCount": 1
   },
   "packages/app/features/ide-panel-logic#./settings-metadata": {
     "summaryBytes": 2168,
-    "maxExportNoteBytes": 683,
+    "exportNotes": {
+      "SETTINGS": 569,
+      "settingDescription": 640,
+      "settingLabel": 683
+    },
     "emDashCount": 7
   },
   "packages/app/features/ide-react": {
     "introBytes": 6834,
-    "maxExportNoteBytes": 692
+    "exportNotes": {
+      "ResizeHandle": 620,
+      "TabBar": 692
+    }
   },
   "packages/app/features/ide-react#./command-metadata": {
     "emDashCount": 1
@@ -2383,7 +4491,11 @@
     "emDashCount": 1
   },
   "packages/app/features/ide-svelte": {
-    "maxExportNoteBytes": 962
+    "exportNotes": {
+      "useContextSessionUsage": 962,
+      "useKeyboardShortcuts": 543,
+      "useMediaQueryMatch": 577
+    }
   },
   "packages/app/features/ide-svelte#./command-metadata": {
     "emDashCount": 1
@@ -2398,11 +4510,16 @@
     "emDashCount": 1
   },
   "packages/app/features/image-canvas-react": {
-    "maxExportNoteBytes": 650
+    "exportNotes": {
+      "ImageCanvas": 650,
+      "screenToCanvas": 640
+    }
   },
   "packages/app/features/image-gallery-editor-angular": {
     "summaryBytes": 1145,
-    "maxExportNoteBytes": 903
+    "exportNotes": {
+      "ImageGalleryEditor": 903
+    }
   },
   "packages/app/features/image-gallery-editor-react": {
     "summaryBytes": 932
@@ -2417,23 +4534,35 @@
     "summaryBytes": 1051
   },
   "packages/app/features/inbox-row-angular": {
-    "maxExportNoteBytes": 1387
+    "exportNotes": {
+      "InboxRow": 1387
+    }
   },
   "packages/app/features/info-display-angular": {
-    "maxExportNoteBytes": 628
+    "exportNotes": {
+      "InfoCard": 628
+    }
   },
   "packages/app/features/info-display-solid": {
-    "maxExportNoteBytes": 540
+    "exportNotes": {
+      "DefinitionList": 540
+    }
   },
   "packages/app/features/inline-edit-angular": {
-    "maxExportNoteBytes": 523
+    "exportNotes": {
+      "InlineEdit": 523
+    }
   },
   "packages/app/features/integration-card-angular": {
-    "maxExportNoteBytes": 741
+    "exportNotes": {
+      "IntegrationCard": 741
+    }
   },
   "packages/app/features/job-listing-row-angular": {
     "summaryBytes": 878,
-    "maxExportNoteBytes": 1285
+    "exportNotes": {
+      "JobListingRow": 1285
+    }
   },
   "packages/app/features/job-listing-row-solid": {
     "summaryBytes": 899
@@ -2443,23 +4572,35 @@
   },
   "packages/app/features/job-listing-row-vue": {
     "summaryBytes": 895,
-    "maxExportNoteBytes": 722
+    "exportNotes": {
+      "JobListingRow": 722
+    }
   },
   "packages/app/features/join-code-angular": {
-    "maxExportNoteBytes": 894
+    "exportNotes": {
+      "JoinCode": 894
+    }
   },
   "packages/app/features/join-code-react": {
-    "maxExportNoteBytes": 845
+    "exportNotes": {
+      "JoinCode": 845
+    }
   },
   "packages/app/features/join-code-solid": {
-    "maxExportNoteBytes": 774
+    "exportNotes": {
+      "JoinCode": 774
+    }
   },
   "packages/app/features/join-code-vue": {
-    "maxExportNoteBytes": 774
+    "exportNotes": {
+      "JoinCode": 774
+    }
   },
   "packages/app/features/kanban-board-angular": {
     "summaryBytes": 1250,
-    "maxExportNoteBytes": 590
+    "exportNotes": {
+      "KanbanBoard": 590
+    }
   },
   "packages/app/features/kanban-board-react": {
     "summaryBytes": 903
@@ -2474,24 +4615,36 @@
     "summaryBytes": 1225
   },
   "packages/app/features/keyboard-shortcuts-angular": {
-    "maxExportNoteBytes": 1063
+    "exportNotes": {
+      "useKeyboardShortcut": 1063
+    }
   },
   "packages/app/features/keyboard-shortcuts-solid": {
-    "maxExportNoteBytes": 1104
+    "exportNotes": {
+      "useKeyboardShortcut": 1104
+    }
   },
   "packages/app/features/keyboard-shortcuts-svelte": {
-    "maxExportNoteBytes": 1052
+    "exportNotes": {
+      "useKeyboardShortcut": 1052
+    }
   },
   "packages/app/features/keyboard-shortcuts-vue": {
-    "maxExportNoteBytes": 978
+    "exportNotes": {
+      "useKeyboardShortcut": 978
+    }
   },
   "packages/app/features/kpi-card-angular": {
     "summaryBytes": 1506,
-    "maxExportNoteBytes": 745
+    "exportNotes": {
+      "KpiCard": 745
+    }
   },
   "packages/app/features/kpi-card-react": {
     "summaryBytes": 1023,
-    "maxExportNoteBytes": 522
+    "exportNotes": {
+      "KpiCard": 522
+    }
   },
   "packages/app/features/kpi-card-solid": {
     "summaryBytes": 1224
@@ -2505,88 +4658,148 @@
   "packages/app/features/layer-panel-angular": {
     "summaryBytes": 1220,
     "firstExampleBytes": 1461,
-    "maxExportNoteBytes": 786
+    "exportNotes": {
+      "LayerPanel": 786,
+      "moveLayer": 694
+    }
   },
   "packages/app/features/layer-panel-react": {
     "summaryBytes": 948,
-    "maxExportNoteBytes": 694
+    "exportNotes": {
+      "moveLayer": 694
+    }
   },
   "packages/app/features/layer-panel-solid": {
     "summaryBytes": 1101,
-    "maxExportNoteBytes": 771
+    "exportNotes": {
+      "LayerPanel": 771,
+      "moveLayer": 694
+    }
   },
   "packages/app/features/layer-panel-svelte": {
     "summaryBytes": 1103,
-    "maxExportNoteBytes": 694
+    "exportNotes": {
+      "moveLayer": 694
+    }
   },
   "packages/app/features/layer-panel-vue": {
     "summaryBytes": 1099,
     "firstExampleBytes": 1279,
-    "maxExportNoteBytes": 694
+    "exportNotes": {
+      "LayerPanel": 610,
+      "moveLayer": 694
+    }
   },
   "packages/app/features/leaderboard-list-angular": {
-    "maxExportNoteBytes": 784
+    "exportNotes": {
+      "LeaderboardList": 784
+    }
   },
   "packages/app/features/leaderboard-list-svelte": {
     "summaryBytes": 837
   },
   "packages/app/features/leaderboard-row-angular": {
-    "maxExportNoteBytes": 976
+    "exportNotes": {
+      "LeaderboardRow": 976
+    }
   },
   "packages/app/features/leaderboard-row-vue": {
-    "maxExportNoteBytes": 620
+    "exportNotes": {
+      "LeaderboardRow": 620
+    }
   },
   "packages/app/features/legal-pages-angular": {
     "summaryBytes": 1151,
     "introBytes": 4217,
-    "maxExportNoteBytes": 765
+    "exportNotes": {
+      "ContentPageShell": 714,
+      "LegalContentPage": 697,
+      "LegalModalLinks": 528,
+      "PlanUpdatedPage": 747,
+      "PrivacyPage": 583,
+      "TermsPage": 579,
+      "useLegalModals": 765
+    }
   },
   "packages/app/features/legal-pages-react": {
     "summaryBytes": 890,
-    "maxExportNoteBytes": 676
+    "exportNotes": {
+      "ContentPageShell": 562,
+      "LegalContentPage": 603,
+      "LegalModalLinks": 572,
+      "PlanUpdatedPage": 676
+    }
   },
   "packages/app/features/legal-pages-solid": {
     "summaryBytes": 1143,
-    "maxExportNoteBytes": 874
+    "exportNotes": {
+      "ContentPageShell": 753,
+      "LegalContentPage": 640,
+      "LegalPageLayout": 558,
+      "PlanUpdatedPage": 874,
+      "useLegalModals": 675
+    }
   },
   "packages/app/features/legal-pages-svelte": {
     "summaryBytes": 1145,
-    "maxExportNoteBytes": 767
+    "exportNotes": {
+      "useLegalModals": 767
+    }
   },
   "packages/app/features/legal-pages-vue": {
     "summaryBytes": 1139,
-    "maxExportNoteBytes": 868
+    "exportNotes": {
+      "ContentPageShell": 836,
+      "LegalContentPage": 756,
+      "LegalPageLayout": 557,
+      "PlanUpdatedPage": 868,
+      "useLegalModals": 732
+    }
   },
   "packages/app/features/list-item-row-angular": {
     "summaryBytes": 990,
-    "maxExportNoteBytes": 1446
+    "exportNotes": {
+      "ListItemRow": 1446
+    }
   },
   "packages/app/features/list-item-row-react": {
     "summaryBytes": 841,
-    "maxExportNoteBytes": 946
+    "exportNotes": {
+      "ListItemRow": 946
+    }
   },
   "packages/app/features/list-item-row-solid": {
     "summaryBytes": 952,
-    "maxExportNoteBytes": 572
+    "exportNotes": {
+      "ListItemRow": 572
+    }
   },
   "packages/app/features/list-item-row-svelte": {
     "summaryBytes": 955
   },
   "packages/app/features/list-item-row-vue": {
     "summaryBytes": 973,
-    "maxExportNoteBytes": 703
+    "exportNotes": {
+      "ListItemRow": 703
+    }
   },
   "packages/app/features/listing-card-angular": {
     "summaryBytes": 1442,
     "firstExampleBytes": 1418,
-    "maxExportNoteBytes": 629
+    "exportNotes": {
+      "ListingCard": 626,
+      "ListingCardBody": 591,
+      "ListingCardMedia": 629
+    }
   },
   "packages/app/features/listing-card-react": {
     "summaryBytes": 947
   },
   "packages/app/features/listing-card-solid": {
     "summaryBytes": 1090,
-    "maxExportNoteBytes": 623
+    "exportNotes": {
+      "ListingCardBody": 623
+    }
   },
   "packages/app/features/listing-card-svelte": {
     "summaryBytes": 1170
@@ -2596,17 +4809,25 @@
     "firstExampleBytes": 1200
   },
   "packages/app/features/log-viewer-angular": {
-    "maxExportNoteBytes": 714
+    "exportNotes": {
+      "LogViewer": 714
+    }
   },
   "packages/app/features/log-viewer-solid": {
-    "maxExportNoteBytes": 517
+    "exportNotes": {
+      "LogViewer": 517
+    }
   },
   "packages/app/features/loyalty-tier-badge-angular": {
     "summaryBytes": 817,
-    "maxExportNoteBytes": 537
+    "exportNotes": {
+      "LoyaltyTierBadge": 537
+    }
   },
   "packages/app/features/loyalty-tier-badge-react": {
-    "maxExportNoteBytes": 628
+    "exportNotes": {
+      "LoyaltyTierBadge": 628
+    }
   },
   "packages/app/features/loyalty-tier-badge-solid": {
     "summaryBytes": 802
@@ -2622,72 +4843,131 @@
   },
   "packages/app/features/map-drawing-react": {
     "summaryBytes": 774,
-    "maxExportNoteBytes": 1234
+    "exportNotes": {
+      "MapDrawing": 1234
+    }
   },
   "packages/app/features/map-drawing-solid": {
     "summaryBytes": 837,
-    "maxExportNoteBytes": 1032
+    "exportNotes": {
+      "MapDrawing": 1032
+    }
   },
   "packages/app/features/map-drawing-svelte": {
     "summaryBytes": 853
   },
   "packages/app/features/map-drawing-vue": {
     "summaryBytes": 868,
-    "maxExportNoteBytes": 1025
+    "exportNotes": {
+      "MapDrawing": 1025
+    }
   },
   "packages/app/features/maps": {
     "summaryBytes": 1337,
-    "maxExportNoteBytes": 705
+    "exportNotes": {
+      "createSimpleMapProvider": 705
+    }
   },
   "packages/app/features/margin-notes-angular": {
     "summaryBytes": 1482,
     "introBytes": 4482,
-    "maxExportNoteBytes": 1000
+    "exportNotes": {
+      "MarginNotes": 872,
+      "buildRows": 1000,
+      "mergeRepeatedNotes": 689
+    }
   },
   "packages/app/features/margin-notes-html": {
-    "summaryBytes": 2233,
-    "maxExportNoteBytes": 1493
+    "summaryBytes": 2227,
+    "exportNotes": {
+      "attachMarginNotes": 1100,
+      "buildMarginNotesTargetAttrs": 582,
+      "buildRows": 1493,
+      "createMarginNotesPieceAttributes": 747,
+      "marginNotesCss": 1027,
+      "marginNotesTargetAttrs": 601,
+      "mergeMarginNotesTargetAttrs": 1060,
+      "mergeRepeatedNotes": 673,
+      "renderMarginNotes": 682,
+      "scrollMarginNotesSectionIntoView": 762,
+      "serializeMarginNotesTargetAttrs": 601
+    }
   },
   "packages/app/features/margin-notes-html#./testing": {
     "summaryBytes": 2213,
     "firstExampleChars": 2514,
     "firstExampleBytes": 2514,
     "introBytes": 4747,
-    "maxExportNoteBytes": 1104
+    "exportNotes": {
+      "assertMarginNotesDesktopGeometry": 551,
+      "assertMarginNotesHoverFocus": 879,
+      "assertMarginNotesLinksAndAssets": 843,
+      "assertMarginNotesPhonePanel": 697,
+      "assertMarginNotesRelationships": 606,
+      "assertMarginNotesScrollBehavior": 1104,
+      "formatMarginNotesMeasurement": 565,
+      "observeMarginNotesState": 526,
+      "recordMarginNotesMeasurement": 744,
+      "verifyMarginNotesDesktopPage": 714,
+      "verifyMarginNotesPhonePage": 798,
+      "verifyMarginNotesPlainPage": 680
+    }
   },
   "packages/app/features/margin-notes-react": {
     "summaryBytes": 1412,
     "introBytes": 4714,
-    "maxExportNoteBytes": 1000
+    "exportNotes": {
+      "MarginNotes": 651,
+      "buildRows": 1000,
+      "mergeRepeatedNotes": 689
+    }
   },
   "packages/app/features/margin-notes-solid": {
     "summaryBytes": 1166,
     "introBytes": 4173,
-    "maxExportNoteBytes": 1000
+    "exportNotes": {
+      "MarginNotes": 730,
+      "buildRows": 1000,
+      "mergeRepeatedNotes": 689
+    }
   },
   "packages/app/features/margin-notes-svelte": {
     "summaryBytes": 1168,
     "introBytes": 4202,
-    "maxExportNoteBytes": 1000
+    "exportNotes": {
+      "buildRows": 1000,
+      "mergeRepeatedNotes": 689
+    }
   },
   "packages/app/features/margin-notes-vue": {
     "summaryBytes": 1162,
     "introBytes": 4260,
-    "maxExportNoteBytes": 1000
+    "exportNotes": {
+      "MarginNotes": 661,
+      "buildRows": 1000,
+      "mergeRepeatedNotes": 689
+    }
   },
   "packages/app/features/medication-row-angular": {
-    "maxExportNoteBytes": 732
+    "exportNotes": {
+      "MedicationRow": 732
+    }
   },
   "packages/app/features/message-bubble-angular": {
     "summaryBytes": 1000,
-    "maxExportNoteBytes": 557
+    "exportNotes": {
+      "MessageList": 557
+    }
   },
   "packages/app/features/message-bubble-react": {
     "summaryBytes": 863
   },
   "packages/app/features/message-bubble-solid": {
     "summaryBytes": 1090,
-    "maxExportNoteBytes": 694
+    "exportNotes": {
+      "MessageBubble": 658,
+      "MessageList": 694
+    }
   },
   "packages/app/features/message-bubble-svelte": {
     "summaryBytes": 1155
@@ -2696,59 +4976,92 @@
     "summaryBytes": 1148
   },
   "packages/app/features/message-preview-angular": {
-    "maxExportNoteBytes": 1167
+    "exportNotes": {
+      "MessagePreview": 1167
+    }
   },
   "packages/app/features/mind-map-canvas-angular": {
     "summaryBytes": 864
   },
   "packages/app/features/mind-map-canvas-react": {
     "summaryBytes": 836,
-    "maxExportNoteBytes": 1056
+    "exportNotes": {
+      "MindMapCanvas": 1056
+    }
   },
   "packages/app/features/mind-map-canvas-solid": {
     "summaryBytes": 860,
-    "maxExportNoteBytes": 1089
+    "exportNotes": {
+      "MindMapCanvas": 1089
+    }
   },
   "packages/app/features/mind-map-canvas-svelte": {
     "summaryBytes": 862
   },
   "packages/app/features/mind-map-canvas-vue": {
     "summaryBytes": 856,
-    "maxExportNoteBytes": 1089
+    "exportNotes": {
+      "MindMapCanvas": 1089
+    }
   },
   "packages/app/features/mini-calendar-angular": {
-    "maxExportNoteBytes": 714
+    "exportNotes": {
+      "MiniCalendar": 714
+    }
   },
   "packages/app/features/mini-calendar-solid": {
-    "maxExportNoteBytes": 583
+    "exportNotes": {
+      "MiniCalendar": 583
+    }
   },
   "packages/app/features/moderation-queue-angular": {
-    "maxExportNoteBytes": 747
+    "exportNotes": {
+      "ModerationQueue": 747
+    }
   },
   "packages/app/features/moderation-queue-solid": {
-    "maxExportNoteBytes": 794
+    "exportNotes": {
+      "ModerationQueue": 794
+    }
   },
   "packages/app/features/moderation-queue-vue": {
-    "maxExportNoteBytes": 522
+    "exportNotes": {
+      "ModerationQueue": 522
+    }
   },
   "packages/app/features/muscle-group-badge-angular": {
-    "maxExportNoteBytes": 657
+    "exportNotes": {
+      "MuscleGroupBadge": 657
+    }
   },
   "packages/app/features/nav-chrome-angular": {
-    "maxExportNoteBytes": 561
+    "exportNotes": {
+      "AppShellFooter": 561,
+      "AppShellSideNav": 551
+    }
   },
   "packages/app/features/newsletter-signup-angular": {
-    "maxExportNoteBytes": 747
+    "exportNotes": {
+      "NewsletterSignup": 747
+    }
   },
   "packages/app/features/newsletter-signup-solid": {
-    "maxExportNoteBytes": 533
+    "exportNotes": {
+      "NewsletterSignup": 533
+    }
   },
   "packages/app/features/newsletter-signup-vue": {
-    "maxExportNoteBytes": 534
+    "exportNotes": {
+      "NewsletterSignup": 534
+    }
   },
   "packages/app/features/node-editor-panel-angular": {
     "summaryBytes": 774,
-    "maxExportNoteBytes": 846
+    "exportNotes": {
+      "NodeEditorPanel": 725,
+      "NodeEditorSlider": 697,
+      "NodeEditorToggle": 846
+    }
   },
   "packages/app/features/node-editor-panel-solid": {
     "summaryBytes": 770,
@@ -2758,27 +5071,41 @@
     "summaryBytes": 772
   },
   "packages/app/features/note-card-angular": {
-    "maxExportNoteBytes": 1734
+    "exportNotes": {
+      "NoteCard": 1734
+    }
   },
   "packages/app/features/note-card-solid": {
-    "maxExportNoteBytes": 800
+    "exportNotes": {
+      "NoteCard": 800
+    }
   },
   "packages/app/features/note-card-vue": {
-    "maxExportNoteBytes": 801
+    "exportNotes": {
+      "NoteCard": 801
+    }
   },
   "packages/app/features/notification-badge-angular": {
-    "maxExportNoteBytes": 596
+    "exportNotes": {
+      "NotificationBadge": 596,
+      "NotificationDot": 575,
+      "NotificationWrapper": 536
+    }
   },
   "packages/app/features/notification-center-angular": {
     "firstExampleBytes": 1366,
-    "maxExportNoteBytes": 835
+    "exportNotes": {
+      "NotificationCenter": 835
+    }
   },
   "packages/app/features/notification-center-react": {
     "firstExampleBytes": 1086
   },
   "packages/app/features/notification-center-solid": {
     "firstExampleBytes": 1152,
-    "maxExportNoteBytes": 619
+    "exportNotes": {
+      "NotificationCenter": 619
+    }
   },
   "packages/app/features/notification-center-svelte": {
     "firstExampleBytes": 1090
@@ -2787,72 +5114,119 @@
     "firstExampleBytes": 1238
   },
   "packages/app/features/notification-feed-angular": {
-    "maxExportNoteBytes": 655
+    "exportNotes": {
+      "NotificationFeed": 655
+    }
   },
   "packages/app/features/notification-feed-solid": {
-    "maxExportNoteBytes": 838
+    "exportNotes": {
+      "NotificationFeed": 838
+    }
   },
   "packages/app/features/notification-feed-vue": {
-    "maxExportNoteBytes": 588
+    "exportNotes": {
+      "NotificationFeed": 588
+    }
   },
   "packages/app/features/notifications-page-angular": {
-    "maxExportNoteBytes": 797
+    "exportNotes": {
+      "NotificationsPage": 797
+    }
   },
   "packages/app/features/notifications-page-react": {
-    "maxExportNoteBytes": 1122
+    "exportNotes": {
+      "NotificationsPage": 1122
+    }
   },
   "packages/app/features/notifications-page-solid": {
-    "maxExportNoteBytes": 659
+    "exportNotes": {
+      "NotificationsPage": 659
+    }
   },
   "packages/app/features/notifications-page-vue": {
-    "maxExportNoteBytes": 632
+    "exportNotes": {
+      "NotificationsPage": 632
+    }
   },
   "packages/app/features/now-playing-bar-angular": {
-    "maxExportNoteBytes": 732
+    "exportNotes": {
+      "NowPlayingBar": 732
+    }
   },
   "packages/app/features/now-playing-bar-react": {
-    "maxExportNoteBytes": 846
+    "exportNotes": {
+      "NowPlayingBar": 846
+    }
   },
   "packages/app/features/now-playing-bar-solid": {
-    "maxExportNoteBytes": 519
+    "exportNotes": {
+      "NowPlayingBar": 519
+    }
   },
   "packages/app/features/nps-distribution-angular": {
-    "maxExportNoteBytes": 873
+    "exportNotes": {
+      "NpsDistribution": 693,
+      "computeNps": 873
+    }
   },
   "packages/app/features/nps-distribution-react": {
-    "maxExportNoteBytes": 873
+    "exportNotes": {
+      "NpsDistribution": 681,
+      "computeNps": 873
+    }
   },
   "packages/app/features/nps-distribution-solid": {
-    "maxExportNoteBytes": 883
+    "exportNotes": {
+      "NpsDistribution": 883,
+      "computeNps": 873
+    }
   },
   "packages/app/features/nps-distribution-svelte": {
-    "maxExportNoteBytes": 873
+    "exportNotes": {
+      "computeNps": 873
+    }
   },
   "packages/app/features/nps-distribution-vue": {
-    "maxExportNoteBytes": 873
+    "exportNotes": {
+      "NpsDistribution": 709,
+      "computeNps": 873
+    }
   },
   "packages/app/features/oauth-buttons-angular": {
     "summaryBytes": 1660,
-    "maxExportNoteBytes": 626
+    "exportNotes": {
+      "OAuthButtons": 626
+    }
   },
   "packages/app/features/oauth-buttons-react": {
     "summaryBytes": 1529,
-    "maxExportNoteBytes": 667
+    "exportNotes": {
+      "OAuthButtons": 667,
+      "getLayoutStyle": 556
+    }
   },
   "packages/app/features/oauth-buttons-solid": {
     "summaryBytes": 1701,
-    "maxExportNoteBytes": 667
+    "exportNotes": {
+      "OAuthButtons": 667,
+      "getBrandStyle": 514
+    }
   },
   "packages/app/features/oauth-buttons-svelte": {
     "summaryBytes": 1647
   },
   "packages/app/features/oauth-buttons-vue": {
     "summaryBytes": 1703,
-    "maxExportNoteBytes": 867
+    "exportNotes": {
+      "OAuthButtons": 867,
+      "getBrandStyle": 554
+    }
   },
   "packages/app/features/oauth-logos-angular": {
     "summaryBytes": 1283,
-    "maxExportNoteBytes": 535
+    "exportNotes": {
+      "OAuthProviderLogo": 535
+    }
   },
   "packages/app/features/oauth-logos-react": {
     "summaryBytes": 781
@@ -2867,86 +5241,137 @@
     "summaryBytes": 912
   },
   "packages/app/features/onboarding-modal-angular": {
-    "maxExportNoteBytes": 774
+    "exportNotes": {
+      "OnboardingModal": 774
+    }
   },
   "packages/app/features/onboarding-modal-solid": {
-    "maxExportNoteBytes": 638
+    "exportNotes": {
+      "OnboardingModal": 638
+    }
   },
   "packages/app/features/onboarding-modal-vue": {
-    "maxExportNoteBytes": 663
+    "exportNotes": {
+      "OnboardingModal": 663
+    }
   },
   "packages/app/features/order-timeline-angular": {
-    "maxExportNoteBytes": 656
+    "exportNotes": {
+      "OrderTimeline": 656
+    }
   },
   "packages/app/features/order-timeline-solid": {
-    "maxExportNoteBytes": 780
+    "exportNotes": {
+      "OrderTimeline": 780
+    }
   },
   "packages/app/features/page-chrome-angular": {
-    "maxExportNoteBytes": 896
+    "exportNotes": {
+      "HeroSection": 896,
+      "PageHeader": 777
+    }
   },
   "packages/app/features/pagination-bar-angular": {
-    "maxExportNoteBytes": 558
+    "exportNotes": {
+      "PaginationBar": 558
+    }
   },
   "packages/app/features/pagination-bar-solid": {
-    "maxExportNoteBytes": 541
+    "exportNotes": {
+      "PaginationBar": 541
+    }
   },
   "packages/app/features/password-generator-angular": {
-    "maxExportNoteBytes": 643
+    "exportNotes": {
+      "PasswordGenerator": 643
+    }
   },
   "packages/app/features/password-generator-react": {
-    "maxExportNoteBytes": 789
+    "exportNotes": {
+      "PasswordGenerator": 789
+    }
   },
   "packages/app/features/password-generator-solid": {
-    "maxExportNoteBytes": 638
+    "exportNotes": {
+      "PasswordGenerator": 638
+    }
   },
   "packages/app/features/password-generator-vue": {
-    "maxExportNoteBytes": 639
+    "exportNotes": {
+      "PasswordGenerator": 639
+    }
   },
   "packages/app/features/password-strength-meter-angular": {
-    "maxExportNoteBytes": 554
+    "exportNotes": {
+      "PasswordStrengthMeter": 554
+    }
   },
   "packages/app/features/password-strength-meter-react": {
-    "maxExportNoteBytes": 536
+    "exportNotes": {
+      "PasswordStrengthMeter": 536
+    }
   },
   "packages/app/features/password-strength-meter-solid": {
-    "maxExportNoteBytes": 545
+    "exportNotes": {
+      "PasswordStrengthMeter": 545
+    }
   },
   "packages/app/features/password-strength-meter-vue": {
-    "maxExportNoteBytes": 564
+    "exportNotes": {
+      "PasswordStrengthMeter": 564
+    }
   },
   "packages/app/features/piano-roll-react": {
-    "maxExportNoteBytes": 763
+    "exportNotes": {
+      "PianoRoll": 763
+    }
   },
   "packages/app/features/plan-updated-page-angular": {
     "summaryBytes": 909
   },
   "packages/app/features/plan-updated-page-react": {
     "summaryBytes": 1040,
-    "maxExportNoteBytes": 950
+    "exportNotes": {
+      "PlanUpdated": 950
+    }
   },
   "packages/app/features/plan-updated-page-solid": {
     "summaryBytes": 926,
-    "maxExportNoteBytes": 1066
+    "exportNotes": {
+      "PlanUpdated": 1066
+    }
   },
   "packages/app/features/plan-updated-page-svelte": {
     "summaryBytes": 932
   },
   "packages/app/features/plan-updated-page-vue": {
     "summaryBytes": 922,
-    "maxExportNoteBytes": 1065
+    "exportNotes": {
+      "PlanUpdated": 1065
+    }
   },
   "packages/app/features/presence-indicator-angular": {
-    "maxExportNoteBytes": 660
+    "exportNotes": {
+      "AvatarWithPresence": 523,
+      "PresenceDot": 660
+    }
   },
   "packages/app/features/price-range-slider-angular": {
-    "maxExportNoteBytes": 734
+    "exportNotes": {
+      "PriceRangeSlider": 734
+    }
   },
   "packages/app/features/price-range-slider-solid": {
-    "maxExportNoteBytes": 584
+    "exportNotes": {
+      "PriceRangeSlider": 584
+    }
   },
   "packages/app/features/pricing-page-angular": {
     "summaryBytes": 1508,
-    "maxExportNoteBytes": 742
+    "exportNotes": {
+      "PlanUpdatedPage": 742,
+      "PricingPage": 525
+    }
   },
   "packages/app/features/pricing-page-react": {
     "summaryBytes": 1416
@@ -2961,231 +5386,383 @@
     "summaryBytes": 1564
   },
   "packages/app/features/pricing-table-angular": {
-    "maxExportNoteBytes": 587
+    "exportNotes": {
+      "PricingTable": 587
+    }
   },
   "packages/app/features/progress-bar-angular": {
-    "maxExportNoteBytes": 1086
+    "exportNotes": {
+      "ProgressBar": 1086,
+      "ProgressCard": 1018
+    }
   },
   "packages/app/features/progress-bar-solid": {
-    "maxExportNoteBytes": 761
+    "exportNotes": {
+      "ProgressBar": 761,
+      "ProgressCard": 600
+    }
   },
   "packages/app/features/progress-bar-vue": {
-    "maxExportNoteBytes": 599
+    "exportNotes": {
+      "ProgressBar": 599
+    }
   },
   "packages/app/features/progress-rings-angular": {
-    "maxExportNoteBytes": 548
+    "exportNotes": {
+      "ProgressRings": 548
+    }
   },
   "packages/app/features/progress-rings-solid": {
-    "maxExportNoteBytes": 552
+    "exportNotes": {
+      "ProgressRings": 552
+    }
   },
   "packages/app/features/pwa-default": {
-    "maxExportNoteBytes": 746
+    "exportNotes": {
+      "registerPWA": 746
+    }
   },
   "packages/app/features/qr-code-angular": {
-    "maxExportNoteBytes": 929
+    "exportNotes": {
+      "QrCode": 929
+    }
   },
   "packages/app/features/qr-code-react": {
-    "maxExportNoteBytes": 875
+    "exportNotes": {
+      "QrCode": 875
+    }
   },
   "packages/app/features/qr-code-solid": {
-    "maxExportNoteBytes": 912
+    "exportNotes": {
+      "QrCode": 912
+    }
   },
   "packages/app/features/qr-code-vue": {
-    "maxExportNoteBytes": 803
+    "exportNotes": {
+      "QrCode": 803
+    }
   },
   "packages/app/features/query-angular": {
     "summaryBytes": 1682,
     "introBytes": 9200,
-    "maxExportNoteBytes": 3311
+    "exportNotes": {
+      "QueryContent": 1392,
+      "useListQuery": 819,
+      "useQuery": 3311
+    }
   },
   "packages/app/features/query-react": {
     "summaryBytes": 7288,
     "introBytes": 15366,
-    "maxExportNoteBytes": 3442
+    "exportNotes": {
+      "QueryContent": 1570,
+      "useListQuery": 1017,
+      "useQuery": 3442
+    }
   },
   "packages/app/features/query-solid": {
     "summaryBytes": 1887,
     "introBytes": 10145,
-    "maxExportNoteBytes": 3557
+    "exportNotes": {
+      "QueryContent": 1955,
+      "useListQuery": 765,
+      "useQuery": 3557
+    }
   },
   "packages/app/features/query-svelte": {
     "summaryBytes": 1285,
     "introBytes": 6359,
-    "maxExportNoteBytes": 2326
+    "exportNotes": {
+      "useListQuery": 836,
+      "useQuery": 2326
+    }
   },
   "packages/app/features/query-vue": {
     "summaryBytes": 2025,
     "introBytes": 9809,
-    "maxExportNoteBytes": 3346
+    "exportNotes": {
+      "QueryContent": 2069,
+      "useListQuery": 776,
+      "useQuery": 3346
+    }
   },
   "packages/app/features/quiz-card-angular": {
-    "maxExportNoteBytes": 694
+    "exportNotes": {
+      "QuizCard": 694
+    }
   },
   "packages/app/features/quiz-card-solid": {
-    "maxExportNoteBytes": 773
+    "exportNotes": {
+      "QuizCard": 773
+    }
   },
   "packages/app/features/quiz-card-vue": {
-    "maxExportNoteBytes": 552
+    "exportNotes": {
+      "QuizCard": 552
+    }
   },
   "packages/app/features/rating-display-angular": {
-    "maxExportNoteBytes": 695
+    "exportNotes": {
+      "RatingDisplay": 695
+    }
   },
   "packages/app/features/rating-display-react": {
-    "maxExportNoteBytes": 596
+    "exportNotes": {
+      "RatingDisplay": 596
+    }
   },
   "packages/app/features/rating-display-solid": {
-    "maxExportNoteBytes": 648
+    "exportNotes": {
+      "RatingDisplay": 648
+    }
   },
   "packages/app/features/rating-display-vue": {
-    "maxExportNoteBytes": 649
+    "exportNotes": {
+      "RatingDisplay": 649
+    }
   },
   "packages/app/features/rating-form-angular": {
-    "maxExportNoteBytes": 617
+    "exportNotes": {
+      "RatingForm": 617
+    }
   },
   "packages/app/features/reading-progress-bar-angular": {
-    "maxExportNoteBytes": 812
+    "exportNotes": {
+      "ReadingProgressBar": 812,
+      "computeArticleProgress": 623
+    }
   },
   "packages/app/features/reading-progress-bar-react": {
-    "maxExportNoteBytes": 767
+    "exportNotes": {
+      "ReadingProgressBar": 767,
+      "computeArticleProgress": 753
+    }
   },
   "packages/app/features/reading-progress-bar-solid": {
-    "maxExportNoteBytes": 793
+    "exportNotes": {
+      "ReadingProgressBar": 793,
+      "computeArticleProgress": 623
+    }
   },
   "packages/app/features/reading-progress-bar-svelte": {
-    "maxExportNoteBytes": 623
+    "exportNotes": {
+      "computeArticleProgress": 623
+    }
   },
   "packages/app/features/reading-progress-bar-vue": {
-    "maxExportNoteBytes": 623
+    "exportNotes": {
+      "ReadingProgressBar": 604,
+      "computeArticleProgress": 623
+    }
   },
   "packages/app/features/related-items-card-angular": {
-    "maxExportNoteBytes": 1084
+    "exportNotes": {
+      "RelatedItemsCard": 1084
+    }
   },
   "packages/app/features/related-items-card-solid": {
-    "maxExportNoteBytes": 794
+    "exportNotes": {
+      "RelatedItemsCard": 794
+    }
   },
   "packages/app/features/related-items-card-vue": {
-    "maxExportNoteBytes": 594
+    "exportNotes": {
+      "RelatedItemsCard": 594
+    }
   },
   "packages/app/features/relative-time-angular": {
-    "maxExportNoteBytes": 700
+    "exportNotes": {
+      "formatRelativeTime": 700
+    }
   },
   "packages/app/features/relative-time-react": {
-    "maxExportNoteBytes": 841
+    "exportNotes": {
+      "RelativeTime": 841,
+      "formatRelativeTime": 700
+    }
   },
   "packages/app/features/relative-time-solid": {
-    "maxExportNoteBytes": 732
+    "exportNotes": {
+      "RelativeTime": 732,
+      "formatRelativeTime": 700
+    }
   },
   "packages/app/features/relative-time-svelte": {
-    "maxExportNoteBytes": 700
+    "exportNotes": {
+      "formatRelativeTime": 700
+    }
   },
   "packages/app/features/relative-time-vue": {
-    "maxExportNoteBytes": 700
+    "exportNotes": {
+      "RelativeTime": 596,
+      "formatRelativeTime": 700
+    }
   },
   "packages/app/features/reorderable-list-angular": {
     "summaryBytes": 1038,
-    "maxExportNoteBytes": 1066
+    "exportNotes": {
+      "ReorderableList": 1066
+    }
   },
   "packages/app/features/reorderable-list-react": {
     "summaryBytes": 833,
-    "maxExportNoteBytes": 814
+    "exportNotes": {
+      "ReorderableList": 814
+    }
   },
   "packages/app/features/reorderable-list-solid": {
     "summaryBytes": 1031,
-    "maxExportNoteBytes": 1206
+    "exportNotes": {
+      "ReorderableList": 1206
+    }
   },
   "packages/app/features/reorderable-list-svelte": {
     "summaryBytes": 1080
   },
   "packages/app/features/reorderable-list-vue": {
     "summaryBytes": 1029,
-    "maxExportNoteBytes": 881
+    "exportNotes": {
+      "ReorderableList": 881
+    }
   },
   "packages/app/features/reputation-badge-angular": {
     "summaryBytes": 771,
-    "maxExportNoteBytes": 557
+    "exportNotes": {
+      "ReputationBadge": 557
+    }
   },
   "packages/app/features/reputation-badge-react": {
-    "maxExportNoteBytes": 532
+    "exportNotes": {
+      "BadgeShelf": 532
+    }
   },
   "packages/app/features/reputation-badge-solid": {
-    "maxExportNoteBytes": 526
+    "exportNotes": {
+      "BadgeShelf": 526
+    }
   },
   "packages/app/features/reputation-badge-svelte": {
     "summaryBytes": 769
   },
   "packages/app/features/reputation-badge-vue": {
-    "maxExportNoteBytes": 526
+    "exportNotes": {
+      "BadgeShelf": 526
+    }
   },
   "packages/app/features/root-error-boundary-angular": {
-    "maxExportNoteBytes": 1117
+    "exportNotes": {
+      "RootErrorBoundary": 1117
+    }
   },
   "packages/app/features/root-error-boundary-solid": {
-    "maxExportNoteBytes": 932
+    "exportNotes": {
+      "RootErrorBoundary": 932
+    }
   },
   "packages/app/features/root-error-boundary-vue": {
-    "maxExportNoteBytes": 818
+    "exportNotes": {
+      "RootErrorBoundary": 818
+    }
   },
   "packages/app/features/safe-link-angular": {
-    "maxExportNoteBytes": 892
+    "exportNotes": {
+      "SafeLink": 892
+    }
   },
   "packages/app/features/safe-link-solid": {
-    "maxExportNoteBytes": 652
+    "exportNotes": {
+      "SafeLink": 652
+    }
   },
   "packages/app/features/safe-link-vue": {
-    "maxExportNoteBytes": 761
+    "exportNotes": {
+      "SafeLink": 761
+    }
   },
   "packages/app/features/search-ui-angular": {
     "summaryBytes": 944,
-    "maxExportNoteBytes": 753
+    "exportNotes": {
+      "QuickSearchDialog": 585,
+      "SearchResults": 753
+    }
   },
   "packages/app/features/search-ui-react": {
     "summaryBytes": 805,
-    "maxExportNoteBytes": 567
+    "exportNotes": {
+      "SearchResults": 567
+    }
   },
   "packages/app/features/search-ui-solid": {
     "summaryBytes": 932,
-    "maxExportNoteBytes": 840
+    "exportNotes": {
+      "SearchResults": 840
+    }
   },
   "packages/app/features/search-ui-svelte": {
     "summaryBytes": 938
   },
   "packages/app/features/search-ui-vue": {
     "summaryBytes": 926,
-    "maxExportNoteBytes": 515
+    "exportNotes": {
+      "SearchResults": 515
+    }
   },
   "packages/app/features/secret-row-angular": {
-    "maxExportNoteBytes": 863
+    "exportNotes": {
+      "SecretRow": 863
+    }
   },
   "packages/app/features/secret-row-solid": {
-    "maxExportNoteBytes": 790
+    "exportNotes": {
+      "SecretRow": 790
+    }
   },
   "packages/app/features/secret-row-vue": {
-    "maxExportNoteBytes": 646
+    "exportNotes": {
+      "SecretRow": 646
+    }
   },
   "packages/app/features/section-divider-angular": {
-    "maxExportNoteBytes": 922
+    "exportNotes": {
+      "SectionDivider": 922
+    }
   },
   "packages/app/features/section-divider-solid": {
-    "maxExportNoteBytes": 681
+    "exportNotes": {
+      "SectionDivider": 681
+    }
   },
   "packages/app/features/section-divider-vue": {
-    "maxExportNoteBytes": 594
+    "exportNotes": {
+      "SectionDivider": 594
+    }
   },
   "packages/app/features/service-worker-default": {
-    "maxExportNoteBytes": 865
+    "exportNotes": {
+      "setupDefaultServiceWorker": 865
+    }
   },
   "packages/app/features/settings-actions-bar-angular": {
-    "maxExportNoteBytes": 767
+    "exportNotes": {
+      "SettingsActionsBar": 767
+    }
   },
   "packages/app/features/settings-actions-bar-solid": {
-    "maxExportNoteBytes": 595
+    "exportNotes": {
+      "SettingsActionsBar": 595
+    }
   },
   "packages/app/features/settings-container-angular": {
     "firstExampleBytes": 1085,
-    "maxExportNoteBytes": 566
+    "exportNotes": {
+      "SettingsSection": 535,
+      "SettingsSidebar": 566
+    }
   },
   "packages/app/features/settings-container-solid": {
-    "maxExportNoteBytes": 713
+    "exportNotes": {
+      "SettingsSidebar": 713
+    }
   },
   "packages/app/features/settings-container-vue": {
     "firstExampleBytes": 1059
@@ -3194,24 +5771,51 @@
     "summaryBytes": 2284,
     "firstExampleBytes": 1287,
     "introBytes": 4507,
-    "maxExportNoteBytes": 1411
+    "exportNotes": {
+      "AccountSection": 853,
+      "AppearanceSection": 652,
+      "AuthSection": 1411,
+      "BillingSection": 828,
+      "DevicesSection": 1055,
+      "SettingsContainer": 521,
+      "ThisDeviceSection": 606,
+      "TiersUpgradeSection": 780
+    }
   },
   "packages/app/features/settings-panel-angular#./notifications": {
-    "maxExportNoteBytes": 805
+    "exportNotes": {
+      "NotificationsSection": 805
+    }
   },
   "packages/app/features/settings-panel-react": {
     "summaryBytes": 2015,
-    "maxExportNoteBytes": 1114
+    "exportNotes": {
+      "AccountSection": 738,
+      "AuthSection": 1114,
+      "BillingSection": 759,
+      "DevicesSection": 866,
+      "TiersUpgradeSection": 658
+    }
   },
   "packages/app/features/settings-panel-react#./notifications": {
-    "maxExportNoteBytes": 729
+    "exportNotes": {
+      "NotificationsSection": 729
+    }
   },
   "packages/app/features/settings-panel-solid": {
     "summaryBytes": 2245,
-    "maxExportNoteBytes": 1106
+    "exportNotes": {
+      "AccountSection": 676,
+      "AuthSection": 1106,
+      "BillingSection": 822,
+      "DevicesSection": 938,
+      "TiersUpgradeSection": 658
+    }
   },
   "packages/app/features/settings-panel-solid#./notifications": {
-    "maxExportNoteBytes": 807
+    "exportNotes": {
+      "NotificationsSection": 807
+    }
   },
   "packages/app/features/settings-panel-svelte": {
     "summaryBytes": 2146
@@ -3219,73 +5823,125 @@
   "packages/app/features/settings-panel-vue": {
     "summaryBytes": 2308,
     "introBytes": 4194,
-    "maxExportNoteBytes": 1074
+    "exportNotes": {
+      "AccountSection": 654,
+      "AuthSection": 1074,
+      "BillingSection": 800,
+      "DevicesSection": 907,
+      "TiersUpgradeSection": 646
+    }
   },
   "packages/app/features/settings-panel-vue#./notifications": {
-    "maxExportNoteBytes": 776
+    "exportNotes": {
+      "NotificationsSection": 776
+    }
   },
   "packages/app/features/share-link-card-angular": {
-    "maxExportNoteBytes": 586
+    "exportNotes": {
+      "ShareLinkCard": 586
+    }
   },
   "packages/app/features/share-link-card-solid": {
-    "maxExportNoteBytes": 529
+    "exportNotes": {
+      "ShareLinkCard": 529
+    }
   },
   "packages/app/features/shell-layout-react": {
     "summaryBytes": 1624,
-    "maxExportNoteBytes": 516
+    "exportNotes": {
+      "AppShellLayout": 516
+    }
   },
   "packages/app/features/shell-layout-solid": {
-    "maxExportNoteBytes": 590
+    "exportNotes": {
+      "AppShellLayout": 590
+    }
   },
   "packages/app/features/sidebar-layout-angular": {
-    "maxExportNoteBytes": 795
+    "exportNotes": {
+      "SidebarLayout": 795
+    }
   },
   "packages/app/features/sidebar-layout-solid": {
-    "maxExportNoteBytes": 693
+    "exportNotes": {
+      "SidebarLayout": 693
+    }
   },
   "packages/app/features/sidebar-layout-vue": {
-    "maxExportNoteBytes": 532
+    "exportNotes": {
+      "SidebarLayout": 532
+    }
   },
   "packages/app/features/slide-thumbnail-angular": {
-    "maxExportNoteBytes": 782
+    "exportNotes": {
+      "SlideThumbnail": 782
+    }
   },
   "packages/app/features/social-share-buttons-angular": {
-    "maxExportNoteBytes": 841
+    "exportNotes": {
+      "SocialShareButtons": 841
+    }
   },
   "packages/app/features/social-share-buttons-solid": {
-    "maxExportNoteBytes": 756
+    "exportNotes": {
+      "SocialShareButtons": 756
+    }
   },
   "packages/app/features/social-share-buttons-vue": {
-    "maxExportNoteBytes": 582
+    "exportNotes": {
+      "SocialShareButtons": 582
+    }
   },
   "packages/app/features/sort-picker-angular": {
-    "maxExportNoteBytes": 599
+    "exportNotes": {
+      "SortPicker": 599
+    }
   },
   "packages/app/features/sparkline-angular": {
-    "maxExportNoteBytes": 537
+    "exportNotes": {
+      "Sparkline": 537
+    }
   },
   "packages/app/features/spreadsheet-grid-angular": {
     "firstExampleBytes": 1088,
-    "maxExportNoteBytes": 685
+    "exportNotes": {
+      "SpreadsheetGrid": 685,
+      "computeVisibleRange": 582
+    }
   },
   "packages/app/features/spreadsheet-grid-react": {
-    "maxExportNoteBytes": 704
+    "exportNotes": {
+      "SpreadsheetGrid": 704,
+      "computeVisibleRange": 582
+    }
   },
   "packages/app/features/spreadsheet-grid-solid": {
-    "maxExportNoteBytes": 582
+    "exportNotes": {
+      "SpreadsheetGrid": 558,
+      "computeVisibleRange": 582
+    }
   },
   "packages/app/features/spreadsheet-grid-svelte": {
-    "maxExportNoteBytes": 582
+    "exportNotes": {
+      "computeVisibleRange": 582
+    }
   },
   "packages/app/features/spreadsheet-grid-vue": {
-    "maxExportNoteBytes": 582
+    "exportNotes": {
+      "SpreadsheetGrid": 559,
+      "computeVisibleRange": 582
+    }
   },
   "packages/app/features/stage-timeline-solid": {
-    "maxExportNoteBytes": 652
+    "exportNotes": {
+      "StageTimeline": 652
+    }
   },
   "packages/app/features/status-badge-angular": {
     "summaryBytes": 850,
-    "maxExportNoteBytes": 576
+    "exportNotes": {
+      "StatusBadge": 576
+    }
   },
   "packages/app/features/status-badge-solid": {
     "summaryBytes": 771
@@ -3297,118 +5953,203 @@
     "summaryBytes": 843
   },
   "packages/app/features/status-summary-angular": {
-    "maxExportNoteBytes": 528
+    "exportNotes": {
+      "StatusSummary": 528
+    }
   },
   "packages/app/features/status-summary-vue": {
-    "maxExportNoteBytes": 562
+    "exportNotes": {
+      "StatusSummary": 562
+    }
   },
   "packages/app/features/status-timeline-angular": {
-    "maxExportNoteBytes": 619
+    "exportNotes": {
+      "StatusTimeline": 619
+    }
   },
   "packages/app/features/status-timeline-solid": {
-    "maxExportNoteBytes": 942
+    "exportNotes": {
+      "StatusTimeline": 942
+    }
   },
   "packages/app/features/storefront-chrome-angular": {
-    "maxExportNoteBytes": 851
+    "exportNotes": {
+      "StorefrontAnnouncementBar": 624,
+      "StorefrontFooter": 851,
+      "StorefrontTopNav": 703
+    }
   },
   "packages/app/features/storefront-chrome-react": {
     "firstExampleBytes": 1088
   },
   "packages/app/features/subscription-plan-card-angular": {
-    "maxExportNoteBytes": 909
+    "exportNotes": {
+      "SubscriptionPlanCard": 909
+    }
   },
   "packages/app/features/survey-question-angular": {
     "firstExampleBytes": 1053,
-    "maxExportNoteBytes": 662
+    "exportNotes": {
+      "SurveyQuestion": 662
+    }
   },
   "packages/app/features/survey-question-react": {
-    "maxExportNoteBytes": 736
+    "exportNotes": {
+      "SurveyQuestion": 736
+    }
   },
   "packages/app/features/tab-filter-angular": {
-    "maxExportNoteBytes": 585
+    "exportNotes": {
+      "TabFilter": 585
+    }
   },
   "packages/app/features/tab-filter-solid": {
-    "maxExportNoteBytes": 994
+    "exportNotes": {
+      "TabFilter": 994
+    }
   },
   "packages/app/features/tag-input-angular": {
     "summaryBytes": 999,
     "firstExampleBytes": 1218,
-    "maxExportNoteBytes": 1043
+    "exportNotes": {
+      "TagChip": 848,
+      "TagInput": 601,
+      "TagList": 646,
+      "useTagInput": 1043
+    }
   },
   "packages/app/features/tag-input-react": {
     "summaryBytes": 3032,
     "introBytes": 4854,
-    "maxExportNoteBytes": 784
+    "exportNotes": {
+      "TagChip": 546,
+      "TagInput": 667,
+      "useTagInput": 784
+    }
   },
   "packages/app/features/tag-input-solid": {
     "summaryBytes": 972,
     "firstExampleBytes": 1134,
-    "maxExportNoteBytes": 1043
+    "exportNotes": {
+      "TagChip": 575,
+      "TagInput": 710,
+      "useTagInput": 1043
+    }
   },
   "packages/app/features/tag-input-svelte": {
     "summaryBytes": 972,
-    "maxExportNoteBytes": 1042
+    "exportNotes": {
+      "useTagInput": 1042
+    }
   },
   "packages/app/features/tag-input-vue": {
     "summaryBytes": 964,
-    "maxExportNoteBytes": 1045
+    "exportNotes": {
+      "TagChip": 576,
+      "TagInput": 712,
+      "useTagInput": 1045
+    }
   },
   "packages/app/features/thread-tree-react": {
-    "maxExportNoteBytes": 1175
+    "exportNotes": {
+      "ThreadTree": 1175
+    }
   },
   "packages/app/features/three-viewer-angular": {
-    "maxExportNoteBytes": 852
+    "exportNotes": {
+      "ThreeViewer": 852
+    }
   },
   "packages/app/features/three-viewer-react": {
-    "maxExportNoteBytes": 756
+    "exportNotes": {
+      "ThreeViewer": 756
+    }
   },
   "packages/app/features/three-viewer-solid": {
-    "maxExportNoteBytes": 889
+    "exportNotes": {
+      "ThreeViewer": 889
+    }
   },
   "packages/app/features/three-viewer-vue": {
-    "maxExportNoteBytes": 887
+    "exportNotes": {
+      "ThreeViewer": 887
+    }
   },
   "packages/app/features/ticker-row-angular": {
-    "maxExportNoteBytes": 1050
+    "exportNotes": {
+      "TickerRow": 1050
+    }
   },
   "packages/app/features/ticker-row-solid": {
-    "maxExportNoteBytes": 790
+    "exportNotes": {
+      "TickerRow": 790
+    }
   },
   "packages/app/features/ticker-row-vue": {
-    "maxExportNoteBytes": 791
+    "exportNotes": {
+      "TickerRow": 791
+    }
   },
   "packages/app/features/time-slot-picker-angular": {
-    "maxExportNoteBytes": 757
+    "exportNotes": {
+      "TimeSlotPicker": 757
+    }
   },
   "packages/app/features/timeline-angular": {
-    "maxExportNoteBytes": 1077
+    "exportNotes": {
+      "Timeline": 1077,
+      "TimelineEvent": 519,
+      "TimelineRail": 655
+    }
   },
   "packages/app/features/timeline-solid": {
-    "maxExportNoteBytes": 846
+    "exportNotes": {
+      "Timeline": 846
+    }
   },
   "packages/app/features/top-nav-layout-angular": {
-    "maxExportNoteBytes": 738
+    "exportNotes": {
+      "TopNavLayout": 738
+    }
   },
   "packages/app/features/top-nav-layout-solid": {
-    "maxExportNoteBytes": 698
+    "exportNotes": {
+      "TopNavLayout": 698
+    }
   },
   "packages/app/features/top-nav-layout-vue": {
-    "maxExportNoteBytes": 537
+    "exportNotes": {
+      "TopNavLayout": 537
+    }
   },
   "packages/app/features/trace-waterfall-angular": {
-    "maxExportNoteBytes": 955
+    "exportNotes": {
+      "TraceWaterfall": 955,
+      "layoutSpans": 896
+    }
   },
   "packages/app/features/trace-waterfall-react": {
-    "maxExportNoteBytes": 1248
+    "exportNotes": {
+      "TraceWaterfall": 1248,
+      "layoutSpans": 896
+    }
   },
   "packages/app/features/trace-waterfall-solid": {
-    "maxExportNoteBytes": 896
+    "exportNotes": {
+      "TraceWaterfall": 865,
+      "layoutSpans": 896
+    }
   },
   "packages/app/features/trace-waterfall-svelte": {
-    "maxExportNoteBytes": 896
+    "exportNotes": {
+      "layoutSpans": 896
+    }
   },
   "packages/app/features/trace-waterfall-vue": {
-    "maxExportNoteBytes": 896
+    "exportNotes": {
+      "TraceWaterfall": 727,
+      "layoutSpans": 896
+    }
   },
   "packages/app/features/transactions-table-angular": {
     "firstExampleBytes": 1157
@@ -3426,199 +6167,606 @@
     "summaryBytes": 1167
   },
   "packages/app/features/transport-bar-react": {
-    "maxExportNoteBytes": 670
+    "exportNotes": {
+      "TransportBar": 670
+    }
   },
   "packages/app/features/trend-chip-angular": {
-    "maxExportNoteBytes": 619
+    "exportNotes": {
+      "TrendChip": 619
+    }
   },
   "packages/app/features/typing-indicator-angular": {
-    "maxExportNoteBytes": 1005
+    "exportNotes": {
+      "TypingIndicator": 1005
+    }
   },
   "packages/app/features/typing-indicator-solid": {
-    "maxExportNoteBytes": 626
+    "exportNotes": {
+      "TypingIndicator": 626
+    }
   },
   "packages/app/features/typing-indicator-vue": {
-    "maxExportNoteBytes": 616
+    "exportNotes": {
+      "TypingIndicator": 616
+    }
   },
   "packages/app/features/vendor-card-angular": {
-    "maxExportNoteBytes": 1220
+    "exportNotes": {
+      "VendorCard": 1220
+    }
   },
   "packages/app/features/vendor-card-solid": {
-    "maxExportNoteBytes": 623
+    "exportNotes": {
+      "VendorCard": 623
+    }
   },
   "packages/app/features/vendor-card-vue": {
-    "maxExportNoteBytes": 550
+    "exportNotes": {
+      "VendorCard": 550
+    }
   },
   "packages/app/features/video-call-controls-angular": {
-    "maxExportNoteBytes": 835
+    "exportNotes": {
+      "ParticipantTile": 835
+    }
   },
   "packages/app/features/video-call-controls-solid": {
-    "maxExportNoteBytes": 594
+    "exportNotes": {
+      "ParticipantTile": 594
+    }
   },
   "packages/app/features/video-call-controls-vue": {
-    "maxExportNoteBytes": 595
+    "exportNotes": {
+      "ParticipantTile": 595
+    }
   },
   "packages/app/features/video-player-angular": {
-    "maxExportNoteBytes": 549
+    "exportNotes": {
+      "VideoPlayer": 549
+    }
   },
   "packages/app/features/video-scrubber-react": {
-    "maxExportNoteBytes": 606
+    "exportNotes": {
+      "VideoScrubber": 606
+    }
   },
   "packages/app/features/video-timeline-react": {
-    "maxExportNoteBytes": 668
+    "exportNotes": {
+      "VideoTimeline": 564,
+      "computeRippleUpdates": 668
+    }
   },
   "packages/app/features/vite-config-default": {
     "summaryBytes": 1022,
     "introBytes": 11324,
-    "maxExportNoteBytes": 1689
+    "exportNotes": {
+      "createDefaultViteConfig": 818,
+      "createFrameworkViteConfig": 1689,
+      "isInstalled": 557,
+      "resolveApiBaseUrl": 951,
+      "resolveViteApiConfig": 542,
+      "rootRelativeAssetsPlugin": 692,
+      "svelteKitPrecache": 583,
+      "svelteKitPwaPlugins": 592,
+      "svelteKitShellFiles": 536,
+      "svelteKitStaticSite": 983
+    }
+  },
+  "packages/app/features/vite-config-default#./assets": {
+    "exportNotes": {
+      "rootRelativeAssetsPlugin": 692
+    }
+  },
+  "packages/app/features/vite-config-default#./framework": {
+    "exportNotes": {
+      "createFrameworkViteConfig": 1689,
+      "isInstalled": 557,
+      "resolveApiBaseUrl": 951,
+      "resolveViteApiConfig": 542
+    }
   },
   "packages/app/features/vite-config-default#./sveltekit": {
-    "maxExportNoteBytes": 983
+    "exportNotes": {
+      "svelteKitPrecache": 583,
+      "svelteKitPwaPlugins": 592,
+      "svelteKitShellFiles": 536,
+      "svelteKitStaticSite": 983
+    }
   },
   "packages/app/features/vote-cluster-angular": {
-    "maxExportNoteBytes": 609
+    "exportNotes": {
+      "VoteCluster": 609
+    }
   },
   "packages/app/features/vote-cluster-react": {
-    "maxExportNoteBytes": 651
+    "exportNotes": {
+      "VoteCluster": 651
+    }
   },
   "packages/app/features/vote-cluster-solid": {
-    "maxExportNoteBytes": 621
+    "exportNotes": {
+      "VoteCluster": 621
+    }
   },
   "packages/app/features/vote-cluster-vue": {
-    "maxExportNoteBytes": 622
+    "exportNotes": {
+      "VoteCluster": 622
+    }
   },
   "packages/app/features/weather-card-angular": {
-    "maxExportNoteBytes": 603
+    "exportNotes": {
+      "WeatherCard": 603
+    }
   },
   "packages/app/features/webhook-inspector-angular": {
-    "maxExportNoteBytes": 780
+    "exportNotes": {
+      "WebhookInspector": 780
+    }
   },
   "packages/app/features/webhook-inspector-solid": {
-    "maxExportNoteBytes": 534
+    "exportNotes": {
+      "WebhookInspector": 534
+    }
   },
   "packages/app/features/whiteboard-canvas-angular": {
     "summaryBytes": 1082,
-    "maxExportNoteBytes": 638
+    "exportNotes": {
+      "WhiteboardCanvas": 638
+    }
   },
   "packages/app/features/whiteboard-canvas-react": {
     "summaryBytes": 1024,
-    "maxExportNoteBytes": 757
+    "exportNotes": {
+      "WhiteboardCanvas": 757
+    }
   },
   "packages/app/features/whiteboard-canvas-solid": {
     "summaryBytes": 1024,
-    "maxExportNoteBytes": 788
+    "exportNotes": {
+      "WhiteboardCanvas": 788
+    }
   },
   "packages/app/features/whiteboard-canvas-svelte": {
     "summaryBytes": 1027
   },
   "packages/app/features/whiteboard-canvas-vue": {
     "summaryBytes": 1018,
-    "maxExportNoteBytes": 787
+    "exportNotes": {
+      "WhiteboardCanvas": 787
+    }
   },
   "packages/app/features/wiki-page-header-angular": {
-    "maxExportNoteBytes": 925
+    "exportNotes": {
+      "WikiPageHeader": 925
+    }
   },
   "packages/app/features/wiki-page-header-vue": {
-    "maxExportNoteBytes": 599
+    "exportNotes": {
+      "WikiPageHeader": 599
+    }
   },
   "packages/app/features/word-cloud-angular": {
-    "maxExportNoteBytes": 964
+    "exportNotes": {
+      "WordCloud": 692,
+      "estimateBBox": 615,
+      "packWords": 964
+    }
   },
   "packages/app/features/word-cloud-react": {
-    "maxExportNoteBytes": 960
+    "exportNotes": {
+      "WordCloud": 832,
+      "estimateBBox": 615,
+      "packWords": 960
+    }
   },
   "packages/app/features/word-cloud-solid": {
-    "maxExportNoteBytes": 960
+    "exportNotes": {
+      "WordCloud": 632,
+      "estimateBBox": 615,
+      "packWords": 960
+    }
   },
   "packages/app/features/word-cloud-svelte": {
-    "maxExportNoteBytes": 964
+    "exportNotes": {
+      "estimateBBox": 615,
+      "packWords": 964
+    }
   },
   "packages/app/features/word-cloud-vue": {
-    "maxExportNoteBytes": 958
+    "exportNotes": {
+      "WordCloud": 629,
+      "estimateBBox": 615,
+      "packWords": 958
+    }
   },
   "packages/app/frameworks/angular": {
-    "maxExportNoteBytes": 1614
+    "exportNotes": {
+      "Link": 1314,
+      "MolLazy": 1614,
+      "MolSlotCopy": 842,
+      "RoutedView": 597,
+      "SessionReady": 1460,
+      "WrappedChildren": 612,
+      "placeContent": 1035,
+      "placeContentBefore": 1219,
+      "placeElement": 586,
+      "placeElementBefore": 1494,
+      "provideRouter": 750,
+      "renderedParent": 1081,
+      "rendersNode": 589,
+      "setElementPresent": 787,
+      "setHostRoot": 1463,
+      "slotElement": 650,
+      "t": 544,
+      "useAuth": 742,
+      "useConsumedSearchParam": 663,
+      "useEditor": 551,
+      "useForm": 788,
+      "useHostPresence": 805,
+      "useHttp": 1143,
+      "useI18nError": 568,
+      "useIsActive": 526,
+      "useLinkRouter": 1118,
+      "useListRoute": 1117,
+      "useOAuth": 1228,
+      "useOptimisticToggle": 986,
+      "useOptimisticValue": 1039,
+      "usePlacement": 1401,
+      "useProfileForm": 951,
+      "usePromise": 965,
+      "useStoragePreference": 1304,
+      "useStorageValue": 953,
+      "useStore": 1000,
+      "useVerifyPaymentReturn": 1511
+    }
+  },
+  "packages/app/frameworks/angular#./ai-models": {
+    "exportNotes": {
+      "useAIModels": 679
+    }
+  },
+  "packages/app/frameworks/angular#./chat": {
+    "exportNotes": {
+      "useChat": 556
+    }
   },
   "packages/app/frameworks/angular#./link": {
-    "maxExportNoteBytes": 1314
+    "exportNotes": {
+      "Link": 1314
+    }
   },
   "packages/app/frameworks/angular-ui": {
     "summaryBytes": 1277,
-    "maxExportNoteBytes": 1154
+    "exportNotes": {
+      "Alert": 649,
+      "AuthGuard": 1154,
+      "Button": 575,
+      "ConfirmButton": 590,
+      "Dropdown": 807,
+      "ElementPropsWriter": 746,
+      "Input": 553,
+      "Modal": 857,
+      "MolIconSvg": 592,
+      "PageShell": 548,
+      "PanelCloseProvider": 538,
+      "ThemeToggle": 524,
+      "ToastProvider": 599,
+      "Tooltip": 853,
+      "UserMenuPopoverPanel": 611,
+      "adoptHostDataMolId": 853,
+      "getModalWrapperStyle": 712,
+      "getTooltipArrowStyle": 782,
+      "moveRestAttributes": 563,
+      "reapplyRestAttributes": 893,
+      "useIsDesktop": 585
+    }
   },
   "packages/app/frameworks/angular-ui#./components/Tooltip.js": {
-    "maxExportNoteBytes": 853
+    "exportNotes": {
+      "Tooltip": 853
+    }
   },
   "packages/app/frameworks/react": {
     "summaryBytes": 5255,
     "firstExampleBytes": 1051,
     "introBytes": 14481,
-    "maxExportNoteBytes": 1995
+    "exportNotes": {
+      "MoleculeProvider": 567,
+      "SessionReady": 1735,
+      "useAuth": 1952,
+      "useConsumedSearchParam": 663,
+      "useEditor": 563,
+      "useForm": 740,
+      "useHttp": 776,
+      "useI18nError": 588,
+      "useLinkRouter": 861,
+      "useListRoute": 805,
+      "useOAuth": 552,
+      "useOptimisticToggle": 1106,
+      "useOptimisticValue": 1995,
+      "useProfileForm": 867,
+      "usePromise": 869,
+      "useStateProvider": 570,
+      "useStoragePreference": 861,
+      "useStore": 581,
+      "useT": 1297,
+      "useVerifyPaymentReturn": 1463
+    }
   },
   "packages/app/frameworks/react#./link": {
-    "maxExportNoteBytes": 1101
+    "exportNotes": {
+      "Link": 1101
+    }
   },
   "packages/app/frameworks/react#./render": {
-    "maxExportNoteBytes": 1271
+    "exportNotes": {
+      "slot": 637,
+      "useCommittedRef": 1006,
+      "useEffectEvent": 892,
+      "useStableCallback": 949,
+      "useValueAtKeyChange": 1271
+    }
   },
   "packages/app/frameworks/react-native-ui": {
-    "maxExportNoteBytes": 871
+    "exportNotes": {
+      "Button": 787,
+      "TextField": 871
+    }
   },
   "packages/app/frameworks/react-native-ui#./elements": {
-    "maxExportNoteBytes": 871
+    "exportNotes": {
+      "Link": 532,
+      "TextField": 871,
+      "canvasSize": 524
+    }
   },
   "packages/app/frameworks/react-ui": {
     "summaryBytes": 4875,
     "introBytes": 12380,
-    "maxExportNoteBytes": 1525
+    "exportNotes": {
+      "AuthGuard": 1525,
+      "FloatingInput": 840,
+      "Form": 691,
+      "Icon": 686,
+      "LanguagePicker": 842,
+      "OptimisticToggleButton": 567,
+      "ResponsiveAppShellDrawer": 652,
+      "SidebarUserCard": 545,
+      "ThemeToggle": 753,
+      "UserMenuPopoverPanel": 666,
+      "useIsDesktop": 696
+    }
   },
   "packages/app/frameworks/solid": {
     "firstExampleBytes": 1042,
-    "maxExportNoteBytes": 1546
+    "exportNotes": {
+      "Link": 995,
+      "MoleculeProvider": 705,
+      "NodeItems": 535,
+      "PresentWhileNode": 519,
+      "ResolveNode": 1096,
+      "RoutedView": 521,
+      "SessionReady": 1546,
+      "rendersNode": 533,
+      "resolveNode": 814,
+      "useAuth": 793,
+      "useConsumedSearchParam": 824,
+      "useForm": 745,
+      "useHttp": 1024,
+      "useI18nError": 579,
+      "useLinkRouter": 1016,
+      "useListRoute": 1011,
+      "useOAuth": 731,
+      "useOptimisticToggle": 959,
+      "useOptimisticValue": 991,
+      "useProfileForm": 900,
+      "usePromise": 561,
+      "useStoragePreference": 1010,
+      "useStorageValue": 763,
+      "useStore": 815,
+      "useT": 666,
+      "useVerifyPaymentReturn": 818
+    }
+  },
+  "packages/app/frameworks/solid#./ai-models": {
+    "exportNotes": {
+      "useAIModels": 548
+    }
   },
   "packages/app/frameworks/solid#./link": {
-    "maxExportNoteBytes": 995
+    "exportNotes": {
+      "Link": 995
+    }
+  },
+  "packages/app/frameworks/solid#./push": {
+    "exportNotes": {
+      "usePush": 536
+    }
   },
   "packages/app/frameworks/solid-ui": {
     "summaryBytes": 885,
-    "maxExportNoteBytes": 1484
+    "exportNotes": {
+      "Alert": 830,
+      "AuthGuard": 1484,
+      "Dropdown": 966,
+      "FloatingInput": 929,
+      "FormField": 775,
+      "Icon": 1012,
+      "Modal": 1111,
+      "ResponsiveAppShellDrawer": 574,
+      "Switch": 788,
+      "ThemeToggle": 759,
+      "Toast": 593
+    }
   },
   "packages/app/frameworks/svelte": {
-    "maxExportNoteBytes": 1589
+    "exportNotes": {
+      "createOAuthHelpers": 921,
+      "setMoleculeContext": 544,
+      "useAsyncState": 538,
+      "useAuth": 814,
+      "useCapacitorApp": 753,
+      "useConsumedSearchParam": 781,
+      "useEditor": 566,
+      "useForm": 1258,
+      "useHttp": 1114,
+      "useI18nError": 807,
+      "useIsActive": 530,
+      "useLinkRouter": 1080,
+      "useListRoute": 1239,
+      "useOAuth": 1171,
+      "useOptimisticToggle": 970,
+      "useOptimisticValue": 1256,
+      "useProfileForm": 992,
+      "usePromise": 1241,
+      "useStoragePreference": 1212,
+      "useStorageValue": 1059,
+      "useStore": 1179,
+      "useVerifyPaymentReturn": 1589
+    }
+  },
+  "packages/app/frameworks/svelte#./ai-models": {
+    "exportNotes": {
+      "useAIModels": 815
+    }
+  },
+  "packages/app/frameworks/svelte#./chat": {
+    "exportNotes": {
+      "useChat": 593
+    }
+  },
+  "packages/app/frameworks/svelte#./push": {
+    "exportNotes": {
+      "usePush": 634
+    }
   },
   "packages/app/frameworks/svelte-ui": {
     "summaryBytes": 1734,
-    "maxExportNoteBytes": 1368
+    "exportNotes": {
+      "DropdownTriggerProps": 708,
+      "cn": 564,
+      "getAccordionClasses": 1368,
+      "getAlertClasses": 548,
+      "getAvatarClasses": 984,
+      "getCardClasses": 607,
+      "getCheckboxClasses": 580,
+      "getContainerClasses": 528,
+      "getDropdownContentClasses": 1308,
+      "getFlexClasses": 542,
+      "getFormFieldClasses": 682,
+      "getModalContentClasses": 1127,
+      "getModalWrapperStyle": 899,
+      "getPaginationClasses": 1213,
+      "getProgressClasses": 796,
+      "getSkeletonClasses": 531,
+      "getSpinnerClasses": 664,
+      "getSwitchClasses": 890,
+      "getTableClasses": 1126,
+      "getTabsListClasses": 941,
+      "getToastClasses": 940,
+      "getTooltipArrowStyle": 1263,
+      "getTooltipClasses": 775
+    }
   },
   "packages/app/frameworks/vue": {
     "summaryBytes": 1069,
     "firstExampleBytes": 1152,
-    "maxExportNoteBytes": 2326
+    "exportNotes": {
+      "Link": 1124,
+      "SessionReady": 1482,
+      "toChildArray": 1149,
+      "useAsyncState": 712,
+      "useAuth": 978,
+      "useConsumedSearchParam": 681,
+      "useForm": 993,
+      "useHttp": 1175,
+      "useI18nError": 813,
+      "useLinkRouter": 1096,
+      "useListRoute": 1041,
+      "useOAuth": 1027,
+      "useOptimisticToggle": 1021,
+      "useOptimisticValue": 2326,
+      "useProfileForm": 867,
+      "usePromise": 857,
+      "useStoragePreference": 1285,
+      "useStorageValue": 921,
+      "useStore": 1553,
+      "useT": 941,
+      "useVerifyPaymentReturn": 1481
+    }
+  },
+  "packages/app/frameworks/vue#./ai-models": {
+    "exportNotes": {
+      "useAIModels": 682
+    }
   },
   "packages/app/frameworks/vue#./link": {
-    "maxExportNoteBytes": 1124
+    "exportNotes": {
+      "Link": 1124
+    }
+  },
+  "packages/app/frameworks/vue#./push": {
+    "exportNotes": {
+      "usePush": 677
+    }
   },
   "packages/app/frameworks/vue#./testing/setup": {
     "summaryBytes": 861
   },
   "packages/app/frameworks/vue-ui": {
-    "maxExportNoteBytes": 1943
+    "exportNotes": {
+      "Alert": 861,
+      "AuthGuard": 1943,
+      "Card": 592,
+      "ConfirmButton": 537,
+      "Dropdown": 1126,
+      "FloatingInput": 860,
+      "Icon": 766,
+      "Input": 527,
+      "LanguagePicker": 632,
+      "LoadErrorBannerProps": 540,
+      "Modal": 1132,
+      "PageShell": 656,
+      "ResponsiveAppShellDrawer": 706,
+      "Select": 568,
+      "SidebarUserCard": 687,
+      "Table": 597,
+      "Tabs": 594,
+      "ThemeToggle": 544,
+      "Tooltip": 572,
+      "UserMenuPopover": 517,
+      "UserMenuPopoverPanel": 772,
+      "useIsDesktop": 747
+    }
   },
   "packages/app/frameworks/vue-ui#./components/Tooltip.js": {
-    "maxExportNoteBytes": 572
+    "exportNotes": {
+      "Tooltip": 572
+    }
   },
   "packages/app/infrastructure/bond": {
-    "maxExportNoteBytes": 630
+    "exportNotes": {
+      "requireSingleton": 630
+    }
   },
   "packages/app/infrastructure/bonds-default": {
     "summaryBytes": 2744,
     "introBytes": 5489,
-    "maxExportNoteBytes": 1555
+    "exportNotes": {
+      "createDefaultAuthClient": 1555,
+      "createDefaultAuthClientWithFetchClient": 1444,
+      "createDefaultAuthClientWithHttpSync": 1464,
+      "createDefaultHttpClientWithAuthBearer": 901
+    }
   },
   "packages/app/infrastructure/bonds-default-angular": {
     "summaryBytes": 2994,
     "introBytes": 5743,
-    "maxExportNoteBytes": 1340
+    "exportNotes": {
+      "bootstrapApp": 1340,
+      "setupAppRoutingAngularRouter": 535
+    }
   },
   "packages/app/infrastructure/bonds-default-react": {
     "summaryBytes": 3095,
@@ -3627,17 +6775,26 @@
   "packages/app/infrastructure/bonds-default-solid": {
     "summaryBytes": 2785,
     "introBytes": 5294,
-    "maxExportNoteBytes": 907
+    "exportNotes": {
+      "bootstrapApp": 907,
+      "setupAppRoutingSolidRouter": 566
+    }
   },
   "packages/app/infrastructure/bonds-default-svelte": {
     "summaryBytes": 2780,
     "introBytes": 5290,
-    "maxExportNoteBytes": 1004
+    "exportNotes": {
+      "bootstrapApp": 1004,
+      "setupAppRoutingSvelteKit": 829
+    }
   },
   "packages/app/infrastructure/bonds-default-vue": {
     "summaryBytes": 2773,
     "introBytes": 5268,
-    "maxExportNoteBytes": 885
+    "exportNotes": {
+      "bootstrapApp": 885,
+      "setupAppRoutingVueRouter": 611
+    }
   },
   "packages/app/locales/author-bio-card": {
     "emDashCount": 1
@@ -3652,22 +6809,33 @@
     "emDashCount": 1
   },
   "packages/app/native/health": {
-    "maxExportNoteBytes": 732
+    "exportNotes": {
+      "getProvider": 732
+    }
   },
   "packages/app/native/network": {
-    "maxExportNoteBytes": 615
+    "exportNotes": {
+      "createNetworkAwareFetch": 615,
+      "getConnectionTypeName": 610
+    }
   },
   "packages/app/native/push": {
-    "maxExportNoteBytes": 1108
+    "exportNotes": {
+      "enablePushOnCurrentDevice": 1108
+    }
   },
   "packages/app/utilities/react-ui-kit-components": {
     "summaryBytes": 1486
   },
   "packages/app/utilities/react-ui-kit-components#./icons": {
-    "maxExportNoteBytes": 552
+    "exportNotes": {
+      "createIconRenderer": 552
+    }
   },
   "packages/tooling/eslint-config": {
     "summaryBytes": 1181,
-    "maxExportNoteBytes": 1060
+    "exportNotes": {
+      "moleculeEslintConfig": 1060
+    }
   }
 }

@@ -2588,4 +2588,158 @@ describe('summarizeCachedStrict', () => {
     )
     expect(extWarm).toMatchObject({ available: true, cached: true, method: 'extractive' })
   })
+
+  it('enforces requireMetadata on summarizeCached warm/offline reads and fresh writes, keeps depth-20 wrapper cache identity, and passes cached policyId to validateSummary', async () => {
+    const defaults = { format: 'tldr' as const, maxWords: 12 }
+    const input = { text: 'Summarize cached metadata enforcement text.', ...defaults }
+
+    // 1. Polluted warm cache rows (placeholder model or missing prompt) are rejected when requireMetadata: true.
+    for (const [label, row] of [
+      [
+        'placeholder-unknown',
+        { summary: 'Cached bad model.', withinCap: true, model: 'unknown', prompt: 'p1' },
+      ],
+      [
+        'placeholder-na',
+        { summary: 'Cached n/a model.', withinCap: true, model: 'n/a', prompt: 'p1' },
+      ],
+      ['missing-prompt', { summary: 'Cached no prompt.', withinCap: true, model: 'real-v1' }],
+    ] as const) {
+      const f = tempCacheFile()
+      const exactKey = summaryKey({ ...input, model: 'real-v1', provider: 'p-meta' })
+      writeFileSync(
+        f,
+        JSON.stringify({
+          version: 1,
+          entries: {
+            [exactKey]: { ...row, provider: 'p-meta', contentKey: summaryContentKey(input) },
+          },
+        }),
+        'utf8',
+      )
+
+      const offlineMiss = await summarizeCached(input, {
+        cache: createFileSummaryCache(f),
+        offline: true,
+        requireMetadata: true,
+      })
+      expect(offlineMiss.cached, `offline ${label}`).toBe(false)
+      expect(offlineMiss.summary, `offline ${label}`).toBe('')
+    }
+
+    // 2. Fresh summarizeCached with requireMetadata: true rejects placeholder model / missing prompt,
+    //    writes NOTHING to cache, and falls through to a valid fallback summarizer.
+    const cache = createFileSummaryCache(tempCacheFile())
+    const badMetaProvider: AISummarizationProvider = {
+      name: 'bad-meta',
+      summarize: async () => ({
+        summary: 'Bad metadata summary.',
+        withinCap: true,
+        model: 'unknown',
+      }),
+    }
+    const onlyBad = await summarizeCached(input, {
+      cache,
+      summarizers: [badMetaProvider],
+      requireMetadata: true,
+    })
+    expect(onlyBad.summary).toBe('')
+    expect(onlyBad.withinCap).toBe(false)
+    expect(onlyBad.rejectionReason).toBe('missing-metadata')
+    expect(onlyBad.model).toBeUndefined()
+    expect(onlyBad.prompt).toBeUndefined()
+    expect(cache.entries()).toEqual({})
+
+    const goodMetaProvider: AISummarizationProvider = {
+      name: 'good-meta',
+      summarize: async () => ({
+        summary: 'Clean verified summary.',
+        withinCap: true,
+        model: 'real-model-v1',
+        prompt: 'section-tldr-v1',
+      }),
+    }
+    const fallbackOk = await summarizeCached(input, {
+      cache,
+      summarizers: [badMetaProvider, goodMetaProvider],
+      requireMetadata: true,
+    })
+    expect(fallbackOk).toMatchObject({
+      summary: 'Clean verified summary.',
+      withinCap: true,
+      model: 'real-model-v1',
+      prompt: 'section-tldr-v1',
+      cached: false,
+    })
+    expect(Object.keys(cache.entries())).toHaveLength(1)
+
+    // 3. Depth-20 transparent wrapper chain keeps ONE cache identity and hits cache with zero extra AI calls.
+    const deepCache = createFileSummaryCache(tempCacheFile())
+    const deepAi = makeAiProvider(['Depth twenty cached summary.'], 'gpt-5-mini', 'openai')
+    const base = createProvider({ aiProvider: deepAi.ai, model: 'gpt-5-mini' })
+    let deepWrapped = base
+    for (let i = 1; i <= 20; i += 1) {
+      deepWrapped =
+        i % 2 === 0
+          ? decorateSummarizer(deepWrapped, { name: `depth-dec-${i}` })
+          : inheritSummarizerIdentity(
+              { name: `depth-inh-${i}`, summarize: (req) => deepWrapped.summarize(req) },
+              deepWrapped,
+            )
+    }
+    const deepInput = { text: 'Depth twenty wrapper cache key prose.', ...defaults }
+    const first = await summarizeCachedStrict(deepInput, {
+      cache: deepCache,
+      summarizer: base,
+      prompt: 'p-deep',
+      requireMetadata: true,
+    })
+    const second = await summarizeCachedStrict(deepInput, {
+      cache: deepCache,
+      summarizer: deepWrapped,
+      prompt: 'p-deep',
+      requireMetadata: true,
+    })
+    expect(deepAi.calls).toBe(1)
+    expect(first.available && second.available).toBe(true)
+    expect(first.key).toBe(second.key)
+    expect(second.cached).toBe(true)
+    expect(Object.keys(deepCache.entries())).toHaveLength(1)
+
+    // 4. makeIsStrictlyUsable forwards entry.policyId when caller policyId is omitted on keyless offline hit.
+    const policyCache = createFileSummaryCache(tempCacheFile())
+    const policyText = 'Policy tagged offline entry prose.'
+    const policyInput = { text: policyText, ...defaults }
+    const taggedKey = summaryKey({
+      ...policyInput,
+      model: 'gpt-5-mini',
+      provider: 'openai',
+      policyId: 'strict-pol-v1',
+    })
+    policyCache.set(taggedKey, {
+      summary: 'Policy tagged cached summary.',
+      withinCap: true,
+      model: 'gpt-5-mini',
+      provider: 'openai',
+      prompt: 'p-pol',
+      policyId: 'strict-pol-v1',
+      contentKey: summaryContentKey(policyInput),
+    })
+    const observedPolicyIds: Array<string | undefined> = []
+    const offlinePolHit = await summarizeCachedStrict(policyInput, {
+      cache: policyCache,
+      summarizers: [],
+      requireMetadata: true,
+      validateSummary: (_summary, ctx) => {
+        observedPolicyIds.push(ctx.policyId)
+        return ctx.policyId === 'strict-pol-v1'
+      },
+    })
+    expect(observedPolicyIds).toEqual(['strict-pol-v1'])
+    expect(offlinePolHit).toMatchObject({
+      available: true,
+      cached: true,
+      summary: 'Policy tagged cached summary.',
+    })
+  })
 })

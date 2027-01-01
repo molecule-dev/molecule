@@ -7,6 +7,14 @@
  * moderation authorization.
  *
  * @module
+ *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * - **HTTP status precedence (`createCommentRouter`):**
+ *   - `POST /:resourceType/:resourceId/comments`: `401` (unauthenticated when `allowGuestComments` is `false`) -> `400` (invalid `:resourceType` or unlisted in `allowedResourceTypes`, checked BEFORE access policy) -> `400` (body or guest `authorName` validation) -> `404` (denied, closed, or unregistered parent access policy) -> `400` (invalid or cross-resource `parentId`) -> `201` with `Comment`.
+ *   - `GET /:resourceType/:resourceId/comments` and `/count`: `400` (invalid `:resourceType` or unlisted in `allowedResourceTypes`, checked BEFORE access policy) -> `404` (denied, closed, or unregistered parent access policy) -> `200`.
+ *   - Single-comment routes (`/comments/:commentId` GET/PUT/DELETE/replies): `404` (missing comment, unlisted `allowedResourceTypes`, or denied/closed/unregistered parent access policy), `401` signed out on PUT/DELETE, `403` non-author PUT (including parent moderator and guest comments) or non-author/non-moderator DELETE, `204` DELETE by author or parent moderator (`action: 'moderate'`), `200` GET/PUT/replies.
  */
 
 import { type Request, type RequestHandler, type Response, Router } from 'express'

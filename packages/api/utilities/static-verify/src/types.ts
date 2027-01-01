@@ -372,6 +372,10 @@ export interface AssertPublishedSiteOptions {
   allowLocalDeploymentUrls?: boolean
   /** Permit duplicate active element `id` attributes inside an HTML document (defaults to `false`). */
   allowDuplicateIds?: boolean
+  /** Permit an empty published output directory with 0 emitted files (defaults to `false`). */
+  allowEmptyOutput?: boolean
+  /** Permit a published output directory with emitted files but 0 HTML documents (defaults to `false`). */
+  allowNoHtml?: boolean
   /** Optional custom site-specific policy checks executed after built-in checks. */
   policies?: readonly PublishedSitePolicyCheck[]
 }

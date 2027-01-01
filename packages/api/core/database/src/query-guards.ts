@@ -1,7 +1,7 @@
 /**
  * Argument-shape guards for the DataStore query entry points.
  *
- * `findMany(table, options)` takes an options OBJECT — `{ where: [...] }` —
+ * `findMany(table, options)` takes an options OBJECT (`{ where: [...] }`),
  * while `findOne(table, where)`, `count(table, where?)`, `updateMany(table,
  * where, data)` and `deleteMany(table, where)` take the condition ARRAY
  * itself. A caller that swaps the two shapes is not caught by a `tsx` run
@@ -35,7 +35,7 @@ const OPERATORS = '=, !=, >, <, >=, <=, in, not_in, like, ilike, is_null, is_not
 
 /**
  * Whether a value is a plain object (not an array, null, a class instance, a
- * date, or a function) — the only shape the query API accepts.
+ * date, or a function): the only shape the query API accepts.
  *
  * @param value - The value to inspect.
  * @returns True when the value is a plain object.
@@ -91,7 +91,7 @@ function assertConditionEntries(
 }
 
 /**
- * Validates one `where` argument — the array itself, never a wrapper object.
+ * Validates one `where` argument: the array itself, never a wrapper object.
  *
  * @param where - The value the caller passed as conditions.
  * @param label - The argument path named in the thrown error.
@@ -128,7 +128,7 @@ function assertConditionArray(
 }
 
 /**
- * Validates a `where` argument for `findOne`, `updateMany` and `deleteMany` —
+ * Validates a `where` argument for `findOne`, `updateMany` and `deleteMany`:
  * these take the condition array ITSELF (`[{ field, operator, value }]`), never
  * a `{ where: [...] }` options object and never a bare key map.
  *
@@ -147,7 +147,7 @@ export function assertWhereConditions(
 }
 
 /**
- * Validates `count`'s optional `where` argument — the condition array ITSELF,
+ * Validates `count`'s optional `where` argument: the condition array ITSELF,
  * or `undefined` for "count every row".
  *
  * @param where - The value the caller passed as conditions.
