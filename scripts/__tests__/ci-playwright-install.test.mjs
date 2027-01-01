@@ -88,6 +88,7 @@ function execute(filter, { installExit = 0, scopeExit = 0, browserExit = 0 } = {
 describe('CI Chromium follows the affected test scope', () => {
   it.each([
     'packages/api/core/ai-tools', // Trace-count replay executes a real browser.
+    'packages/app/core/fonts', // Local @font-face CSS loading runs in Chromium.
     'packages/app/features/e2e-fixtures-default',
     'packages/app/features/margin-notes-html', // Computed desktop/mobile geometry runs in Chromium.
     'packages/app/bonds/e2e/preview',
@@ -210,6 +211,7 @@ describe('CI Chromium follows the affected test scope', () => {
       }
     }
     walkPackages(path.join(ROOT, 'packages'))
+    expect(chromiumPkgs).toContain('packages/app/core/fonts')
     expect(chromiumPkgs).toContain('packages/app/features/margin-notes-html')
     for (const pkg of chromiumPkgs) {
       expect(execute(pkg).installed, `${pkg} launches Chromium but CI skips install`).toEqual([
