@@ -5831,7 +5831,7 @@
     "group": "resources",
     "source": "packages/api/resources/article",
     "version": "1.12.7",
-    "sha256": "418870b5eb4e74953dbd9e7b93f993728e2b0b6e29f63bfddf69b62285061f2d",
+    "sha256": "841bbfb351e6499d1835d1405958770cd6055eb269d7b2298e9730b9744fd65d",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -5887,7 +5887,7 @@
     "group": "resources",
     "source": "packages/api/resources/comment",
     "version": "1.8.6",
-    "sha256": "5ddc332da19ee1e3a44f749dacc8e2be26334778f96e74038d448c9404cd57f4",
+    "sha256": "c81099929099d8a5bedbebe2a8e90cd6a154ce9c152b1024a4caf3642e4b6e88",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",

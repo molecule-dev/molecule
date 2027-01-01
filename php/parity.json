@@ -10711,7 +10711,7 @@
       "group": "resources",
       "source": "packages/api/resources/article",
       "version": "1.12.7",
-      "digest": "38dbd40d42bff0f3bde373e3986e83acc42a86813504e22e585ce9c37bd05f46",
+      "digest": "8ca4e41f835b9953b17e33604c9e94ecde8c1a51fef74145fb60d2d82d44a3fe",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10811,7 +10811,7 @@
       "group": "resources",
       "source": "packages/api/resources/comment",
       "version": "1.8.6",
-      "digest": "af1a2c2dd23eeac349979d178cb1b798ddb214bdfc744f326f3b03e9d56d4e13",
+      "digest": "713011988fde9774712c7cac488421247f517a196031999809e81a63db61cc6d",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
