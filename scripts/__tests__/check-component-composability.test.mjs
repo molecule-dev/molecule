@@ -267,34 +267,39 @@ describe('check-component-composability', () => {
     expect(res.output).toContain('adds slot prop `badgeSlot`')
   })
 
-  it('prunes stale ledger entries with --fix and fails on stale entries without --fix', () => {
-    const dir = makeFixture({
-      'packages/app/features/ok-react/package.json': JSON.stringify({
-        name: '@molecule/app-ok-react',
-        peerDependencies: { react: '^19.0.0' },
-      }),
-      'packages/app/features/ok-react/src/index.ts': `export { OkCard } from './OkCard.js'\n`,
-      'packages/app/features/ok-react/src/OkCard.tsx': `
+  // Runs three sequential check-component-composability subprocesses against a temp fixture (~3s on CI runners).
+  it(
+    'prunes stale ledger entries with --fix and fails on stale entries without --fix',
+    { timeout: 20_000 },
+    () => {
+      const dir = makeFixture({
+        'packages/app/features/ok-react/package.json': JSON.stringify({
+          name: '@molecule/app-ok-react',
+          peerDependencies: { react: '^19.0.0' },
+        }),
+        'packages/app/features/ok-react/src/index.ts': `export { OkCard } from './OkCard.js'\n`,
+        'packages/app/features/ok-react/src/OkCard.tsx': `
         export interface OkCardProps { children?: unknown; className?: string }
         export function OkCard({ children, className }: OkCardProps) {
           return <div className={className}>{children}</div>
         }
       `,
-      'scripts/component-composability-pending.json': JSON.stringify(
-        { 'packages/app/features/ok-react': { missingChildren: ['OkCard'] } },
-        null,
-        2,
-      ),
-    })
+        'scripts/component-composability-pending.json': JSON.stringify(
+          { 'packages/app/features/ok-react': { missingChildren: ['OkCard'] } },
+          null,
+          2,
+        ),
+      })
 
-    const before = runCheck(dir)
-    expect(before.status).toBe(1)
-    expect(before.output).toContain('now supports children')
+      const before = runCheck(dir)
+      expect(before.status).toBe(1)
+      expect(before.output).toContain('now supports children')
 
-    const fixed = runCheck(dir, ['--fix'])
-    expect(fixed.status, fixed.output).toBe(0)
+      const fixed = runCheck(dir, ['--fix'])
+      expect(fixed.status, fixed.output).toBe(0)
 
-    const after = runCheck(dir)
-    expect(after.status, after.output).toBe(0)
-  })
+      const after = runCheck(dir)
+      expect(after.status, after.output).toBe(0)
+    },
+  )
 })

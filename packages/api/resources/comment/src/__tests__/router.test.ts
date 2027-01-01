@@ -4583,10 +4583,10 @@ describe('createCommentRouter', () => {
     },
   )
 
-  // Exercises both SQLite and a fresh in-memory PGlite pool across concurrent createComment + rename/delete transactions.
+  // Exercises both SQLite and a fresh in-memory PGlite pool across concurrent createComment + rename/delete transactions (~9s on CI runners).
   it(
     'serializes concurrent createComment with rename/delete inside a shared transaction and migrates standalone wildcard plural slug threads when switching to resolveArticleResourceId on SQLite and PGlite (H1-R15, M2-R15)',
-    { timeout: 15_000 },
+    { timeout: 45_000 },
     async () => {
       const runRound15Checks = async (
         authorId: string,
