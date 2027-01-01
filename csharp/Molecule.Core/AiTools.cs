@@ -1142,7 +1142,7 @@ public static class AiToolSchemas
         "properties": {
           "name": {
             "type": "string",
-            "description": "Skill name (e.g. \"api-patterns\", \"styling\") or relative path to SKILL.md."
+            "description": "Skill name (e.g. \"database\", \"security\") or relative path to SKILL.md."
           }
         },
         "required": ["name"]

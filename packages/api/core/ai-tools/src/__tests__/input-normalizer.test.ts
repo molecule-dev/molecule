@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   guardToolExecute,
+  hasEditReplacementField,
   missingParamError,
   type NormalizableSchema,
+  normalizeEditReplacement,
+  normalizeExpectedRevision,
   normalizeToolInput,
 } from '../input-normalizer.js'
 import { TOOL_SCHEMAS } from '../schemas.js'
@@ -218,6 +221,135 @@ describe('every declared tool schema', () => {
       })
       const result = (await guarded({})) as { error: string }
       expect(result.error, name).toContain(`${name} needs`)
+    }
+  })
+})
+
+describe('normalizeEditReplacement and edit_file alias normalization', () => {
+  const editSchema = TOOL_SCHEMAS.edit_file as NormalizableSchema
+
+  it('normalizes replacement, newString, oldString, and replaceAll aliases', () => {
+    expect(
+      normalizeEditReplacement({
+        oldString: 'before',
+        replacement: 'after',
+        replaceAll: true,
+      }),
+    ).toEqual({
+      ok: true,
+      old_string: 'before',
+      new_string: 'after',
+      replace_all: true,
+      extraKeys: [],
+    })
+
+    expect(normalizeEditReplacement({ old_string: 'drop', replacement: '' })).toEqual({
+      ok: true,
+      old_string: 'drop',
+      new_string: '',
+      extraKeys: [],
+    })
+
+    expect(normalizeEditReplacement({ old_string: 'drop', newString: '' })).toEqual({
+      ok: true,
+      old_string: 'drop',
+      new_string: '',
+      extraKeys: [],
+    })
+  })
+
+  it('accepts identical alias values cleanly', () => {
+    expect(
+      normalizeEditReplacement({
+        old_string: 'x',
+        oldString: 'x',
+        new_string: 'y',
+        newString: 'y',
+        replacement: 'y',
+        replace_all: true,
+        replaceAll: true,
+      }),
+    ).toEqual({
+      ok: true,
+      old_string: 'x',
+      new_string: 'y',
+      replace_all: true,
+      extraKeys: [],
+    })
+  })
+
+  it('fails closed on conflicting aliases with zero em-dashes', () => {
+    const cases: Array<[Record<string, unknown>, string[]]> = [
+      [{ old_string: 'a', new_string: 'b', replacement: 'c' }, ['new_string', 'replacement']],
+      [{ old_string: 'a', newString: 'b', replacement: 'c' }, ['newString', 'replacement']],
+      [{ old_string: 'a', new_string: 'b', replacement: '' }, ['new_string', 'replacement']],
+      [{ old_string: 'a', oldString: 'x', new_string: 'b' }, ['old_string', 'oldString']],
+      [
+        { old_string: 'a', new_string: 'b', replace_all: true, replaceAll: false },
+        ['replace_all', 'replaceAll'],
+      ],
+    ]
+    for (const [raw, expectedKeys] of cases) {
+      const result = normalizeEditReplacement(raw)
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.conflictingKeys).toEqual(expectedKeys)
+        for (const key of expectedKeys) {
+          expect(result.error).toContain(`"${key}"`)
+        }
+        expect(result.error).not.toContain('\u2014')
+      }
+    }
+  })
+
+  it('normalizes top-level replacement in normalizeToolInput and skips aliasing on conflicting aliases', () => {
+    const okNorm = normalizeToolInput(editSchema, {
+      path: 'a.ts',
+      old_string: 'old',
+      replacement: '',
+    })
+    expect(okNorm.input.new_string).toBe('')
+    expect(okNorm.aliased).toContain('replacement→new_string')
+    expect(normalizeEditReplacement(okNorm.input)).toMatchObject({
+      ok: true,
+      old_string: 'old',
+      new_string: '',
+    })
+
+    const conflictNorm = normalizeToolInput(editSchema, {
+      path: 'a.ts',
+      old_string: 'old',
+      newString: 'first',
+      replacement: 'second',
+    })
+    expect(conflictNorm.input.new_string).toBeUndefined()
+    const checked = normalizeEditReplacement(conflictNorm.input)
+    expect(checked.ok).toBe(false)
+    if (!checked.ok) {
+      expect(checked.conflictingKeys).toEqual(['newString', 'replacement'])
+      expect(checked.error).not.toContain('\u2014')
+    }
+  })
+
+  it('detects all top-level edit replacement aliases and expected_revision conflicts', () => {
+    expect(hasEditReplacementField({ replacement: '' })).toBe(true)
+    expect(hasEditReplacementField({ newString: 'x' })).toBe(true)
+    expect(hasEditReplacementField({ oldString: 'x' })).toBe(true)
+    expect(hasEditReplacementField({ path: 'a.ts' })).toBe(false)
+
+    expect(normalizeExpectedRevision({ expected_revision: 'r1', expectedRevision: 'r1' })).toEqual({
+      ok: true,
+      value: 'r1',
+    })
+    const revConflict = normalizeExpectedRevision({
+      expected_revision: 'r1',
+      expectedRevision: 'r2',
+    })
+    expect(revConflict.ok).toBe(false)
+    if (!revConflict.ok) {
+      expect(revConflict.error).toContain('"expected_revision"')
+      expect(revConflict.error).toContain('"expectedRevision"')
+      expect(revConflict.error).not.toContain('\u2014')
     }
   })
 })

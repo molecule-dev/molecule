@@ -1,13 +1,12 @@
 /**
- * Drop-in `/billing/*` Express routes + `defineTiers()` helper for molecule.dev.
+ * Drop-in `/billing/*` Express routes and `defineTiers()` helper for molecule.dev.
  *
- * Serves the COMPLETE `/billing/*` contract `@molecule/app-billing-react`
- * consumes — `GET /tiers`, `GET /status`, `POST /checkout`, `POST /cancel`
- * (plus an optional `POST /portal`) — so `<PricingPage />`,
- * `<BillingStatusBadge />`, `usePricingTiers()`, and `useBillingStatus()` work
- * against it with no gaps. Replaces the near-identical `routes/billing.ts`
- * boilerplate every paid flagship ships. Wires to `@molecule/api-payments-stripe`
- * (or any compatible `PaymentProvider` + `createPortalSession`) via the bond system.
+ * Serves the complete `/billing/*` contract `@molecule/app-billing-react`
+ * consumes (`GET /tiers`, `GET /status`, `POST /checkout`, `POST /cancel`, and
+ * optional `POST /portal`), so `<PricingPage />`, `<BillingStatusBadge />`,
+ * `usePricingTiers()`, and `useBillingStatus()` work against it with no gaps.
+ * Wires to `@molecule/api-payments-stripe` (or any compatible `PaymentProvider`
+ * plus `createPortalSession`) via the bond system.
  *
  * @example
  * ```typescript
@@ -29,28 +28,39 @@
  * ```
  *
  * @remarks
- * - The routes use the bonded payments provider that can start a checkout
- *   (`updateSubscription`): Stripe, PayPal or the capture provider alike, the one
- *   bonded as `'stripe'` when several can. Pass `provider` or `providerName` to choose.
- * - Routes served: `GET /tiers`, `GET /status`, `POST /checkout`,
- *   `POST /cancel`, `POST /portal`. `GET /tiers` returns
- *   `{ data: PricingTierEntry[] }` — derived one-per-`TierDef` by default, or
- *   `options.getPricingTiers()` for a richer catalogue. A price is for sale only
- *   when it carries a `stripePriceId`, and it carries one only while the bonded
- *   provider can start a checkout: a paid tier with no price id (its env var unset)
- *   is listed with nothing to buy, and a warning names it at boot.
- * - `GET /status` returns `{ planKey, category, name, limits, isFree }` for the
- *   user's stored `users.planKey` (read through the bonded `datastore`), the first,
- *   free tier when it is unset or `planExpiresAt` has passed. Pass
- *   `options.resolveStatus` (e.g. backed by `@molecule/api-entitlements`'s
- *   `getEffectiveTier`) to report plans from another store.
- * - Mount so the resulting app-facing paths are `/api/billing/...` — the
- *   scaffolded Vite dev proxy forwards `/api` WITHOUT rewriting.
- * - Naming: `@molecule/api-entitlements` exports a DIFFERENT `defineTiers`
- *   (registry-object signature). Do not mix the two in one file without
- *   aliasing.
- * - Error responses use the `BillingErrorBody` shape (`{ code, message }`) —
- *   apps may layer i18n on top via response interceptors.
+ * ### Behavioral Guarantees
+ *
+ * - **Account-level default vs workspace/tenant-scoped billing:** By default
+ *   `GET /status` resolves the authenticated user via `resolveUserId`
+ *   (`res.locals.session.userId`, returning `401` when missing) and reads
+ *   account-level `users.planKey` (falling back to the first free tier when
+ *   unset or `planExpiresAt` has passed). For workspace- or tenant-scoped SaaS
+ *   billing, verify workspace membership (for example `getMembership(workspaceId,
+ *   userId)` from `@molecule/api-resource-workspace`, denying non-members with
+ *   `403`) before reading or mutating tenant entitlements, pass `resolveStatus`
+ *   backed by the verified workspace's plan, and scope checkout/webhook subjects
+ *   to that workspace so upgrading workspace A never grants access to workspace B.
+ * - **Offline payment & webhook verification:** Never assume checkout
+ *   immediately grants a paid plan. Verify billing flows offline with
+ *   `@molecule/api-payments-capture` (`autoCompleteCheckout: false`,
+ *   `completeCheckout`, `buildWebhookRequest`) through `handleWebhookEvent`,
+ *   covering pending checkouts, declined payments, valid vs tampered webhook
+ *   signatures, duplicate event idempotency, and out-of-order webhook events.
+ * - **Route contract & price safety:** `GET /tiers` is public and returns
+ *   `{ data: PricingTierEntry[] }`, exposing `stripePriceId` only when the
+ *   bonded provider implements `updateSubscription`. `POST /checkout` rejects
+ *   unknown `priceId` (`400`), `POST /portal` rejects off-origin return URLs,
+ *   and error responses use `BillingErrorBody` (`{ code, message }`).
+ *
+ * ### Notes
+ *
+ * - Uses the bonded payments provider that can start a checkout
+ *   (`updateSubscription`), preferring `'stripe'` when several can. Pass
+ *   `provider` or `providerName` to override.
+ * - Mount under `/api/billing` so the scaffolded Vite dev proxy forwards `/api`
+ *   without rewriting.
+ * - Naming: `@molecule/api-entitlements` exports a different `defineTiers`
+ *   (registry-object signature); alias one if both are imported in one file.
  *
  * @module
  */

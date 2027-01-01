@@ -62,6 +62,7 @@ const PARAM_ALIASES: Readonly<Record<string, readonly string[]>> = {
   pattern: ['query', 'regex', 'search', 'searchPattern', 'search_pattern', 'text'],
   old_path: ['from', 'src', 'source', 'sourcePath', 'source_path', 'oldPath', 'old'],
   new_path: ['to', 'dest', 'destination', 'destinationPath', 'destination_path', 'newPath', 'new'],
+  new_string: ['replacement'],
   name: ['skill', 'skillName', 'skill_name', 'title', 'planName', 'plan_name'],
   cwd: ['dir', 'directory', 'workdir', 'workingDirectory', 'working_directory'],
   include: ['glob', 'filePattern', 'file_pattern'],
@@ -80,6 +81,170 @@ function present(obj: Record<string, unknown>, key: string): boolean {
 }
 
 const warned = new Set<string>()
+
+/** Canonical edit replacement keys whose aliases require fail-closed conflict checking. */
+const EDIT_REPLACEMENT_CANONICAL_KEYS = new Set(['old_string', 'new_string', 'replace_all'])
+
+/** Tracks canonical keys synthesized by {@link normalizeToolInput} so conflict detection inspects only caller-supplied keys. */
+const synthesizedByInput = new WeakMap<Record<string, unknown>, Set<string>>()
+
+/** Canonical field names and aliases accepted on an edit replacement object. */
+export const EDIT_REPLACEMENT_KEY_GROUPS: ReadonlyArray<{
+  readonly canonical: 'old_string' | 'new_string' | 'replace_all'
+  readonly keys: readonly string[]
+}> = [
+  { canonical: 'old_string', keys: ['old_string', 'oldString'] },
+  { canonical: 'new_string', keys: ['new_string', 'newString', 'replacement'] },
+  { canonical: 'replace_all', keys: ['replace_all', 'replaceAll'] },
+]
+
+/** All canonical and alias property names accepted on an edit replacement entry. */
+export const EDIT_REPLACEMENT_ALL_KEYS: ReadonlySet<string> = new Set(
+  EDIT_REPLACEMENT_KEY_GROUPS.flatMap((group) => group.keys),
+)
+
+/** Result of normalizing an edit replacement object or top-level edit fields. */
+export type NormalizedEditReplacementResult =
+  | {
+      ok: true
+      old_string?: unknown
+      new_string?: unknown
+      replace_all?: unknown
+      /** Keys on the input that are not edit replacement keys or aliases. */
+      extraKeys: string[]
+    }
+  | {
+      ok: false
+      error: string
+      conflictingKeys: string[]
+      canonical: 'old_string' | 'new_string' | 'replace_all'
+    }
+
+/** Options for {@link normalizeEditReplacement}. */
+export interface NormalizeEditReplacementOptions {
+  /** Optional location label for error messages (for example `edit_files.files[0].replacements[1]`). */
+  label?: string
+}
+
+/** Format a list of quoted property names for error messages. */
+function formatKeyList(keys: readonly string[]): string {
+  if (keys.length <= 1) return keys.map((k) => `"${k}"`).join('')
+  if (keys.length === 2) return `"${keys[0]}" and "${keys[1]}"`
+  return `${keys
+    .slice(0, -1)
+    .map((k) => `"${k}"`)
+    .join(', ')}, and "${keys[keys.length - 1]}"`
+}
+
+/**
+ * Return true when `obj` carries any top-level edit text field or alias
+ * (`old_string`, `oldString`, `new_string`, `newString`, `replacement`).
+ *
+ * @param obj - Tool input object to inspect.
+ * @returns Whether any edit text field or alias is defined on `obj`.
+ */
+export function hasEditReplacementField(obj: Record<string, unknown>): boolean {
+  return (
+    obj.old_string !== undefined ||
+    obj.oldString !== undefined ||
+    obj.new_string !== undefined ||
+    obj.newString !== undefined ||
+    obj.replacement !== undefined
+  )
+}
+
+/**
+ * Normalize an edit replacement object (or top-level `edit_file` arguments),
+ * resolving `oldString` to `old_string`, `newString` and `replacement` to `new_string`,
+ * and `replaceAll` to `replace_all`.
+ *
+ * Fails closed when two or more aliases for the same field are supplied with
+ * different values (`!==`). Identical values (`===`) are accepted cleanly, and
+ * empty strings (`""`) are preserved for deletions.
+ *
+ * @param raw - Plain object carrying edit replacement fields.
+ * @param options - Optional label prefix for error messages.
+ * @returns Normalized fields or a fail-closed conflict error.
+ */
+export function normalizeEditReplacement(
+  raw: Record<string, unknown>,
+  options?: NormalizeEditReplacementOptions,
+): NormalizedEditReplacementResult {
+  const synthesized = synthesizedByInput.get(raw)
+  const resolved: { old_string?: unknown; new_string?: unknown; replace_all?: unknown } = {}
+
+  for (const group of EDIT_REPLACEMENT_KEY_GROUPS) {
+    const supplied: Array<{ key: string; value: unknown }> = []
+    for (const key of group.keys) {
+      if (key === group.canonical && synthesized?.has(key)) continue
+      if (Object.hasOwn(raw, key) && raw[key] !== undefined) {
+        supplied.push({ key, value: raw[key] })
+      }
+    }
+    if (supplied.length === 0) continue
+    const first = supplied[0]!
+    if (supplied.some((entry) => entry.value !== first.value)) {
+      const conflictingKeys = supplied.map((entry) => entry.key)
+      const prefix = options?.label ? `${options.label}: ` : ''
+      return {
+        ok: false,
+        canonical: group.canonical,
+        conflictingKeys,
+        error:
+          `Nothing changed: ${prefix}conflicting edit arguments (` +
+          `${formatKeyList(conflictingKeys)} have different values). ` +
+          `Pass only "${group.canonical}".`,
+      }
+    }
+    resolved[group.canonical] = first.value
+  }
+
+  const extraKeys = Object.keys(raw).filter(
+    (key) => !EDIT_REPLACEMENT_ALL_KEYS.has(key) && !(synthesized?.has(key) ?? false),
+  )
+
+  return {
+    ok: true,
+    ...(resolved.old_string !== undefined ? { old_string: resolved.old_string } : {}),
+    ...(resolved.new_string !== undefined ? { new_string: resolved.new_string } : {}),
+    ...(resolved.replace_all !== undefined ? { replace_all: resolved.replace_all } : {}),
+    extraKeys,
+  }
+}
+
+/**
+ * Normalize `expected_revision` and `expectedRevision`, failing closed when
+ * both are supplied with different values (`!==`).
+ *
+ * @param raw - Plain object carrying revision fields.
+ * @param label - Optional location label for error messages.
+ * @returns Normalized revision value or a fail-closed conflict error.
+ */
+export function normalizeExpectedRevision(
+  raw: Record<string, unknown>,
+  label?: string,
+): { ok: true; value?: unknown } | { ok: false; error: string } {
+  const hasSnake = Object.hasOwn(raw, 'expected_revision') && raw.expected_revision !== undefined
+  const hasCamel = Object.hasOwn(raw, 'expectedRevision') && raw.expectedRevision !== undefined
+  if (hasSnake && hasCamel && raw.expected_revision !== raw.expectedRevision) {
+    const prefix = label ? `${label}: ` : ''
+    return {
+      ok: false,
+      error:
+        `Nothing changed: ${prefix}conflicting edit arguments (` +
+        '"expected_revision" and "expectedRevision" have different values). ' +
+        'Pass only "expected_revision".',
+    }
+  }
+  return {
+    ok: true,
+    ...(hasSnake
+      ? { value: raw.expected_revision }
+      : hasCamel
+        ? { value: raw.expectedRevision }
+        : {}),
+  }
+}
 
 /** Options shared by {@link guardToolExecute} and {@link guardAITool}. */
 export interface GuardOptions {
@@ -109,25 +274,45 @@ export function normalizeToolInput(schema: NormalizableSchema, raw: unknown): No
   const declared = Object.keys(properties)
   const declaredSet = new Set(declared)
   const aliased: string[] = []
+  const synthesized = new Set<string>()
 
   for (const key of declared) {
-    if (present(input, key)) continue
     const candidates = [...caseVariants(key), ...(PARAM_ALIASES[key] ?? [])]
+    if (EDIT_REPLACEMENT_CANONICAL_KEYS.has(key)) {
+      if (Object.hasOwn(input, key) && input[key] !== undefined) continue
+      const matched = candidates.filter(
+        (alias) =>
+          !declaredSet.has(alias) && Object.hasOwn(input, alias) && input[alias] !== undefined,
+      )
+      if (matched.length === 0) continue
+      const firstVal = input[matched[0]!]
+      if (matched.some((alias) => input[alias] !== firstVal)) continue
+      if (firstVal === null) continue
+      const alias = matched[0]!
+      input[key] = firstVal
+      synthesized.add(key)
+      aliased.push(`${alias}→${key}`)
+      continue
+    }
+    if (present(input, key)) continue
     for (const alias of candidates) {
-      // Never steal a name this same schema declares — `path` on rename_file
+      // Never steal a name this same schema declares: `path` on rename_file
       // would be ambiguous between old_path and new_path, so it stays unread.
       if (declaredSet.has(alias)) continue
       if (!present(input, alias)) continue
       input[key] = input[alias]
+      synthesized.add(key)
       aliased.push(`${alias}→${key}`)
       break
     }
   }
+  if (synthesized.size > 0) synthesizedByInput.set(input, synthesized)
 
   // A declared string that arrived as a number/boolean is stringified rather
   // than handed to a handler that will call .match()/.split() on it.
   for (const key of declared) {
     if (properties[key]?.type !== 'string') continue
+    if (EDIT_REPLACEMENT_CANONICAL_KEYS.has(key)) continue
     const value = input[key]
     if (typeof value === 'number' || typeof value === 'boolean') input[key] = String(value)
   }

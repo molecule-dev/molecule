@@ -279,8 +279,8 @@ beside it. `ghost` and `link` are for dismiss/close controls and for
 show/hide toggles only — a ghost button reads as plain text, and a row of
 plain-text "Run" links is how the first Tests card shipped and got rejected.
 Sibling actions in one row share one size (`xs` inside chat cards, `sm`/`md` in
-panels and pages). This holds for Synthase-built apps too (the scaffolded
-styling skill says the same): an action that does not look like a button is a
+panels and pages). This holds for Synthase-built apps too (see `@molecule/app-ui`
+and the ESLint UI rules): an action that does not look like a button is a
 defect, not a style choice.
 
 ### Command cards (chat) — `/scripts`, `/skills`, `/settings`, `/help`, `/test`

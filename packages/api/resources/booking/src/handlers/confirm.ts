@@ -1,14 +1,16 @@
-import { findById, updateById } from '@molecule/api-database'
+import { findById, updateMany } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { authorizeBookingAction } from '../authorizers/index.js'
 import type { BookingRow, BookingStatus } from '../types.js'
 import { STATUS_TRANSITIONS } from '../types.js'
 import { toBooking } from '../utilities.js'
 
 /**
- * Confirms a pending booking. Only the booking owner can confirm.
+ * Confirms a pending booking atomically. Enforces owner-only access by default,
+ * or delegates to a registered {@link BookingAuthorizer}.
  * @param req - The request with `params.id`.
  * @param res - The response object.
  */
@@ -33,7 +35,24 @@ export async function confirm(req: MoleculeRequest, res: MoleculeResponse): Prom
       return
     }
 
-    if (row.userId !== userId) {
+    const booking = toBooking(row)
+    const decision = await authorizeBookingAction({
+      action: 'confirm',
+      userId,
+      resourceType: row.resourceType,
+      resourceId: row.resourceId,
+      booking,
+    })
+
+    if (decision === 'not_found') {
+      res.status(404).json({
+        error: t('booking.error.notFound', undefined, { defaultValue: 'Booking not found' }),
+        errorKey: 'booking.error.notFound',
+      })
+      return
+    }
+
+    if (decision === 'deny') {
       res.status(403).json({
         error: t('booking.error.forbidden', undefined, {
           defaultValue: 'You do not have access to this booking',
@@ -60,10 +79,34 @@ export async function confirm(req: MoleculeRequest, res: MoleculeResponse): Prom
 
     const now = new Date().toISOString()
 
-    await updateById('bookings', row.id, {
-      status: 'confirmed',
-      updatedAt: now,
-    })
+    const updateResult = await updateMany(
+      'bookings',
+      [
+        { field: 'id', operator: '=', value: row.id },
+        { field: 'status', operator: '=', value: row.status },
+      ],
+      {
+        status: 'confirmed',
+        updatedAt: now,
+      },
+    )
+
+    if (!updateResult || updateResult.affected < 1) {
+      const current = await findById<BookingRow>('bookings', row.id)
+      const currentStatus =
+        current?.status && current.status !== row.status ? current.status : 'concurrent'
+      res.status(409).json({
+        error: t(
+          'booking.error.cannotConfirm',
+          { status: currentStatus },
+          {
+            defaultValue: "Booking cannot be confirmed from '{{status}}' status",
+          },
+        ),
+        errorKey: 'booking.error.cannotConfirm',
+      })
+      return
+    }
 
     const updatedRow: BookingRow = { ...row, status: 'confirmed', updatedAt: now }
 

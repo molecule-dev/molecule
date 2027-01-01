@@ -1,8 +1,9 @@
 /**
  * Booking/reservation resource for molecule.dev.
  *
- * Provides availability checking, booking creation, lifecycle management
- * (confirm, cancel, complete), rescheduling, and resource-scoped queries.
+ * Provides availability checking, booking creation, atomic lifecycle management
+ * (confirm, cancel, complete), rescheduling, resource-scoped queries, and
+ * pluggable requester/approver authorization via {@link registerBookingAuthorizer}.
  *
  * @module
  * @example
@@ -11,66 +12,87 @@
  *
  * // Wired by mlcl inject (all routes require authenticate):
  * // GET    /bookings/availability/:resourceType/:resourceId?date=YYYY-MM-DD[&duration=60]
- * // POST   /bookings                       — create (starts 'pending', 409 on overlap)
- * // GET    /bookings                       — the caller's bookings
+ * // POST   /bookings                       (create, starts 'pending', 409 on overlap)
+ * // GET    /bookings                       (caller's own bookings)
  * // GET    /bookings/:id
  * // POST   /bookings/:id/cancel | /confirm | /complete
  * // PUT    /bookings/:id/reschedule
  * ```
  *
+ * @example
+ * ```typescript
+ * import { registerBookingAuthorizer } from '@molecule/api-resource-booking'
+ *
+ * registerBookingAuthorizer('tool', async ({ action, userId, resourceId, booking }) => {
+ *   const tool = await findTool(resourceId)
+ *   if (!tool) return 'not_found'
+ *   if (action === 'book') return tool.ownerId === userId ? 'deny' : 'allow'
+ *   if (action === 'confirm' || action === 'complete') return tool.ownerId === userId
+ *   return booking?.userId === userId || tool.ownerId === userId
+ * })
+ * ```
+ *
  * @remarks
- * - **Migration required.** `src/__setup__/bookings.sql` ships with this package
- *   and must exist in the target database before use (scaffolded apps apply it
- *   automatically; existing apps must apply it first).
- * - **Bookable resources are polymorphic and NOT verified.** `resourceType` /
- *   `resourceId` are free-form — no FK, no existence or capacity check. Your app
- *   decides what is bookable and validates the target in domain code.
- * - **Every lifecycle action is owner-only.** cancel/reschedule/confirm/complete
- *   all reject when the booking's `userId` differs from the session user. There
- *   is no staff/operator role: if your app needs a provider to confirm bookings,
- *   add your own authorizer + handler — do not loosen the ownership checks.
- * - **The status machine is enforced** (`STATUS_TRANSITIONS`): pending →
- *   confirmed → completed/no-show, with cancel allowed from pending/confirmed.
- *   Creation always starts `pending`; `book` returns 409 when a non-cancelled
- *   booking overlaps the requested slot.
- * - Availability requires `?date=YYYY-MM-DD` (400 without it) and returns
- *   hourly slots based on existing bookings — it is a DISPLAY aid; `book`
- *   re-checks conflicts server-side at creation time.
+ * ### Behavioral Guarantees
+ *
+ * - **Actor & polymorphic target:** All routes require an authenticated session
+ *   (`res.locals.session.userId`, returning `401` when absent; callers never supply `userId`
+ *   in the request body). Targets `(resourceType, resourceId)` are polymorphic with no
+ *   database FK; `GET /bookings` lists only the caller's own bookings.
+ * - **Default owner-only policy vs `registerBookingAuthorizer`:** When no authorizer is
+ *   registered for `resourceType` (or `'*'`), any authenticated user may `book`, and `read`,
+ *   `confirm`, `complete`, `cancel`, and `reschedule` enforce `booking.userId === userId`
+ *   (`403` otherwise). Register `registerBookingAuthorizer(resourceType, fn)` returning
+ *   `'allow' | 'deny' | 'not_found' | boolean` to validate target existence (`'not_found'`
+ *   returns `404`), block self-requests (`'deny'` returns `403`), or separate requester
+ *   actions (`book`/`cancel`/`reschedule`) from target-owner approver actions
+ *   (`confirm`/`complete`/`cancel`).
+ * - **Allowed `STATUS_TRANSITIONS`:** Creation always starts `pending`. Allowed transitions
+ *   are `pending -> confirmed | cancelled` and `confirmed -> completed | cancelled | no-show`.
+ *   Terminal states (`completed`, `cancelled`, `no-show`) reject all further transitions and
+ *   reschedules with `409`.
+ * - **Atomic `409` conflict policy:** `book` and `reschedule` reject overlapping active
+ *   (non-cancelled) bookings for the same `(resourceType, resourceId)` with `409`;
+ *   `checkAvailability` (`?date=YYYY-MM-DD`, `400` without it) is a display aid only.
+ *   `confirm`, `complete`, `cancel`, and `reschedule` run conditional `updateMany` matching
+ *   `(id, currentStatus)` and return `409` when a competing concurrent transition already
+ *   updated the row.
+ * - **Setup migration:** `src/__setup__/bookings.sql` ships with this package and must exist
+ *   in the target database before use (scaffolded apps apply it automatically).
  *
  * @e2e
- * Integration checklist — drive the real UI (live preview, no mocks), adapt
+ * Integration checklist: drive the real UI (live preview, no mocks), adapt
  * each item to this app's actual screens/flows, and check every box off one
- * by one. A box you can't check is a booking bug to fix — not a skip:
+ * by one. A box you can't check is a booking bug to fix, not a skip:
  * - [ ] Booking an AVAILABLE slot succeeds (starts 'pending') and then appears
  *   in the user's own booking list (GET /bookings) at the exact start time you
- *   picked — not shifted, not missing.
+ *   picked (not shifted, not missing).
  * - [ ] The status lifecycle advances in the UI: pending -> confirm ->
  *   confirmed, confirmed -> complete -> completed; cancel works from pending or
- *   confirmed and shows the booking as cancelled. A terminal booking (completed
- *   / cancelled / no-show) rejects any further confirm/complete/cancel/
- *   reschedule with a visible 409 error — the STATUS_TRANSITIONS machine is
- *   enforced, not just the happy path.
- * - [ ] DOUBLE-BOOKING is prevented — the core reservation invariant. Book a
+ *   confirmed and shows the booking as cancelled. A terminal booking (completed,
+ *   cancelled, or no-show) rejects any further confirm/complete/cancel/
+ *   reschedule with a visible 409 error: STATUS_TRANSITIONS is enforced, not
+ *   just the happy path.
+ * - [ ] DOUBLE-BOOKING is prevented (the core reservation invariant). Book a
  *   slot, then try to book the SAME resourceType + resourceId for an overlapping
  *   time: the second attempt is rejected ('not available', 409), never silently
  *   overlapped, and availability now shows that slot as taken. Cancelling the
- *   first booking frees the slot — a cancelled booking must no longer block it.
+ *   first booking frees the slot: a cancelled booking must no longer block it.
  * - [ ] Rescheduling a pending/confirmed booking moves it to the new time AND
  *   frees the old slot (the old time reads available again); rescheduling ONTO a
  *   time another active booking already holds is rejected (409), not overlapped.
- * - [ ] A past / no-show booking is handled sanely — a completed or no-show
+ * - [ ] A past / no-show booking is handled sanely: a completed or no-show
  *   booking is terminal (cannot be re-confirmed or rescheduled), and any
- *   past/no-show UI the app adds acts only on the owner's own bookings.
+ *   past/no-show UI the app adds acts only on authorized bookings.
  * - [ ] TIMEZONE is correct: a slot booked for a given local time shows back at
- *   that SAME local time in the list and detail — a booking made for 2pm local
- *   must not display as 9am or the next day (the stored instant must round-trip).
- * - [ ] AUTHORIZATION — a user sees and acts on ONLY their own bookings: the
- *   list is scoped to the session user; loading, cancelling, rescheduling,
- *   confirming, or completing another user's booking id returns 403 (no
- *   id-guessing into someone else's reservation); the caller cannot book on
- *   behalf of another user (the owner is the session, never the request body)
- *   or bypass the server-side availability re-check by posting an overlapping
- *   slot directly.
+ *   that SAME local time in the list and detail (a booking made for 2pm local
+ *   must not display as 9am or the next day; the stored instant must round-trip).
+ * - [ ] AUTHORIZATION: by default a user sees and acts on ONLY their own
+ *   bookings (GET /bookings is scoped to the session user; loading, cancelling,
+ *   rescheduling, confirming, or completing another user's booking id returns
+ *   403). When using requester/approver roles via registerBookingAuthorizer,
+ *   verify requester, target-owner approver, and outsider permissions separately,
+ *   and ensure callers cannot spoof userId or bypass overlap checks.
  */
 
 export * from './authorizers/index.js'

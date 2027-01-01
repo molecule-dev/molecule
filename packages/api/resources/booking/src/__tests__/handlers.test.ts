@@ -1,12 +1,20 @@
-const { mockCreate, mockFindOne, mockFindMany, mockFindById, mockUpdateById, mockCount } =
-  vi.hoisted(() => ({
-    mockCreate: vi.fn(),
-    mockFindOne: vi.fn(),
-    mockFindMany: vi.fn(),
-    mockFindById: vi.fn(),
-    mockUpdateById: vi.fn(),
-    mockCount: vi.fn(),
-  }))
+const {
+  mockCreate,
+  mockFindOne,
+  mockFindMany,
+  mockFindById,
+  mockUpdateById,
+  mockUpdateMany,
+  mockCount,
+} = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockFindOne: vi.fn(),
+  mockFindMany: vi.fn(),
+  mockFindById: vi.fn(),
+  mockUpdateById: vi.fn(),
+  mockUpdateMany: vi.fn(),
+  mockCount: vi.fn(),
+}))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -15,6 +23,7 @@ vi.mock('@molecule/api-database', async (importOriginal) => ({
   findMany: mockFindMany,
   findById: mockFindById,
   updateById: mockUpdateById,
+  updateMany: mockUpdateMany,
   count: mockCount,
 }))
 
@@ -33,8 +42,14 @@ vi.mock('@molecule/api-logger', async (importOriginal) => ({
   },
 }))
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  clearBookingAuthorizers,
+  getBookingAuthorizer,
+  registerBookingAuthorizer,
+  unregisterBookingAuthorizer,
+} from '../authorizers/index.js'
 import { book } from '../handlers/book.js'
 import { cancel } from '../handlers/cancel.js'
 import { checkAvailability } from '../handlers/checkAvailability.js'
@@ -85,6 +100,11 @@ const BOOKING_ROW = {
 describe('@molecule/api-resource-booking handlers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    clearBookingAuthorizers()
+  })
+
+  afterEach(() => {
+    clearBookingAuthorizers()
   })
 
   describe('checkAvailability', () => {
@@ -464,16 +484,19 @@ describe('@molecule/api-resource-booking handlers', () => {
 
     it('should cancel a pending booking', async () => {
       mockFindById.mockResolvedValueOnce(BOOKING_ROW)
-      mockUpdateById.mockResolvedValueOnce({})
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
 
       const req = mockReq({ params: { id: 'booking-1' }, body: { reason: 'Changed plans' } })
       const res = mockRes()
 
       await cancel(req, res)
 
-      expect(mockUpdateById).toHaveBeenCalledWith(
+      expect(mockUpdateMany).toHaveBeenCalledWith(
         'bookings',
-        'booking-1',
+        [
+          { field: 'id', operator: '=', value: 'booking-1' },
+          { field: 'status', operator: '=', value: 'pending' },
+        ],
         expect.objectContaining({ status: 'cancelled' }),
       )
       expect(res.json).toHaveBeenCalledWith(
@@ -487,7 +510,7 @@ describe('@molecule/api-resource-booking handlers', () => {
 
     it('should cancel a confirmed booking', async () => {
       mockFindById.mockResolvedValueOnce({ ...BOOKING_ROW, status: 'confirmed' })
-      mockUpdateById.mockResolvedValueOnce({})
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
 
       const req = mockReq({ params: { id: 'booking-1' } })
       const res = mockRes()
@@ -495,6 +518,21 @@ describe('@molecule/api-resource-booking handlers', () => {
       await cancel(req, res)
 
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }))
+    })
+
+    it('should return 409 when a concurrent transition already updated the booking', async () => {
+      mockFindById.mockResolvedValueOnce(BOOKING_ROW)
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 0 })
+
+      const req = mockReq({ params: { id: 'booking-1' } })
+      const res = mockRes()
+
+      await cancel(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(409)
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ errorKey: 'booking.error.cannotCancel' }),
+      )
     })
   })
 
@@ -596,7 +634,7 @@ describe('@molecule/api-resource-booking handlers', () => {
     it('should reschedule successfully', async () => {
       mockFindById.mockResolvedValueOnce(BOOKING_ROW)
       mockFindMany.mockResolvedValueOnce([]) // no conflicts
-      mockUpdateById.mockResolvedValueOnce({})
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
 
       const req = mockReq({
         params: { id: 'booking-1' },
@@ -606,9 +644,12 @@ describe('@molecule/api-resource-booking handlers', () => {
 
       await reschedule(req, res)
 
-      expect(mockUpdateById).toHaveBeenCalledWith(
+      expect(mockUpdateMany).toHaveBeenCalledWith(
         'bookings',
-        'booking-1',
+        [
+          { field: 'id', operator: '=', value: 'booking-1' },
+          { field: 'status', operator: '=', value: 'pending' },
+        ],
         expect.objectContaining({
           startTime: '2024-06-16T14:00:00.000Z',
           duration: 90,
@@ -626,7 +667,7 @@ describe('@molecule/api-resource-booking handlers', () => {
     it('should keep existing duration when not specified', async () => {
       mockFindById.mockResolvedValueOnce(BOOKING_ROW) // duration: 60
       mockFindMany.mockResolvedValueOnce([])
-      mockUpdateById.mockResolvedValueOnce({})
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
 
       const req = mockReq({
         params: { id: 'booking-1' },
@@ -636,10 +677,32 @@ describe('@molecule/api-resource-booking handlers', () => {
 
       await reschedule(req, res)
 
-      expect(mockUpdateById).toHaveBeenCalledWith(
+      expect(mockUpdateMany).toHaveBeenCalledWith(
         'bookings',
-        'booking-1',
+        [
+          { field: 'id', operator: '=', value: 'booking-1' },
+          { field: 'status', operator: '=', value: 'pending' },
+        ],
         expect.objectContaining({ duration: 60 }),
+      )
+    })
+
+    it('should return 409 when a concurrent transition updates the booking before reschedule commits', async () => {
+      mockFindById.mockResolvedValueOnce(BOOKING_ROW)
+      mockFindMany.mockResolvedValueOnce([])
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 0 })
+
+      const req = mockReq({
+        params: { id: 'booking-1' },
+        body: { startTime: '2024-06-16T14:00:00.000Z' },
+      })
+      const res = mockRes()
+
+      await reschedule(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(409)
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ errorKey: 'booking.error.cannotReschedule' }),
       )
     })
   })
@@ -677,7 +740,7 @@ describe('@molecule/api-resource-booking handlers', () => {
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ errorKey: 'booking.error.forbidden' }),
       )
-      expect(mockUpdateById).not.toHaveBeenCalled()
+      expect(mockUpdateMany).not.toHaveBeenCalled()
     })
 
     it('should return 409 when booking cannot be confirmed', async () => {
@@ -696,20 +759,38 @@ describe('@molecule/api-resource-booking handlers', () => {
 
     it('should confirm a pending booking', async () => {
       mockFindById.mockResolvedValueOnce(BOOKING_ROW) // status: 'pending'
-      mockUpdateById.mockResolvedValueOnce({})
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
 
       const req = mockReq({ params: { id: 'booking-1' } })
       const res = mockRes()
 
       await confirm(req, res)
 
-      expect(mockUpdateById).toHaveBeenCalledWith(
+      expect(mockUpdateMany).toHaveBeenCalledWith(
         'bookings',
-        'booking-1',
+        [
+          { field: 'id', operator: '=', value: 'booking-1' },
+          { field: 'status', operator: '=', value: 'pending' },
+        ],
         expect.objectContaining({ status: 'confirmed' }),
       )
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'booking-1', status: 'confirmed' }),
+      )
+    })
+
+    it('should return 409 on concurrent confirm race when affected is 0', async () => {
+      mockFindById.mockResolvedValueOnce(BOOKING_ROW)
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 0 })
+
+      const req = mockReq({ params: { id: 'booking-1' } })
+      const res = mockRes()
+
+      await confirm(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(409)
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ errorKey: 'booking.error.cannotConfirm' }),
       )
     })
   })
@@ -751,11 +832,11 @@ describe('@molecule/api-resource-booking handlers', () => {
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ errorKey: 'booking.error.forbidden' }),
       )
-      expect(mockUpdateById).not.toHaveBeenCalled()
+      expect(mockUpdateMany).not.toHaveBeenCalled()
     })
 
     it('should return 409 when booking cannot be completed', async () => {
-      mockFindById.mockResolvedValueOnce(BOOKING_ROW) // status: 'pending' — can't complete
+      mockFindById.mockResolvedValueOnce(BOOKING_ROW) // status: 'pending' cannot be completed
 
       const req = mockReq({ params: { id: 'booking-1' } })
       const res = mockRes()
@@ -770,21 +851,172 @@ describe('@molecule/api-resource-booking handlers', () => {
 
     it('should complete a confirmed booking', async () => {
       mockFindById.mockResolvedValueOnce({ ...BOOKING_ROW, status: 'confirmed' })
-      mockUpdateById.mockResolvedValueOnce({})
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
 
       const req = mockReq({ params: { id: 'booking-1' } })
       const res = mockRes()
 
       await complete(req, res)
 
-      expect(mockUpdateById).toHaveBeenCalledWith(
+      expect(mockUpdateMany).toHaveBeenCalledWith(
         'bookings',
-        'booking-1',
+        [
+          { field: 'id', operator: '=', value: 'booking-1' },
+          { field: 'status', operator: '=', value: 'confirmed' },
+        ],
         expect.objectContaining({ status: 'completed' }),
       )
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'booking-1', status: 'completed' }),
       )
+    })
+
+    it('should return 409 on concurrent complete race when affected is 0', async () => {
+      mockFindById.mockResolvedValueOnce({ ...BOOKING_ROW, status: 'confirmed' })
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 0 })
+
+      const req = mockReq({ params: { id: 'booking-1' } })
+      const res = mockRes()
+
+      await complete(req, res)
+
+      expect(res.status).toHaveBeenCalledWith(409)
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ errorKey: 'booking.error.cannotComplete' }),
+      )
+    })
+  })
+
+  describe('registerBookingAuthorizer registry and custom policies', () => {
+    it('supports exact resourceType precedence, wildcard fallback, and unregister/clear', async () => {
+      const wildcard = vi.fn().mockReturnValue('deny')
+      const exact = vi.fn().mockReturnValue('allow')
+
+      registerBookingAuthorizer('*', wildcard)
+      expect(getBookingAuthorizer('tool')).toBe(wildcard)
+
+      registerBookingAuthorizer('tool', exact)
+      expect(getBookingAuthorizer('tool')).toBe(exact)
+      expect(getBookingAuthorizer('room')).toBe(wildcard)
+
+      unregisterBookingAuthorizer('tool')
+      expect(getBookingAuthorizer('tool')).toBe(wildcard)
+
+      clearBookingAuthorizers()
+      expect(getBookingAuthorizer('tool')).toBeUndefined()
+    })
+
+    it('returns 404 when book authorizer returns not_found and 403 when it returns deny or false', async () => {
+      registerBookingAuthorizer('tool', ({ resourceId, userId }) => {
+        if (resourceId === 'missing-tool') return 'not_found'
+        if (resourceId === 'owned-by-self' && userId === 'owner-1') return 'deny'
+        if (resourceId === 'blocked-tool') return false
+        return 'allow'
+      })
+
+      const missingRes = mockRes({ locals: { session: { userId: 'borrower-1' } } })
+      await book(
+        mockReq({
+          body: {
+            resourceType: 'tool',
+            resourceId: 'missing-tool',
+            startTime: '2024-06-15T10:00:00.000Z',
+            duration: 60,
+          },
+        }),
+        missingRes,
+      )
+      expect(missingRes.status).toHaveBeenCalledWith(404)
+      expect(missingRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({ errorKey: 'resource.error.notFound' }),
+      )
+      expect(mockFindMany).not.toHaveBeenCalled()
+
+      const selfRes = mockRes({ locals: { session: { userId: 'owner-1' } } })
+      await book(
+        mockReq({
+          body: {
+            resourceType: 'tool',
+            resourceId: 'owned-by-self',
+            startTime: '2024-06-15T10:00:00.000Z',
+            duration: 60,
+          },
+        }),
+        selfRes,
+      )
+      expect(selfRes.status).toHaveBeenCalledWith(403)
+      expect(mockCreate).not.toHaveBeenCalled()
+
+      const falseRes = mockRes({ locals: { session: { userId: 'borrower-1' } } })
+      await book(
+        mockReq({
+          body: {
+            resourceType: 'tool',
+            resourceId: 'blocked-tool',
+            startTime: '2024-06-15T10:00:00.000Z',
+            duration: 60,
+          },
+        }),
+        falseRes,
+      )
+      expect(falseRes.status).toHaveBeenCalledWith(403)
+    })
+
+    it('supports separate requester and target-owner approver across getById, confirm, complete, cancel, and reschedule', async () => {
+      const toolOwners = new Map<string, string>([['drill-1', 'owner-1']])
+      registerBookingAuthorizer('tool', ({ action, userId, resourceId, booking }) => {
+        const ownerId = toolOwners.get(resourceId)
+        if (!ownerId) return 'not_found'
+        if (action === 'book') return userId !== ownerId
+        const isRequester = booking?.userId === userId
+        const isApprover = ownerId === userId
+        if (action === 'confirm' || action === 'complete') return isApprover
+        if (action === 'reschedule') return isRequester
+        if (action === 'read' || action === 'cancel') return isRequester || isApprover
+        return 'deny'
+      })
+
+      const toolBooking = {
+        ...BOOKING_ROW,
+        id: 'loan-1',
+        userId: 'requester-1',
+        resourceType: 'tool',
+        resourceId: 'drill-1',
+        status: 'pending',
+      }
+
+      // Approver can read and confirm requester's booking
+      mockFindById.mockResolvedValueOnce(toolBooking)
+      const readRes = mockRes({ locals: { session: { userId: 'owner-1' } } })
+      await getById(mockReq({ params: { id: 'loan-1' } }), readRes)
+      expect(readRes.json).toHaveBeenCalledWith(expect.objectContaining({ id: 'loan-1' }))
+
+      // Requester cannot confirm own request
+      mockFindById.mockResolvedValueOnce(toolBooking)
+      const reqConfirmRes = mockRes({ locals: { session: { userId: 'requester-1' } } })
+      await confirm(mockReq({ params: { id: 'loan-1' } }), reqConfirmRes)
+      expect(reqConfirmRes.status).toHaveBeenCalledWith(403)
+
+      // Approver confirms request
+      mockFindById.mockResolvedValueOnce(toolBooking)
+      mockUpdateMany.mockResolvedValueOnce({ data: null, affected: 1 })
+      const appConfirmRes = mockRes({ locals: { session: { userId: 'owner-1' } } })
+      await confirm(mockReq({ params: { id: 'loan-1' } }), appConfirmRes)
+      expect(appConfirmRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'loan-1', status: 'confirmed' }),
+      )
+
+      // Outsider is denied on read, confirm, complete, cancel, reschedule
+      mockFindById.mockResolvedValueOnce(toolBooking)
+      const outsiderRes = mockRes({ locals: { session: { userId: 'outsider-1' } } })
+      await cancel(mockReq({ params: { id: 'loan-1' } }), outsiderRes)
+      expect(outsiderRes.status).toHaveBeenCalledWith(403)
+
+      // Missing target returns 404 on lifecycle action
+      mockFindById.mockResolvedValueOnce({ ...toolBooking, resourceId: 'deleted-tool' })
+      const goneTargetRes = mockRes({ locals: { session: { userId: 'owner-1' } } })
+      await complete(mockReq({ params: { id: 'loan-1' } }), goneTargetRes)
+      expect(goneTargetRes.status).toHaveBeenCalledWith(404)
     })
   })
 })

@@ -10,10 +10,11 @@
  * or use `window.location` for in-app navigation; that couples you to one library and loses SPA
  * behavior.
  *
- * - **A {@link NavigationGuard} is UX, NOT security.** A client route guard only hides a screen
- *   — the REAL protection is your API checking auth + ownership on every request (see the
- *   `auth` skill and the database ownership rule). Never gate sensitive DATA behind a client
- *   guard alone; anyone can call the API directly or edit client state.
+ * - **A {@link NavigationGuard} is UX, NOT security.** A client route guard only hides a screen;
+ *   the REAL protection is your API checking auth + ownership on every request (see
+ *   `@molecule/api-resource-user` and `@molecule/api-database` ownership rules). Never gate
+ *   sensitive DATA behind a client guard alone; anyone can call the API directly or edit client
+ *   state.
  * - **Never put a secret or token in a route param or query string.** URLs leak into browser
  *   history, server logs, and the `Referer` header — deliver a reset/verify token as a
  *   one-time link you validate server-side, and don't persist it client-side afterward.

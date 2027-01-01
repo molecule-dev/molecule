@@ -814,38 +814,96 @@ export const noRawClassNames = {
         report(node, kind, shown)
         return own()
       }
-      // A colour the app defines but has not declared would not compile as a call: it is named
-      // before anything is written, with the declaration that makes the calls compile.
+      // A colour or font family the app has not declared would not compile as a call: report all
+      // independent remedies on this node in a single pass (undeclared colours, undeclared fonts,
+      // draws-nothing tokens, and genuinely unsupported tokens) without attaching an autofix.
       const undeclared =
         typeof undeclaredColours === 'function' ? undeclaredColours(offenders) : null
-      if (undeclared) {
-        context.report({
-          node,
-          messageId: 'appColour',
-          data: {
-            text: shown,
-            colours: undeclared.map((colour) => `'${colour}'`).join(', '),
-            declare: undeclared.map((colour) => `'${colour}': true`).join('; '),
-          },
-        })
-        return own()
-      }
-      // A font family the app has not declared is named the same way.
       const undeclaredFamilies =
         typeof undeclaredFonts === 'function' ? undeclaredFonts(offenders) : null
-      if (undeclaredFamilies) {
-        context.report({
-          node,
-          messageId: 'appFont',
-          data: {
-            text: shown,
-            fonts: undeclaredFamilies.map((family) => `'${family}'`).join(', '),
-            declare: undeclaredFamilies
-              .map((family) => (/^[A-Za-z_$][\w$]*$/.test(family) ? family : `'${family}'`))
-              .map((family) => `${family}: true`)
-              .join('; '),
-          },
-        })
+      if (undeclared?.length || undeclaredFamilies?.length) {
+        if (undeclared?.length) {
+          context.report({
+            node,
+            messageId: 'appColour',
+            data: {
+              text: shown,
+              colours: undeclared.map((colour) => `'${colour}'`).join(', '),
+              declare: undeclared.map((colour) => `'${colour}': true`).join('; '),
+            },
+          })
+        }
+        if (undeclaredFamilies?.length) {
+          context.report({
+            node,
+            messageId: 'appFont',
+            data: {
+              text: shown,
+              fonts: undeclaredFamilies.map((family) => `'${family}'`).join(', '),
+              declare: undeclaredFamilies
+                .map((family) => (/^[A-Za-z_$][\w$]*$/.test(family) ? family : `'${family}'`))
+                .map((family) => `${family}: true`)
+                .join('; '),
+            },
+          })
+        }
+        const isUndeclaredToken = (token) =>
+          Boolean(
+            (undeclared?.length &&
+              typeof undeclaredColours === 'function' &&
+              undeclaredColours([token])?.length) ||
+            (undeclaredFamilies?.length &&
+              typeof undeclaredFonts === 'function' &&
+              undeclaredFonts([token])?.length),
+          )
+        const remaining = offenders.filter((token) => !isUndeclaredToken(token))
+        const remainingDrawsNothing = remaining.filter(drawsNothing)
+        const remainingSupported = []
+        const remainingUnsupported = []
+        for (const token of remaining) {
+          if (drawsNothing(token)) continue
+          const call = typeof classCallSource === 'function' ? classCallSource(token) : null
+          if (call) remainingSupported.push(call)
+          else if (isClass(token) || everyClass) remainingUnsupported.push(token)
+        }
+        if (remainingDrawsNothing.length) {
+          const textNothing = remainingDrawsNothing.join(' ')
+          context.report({
+            node,
+            messageId: 'drawsNothing',
+            data: { text: textNothing, fragment: textNothing },
+            fix: null,
+          })
+        }
+        if (remainingUnsupported.length) {
+          const target = literalTargetOf(node)
+          const joined = target ? joinedTextOf(target.node, text) : null
+          if (!isTest && remainingSupported.length && !joined) {
+            let access = target
+              ? accessAt(target.node)
+              : node.type === 'TemplateElement'
+                ? accessAt(node)
+                : null
+            const lazy = target && access === null ? getterFor(target) : null
+            if (lazy) access = lazy.access
+            const deferred = target && access === null ? deferredFor(target) : null
+            if (deferred) access = deferred.access
+            const reach = access?.text ?? 'cm.'
+            const callsText = remainingSupported
+              .map((call) => `${reach}${call.replace(/^cm\./, '')}`)
+              .join(', ')
+            context.report({
+              node,
+              messageId: 'tailwindPartly',
+              data: { text: remainingUnsupported.join(' '), calls: callsText },
+              fix: null,
+            })
+          } else {
+            const unsupportedKind =
+              tailwindMode && remainingUnsupported.every(isClass) ? 'tailwind' : 'raw'
+            report(node, unsupportedKind, remainingUnsupported.join(' '))
+          }
+        }
         return own()
       }
       // A string of classes that each draw nothing is named for removal: the classes are taken out

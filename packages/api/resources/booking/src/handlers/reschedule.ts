@@ -1,15 +1,16 @@
-import { findById, findMany, updateById } from '@molecule/api-database'
+import { findById, findMany, updateMany } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { authorizeBookingAction } from '../authorizers/index.js'
 import { isValidDateString, MAX_BOOKING_DURATION_MINUTES } from '../dateValidation.js'
 import type { BookingRow, RescheduleBookingInput } from '../types.js'
 import { computeEndTime, toBooking } from '../utilities.js'
 
 /**
- * Reschedules a booking to a new time. Only the booking owner can reschedule,
- * and only pending or confirmed bookings can be rescheduled.
+ * Reschedules a pending or confirmed booking atomically. Enforces owner-only access
+ * by default, or delegates to a registered {@link BookingAuthorizer}.
  * @param req - The request with `params.id` and {@link RescheduleBookingInput} body.
  * @param res - The response object.
  */
@@ -23,7 +24,7 @@ export async function reschedule(req: MoleculeRequest, res: MoleculeResponse): P
     return
   }
 
-  const input = req.body as RescheduleBookingInput
+  const input = (req.body ?? {}) as RescheduleBookingInput
 
   if (!isValidDateString(input.startTime)) {
     res.status(400).json({
@@ -62,7 +63,24 @@ export async function reschedule(req: MoleculeRequest, res: MoleculeResponse): P
       return
     }
 
-    if (row.userId !== userId) {
+    const booking = toBooking(row)
+    const decision = await authorizeBookingAction({
+      action: 'reschedule',
+      userId,
+      resourceType: row.resourceType,
+      resourceId: row.resourceId,
+      booking,
+    })
+
+    if (decision === 'not_found') {
+      res.status(404).json({
+        error: t('booking.error.notFound', undefined, { defaultValue: 'Booking not found' }),
+        errorKey: 'booking.error.notFound',
+      })
+      return
+    }
+
+    if (decision === 'deny') {
       res.status(403).json({
         error: t('booking.error.forbidden', undefined, {
           defaultValue: 'You do not have access to this booking',
@@ -113,12 +131,36 @@ export async function reschedule(req: MoleculeRequest, res: MoleculeResponse): P
 
     const now = new Date().toISOString()
 
-    await updateById('bookings', row.id, {
-      startTime: input.startTime,
-      endTime: newEndTime,
-      duration: newDuration,
-      updatedAt: now,
-    })
+    const updateResult = await updateMany(
+      'bookings',
+      [
+        { field: 'id', operator: '=', value: row.id },
+        { field: 'status', operator: '=', value: row.status },
+      ],
+      {
+        startTime: input.startTime,
+        endTime: newEndTime,
+        duration: newDuration,
+        updatedAt: now,
+      },
+    )
+
+    if (!updateResult || updateResult.affected < 1) {
+      const current = await findById<BookingRow>('bookings', row.id)
+      const currentStatus =
+        current?.status && current.status !== row.status ? current.status : 'concurrent'
+      res.status(409).json({
+        error: t(
+          'booking.error.cannotReschedule',
+          { status: currentStatus },
+          {
+            defaultValue: "Booking cannot be rescheduled from '{{status}}' status",
+          },
+        ),
+        errorKey: 'booking.error.cannotReschedule',
+      })
+      return
+    }
 
     const updatedRow: BookingRow = {
       ...row,

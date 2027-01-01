@@ -3,11 +3,13 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { authorizeBookingAction } from '../authorizers/index.js'
 import type { BookingRow } from '../types.js'
 import { toBooking } from '../utilities.js'
 
 /**
- * Retrieves a single booking by ID. Only the booking owner can access it.
+ * Retrieves a single booking by ID. Enforces owner-only access by default,
+ * or delegates to a registered {@link BookingAuthorizer}.
  * @param req - The request with `params.id`.
  * @param res - The response object.
  */
@@ -32,7 +34,24 @@ export async function getById(req: MoleculeRequest, res: MoleculeResponse): Prom
       return
     }
 
-    if (row.userId !== userId) {
+    const booking = toBooking(row)
+    const decision = await authorizeBookingAction({
+      action: 'read',
+      userId,
+      resourceType: row.resourceType,
+      resourceId: row.resourceId,
+      booking,
+    })
+
+    if (decision === 'not_found') {
+      res.status(404).json({
+        error: t('booking.error.notFound', undefined, { defaultValue: 'Booking not found' }),
+        errorKey: 'booking.error.notFound',
+      })
+      return
+    }
+
+    if (decision === 'deny') {
       res.status(403).json({
         error: t('booking.error.forbidden', undefined, {
           defaultValue: 'You do not have access to this booking',
@@ -42,7 +61,7 @@ export async function getById(req: MoleculeRequest, res: MoleculeResponse): Prom
       return
     }
 
-    res.json(toBooking(row))
+    res.json(booking)
   } catch (error) {
     logger.error('Failed to get booking', { bookingId: req.params.id, error })
     res.status(500).json({

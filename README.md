@@ -198,16 +198,16 @@ Fits almost any web, mobile, desktop, or API project (12 backend stacks across T
 - Always call `@molecule/api-*` and `@molecule/app-*` cores directly, never vendor SDKs.
 - `add --inject` wires providers in `src/bonds/` without changing existing routers, entry points, or tests.
 
-| Step           | Command                                  | What it does                                               |
-| -------------- | ---------------------------------------- | ---------------------------------------------------------- |
-| Setup          | `npx mlcl setup`                         | Configures MCP server, skills, and project conventions     |
-| Search         | `npx mlcl search <capability>`           | Finds packages by capability (or `search_packages` in MCP) |
-| Docs           | `npx mlcl docs @molecule/<name>`         | Reads source-generated API, examples, env vars, peer deps  |
-| Examples       | `npx mlcl examples "<feature>"`          | Shows tested patterns with file maps                       |
-| Install & wire | `npx mlcl add @molecule/<name> --inject` | Installs package and wires provider in `src/bonds/`        |
-| Swap provider  | `npx mlcl swap @molecule/<new-provider>` | Switches vendors without touching app code                 |
-| Verify         | `npx mlcl check`                         | Runs typecheck, lint, build, and tests                     |
-| New project    | `npx mlcl create`                        | Scaffolds a fresh app                                      |
+| Step           | Command                                          | What it does                                                        |
+| -------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
+| Setup          | `npx mlcl setup`                                 | Configures MCP server, skills, and project conventions              |
+| Search         | `npx mlcl search <capability>`                   | Finds packages by capability (or `search_packages` in MCP)          |
+| Docs           | `npx mlcl docs @molecule/<name>`                 | Reads source-generated API, examples, env vars, peer deps           |
+| Contracts      | `npx mlcl docs @molecule/<name> --view contract` | Resolves installed TypeScript types, signatures, and behavior notes |
+| Install & wire | `npx mlcl add @molecule/<name> --inject`         | Installs package and wires provider in `src/bonds/`                 |
+| Swap provider  | `npx mlcl swap @molecule/<new-provider>`         | Switches vendors without touching app code                          |
+| Verify         | `npx mlcl check`                                 | Runs typecheck, lint, build, and tests                              |
+| New project    | `npx mlcl create`                                | Scaffolds a fresh app                                               |
 
 Guides: [AGENTS-AND-HARNESSES.md](https://github.com/molecule-dev/mlcl/blob/main/docs/AGENTS-AND-HARNESSES.md) · [INTEGRATE-EXISTING-APP.md](https://github.com/molecule-dev/mlcl/blob/main/docs/INTEGRATE-EXISTING-APP.md)
 

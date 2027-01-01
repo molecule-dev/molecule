@@ -900,6 +900,170 @@ describe('createBillingRoutes', () => {
       })
     })
   })
+
+  describe('workspace-scoped resolveStatus isolation', () => {
+    it('isolates tenant entitlements across workspaces after checkout and webhook update', async () => {
+      const memberships = new Map<string, Set<string>>([
+        ['ws_a', new Set(['user_shared', 'user_a'])],
+        ['ws_b', new Set(['user_shared', 'user_b'])],
+      ])
+      const workspacePlans = new Map<string, string>([
+        ['ws_a', 'free'],
+        ['ws_b', 'free'],
+      ])
+      const updateSubscription = vi.fn().mockResolvedValue({
+        updated: false,
+        checkoutUrl: 'https://app.test/plan-updated?sessionId=cs_ws_a',
+      })
+      const provider = buildProvider({ updateSubscription })
+
+      const app = express()
+      app.use(express.json())
+      app.use((req, res, next) => {
+        const actor = req.header('x-user-id')
+        if (actor) {
+          ;(res.locals as { session?: { userId: string } }).session = { userId: actor }
+        }
+        next()
+      })
+
+      // Enforce verified workspace membership before entering billing routes
+      app.use('/workspaces/:workspaceId/billing', (req, res, next) => {
+        const userId = (res.locals as { session?: { userId?: string } }).session?.userId
+        if (!userId) {
+          res.status(401).json({ code: 'auth.unauthorized', message: 'Authentication required.' })
+          return
+        }
+        const members = memberships.get(req.params.workspaceId)
+        if (!members || !members.has(userId)) {
+          res.status(403).json({ code: 'workspace.forbidden', message: 'Not a workspace member.' })
+          return
+        }
+        ;(res.locals as { workspaceId?: string }).workspaceId = req.params.workspaceId
+        next()
+      })
+
+      app.use(
+        '/workspaces/:workspaceId/billing',
+        createBillingRoutes({
+          tiers,
+          provider,
+          resolveUserId: (_req, res) =>
+            (res as { locals?: { workspaceId?: string } }).locals?.workspaceId ?? null,
+          resolveStatus: (workspaceId) => {
+            const planKey = workspacePlans.get(workspaceId) ?? 'free'
+            const tier = tiers.getTierById(planKey) ?? tiers.getPricingTiers()[0]
+            return {
+              planKey: tier.id,
+              category: tier.id === 'free' ? 'free' : 'pro',
+              name: tier.name,
+              limits: tier.limits ?? {},
+              isFree: tier.id === 'free',
+            }
+          },
+        }),
+      )
+
+      const reqWithActor = async <T = unknown>(
+        method: 'GET' | 'POST',
+        path: string,
+        actor: string,
+        body?: unknown,
+      ): Promise<ResponseShape<T>> => {
+        return await new Promise<ResponseShape<T>>((resolve, reject) => {
+          const server = app.listen(0, '127.0.0.1', () => {
+            const { port } = server.address() as AddressInfo
+            const payload = body == null ? undefined : JSON.stringify(body)
+            void import('node:http').then(({ request: httpRequest }) => {
+              const r = httpRequest(
+                {
+                  method,
+                  host: '127.0.0.1',
+                  port,
+                  path,
+                  headers: {
+                    'x-user-id': actor,
+                    ...(payload
+                      ? {
+                          'content-type': 'application/json',
+                          'content-length': Buffer.byteLength(payload).toString(),
+                        }
+                      : {}),
+                  },
+                },
+                (res) => {
+                  let raw = ''
+                  res.setEncoding('utf-8')
+                  res.on('data', (chunk: string) => {
+                    raw += chunk
+                  })
+                  res.on('end', () => {
+                    server.close(() => {
+                      resolve({
+                        status: res.statusCode ?? 0,
+                        body: raw ? (JSON.parse(raw) as T) : (undefined as unknown as T),
+                      })
+                    })
+                  })
+                },
+              )
+              r.on('error', (err) => {
+                server.close()
+                reject(err)
+              })
+              if (payload) r.write(payload)
+              r.end()
+            })
+          })
+        })
+      }
+
+      // Non-member cannot read ws_a billing status
+      const denied = await reqWithActor<{ code: string }>(
+        'GET',
+        '/workspaces/ws_a/billing/status',
+        'user_b',
+      )
+      expect(denied.status).toBe(403)
+
+      // Checkout scopes billing subject to ws_a (not the individual user)
+      const checkout = await reqWithActor<{ checkoutUrl: string }>(
+        'POST',
+        '/workspaces/ws_a/billing/checkout',
+        'user_shared',
+        { priceId: 'price_pro_monthly' },
+      )
+      expect(checkout.status).toBe(200)
+      expect(updateSubscription).toHaveBeenCalledWith({
+        userId: 'ws_a',
+        newProductId: 'price_pro_monthly',
+      })
+
+      // Before webhook confirmation, ws_a remains free
+      const preWebhookA = await reqWithActor<{ planKey: string; isFree: boolean }>(
+        'GET',
+        '/workspaces/ws_a/billing/status',
+        'user_shared',
+      )
+      expect(preWebhookA.body).toMatchObject({ planKey: 'free', isFree: true })
+
+      // Verified webhook upgrades ONLY ws_a
+      workspacePlans.set('ws_a', 'pro_monthly')
+
+      const postWebhookA = await reqWithActor<{ planKey: string; isFree: boolean }>(
+        'GET',
+        '/workspaces/ws_a/billing/status',
+        'user_shared',
+      )
+      const postWebhookB = await reqWithActor<{ planKey: string; isFree: boolean }>(
+        'GET',
+        '/workspaces/ws_b/billing/status',
+        'user_shared',
+      )
+      expect(postWebhookA.body).toMatchObject({ planKey: 'pro_monthly', isFree: false })
+      expect(postWebhookB.body).toMatchObject({ planKey: 'free', isFree: true })
+    })
+  })
 })
 
 describe('secret registration', () => {

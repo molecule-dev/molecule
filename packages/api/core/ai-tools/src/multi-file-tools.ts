@@ -18,6 +18,7 @@ import type {
   EditReplacementFailureReason,
   LineRange,
 } from './edit-excerpt.js'
+import { normalizeEditReplacement, normalizeExpectedRevision } from './input-normalizer.js'
 
 /** Maximum number of file entries allowed in a single `write_files` or `edit_files` call. */
 export const MAX_BATCH_WRITE_FILES = 8
@@ -274,16 +275,31 @@ const EDIT_SINGLE_TOP_KEYS = new Set([
   'path',
   'replacements',
   'old_string',
+  'oldString',
   'new_string',
+  'newString',
+  'replacement',
   'replace_all',
+  'replaceAll',
   'expected_revision',
+  'expectedRevision',
 ])
 const WRITE_ENTRY_KEYS = new Set(['path', 'content', 'intentional_redaction_placeholder'])
 const EDIT_ENTRY_KEYS = new Set([
   'path',
   'replacements',
   'expected_revision',
+  'expectedRevision',
   'intentional_redaction_placeholder',
+])
+const EDIT_MISPLACED_ENTRY_KEYS = new Set([
+  'old_string',
+  'oldString',
+  'new_string',
+  'newString',
+  'replacement',
+  'replace_all',
+  'replaceAll',
 ])
 const REPLACEMENT_KEYS = new Set(['old_string', 'new_string', 'replace_all'])
 const VALID_FAILURE_REASONS = new Set<EditReplacementFailureReason>([
@@ -966,11 +982,7 @@ export function createMultiFileTools(options: MultiFileToolsOptions): AITool[] {
           const entryObj = rawEntry as Record<string, unknown>
           const extraKey = findUnexpectedKey(entryObj, EDIT_ENTRY_KEYS)
           if (extraKey) {
-            if (
-              extraKey === 'old_string' ||
-              extraKey === 'new_string' ||
-              extraKey === 'replace_all'
-            ) {
+            if (EDIT_MISPLACED_ENTRY_KEYS.has(extraKey)) {
               return {
                 error:
                   `edit_files.files[${index}] received unexpected property "${extraKey}". ` +
@@ -992,9 +1004,14 @@ export function createMultiFileTools(options: MultiFileToolsOptions): AITool[] {
               error: `edit_files.files[${index}].replacements must be a non-empty array of {"old_string","new_string"} objects, for example ${EDIT_FILES_SCHEMA_EXAMPLE}.`,
             }
           }
+          const expectedRevNorm = normalizeExpectedRevision(entryObj, `edit_files.files[${index}]`)
+          if (!expectedRevNorm.ok) {
+            return { error: expectedRevNorm.error }
+          }
+          const rawExpectedRevision = expectedRevNorm.value
           if (
-            entryObj.expected_revision !== undefined &&
-            (typeof entryObj.expected_revision !== 'string' || !entryObj.expected_revision.trim())
+            rawExpectedRevision !== undefined &&
+            (typeof rawExpectedRevision !== 'string' || !rawExpectedRevision.trim())
           ) {
             return {
               error: `edit_files.files[${index}].expected_revision must be a non-empty string.`,
@@ -1019,39 +1036,60 @@ export function createMultiFileTools(options: MultiFileToolsOptions): AITool[] {
               }
             }
             const repObj = rawRep as Record<string, unknown>
-            const extraRepKey = findUnexpectedKey(repObj, REPLACEMENT_KEYS)
+            const normalized = normalizeEditReplacement(repObj, {
+              label: `edit_files.files[${index}].replacements[${rIndex}]`,
+            })
+            if (!normalized.ok) {
+              return { error: normalized.error }
+            }
+            const canonicalRep: Record<string, unknown> = {
+              ...(normalized.old_string !== undefined ? { old_string: normalized.old_string } : {}),
+              ...(normalized.new_string !== undefined ? { new_string: normalized.new_string } : {}),
+              ...(normalized.replace_all !== undefined
+                ? { replace_all: normalized.replace_all }
+                : {}),
+            }
+            for (const key of normalized.extraKeys) {
+              canonicalRep[key] = repObj[key]
+            }
+            const extraRepKey = findUnexpectedKey(canonicalRep, REPLACEMENT_KEYS)
             if (extraRepKey) {
               return {
                 error: `edit_files.files[${index}].replacements[${rIndex}] received unexpected property "${extraRepKey}".`,
               }
             }
-            if (typeof repObj.old_string !== 'string') {
+            if (typeof normalized.old_string !== 'string') {
               return {
                 error: `edit_files.files[${index}].replacements[${rIndex}].old_string must be a string.`,
               }
             }
-            if (typeof repObj.new_string !== 'string') {
+            if (typeof normalized.new_string !== 'string') {
               return {
                 error: `edit_files.files[${index}].replacements[${rIndex}].new_string must be a string.`,
               }
             }
-            if (repObj.replace_all !== undefined && typeof repObj.replace_all !== 'boolean') {
+            if (
+              normalized.replace_all !== undefined &&
+              typeof normalized.replace_all !== 'boolean'
+            ) {
               return {
                 error: `edit_files.files[${index}].replacements[${rIndex}].replace_all must be a boolean.`,
               }
             }
-            totalChars += repObj.old_string.length + repObj.new_string.length
+            totalChars += normalized.old_string.length + normalized.new_string.length
             if (totalChars > maxChars) {
               return {
                 error: `edit_files aggregate payload exceeds ${maxChars} characters. Split large edits into smaller batches.`,
               }
             }
             replacements.push({
-              old_string: repObj.old_string,
-              new_string: repObj.new_string,
-              ...(repObj.replace_all !== undefined ? { replace_all: repObj.replace_all } : {}),
+              old_string: normalized.old_string,
+              new_string: normalized.new_string,
+              ...(normalized.replace_all !== undefined
+                ? { replace_all: normalized.replace_all }
+                : {}),
             })
-            replacementTexts.push(repObj.new_string)
+            replacementTexts.push(normalized.new_string)
           }
 
           const canonical = canonicalize(entryObj.path)
@@ -1063,8 +1101,8 @@ export function createMultiFileTools(options: MultiFileToolsOptions): AITool[] {
             payload: {
               path: entryObj.path,
               replacements,
-              ...(typeof entryObj.expected_revision === 'string'
-                ? { expected_revision: entryObj.expected_revision.trim() }
+              ...(typeof rawExpectedRevision === 'string'
+                ? { expected_revision: rawExpectedRevision.trim() }
                 : {}),
               ...(entryObj.intentional_redaction_placeholder !== undefined
                 ? { intentional_redaction_placeholder: entryObj.intentional_redaction_placeholder }

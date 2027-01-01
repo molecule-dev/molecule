@@ -18,9 +18,9 @@
  * - Always set + honor expiry ({@link JWT_EXPIRES_TIME}); a non-expiring token can't be
  *   revoked.
  * - In a molecule app auth is ALREADY wired: the global `verifyMiddleware` verifies the JWT
- *   and populates `res.locals.session`, so a handler calls `getUserId(res)` — do NOT call
- *   `verify()`/`sign()` by hand for the session (see the `auth` skill). Use these directly
- *   only for a CUSTOM token, e.g. a signed email/reset link.
+ *   and populates `res.locals.session`, so a handler calls `getUserId(res)`: do NOT call
+ *   `verify()`/`sign()` by hand for the session. Use these directly only for a CUSTOM token,
+ *   e.g. a signed email/reset link.
  * - **Signing a user in from a route of your own? Call `signIn({ email, password }, { req, res })`
  *   or `createAccount({ username, email, password }, { req, res })` from
  *   `@molecule/api-resource-user`: each resolves to `{ ok: true, user, token }`, and `token` is

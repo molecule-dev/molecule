@@ -857,4 +857,162 @@ describe('multi-file tools (write_files & edit_files)', () => {
     expect(JSON.stringify(result)).not.toContain('\u2014')
     expect(JSON.stringify(guardRes)).not.toContain('\u2014')
   })
+
+  it('accepts replacement, oldString, newString, replaceAll, empty deletions, and identical aliases in edit_files', async () => {
+    const { backend, files } = makeMemoryBackend({
+      '/workspace/src/a.ts': 'const a = 1\nconst drop = true\n',
+      '/workspace/src/b.ts': 'x + x\n',
+    })
+    const revA = computeContentRevision(files.get('/workspace/src/a.ts')!)
+    const tools = buildTools(backend, { multiFileTools: true })
+    const editFiles = tools.find((t) => t.name === 'edit_files')!
+
+    const result = (await editFiles.execute({
+      files: [
+        {
+          path: 'src/a.ts',
+          expectedRevision: revA,
+          replacements: [
+            { old_string: 'a = 1', replacement: 'a = 2' },
+            { oldString: 'const drop = true\n', replacement: '' },
+          ],
+        },
+        {
+          path: 'src/b.ts',
+          replacements: [
+            {
+              old_string: 'x',
+              oldString: 'x',
+              new_string: 'y',
+              replacement: 'y',
+              replace_all: true,
+              replaceAll: true,
+            },
+          ],
+        },
+      ],
+    })) as MultiFileBatchResult
+
+    expect(result.ok).toBe(true)
+    expect(result.applied).toBe(2)
+    expect(files.get('/workspace/src/a.ts')).toBe('const a = 2\n')
+    expect(files.get('/workspace/src/b.ts')).toBe('y + y\n')
+  })
+
+  it('fails closed with zero disk writes across the entire edit_files batch when any entry has conflicting aliases', async () => {
+    const { backend, files } = makeMemoryBackend({
+      '/workspace/src/a.ts': 'export const a = 1\n',
+      '/workspace/src/b.ts': 'export const b = 2\n',
+    })
+    const writeSpy = vi.spyOn(backend, 'writeFile')
+    const tools = buildTools(backend, { multiFileTools: true })
+    const editFiles = tools.find((t) => t.name === 'edit_files')!
+
+    const cases: Array<[Record<string, unknown>, string[]]> = [
+      [
+        {
+          files: [
+            { path: 'src/a.ts', replacements: [{ old_string: 'a = 1', replacement: 'a = 9' }] },
+            {
+              path: 'src/b.ts',
+              replacements: [{ old_string: 'b = 2', new_string: 'b = 3', replacement: 'b = 4' }],
+            },
+          ],
+        },
+        ['"new_string"', '"replacement"'],
+      ],
+      [
+        {
+          files: [
+            { path: 'src/a.ts', replacements: [{ old_string: 'a = 1', replacement: 'a = 9' }] },
+            {
+              path: 'src/b.ts',
+              replacements: [{ old_string: 'b = 2', oldString: 'b = 20', new_string: 'b = 3' }],
+            },
+          ],
+        },
+        ['"old_string"', '"oldString"'],
+      ],
+      [
+        {
+          files: [
+            { path: 'src/a.ts', replacements: [{ old_string: 'a = 1', replacement: 'a = 9' }] },
+            {
+              path: 'src/b.ts',
+              replacements: [
+                { old_string: 'b = 2', replacement: 'b = 3', replace_all: true, replaceAll: false },
+              ],
+            },
+          ],
+        },
+        ['"replace_all"', '"replaceAll"'],
+      ],
+      [
+        {
+          files: [
+            {
+              path: 'src/a.ts',
+              expected_revision: 'r1',
+              expectedRevision: 'r2',
+              replacements: [{ old_string: 'a = 1', replacement: 'a = 9' }],
+            },
+          ],
+        },
+        ['"expected_revision"', '"expectedRevision"'],
+      ],
+    ]
+
+    for (const [payload, expectedKeys] of cases) {
+      const res = (await editFiles.execute(payload)) as { error?: string }
+      expect(res.error).toContain('Nothing changed')
+      for (const key of expectedKeys) expect(res.error).toContain(key)
+      expect(res.error).not.toContain('\u2014')
+    }
+
+    expect(writeSpy).not.toHaveBeenCalled()
+    expect(files.get('/workspace/src/a.ts')).toBe('export const a = 1\n')
+    expect(files.get('/workspace/src/b.ts')).toBe('export const b = 2\n')
+  })
+
+  it('gives nested-files schema guidance for misplaced replacement aliases and preserves stale_revision with replacement', async () => {
+    const { backend, files } = makeMemoryBackend({
+      '/workspace/src/a.ts': 'export const a = 1\n',
+    })
+    const initialRev = computeContentRevision(files.get('/workspace/src/a.ts')!)
+    const tools = buildTools(backend, { multiFileTools: true })
+    const editFiles = tools.find((t) => t.name === 'edit_files')!
+
+    const misplacedTop = (await editFiles.execute({
+      path: 'src/a.ts',
+      old_string: 'a = 1',
+      replacement: 'a = 2',
+    })) as { error?: string }
+    expect(misplacedTop.error).toContain('nest "path" and "replacements"')
+    expect(misplacedTop.error).not.toContain('\u2014')
+
+    const misplacedEntry = (await editFiles.execute({
+      files: [{ path: 'src/a.ts', old_string: 'a = 1', replacement: 'a = 2' }],
+    })) as { error?: string }
+    expect(misplacedEntry.error).toContain('nest "old_string"/"new_string" inside "replacements"')
+    expect(misplacedEntry.error).not.toContain('\u2014')
+
+    // Simulate formatter rewrite on disk before edit_files runs with replacement.
+    files.set('/workspace/src/a.ts', 'export const a = 1;\n')
+    const staleRes = (await editFiles.execute({
+      files: [
+        {
+          path: 'src/a.ts',
+          expected_revision: initialRev,
+          replacements: [{ old_string: 'a = 1', replacement: 'a = 2' }],
+        },
+      ],
+    })) as MultiFileBatchResult
+    expect(staleRes.ok).toBe(false)
+    expect(staleRes.results[0]?.error).toMatchObject({
+      code: 'STALE_REVISION',
+      reason: 'stale_revision',
+      expectedRevision: initialRev,
+    })
+    expect(files.get('/workspace/src/a.ts')).toBe('export const a = 1;\n')
+  })
 })

@@ -8,6 +8,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import {
   buildAgentPrompt,
   buildTools,
+  computeContentRevision,
   discoverSkills,
   isValidGlob,
   PLATFORM_PROOF,
@@ -2099,6 +2100,188 @@ describe('buildTools', () => {
       new_string: 'x',
     })) as Record<string, unknown>
     expect(empty.error).toMatch(/non-empty string old_string/)
+  })
+
+  it('edit_file accepts top-level replacement and empty-string deletion', async () => {
+    const backend = mockBackend()
+    let written: string | null = null
+    ;(backend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue('hello DELETE world')
+    ;(backend.writeFile as ReturnType<typeof vi.fn>).mockImplementation(
+      async (_p: string, c: string) => {
+        written = c
+      },
+    )
+    const editFile = buildTools(backend).find((t) => t.name === 'edit_file')!
+
+    const swap = (await editFile.execute({
+      path: '/test/file.ts',
+      old_string: 'hello',
+      replacement: 'hi',
+    })) as Record<string, unknown>
+    expect(swap.ok).toBe(true)
+    expect(written).toBe('hi DELETE world')
+
+    written = null
+    const del = (await editFile.execute({
+      path: '/test/file.ts',
+      old_string: 'DELETE ',
+      replacement: '',
+    })) as Record<string, unknown>
+    expect(del.ok).toBe(true)
+    expect(written).toBe('hello world')
+  })
+
+  it('edit_file accepts replacement, oldString, newString, and replaceAll inside replacements[]', async () => {
+    const backend = mockBackend()
+    let written: string | null = null
+    ;(backend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue('foo bar foo baz')
+    ;(backend.writeFile as ReturnType<typeof vi.fn>).mockImplementation(
+      async (_p: string, c: string) => {
+        written = c
+      },
+    )
+    const editFile = buildTools(backend).find((t) => t.name === 'edit_file')!
+
+    const result = (await editFile.execute({
+      path: '/test/file.ts',
+      replacements: [
+        { oldString: 'foo', replacement: 'qux', replaceAll: true },
+        { old_string: ' baz', replacement: '' },
+      ],
+    })) as Record<string, unknown>
+    expect(result.ok).toBe(true)
+    expect(result.replacementsApplied).toBe(2)
+    expect(written).toBe('qux bar qux')
+  })
+
+  it('edit_file accepts identical aliases cleanly', async () => {
+    const backend = mockBackend()
+    let written: string | null = null
+    ;(backend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue('alpha alpha')
+    ;(backend.writeFile as ReturnType<typeof vi.fn>).mockImplementation(
+      async (_p: string, c: string) => {
+        written = c
+      },
+    )
+    const editFile = buildTools(backend).find((t) => t.name === 'edit_file')!
+
+    const result = (await editFile.execute({
+      path: '/test/file.ts',
+      old_string: 'alpha',
+      oldString: 'alpha',
+      new_string: 'beta',
+      replacement: 'beta',
+      replace_all: true,
+      replaceAll: true,
+    })) as Record<string, unknown>
+    expect(result.ok).toBe(true)
+    expect(written).toBe('beta beta')
+  })
+
+  it.each([
+    [
+      'top-level new_string vs replacement',
+      { old_string: 'a', new_string: 'b', replacement: 'c' },
+      ['"new_string"', '"replacement"'],
+    ],
+    [
+      'top-level newString vs replacement',
+      { old_string: 'a', newString: 'b', replacement: 'c' },
+      ['"newString"', '"replacement"'],
+    ],
+    [
+      'top-level old_string vs oldString',
+      { old_string: 'a', oldString: 'x', new_string: 'b' },
+      ['"old_string"', '"oldString"'],
+    ],
+    [
+      'top-level replace_all vs replaceAll',
+      { old_string: 'a', new_string: 'b', replace_all: true, replaceAll: false },
+      ['"replace_all"', '"replaceAll"'],
+    ],
+    [
+      'top-level expected_revision vs expectedRevision',
+      { old_string: 'a', new_string: 'b', expected_revision: 'r1', expectedRevision: 'r2' },
+      ['"expected_revision"', '"expectedRevision"'],
+    ],
+    [
+      'batch item conflict after valid item 0 (all-or-nothing)',
+      {
+        replacements: [
+          { old_string: 'a', replacement: 'A' },
+          { old_string: 'b', new_string: 'B1', replacement: 'B2' },
+        ],
+      },
+      ['"new_string"', '"replacement"'],
+    ],
+  ])(
+    'edit_file fails closed with zero disk writes on conflicting aliases: %s',
+    async (_label, payload, expectedKeys) => {
+      const backend = mockBackend()
+      ;(backend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue('a b c')
+      const editFile = buildTools(backend).find((t) => t.name === 'edit_file')!
+
+      const result = (await editFile.execute({
+        path: '/test/file.ts',
+        ...payload,
+      })) as Record<string, unknown>
+      expect(result.ok).toBeUndefined()
+      expect(backend.readFile).not.toHaveBeenCalled()
+      expect(backend.writeFile).not.toHaveBeenCalled()
+      const err = String(result.error)
+      expect(err).toContain('Nothing changed')
+      for (const key of expectedKeys) expect(err).toContain(key)
+      expect(err).not.toContain('\u2014')
+    },
+  )
+
+  it('edit_file rejects mixed batch plus top-level replacement before touching disk', async () => {
+    const backend = mockBackend()
+    ;(backend.readFile as ReturnType<typeof vi.fn>).mockResolvedValue('aaa bbb')
+    const editFile = buildTools(backend).find((t) => t.name === 'edit_file')!
+
+    const result = (await editFile.execute({
+      path: '/test/file.ts',
+      replacements: [{ old_string: 'aaa', replacement: 'xxx' }],
+      replacement: 'yyy',
+    })) as Record<string, unknown>
+    expect(result.ok).toBeUndefined()
+    expect(String(result.error)).toContain('Nothing changed')
+    expect(backend.readFile).not.toHaveBeenCalled()
+    expect(backend.writeFile).not.toHaveBeenCalled()
+  })
+
+  it('edit_file preserves formatter-induced stale_revision rejection when using replacement', async () => {
+    const files = new Map<string, string>([['/test/file.ts', 'export const a = 1\n']])
+    const backend: ExecutionBackend = {
+      projectRoot: '/test',
+      readFile: vi.fn(async (p: string) => files.get(p)!),
+      writeFile: vi.fn(async (p: string, c: string) => {
+        files.set(p, c)
+      }),
+      deleteFile: vi.fn(),
+      readDir: vi.fn(async () => []),
+      run: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })),
+    }
+    const initialRev = computeContentRevision(files.get('/test/file.ts')!)
+    // Simulate formatter rewrite on disk before the edit arrives.
+    files.set('/test/file.ts', 'export const a = 1;\n')
+    const formattedRev = computeContentRevision(files.get('/test/file.ts')!)
+
+    const editFile = buildTools(backend).find((t) => t.name === 'edit_file')!
+    const result = (await editFile.execute({
+      path: '/test/file.ts',
+      old_string: 'export const a = 1',
+      replacement: 'export const a = 2',
+      expected_revision: initialRev,
+    })) as Record<string, unknown>
+
+    expect(result.code).toBe('STALE_REVISION')
+    expect(result.reason).toBe('stale_revision')
+    expect(result.expectedRevision).toBe(initialRev)
+    expect(result.actualRevision).toBe(formattedRev)
+    expect(backend.writeFile).not.toHaveBeenCalled()
+    expect(files.get('/test/file.ts')).toBe('export const a = 1;\n')
   })
 
   it('edit_file auto-applies a UNIQUE whitespace-only mismatch (rescues indentation churn)', async () => {

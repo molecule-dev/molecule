@@ -1668,3 +1668,158 @@ describe('a constant or a list at the top of a module', () => {
     }
   })
 })
+
+describe('single-pass diagnostics for undeclared tokens alongside other remedies', () => {
+  const combinedCalls: Record<string, string> = {
+    ...CALLS,
+    'md:flex': "cm.when({ bp: 'md' }).flex()",
+  }
+  const combinedClasses = [
+    ...Object.keys(combinedCalls),
+    'rounded-xl',
+    'h-0.5',
+    'bg-accent',
+    'text-on-accent',
+    "font-['Inter']",
+    'transform',
+  ]
+  const combinedSettings: Record<string, unknown> = {
+    'molecule-local': {
+      tailwind: {
+        isClass: (token: string) => combinedClasses.includes(token),
+        isUtilityPrefix: (fragment: string) =>
+          combinedClasses.some((name) => name.startsWith(fragment)),
+      },
+      classCallSource: (token: string) => combinedCalls[token] ?? null,
+      undeclaredColours: (tokens: string[]) => {
+        const missing = ['accent', 'on-accent'].filter((colour) =>
+          tokens.some((token) => [`bg-${colour}`, `text-${colour}`].includes(token)),
+        )
+        return missing.length ? missing : null
+      },
+      undeclaredFonts: (tokens: string[]) => (tokens.includes("font-['Inter']") ? ['Inter'] : null),
+      drawsNothing: (token: string) => token === 'transform',
+    },
+  }
+
+  function lintPass(code: string) {
+    const linter = new Linter()
+    return linter.verify(code, {
+      plugins: { standin: { rules: { raw: noRawClassNames } } },
+      languageOptions,
+      settings: combinedSettings,
+      rules: { 'standin/raw': ['error', { classes: 'tailwind' }] },
+    })
+  }
+
+  function fixPass(code: string) {
+    const linter = new Linter()
+    return linter.verifyAndFix(code, {
+      plugins: { standin: { rules: { raw: noRawClassNames } } },
+      languageOptions,
+      settings: combinedSettings,
+      rules: { 'standin/raw': ['error', { classes: 'tailwind' }] },
+    })
+  }
+
+  it('reports appColour, appFont, and tailwindPartly together in pass 1 with no autofix', () => {
+    const code = component(
+      'return <div className="bg-accent font-[\'Inter\'] h-0.5 md:flex bg-error" />',
+    )
+    const messages = lintPass(code)
+    expect(messages.map((m) => m.messageId)).toEqual(['appColour', 'appFont', 'tailwindPartly'])
+    expect(messages[0]?.message).toContain("'accent'")
+    expect(messages[1]?.message).toContain("'Inter'")
+    expect(messages[2]?.message).toContain('"h-0.5"')
+    expect(messages[2]?.message).toContain("cm.when({ bp: 'md' }).flex(), cm.bgColor('error')")
+    expect(messages.every((m) => m.fix === undefined)).toBe(true)
+
+    const result = fixPass(code)
+    expect(result.fixed).toBe(false)
+    expect(result.output).toBe(code)
+  })
+
+  it('also surfaces drawsNothing in pass 1 alongside undeclared color, undeclared font, and unsupported token', () => {
+    const code = component(
+      'return <div className="bg-accent font-[\'Inter\'] transform h-0.5 p-4" />',
+    )
+    const messages = lintPass(code)
+    expect(messages.map((m) => m.messageId)).toEqual([
+      'appColour',
+      'appFont',
+      'drawsNothing',
+      'tailwindPartly',
+    ])
+    expect(messages[2]?.message).toContain('"transform"')
+    expect(messages[3]?.message).toContain('"h-0.5"')
+    expect(messages[3]?.message).toContain("cm.sp('p', 4)")
+    expect(messages.every((m) => m.fix === undefined)).toBe(true)
+  })
+
+  it('reports all independent remedies in a template literal in pass 1 without duplicate reports', () => {
+    const singleQuasi = component(
+      "return <div className={`bg-accent font-['Inter'] h-0.5 p-4 ${extra}`} />",
+    )
+    const singleMessages = lintPass(singleQuasi)
+    expect(singleMessages.map((m) => m.messageId)).toEqual([
+      'appColour',
+      'appFont',
+      'tailwindPartly',
+    ])
+    expect(singleMessages[2]?.message).toContain('"h-0.5"')
+    expect(singleMessages.every((m) => m.fix === undefined)).toBe(true)
+
+    const splitQuasis = component(
+      "return <div className={`bg-accent ${extra} font-['Inter'] h-0.5 p-4`} />",
+    )
+    const splitMessages = lintPass(splitQuasis)
+    expect(splitMessages.map((m) => m.messageId)).toEqual([
+      'appColour',
+      'appFont',
+      'tailwindPartly',
+    ])
+    expect(splitMessages.every((m) => m.fix === undefined)).toBe(true)
+  })
+
+  it('surfaces all remedies across separate elements in pass 1, autofixes supported utilities idempotently, and never rounds h-0.5', () => {
+    const code = [
+      "import { getClassMap } from '@molecule/app-ui'",
+      'function Panel() {',
+      '  const cm = getClassMap()',
+      '  return (',
+      '    <section className="md:flex p-4 gap-4">',
+      '      <header className="bg-accent text-on-accent" />',
+      '      <h2 className="font-[\'Inter\']" />',
+      '      <hr className="h-0.5" />',
+      '      <div className="glass-panel transform" />',
+      '    </section>',
+      '  )',
+      '}',
+    ].join('\n')
+
+    const initial = lintPass(code)
+    expect(initial.map((m) => m.messageId)).toEqual([
+      'tailwindCalls',
+      'appColour',
+      'appFont',
+      'tailwind',
+      'drawsNothing',
+    ])
+
+    const firstFix = fixPass(code)
+    expect(firstFix.fixed).toBe(true)
+    expect(firstFix.output).toContain(
+      "className={cm.cn(cm.when({ bp: 'md' }).flex(), cm.sp('p', 4), cm.gap(4))}",
+    )
+    expect(firstFix.output).toContain('className="glass-panel"')
+    expect(firstFix.output).toContain('className="bg-accent text-on-accent"')
+    expect(firstFix.output).toContain('className="font-[\'Inter\']"')
+    expect(firstFix.output).toContain('className="h-0.5"')
+
+    // Re-running autofix is idempotent and leaves only the unfixable remedies.
+    const secondFix = fixPass(firstFix.output)
+    expect(secondFix.fixed).toBe(false)
+    expect(secondFix.output).toBe(firstFix.output)
+    expect(secondFix.messages.map((m) => m.messageId)).toEqual(['appColour', 'appFont', 'tailwind'])
+  })
+})

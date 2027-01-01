@@ -4,7 +4,7 @@
  *
  * Following the 2026 Agent Skills folder convention, a skill is a *directory*
  * under the project's `.agents/skills/` tree whose entry file is `SKILL.md`
- * (e.g. `.agents/skills/auth/SKILL.md`), carrying a YAML frontmatter block that
+ * (e.g. `.agents/skills/security/SKILL.md`), carrying a YAML frontmatter block that
  * declares `name` and `description`. Discovery deliberately matches ONLY those
  * `SKILL.md` entry files: legacy `patterns/` and `examples/` directories from
  * older scaffolds are reserved support material, NOT user-facing skills, so

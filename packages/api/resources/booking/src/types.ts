@@ -140,6 +140,41 @@ export interface PaginatedResult<T> {
 }
 
 /**
+ * Booking operations evaluated by a registered {@link BookingAuthorizer}.
+ */
+export type BookingAuthorizationAction =
+  'book' | 'read' | 'confirm' | 'complete' | 'cancel' | 'reschedule'
+
+/**
+ * Authorization outcome returned by a {@link BookingAuthorizer}.
+ * `'allow'`/`true` permits, `'deny'`/`false` returns 403, and `'not_found'` returns 404.
+ */
+export type BookingAuthorizationDecision = 'allow' | 'deny' | 'not_found' | boolean
+
+/**
+ * Context passed to a registered {@link BookingAuthorizer}.
+ */
+export interface BookingAuthorizationContext {
+  /** The booking operation being evaluated. */
+  action: BookingAuthorizationAction
+  /** Authenticated caller ID from `res.locals.session.userId`. */
+  userId: string
+  /** Polymorphic target resource type (for example `'tool'` or `'room'`). */
+  resourceType: string
+  /** Polymorphic target resource identifier. */
+  resourceId: string
+  /** Existing booking for `'read'`, `'confirm'`, `'complete'`, `'cancel'`, and `'reschedule'`. */
+  booking?: Booking
+}
+
+/**
+ * Policy callback authorizing a booking operation for a resource type.
+ */
+export type BookingAuthorizer = (
+  ctx: BookingAuthorizationContext,
+) => BookingAuthorizationDecision | Promise<BookingAuthorizationDecision>
+
+/**
  * Internal database row for a booking.
  */
 export interface BookingRow {

@@ -3,13 +3,14 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { authorizeBookingAction } from '../authorizers/index.js'
 import { isValidDateString, MAX_BOOKING_DURATION_MINUTES } from '../dateValidation.js'
 import type { BookingRow, CreateBookingInput } from '../types.js'
 import { computeEndTime, toBooking } from '../utilities.js'
 
 /**
  * Creates a new booking for the authenticated user.
- * Validates no conflicting bookings exist for the requested time slot.
+ * Validates authorization and ensures no conflicting bookings exist for the requested time slot.
  * @param req - The request with {@link CreateBookingInput} body.
  * @param res - The response object.
  */
@@ -23,7 +24,7 @@ export async function book(req: MoleculeRequest, res: MoleculeResponse): Promise
     return
   }
 
-  const input = req.body as CreateBookingInput
+  const input = (req.body ?? {}) as CreateBookingInput
 
   if (
     typeof input.resourceType !== 'string' ||
@@ -60,7 +61,34 @@ export async function book(req: MoleculeRequest, res: MoleculeResponse): Promise
   const endTime = computeEndTime(input.startTime, input.duration)
 
   try {
-    // Check for conflicts — active bookings that overlap the requested slot
+    const decision = await authorizeBookingAction({
+      action: 'book',
+      userId,
+      resourceType: input.resourceType,
+      resourceId: input.resourceId,
+    })
+
+    if (decision === 'not_found') {
+      res.status(404).json({
+        error: t('resource.error.notFound', undefined, {
+          defaultValue: 'Not found.',
+        }),
+        errorKey: 'resource.error.notFound',
+      })
+      return
+    }
+
+    if (decision === 'deny') {
+      res.status(403).json({
+        error: t('booking.error.forbidden', undefined, {
+          defaultValue: 'You do not have access to this booking',
+        }),
+        errorKey: 'booking.error.forbidden',
+      })
+      return
+    }
+
+    // Check for conflicts: active bookings that overlap the requested slot
     const existingRows = await findMany<BookingRow>('bookings', {
       where: [
         { field: 'resourceType', operator: '=', value: input.resourceType },

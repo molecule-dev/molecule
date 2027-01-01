@@ -49,7 +49,14 @@ import {
   inlineLocalScriptCommand,
   inlineScriptRunawaySentence,
 } from './inline-script.js'
-import { guardToolExecute, missingParamError, ToolInputError } from './input-normalizer.js'
+import {
+  guardToolExecute,
+  hasEditReplacementField,
+  missingParamError,
+  normalizeEditReplacement,
+  normalizeExpectedRevision,
+  ToolInputError,
+} from './input-normalizer.js'
 import { diffLineCount } from './line-diff.js'
 import { createMultiFileTools } from './multi-file-tools.js'
 import { pipelineExitCodeNote } from './pipeline-exit-note.js'
@@ -2977,14 +2984,17 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
       // batch order, cannot be inferred — and merging the two would silently apply
       // an overlap the model never asked the tool to resolve.
       const hasBatch = Array.isArray(input.replacements) && input.replacements.length > 0
-      const hasTopLevelEdit = input.old_string !== undefined || input.new_string !== undefined
+      const hasTopLevelEdit = hasEditReplacementField(input)
       if (hasBatch && hasTopLevelEdit) {
         // Name the edit that would have vanished (its first line) so the model
         // recognises it in the re-sent call.
-        const head =
+        const topOld =
           typeof input.old_string === 'string'
-            ? input.old_string.split('\n')[0].trim().slice(0, 80)
-            : ''
+            ? input.old_string
+            : typeof input.oldString === 'string'
+              ? input.oldString
+              : ''
+        const head = topOld ? topOld.split('\n')[0].trim().slice(0, 80) : ''
         return {
           error:
             'Nothing changed: edit_file received both edit formats' +
@@ -2992,8 +3002,9 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             '. Put EVERY edit, including the top-level old_string/new_string pair, in replacements, in the intended order, or send only the top-level pair with no replacements array. Never mix the two.',
         }
       }
-      const rawExpectedRevision =
-        input.expected_revision !== undefined ? input.expected_revision : input.expectedRevision
+      const expectedRevNorm = normalizeExpectedRevision(input)
+      if (!expectedRevNorm.ok) return { error: expectedRevNorm.error }
+      const rawExpectedRevision = expectedRevNorm.value
       let expectedRevision: string | undefined
       if (rawExpectedRevision !== undefined) {
         if (typeof rawExpectedRevision !== 'string' || !rawExpectedRevision.trim()) {
@@ -3001,37 +3012,59 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         }
         expectedRevision = rawExpectedRevision.trim()
       }
-      const path = await resolveWrite(input.path as string)
-      // Support both formats: { replacements: [...] } (batch) and { old_string, new_string } (single, backwards-compatible)
-      let replacements = input.replacements as
+      // Support both formats: { replacements: [...] } (batch) and { old_string, new_string }
+      // (single, backwards-compatible), normalizing `oldString`, `newString`/`replacement`,
+      // and `replaceAll` before touching disk and failing closed on conflicting aliases.
+      let replacements:
         | Array<{
-            old_string: string
-            new_string: string
+            old_string: unknown
+            new_string: unknown
             replace_all?: unknown
-            replaceAll?: unknown
           }>
         | undefined
-      // Accept the single format when BOTH are strings — `typeof` (not truthy) so
-      // a deletion (new_string: "") is honoured rather than falling through to
-      // "No replacements provided".
-      if (
-        !replacements?.length &&
-        typeof input.old_string === 'string' &&
-        typeof input.new_string === 'string'
-      ) {
-        replacements = [
-          {
-            old_string: input.old_string,
-            new_string: input.new_string,
-            replace_all: input.replace_all,
-          },
-        ]
+      if (hasBatch) {
+        const rawBatch = input.replacements as unknown[]
+        replacements = []
+        for (let rIndex = 0; rIndex < rawBatch.length; rIndex++) {
+          const item = rawBatch[rIndex]
+          if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            replacements.push({ old_string: undefined, new_string: undefined })
+            continue
+          }
+          const normalized = normalizeEditReplacement(item as Record<string, unknown>, {
+            label: `edit_file.replacements[${rIndex}]`,
+          })
+          if (!normalized.ok) return { error: normalized.error }
+          replacements.push({
+            old_string: normalized.old_string,
+            new_string: normalized.new_string,
+            ...(normalized.replace_all !== undefined
+              ? { replace_all: normalized.replace_all }
+              : {}),
+          })
+        }
+      } else {
+        const topNorm = normalizeEditReplacement(input)
+        if (!topNorm.ok) return { error: topNorm.error }
+        // Accept the single format when BOTH are strings: `typeof` (not truthy) so
+        // a deletion (`new_string: ""` or `replacement: ""`) is honoured rather than
+        // falling through to "No replacements provided".
+        if (typeof topNorm.old_string === 'string' && typeof topNorm.new_string === 'string') {
+          replacements = [
+            {
+              old_string: topNorm.old_string,
+              new_string: topNorm.new_string,
+              ...(topNorm.replace_all !== undefined ? { replace_all: topNorm.replace_all } : {}),
+            },
+          ]
+        }
       }
       if (!replacements?.length)
         return {
           error:
             'No replacements provided. Use { replacements: [{ old_string, new_string }] } or { old_string, new_string }.',
         }
+      const path = await resolveWrite(input.path as string)
       const before = await readBeforeWrite(path)
       if (before.error) return { error: before.error }
       try {
@@ -3155,14 +3188,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
 
         for (const [
           index,
-          {
-            old_string: oldString,
-            new_string: newString,
-            replace_all: replaceAll,
-            // Models sometimes send the camelCase spelling inside an item, where
-            // the input normalizer (top-level keys only) does not reach.
-            replaceAll: replaceAllCamel,
-          },
+          { old_string: oldString, new_string: newString, replace_all: replaceAll },
         ] of replacements.entries()) {
           // Validate each replacement is well-formed BEFORE touching content.
           if (typeof oldString !== 'string' || oldString === '' || typeof newString !== 'string') {
@@ -3447,7 +3473,7 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
             })
             continue
           }
-          if (count > 1 && (replaceAll === true || replaceAllCamel === true)) {
+          if (count > 1 && replaceAll === true) {
             const replaced = content.split(oldString).join(newString)
             appliedSteps.push({ replacementIndex: index, before: content, after: replaced })
             spans = addChangeSpan(spans, content, replaced)
@@ -3601,7 +3627,14 @@ export function buildTools(backend: ExecutionBackend, config?: ToolBuildConfig):
         const dropped = replacements
           .map((r, i) => ({ ...r, position: i + 1 }))
           .filter(
-            (r) =>
+            (
+              r,
+            ): r is {
+              old_string: string
+              new_string: string
+              replace_all?: unknown
+              position: number
+            } =>
               !refused.has(r.position) &&
               typeof r.old_string === 'string' &&
               typeof r.new_string === 'string' &&
