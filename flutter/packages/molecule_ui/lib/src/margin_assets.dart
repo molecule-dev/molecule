@@ -208,7 +208,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
 
     const isFirstTarget = root.dataset.mnAlign === 'first-target'
     const spaceCollidingTargets = isFirstTarget && root.dataset.mnCollision !== 'stack'
-    const words = (s               )           => (s ?? '').split(' ').filter(Boolean)
+    const words = (s               )           => (s ?? '').trim().split(/\s+/).filter(Boolean)
     const kinds = words(root.getAttribute('data-mn-kinds'))
     const tapKinds = new Set(words(root.getAttribute('data-mn-tap-kinds')))
     const switches = Array.from(doc.querySelectorAll             ('[data-mn-switch]')).filter(
@@ -284,9 +284,31 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
     const clearRowOffset = (row             , sticky             )       => {
       const gutter = row.querySelector             ('[data-mn-gutter]')
-      if (gutter) clearCssProp(gutter, '--mn-offset')
+      if (gutter) {
+        clearCssProp(gutter, '--mn-offset')
+        clearCssProp(gutter, 'min-height')
+      }
       clearCssProp(sticky, '--mn-offset')
     }
+    const alignedRowState = new Map
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+     ()
+    const stickyCompensatedRows = new Set             ()
     const clearTargetSpacing = (scope            )       => {
       for (const spaced of Array.from(
         scope.querySelectorAll             ('[data-mn-target-spaced]'),
@@ -401,6 +423,8 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       lastScrolledPanelNoteId = ''
       pendingSwitchKind = ''
       atBottomScrollY = null
+      alignedRowState.clear()
+      stickyCompensatedRows.clear()
       for (const note of noteById.values()) {
         restoreToGutter(note)
         clearCssProp(note, '--mn-note-offset')
@@ -641,17 +665,72 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
 
     let aligning = false
+    const syncStickyNotes = ()       => {
+      if (aligning || cleanupIfDetached() || isPhone() || !isFirstTarget) return
+      if (alignedRowState.size === 0) return
+      const rootFontSize =
+        typeof win.getComputedStyle === 'function'
+          ? parseFloat(win.getComputedStyle(doc.documentElement).fontSize) || 16
+          : 16
+      for (const [row, state] of alignedRowState) {
+        const { gutter, sticky, flexGap, minGap, baseStickyHeight, minStackHeight, entries } = state
+        if (entries.length < 2) continue
+        const gutterRect = gutter.getBoundingClientRect()
+        const stickyCssTop =
+          typeof win.getComputedStyle === 'function'
+            ? parseCssPx(win.getComputedStyle(sticky).top, rootFontSize)
+            : null
+        const stickyTop = stickyCssTop ?? headerOffset()
+        // Only compensate when CSS sticky actually has travel room inside the gutter
+        // (gutter taller than the unstuck stack) and the row is actively crossing stickyTop.
+        const hasStickyTravel = gutterRect.height > baseStickyHeight + 1
+        const isStuck =
+          hasStickyTravel && gutterRect.top < stickyTop - 0.5 && gutterRect.bottom > stickyTop
+        if (!isStuck) {
+          if (stickyCompensatedRows.has(row)) {
+            for (const entry of entries) {
+              setCssProp(entry.note, '--mn-note-offset', `${entry.baseOffset}px`)
+            }
+            stickyCompensatedRows.delete(row)
+          }
+          continue
+        }
+        stickyCompensatedRows.add(row)
+        const effectiveStickyTop = Math.max(
+          gutterRect.top,
+          Math.min(stickyTop, gutterRect.bottom - minStackHeight),
+        )
+        const first = entries[0]
+        setCssProp(first.note, '--mn-note-offset', '0px')
+        let prevBottomInSticky = first.noteHeight + first.noteMarginBottom
+        for (let idx = 1; idx < entries.length; idx += 1) {
+          const entry = entries[idx]
+          const naturalTopInSticky = prevBottomInSticky + flexGap
+          const minTopInSticky = prevBottomInSticky + minGap
+          const desiredInSticky = entry.target
+            ? Math.round(entry.target.getBoundingClientRect().top - effectiveStickyTop)
+            : naturalTopInSticky
+          const placedInSticky = Math.max(desiredInSticky, minTopInSticky)
+          const extraMargin = Math.max(0, placedInSticky - naturalTopInSticky)
+          setCssProp(entry.note, '--mn-note-offset', `${extraMargin}px`)
+          prevBottomInSticky = placedInSticky + entry.noteHeight + entry.noteMarginBottom
+        }
+      }
+    }
+
     // Align notes beside the prose they cover. On narrow/mobile viewports,
     // reset all row, note, and target offsets in both alignment modes. In
     // default `'row'` mode, each row's gutter/sticky stack aligns with the
     // first content element of the row. In `'first-target'` mode, each visible
     // desktop note aligns beside the first matching target element in its row
-    // with collision-aware downward stacking.
+    // with collision-aware downward stacking and scroll-compensated sticky travel.
     const align = ()       => {
       if (aligning || cleanupIfDetached()) return
       aligning = true
       try {
         if (isPhone()) {
+          alignedRowState.clear()
+          stickyCompensatedRows.clear()
           clearTargetSpacing(root)
           for (const row of rows) {
             const sticky = row.querySelector             ('[data-mn-sticky]')
@@ -665,6 +744,8 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         }
 
         if (!isFirstTarget) {
+          alignedRowState.clear()
+          stickyCompensatedRows.clear()
           for (const row of rows) {
             const sticky = row.querySelector             ('[data-mn-sticky]')
             const first = row.querySelector             ('[data-mn-block]')
@@ -692,11 +773,25 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         }
         const trailingCollapsedMargin = (prevEl                )         => {
           let maxMargin = 0
-          let cur                 = prevEl
-          for (let depth = 0; cur && depth < 8; depth++) {
-            const m = computedMarginPx(cur, 'marginBottom')
-            if (m > maxMargin) maxMargin = m
-            cur = cur.lastElementChild
+          let sib                 = prevEl
+          for (let steps = 0; sib && steps < 8; steps++) {
+            const hEl = sib
+            const ignored =
+              hEl.hidden ||
+              hEl.hasAttribute?.('hidden') ||
+              (typeof win.getComputedStyle === 'function' &&
+                win.getComputedStyle(hEl).display === 'none')
+            if (!ignored) {
+              let cur                 = sib
+              for (let depth = 0; cur && depth < 8; depth++) {
+                const m = computedMarginPx(cur, 'marginBottom')
+                if (m > maxMargin) maxMargin = m
+                cur = cur.lastElementChild
+              }
+              const rect = sib.getBoundingClientRect()
+              if (rect.height > 0 || maxMargin > 0) break
+            }
+            sib = sib.previousElementSibling
           }
           return maxMargin
         }
@@ -705,8 +800,26 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
           prevTarget             ,
           row             ,
         )                     => {
-          if (target === prevTarget || target.contains(prevTarget) || prevTarget.contains(target)) {
+          if (target === prevTarget || target.contains(prevTarget)) {
             return null
+          }
+          if (prevTarget.contains(target)) {
+            // An inner target starting strictly below its enclosing prevTarget
+            // (for example a 2nd <p> or <li> inside a <blockquote> or <ul>) can
+            // be spaced down without shifting prevTarget's top. A first child
+            // sharing prevTarget's top stays unspaced like a shared target.
+            const targetTop = target.getBoundingClientRect().top
+            const prevTop = prevTarget.getBoundingClientRect().top
+            if (!(targetTop > prevTop + 1)) return null
+            const display =
+              typeof win.getComputedStyle === 'function'
+                ? win.getComputedStyle(target).display
+                : 'block'
+            return display !== 'inline' &&
+              !display.startsWith('table-row') &&
+              display !== 'table-cell'
+              ? target
+              : null
           }
           const targetBlock = target.closest             ('[data-mn-block]')
           if (targetBlock && row.contains(targetBlock) && !targetBlock.contains(prevTarget)) {
@@ -716,15 +829,23 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
             typeof win.getComputedStyle === 'function'
               ? win.getComputedStyle(target).display
               : 'block'
-          return display !== 'inline' ? target : null
+          return display !== 'inline' &&
+            !display.startsWith('table-row') &&
+            display !== 'table-cell'
+            ? target
+            : null
         }
 
         const savedScrollX = typeof win.scrollX === 'number' ? win.scrollX : 0
         const savedScrollY = typeof win.scrollY === 'number' ? win.scrollY : 0
 
         for (const row of rows) {
+          alignedRowState.delete(row)
+          stickyCompensatedRows.delete(row)
           clearTargetSpacing(row)
+          const gutter = row.querySelector             ('[data-mn-gutter]')
           const sticky = row.querySelector             ('[data-mn-sticky]')
+          if (gutter) clearCssProp(gutter, 'min-height')
           if (!sticky) continue
           const homeOrder = homeOrderBySticky.get(sticky) ?? []
           const homeIndexOf = (note             )         => {
@@ -792,7 +913,16 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
               : 0
             const noteRect = note.getBoundingClientRect()
             const noteHeight = Math.max(0, Math.round(noteRect.height || note.offsetHeight || 0))
-            return { note, target, desired, noteHeight, homeIndex: homeIndexOf(note), domIndex }
+            const noteMarginBottom = computedMarginPx(note, 'marginBottom')
+            return {
+              note,
+              target,
+              desired,
+              noteHeight,
+              noteMarginBottom,
+              homeIndex: homeIndexOf(note),
+              domIndex,
+            }
           })
           // Stably order visible notes by measured first-target vertical top position
           // (preserving original DOM order as tie-breaker) before collision stacking.
@@ -818,12 +948,22 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
 
           let prevBottom                = null
           let prevTarget                     = null
-          for (const { note, target, desired, noteHeight } of measured) {
+          let firstDesired = 0
+          const rowEntries
+
+
+
+
+
+             = []
+          for (const { note, target, desired, noteHeight, noteMarginBottom } of measured) {
             if (prevBottom === null) {
+              firstDesired = desired
               setRowOffset(row, sticky, `${desired}px`)
               setCssProp(note, '--mn-note-offset', '0px')
-              prevBottom = desired + noteHeight
+              prevBottom = desired + noteHeight + noteMarginBottom
               prevTarget = target
+              rowEntries.push({ note, target, noteHeight, noteMarginBottom, baseOffset: 0 })
             } else {
               let liveDesired =
                 spaceCollidingTargets && target
@@ -874,9 +1014,37 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
               const placed = Math.max(liveDesired, minTop)
               const extraMargin = Math.max(0, placed - naturalTop)
               setCssProp(note, '--mn-note-offset', `${extraMargin}px`)
-              prevBottom = placed + noteHeight
+              prevBottom = placed + noteHeight + noteMarginBottom
               prevTarget = target
+              rowEntries.push({
+                note,
+                target,
+                noteHeight,
+                noteMarginBottom,
+                baseOffset: extraMargin,
+              })
             }
+          }
+          if (gutter && rowEntries.length >= 2 && prevBottom !== null) {
+            const baseStickyHeight = Math.max(0, prevBottom - firstDesired)
+            if (baseStickyHeight > 0) {
+              setCssProp(gutter, 'min-height', `${baseStickyHeight}px`)
+            }
+            let minStackHeight = 0
+            for (let idx = 0; idx < rowEntries.length; idx += 1) {
+              const entry = rowEntries[idx]
+              if (idx > 0) minStackHeight += Math.max(flexGap, minGap)
+              minStackHeight += entry.noteHeight + entry.noteMarginBottom
+            }
+            alignedRowState.set(row, {
+              gutter,
+              sticky,
+              flexGap,
+              minGap,
+              baseStickyHeight,
+              minStackHeight,
+              entries: rowEntries,
+            })
           }
         }
 
@@ -890,6 +1058,7 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       } finally {
         aligning = false
       }
+      syncStickyNotes()
     }
 
     const render = ()       => {
@@ -1378,7 +1547,11 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     const intersecting = new Set         ()
     const read = ()       => {
       frame = 0
-      if (cleanupIfDetached() || !isPhone()) return
+      if (cleanupIfDetached()) return
+      if (!isPhone()) {
+        syncStickyNotes()
+        return
+      }
       const topPad = headerOffset()
       const stripH = stripOffset()
       if (observer) {
@@ -1547,7 +1720,12 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       mq.addEventListener('change', onViewportChange)
       teardowns.push(() => mq.removeEventListener?.('change', onViewportChange))
     }
-    on(win, 'scroll', schedule, { passive: true })
+    const onScroll = ()       => {
+      if (cleanupIfDetached()) return
+      if (!isPhone() && isFirstTarget) syncStickyNotes()
+      schedule()
+    }
+    on(win, 'scroll', onScroll, { passive: true })
     on(win, 'resize', onViewportChange)
     align()
     ;(doc                                                       ).fonts?.ready?.then(

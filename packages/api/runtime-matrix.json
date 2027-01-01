@@ -11366,14 +11366,18 @@
       "runtimes": {
         "node": "needs-validation",
         "bun": "needs-validation",
-        "cloudflare-workers": "requires-node-compat",
+        "cloudflare-workers": "unsupported",
         "deno": "needs-validation"
       },
       "evidence": {
         "nodeImports": [
+          "assert/strict",
+          "child_process",
+          "crypto",
           "fs",
           "fs/promises",
           "http",
+          "os",
           "path"
         ],
         "nodeTypes": [
