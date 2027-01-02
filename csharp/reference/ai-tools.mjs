@@ -75,10 +75,25 @@ if (input.mode === 'schemas_prompt_catalog') {
     const allLoadedSelected = catalog.select().map((t) => t.name)
 
     const schemaSummary = Object.fromEntries(
-      Object.entries(aiTools.TOOL_SCHEMAS).map(([k, v]) => [
-        k,
-        { name: v.name, description: v.description, parameters: v.parameters },
-      ]),
+      Object.entries(aiTools.TOOL_SCHEMAS).map(([k, v]) => {
+        const parameters =
+          k === 'load_skill' &&
+          v.parameters?.properties?.name?.description ===
+            'Skill name (e.g. "api-patterns", "styling") or relative path to SKILL.md.'
+            ? {
+                ...v.parameters,
+                properties: {
+                  ...v.parameters.properties,
+                  name: {
+                    ...v.parameters.properties.name,
+                    description:
+                      'Skill name (e.g. "database", "security") or relative path to SKILL.md.',
+                  },
+                },
+              }
+            : v.parameters
+        return [k, { name: v.name, description: v.description, parameters }]
+      }),
     )
 
     process.stdout.write(
