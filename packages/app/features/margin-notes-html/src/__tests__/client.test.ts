@@ -514,7 +514,10 @@ describe('the phone bar reserves its space at the end of the page', () => {
     expect(ioInstances[0]!.options?.rootMargin).toBe('-68px 0px -52px 0px')
     expect(panelVisible()).toEqual(['s0'])
 
-    // Section 1 heading enters the visible reading area below sticky header and above switch strip.
+    // Section 1 heading enters the upper reading band below sticky header and above switch strip.
+    ;(anchor0 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, -680, 390, 380)
+    ;(anchor1 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, 120, 390, 40)
+    ;(anchor2 as HTMLElement).getBoundingClientRect = () => new DOMRect(0, 920, 390, 40)
     ioInstances[0]!.cb([
       { target: anchor0, isIntersecting: false, intersectionRatio: 0 },
       { target: anchor1, isIntersecting: true, intersectionRatio: 1 },
@@ -2039,5 +2042,600 @@ describe('reading-position geometry helpers', () => {
       expect(tallGutter.style.getPropertyValue('min-height')).toBe('')
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('W38-06 deterministic phone active-section geometry', () => {
+  const multiDoc = renderMarginNotes({
+    align: 'first-target',
+    blocks: [
+      { id: 'lead', section: 'lead', html: '<p>Lead prose before headings.</p>', noteIds: ['s0'] },
+      {
+        id: 'sec1',
+        section: 'sec-1',
+        html: '<h2>Section 1</h2><p>Section 1 prose.</p>',
+        noteIds: ['s1'],
+      },
+      {
+        id: 'sec2',
+        section: 'sec-2',
+        html: '<h2>Section 2</h2><p>Section 2 prose.</p>',
+        noteIds: ['s2'],
+      },
+      { id: 'sec3', section: 'sec-3', html: '<h2>Empty Section</h2><p>No annotations here.</p>' },
+      {
+        id: 'sec4',
+        section: 'sec-4',
+        html: '<h2>Final Section</h2><p>Closing prose.</p>',
+        noteIds: ['s4'],
+      },
+    ],
+    notes: [
+      { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Lead summary.</p>' },
+      { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Section 1 summary.</p>' },
+      { id: 's2', kind: 'summary', label: 'TL;DR', html: '<p>Section 2 summary.</p>' },
+      { id: 's4', kind: 'summary', label: 'TL;DR', html: '<p>Final summary.</p>' },
+    ],
+    kinds: [{ id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' }],
+  })
+
+  type SectionRects = {
+    row: DOMRect
+    prose: DOMRect
+    heading?: DOMRect
+  }
+
+  function setupPhoneDoc(opts?: {
+    stickyTop?: string
+    stripHeight?: number
+    scrollHeight?: number
+  }): {
+    root: HTMLElement
+    bar: HTMLElement
+    strip: HTMLElement
+    rows: HTMLElement[]
+    setRects: (rects: Record<string, SectionRects>) => void
+  } {
+    document.body.innerHTML = `<header>${multiDoc.switchesHtml}</header>${multiDoc.html}`
+    vi.stubGlobal('innerHeight', 844)
+    vi.stubGlobal('scrollY', 0)
+    setViewportWidth(390)
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: opts?.scrollHeight ?? 3200,
+    })
+    const root = $<HTMLElement>('[data-mn-root]')
+    root.style.setProperty('--mn-sticky-top', opts?.stickyTop ?? '16px')
+    const bar = $<HTMLElement>('[data-mn-bar]')
+    const strip = $<HTMLElement>('[data-mn-switches="bar"]')
+    const stripH = opts?.stripHeight ?? 52
+    strip.getBoundingClientRect = () => new DOMRect(0, 844 - stripH, 390, stripH)
+    bar.getBoundingClientRect = () => new DOMRect(0, 844 - stripH, 390, stripH)
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
+    const setRects = (rects: Record<string, SectionRects>): void => {
+      for (const row of rows) {
+        const id = row.getAttribute('data-mn-row') ?? ''
+        const spec = rects[id]
+        if (!spec) continue
+        row.getBoundingClientRect = () => spec.row
+        const prose = row.querySelector<HTMLElement>('[data-mn-prose]')!
+        prose.getBoundingClientRect = () => spec.prose
+        const h2 = row.querySelector<HTMLElement>('h2')
+        if (h2 && spec.heading) h2.getBoundingClientRect = () => spec.heading!
+      }
+    }
+    return { root, bar, strip, rows, setRects }
+  }
+
+  const box = (top: number, bottom: number): DOMRect =>
+    new DOMRect(0, top, 360, Math.max(0, bottom - top))
+
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('selects heading at y=110 over residual lead or section prose and enforces the inclusive y=156 vs y=157 boundary', async () => {
+    const { setRects } = setupPhoneDoc({ stickyTop: '16px' })
+
+    // 1. Exact y=110 reproduction over residual lead (lead ends at 95, H2 at 110 -> Section 1).
+    setRects({
+      lead: { row: box(-200, 95), prose: box(-200, 95) },
+      sec1: { row: box(110, 600), prose: box(110, 600), heading: box(110, 146) },
+      sec2: { row: box(640, 1200), prose: box(640, 1200), heading: box(640, 676) },
+      sec3: { row: box(1240, 1800), prose: box(1240, 1800), heading: box(1240, 1276) },
+      sec4: { row: box(1840, 2200), prose: box(1840, 2200), heading: box(1840, 1876) },
+    })
+    const dispose = attachMarginNotes(document)
+    try {
+      expect(panelVisible()).toEqual(['s1'])
+
+      // 2. Exact y=110 reproduction over residual Section 1 prose (sec1 prose ends at 95, H2 at 110 -> Section 2).
+      setRects({
+        lead: { row: box(-800, -500), prose: box(-800, -500) },
+        sec1: { row: box(-400, 95), prose: box(-400, 95), heading: box(-400, -364) },
+        sec2: { row: box(110, 600), prose: box(110, 600), heading: box(110, 146) },
+        sec3: { row: box(640, 1200), prose: box(640, 1200), heading: box(640, 676) },
+        sec4: { row: box(1240, 1600), prose: box(1240, 1600), heading: box(1240, 1276) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      // 3. Inclusive upper boundary: topPad=16 -> headingLimit=156.
+      //    Heading at y=156 qualifies over sec1 prose crossing topPad.
+      setRects({
+        lead: { row: box(-800, -500), prose: box(-800, -500) },
+        sec1: { row: box(-350, 140), prose: box(-350, 140), heading: box(-350, -314) },
+        sec2: { row: box(156, 650), prose: box(156, 650), heading: box(156, 192) },
+        sec3: { row: box(690, 1250), prose: box(690, 1250), heading: box(690, 726) },
+        sec4: { row: box(1290, 1650), prose: box(1290, 1650), heading: box(1290, 1326) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      // 4. One pixel past boundary: heading at y=157 does not qualify; sec1 active prose keeps ownership.
+      setRects({
+        lead: { row: box(-800, -500), prose: box(-800, -500) },
+        sec1: { row: box(-350, 140), prose: box(-350, 140), heading: box(-350, -314) },
+        sec2: { row: box(157, 650), prose: box(157, 650), heading: box(157, 193) },
+        sec3: { row: box(690, 1250), prose: box(690, 1250), heading: box(690, 726) },
+        sec4: { row: box(1290, 1650), prose: box(1290, 1650), heading: box(1290, 1326) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+    } finally {
+      dispose()
+    }
+  })
+
+  it('handles sticky headers, changing sticky offsets, empty sections, bottom expansion hysteresis, deep jumps, upward scroll, multiple short headings, and invalid rects', async () => {
+    const { root, bar, setRects } = setupPhoneDoc({ stickyTop: '85px', scrollHeight: 2400 })
+
+    // 1. Sticky header 85 + heading at 110 (inside [85, 225]) selects sec1 over residual lead prose.
+    setRects({
+      lead: { row: box(-200, 95), prose: box(-200, 95) },
+      sec1: { row: box(110, 700), prose: box(110, 700), heading: box(110, 146) },
+      sec2: { row: box(740, 1300), prose: box(740, 1300), heading: box(740, 776) },
+      sec3: { row: box(1340, 1900), prose: box(1340, 1900), heading: box(1340, 1376) },
+      sec4: { row: box(1940, 2300), prose: box(1940, 2300), heading: box(1940, 1976) },
+    })
+    const dispose = attachMarginNotes(document)
+    try {
+      expect(panelVisible()).toEqual(['s1'])
+
+      // 2. Changing sticky offset dynamically shifts headingLimit (85 -> 225 vs 16 -> 156):
+      //    With sec1 heading at 190 and lead prose ending at 170:
+      //    at stickyTop=85 (limit 225) -> s1; after resize with stickyTop=16 (limit 156) -> s0.
+      setRects({
+        lead: { row: box(-120, 170), prose: box(-120, 170) },
+        sec1: { row: box(190, 700), prose: box(190, 700), heading: box(190, 226) },
+        sec2: { row: box(740, 1300), prose: box(740, 1300), heading: box(740, 776) },
+        sec3: { row: box(1340, 1900), prose: box(1340, 1900), heading: box(1340, 1376) },
+        sec4: { row: box(1940, 2300), prose: box(1940, 2300), heading: box(1940, 1976) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      root.style.setProperty('--mn-sticky-top', '16px')
+      window.dispatchEvent(new Event('resize'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s0'])
+
+      // 3. Multiple short headings inside [16, 156]: picks first visible real heading in document order,
+      //    then advances cleanly once the first heading scrolls above topPad.
+      setRects({
+        lead: { row: box(-400, -100), prose: box(-400, -100) },
+        sec1: { row: box(30, 85), prose: box(30, 85), heading: box(30, 62) },
+        sec2: { row: box(95, 145), prose: box(95, 145), heading: box(95, 127) },
+        sec3: { row: box(150, 220), prose: box(150, 220), heading: box(150, 182) },
+        sec4: { row: box(260, 600), prose: box(260, 600), heading: box(260, 292) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      setRects({
+        lead: { row: box(-500, -200), prose: box(-500, -200) },
+        sec1: { row: box(-50, 10), prose: box(-50, 10), heading: box(-50, -18) },
+        sec2: { row: box(25, 80), prose: box(25, 80), heading: box(25, 57) },
+        sec3: { row: box(90, 160), prose: box(90, 160), heading: box(90, 122) },
+        sec4: { row: box(200, 600), prose: box(200, 600), heading: box(200, 232) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      // 4. No-note empty section entering the upper reading band closes the panel cleanly.
+      setRects({
+        lead: { row: box(-1200, -900), prose: box(-1200, -900) },
+        sec1: { row: box(-800, -400), prose: box(-800, -400), heading: box(-800, -764) },
+        sec2: { row: box(-360, 95), prose: box(-360, 95), heading: box(-360, -324) },
+        sec3: { row: box(110, 500), prose: box(110, 500), heading: box(110, 146) },
+        sec4: { row: box(540, 900), prose: box(540, 900), heading: box(540, 576) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual([])
+      expect($('[data-mn-panel]').hasAttribute('data-mn-open')).toBe(false)
+
+      // 5. Deep scroll jump where no heading is visible (gap above topPad): falls back to last passed anchor (sec2).
+      setRects({
+        lead: { row: box(-1500, -1200), prose: box(-1500, -1200) },
+        sec1: { row: box(-1100, -700), prose: box(-1100, -700), heading: box(-1100, -1064) },
+        sec2: { row: box(-600, -20), prose: box(-600, -20), heading: box(-600, -564) },
+        sec3: { row: box(240, 700), prose: box(240, 700), heading: box(240, 276) },
+        sec4: { row: box(740, 1100), prose: box(740, 1100), heading: box(740, 776) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      // 6. Upward scroll moves sec2 heading below headingLimit while sec1 prose covers topPad -> returns to s1.
+      setRects({
+        lead: { row: box(-700, -400), prose: box(-700, -400) },
+        sec1: { row: box(-300, 180), prose: box(-300, 180), heading: box(-300, -264) },
+        sec2: { row: box(210, 700), prose: box(210, 700), heading: box(210, 246) },
+        sec3: { row: box(740, 1200), prose: box(740, 1200), heading: box(740, 776) },
+        sec4: { row: box(1240, 1600), prose: box(1240, 1600), heading: box(1240, 1276) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      // 7. Short final row at page bottom selects s4 AND remains stable even when bar/panel expands
+      //    and scrollHeight grows (atBottomScrollY hysteresis + strip-only bottom bound).
+      vi.stubGlobal('scrollY', 1556) // 1556 + 844 === 2400 (at bottom)
+      bar.getBoundingClientRect = () => new DOMRect(0, 520, 390, 324) // expanded panel does NOT shrink reading band
+      setRects({
+        lead: { row: box(-1800, -1500), prose: box(-1800, -1500) },
+        sec1: { row: box(-1400, -1000), prose: box(-1400, -1000), heading: box(-1400, -1364) },
+        sec2: { row: box(-900, -300), prose: box(-900, -300), heading: box(-900, -864) },
+        sec3: { row: box(-200, 500), prose: box(-200, 500), heading: box(-200, -164) },
+        sec4: { row: box(550, 730), prose: box(550, 730), heading: box(550, 586) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s4'])
+
+      // Panel expansion adds --mn-bar-space so scrollHeight grows to 2600 while scrollY stays at 1556:
+      // hysteresis preserves s4 until the reader scrolls back up.
+      Object.defineProperty(document.documentElement, 'scrollHeight', {
+        configurable: true,
+        value: 2600,
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s4'])
+
+      // Scrolling up clears atBottomScrollY hysteresis and returns to sec3 (empty).
+      vi.stubGlobal('scrollY', 1200)
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual([])
+
+      // 8. Invalid rectangles (NaN, Infinity, 0x0, inverted bottom <= top) never crash or hijack selection.
+      const invalidNaN = { top: Number.NaN, bottom: Number.NaN, height: Number.NaN } as DOMRect
+      const invalidInf = {
+        top: Number.POSITIVE_INFINITY,
+        bottom: Number.POSITIVE_INFINITY,
+        height: 40,
+      } as DOMRect
+      const invalidZero = new DOMRect(0, 0, 0, 0)
+      const invalidInverted = { top: 80, bottom: 20, height: -60 } as DOMRect
+      setRects({
+        lead: { row: invalidNaN, prose: invalidNaN },
+        sec1: { row: box(-300, 200), prose: box(-300, 200), heading: invalidInverted },
+        sec2: { row: invalidZero, prose: invalidZero, heading: invalidZero },
+        sec3: { row: invalidInf, prose: invalidInf, heading: invalidInf },
+        sec4: { row: box(400, 700), prose: box(400, 700), heading: box(400, 436) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      // When ALL rectangles are invalid, safely falls back to sections[0].
+      setRects({
+        lead: { row: invalidNaN, prose: invalidNaN },
+        sec1: { row: invalidZero, prose: invalidZero, heading: invalidZero },
+        sec2: { row: invalidInf, prose: invalidInf, heading: invalidInf },
+        sec3: { row: invalidInverted, prose: invalidInverted, heading: invalidInverted },
+        sec4: { row: invalidNaN, prose: invalidNaN, heading: invalidNaN },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s0'])
+    } finally {
+      dispose()
+    }
+  })
+
+  it('produces identical active-section results across IntersectionObserver available, unavailable, delayed, and stale modes and in standalone marginNotesScript', async () => {
+    type IoMode = 'available' | 'unavailable' | 'delayed' | 'stale'
+
+    async function runScenarioMatrix(mode: IoMode): Promise<Record<string, string[]>> {
+      vi.unstubAllGlobals()
+      const ioCbs: Array<
+        (
+          entries: Array<{ target: Element; isIntersecting: boolean; intersectionRatio: number }>,
+        ) => void
+      > = []
+      if (mode === 'unavailable') {
+        vi.stubGlobal('IntersectionObserver', undefined)
+      } else {
+        vi.stubGlobal(
+          'IntersectionObserver',
+          class {
+            constructor(
+              cb: (
+                entries: Array<{
+                  target: Element
+                  isIntersecting: boolean
+                  intersectionRatio: number
+                }>,
+              ) => void,
+            ) {
+              ioCbs.push(cb)
+            }
+            observe(): void {}
+            disconnect(): void {}
+          },
+        )
+      }
+
+      const { rows, setRects } = setupPhoneDoc({ stickyTop: '16px', scrollHeight: 2400 })
+      const leadAnchor = rows[0]!.querySelector('[data-mn-prose]')!
+      const sec1Heading = rows[1]!.querySelector('h2')!
+      const sec2Heading = rows[2]!.querySelector('h2')!
+      const sec3Heading = rows[3]!.querySelector('h2')!
+      const sec4Heading = rows[4]!.querySelector('h2')!
+
+      setRects({
+        lead: { row: box(0, 320), prose: box(0, 320) },
+        sec1: { row: box(360, 900), prose: box(360, 900), heading: box(360, 396) },
+        sec2: { row: box(940, 1500), prose: box(940, 1500), heading: box(940, 976) },
+        sec3: { row: box(1540, 2000), prose: box(1540, 2000), heading: box(1540, 1576) },
+        sec4: { row: box(2040, 2360), prose: box(2040, 2360), heading: box(2040, 2076) },
+      })
+
+      const dispose = attachMarginNotes(document)
+      const results: Record<string, string[]> = {}
+      const triggerStep = async (
+        name: string,
+        rects: Record<string, SectionRects>,
+        scrollY: number,
+        trueVisible: Element[],
+        staleTarget: Element,
+      ): Promise<void> => {
+        vi.stubGlobal('scrollY', scrollY)
+        setRects(rects)
+        if (mode === 'available' && ioCbs[0]) {
+          ioCbs[0](
+            [leadAnchor, sec1Heading, sec2Heading, sec3Heading, sec4Heading].map((target) => ({
+              target,
+              isIntersecting: trueVisible.includes(target),
+              intersectionRatio: trueVisible.includes(target) ? 1 : 0,
+            })),
+          )
+        } else if (mode === 'stale' && ioCbs[0]) {
+          // Deliberately emit stale/contradictory IO entries claiming the wrong heading is intersecting.
+          ioCbs[0]([
+            { target: staleTarget, isIntersecting: true, intersectionRatio: 1 },
+            ...trueVisible.map((target) => ({
+              target,
+              isIntersecting: false,
+              intersectionRatio: 0,
+            })),
+          ])
+        } else {
+          // 'unavailable' or 'delayed' (IO never fires before scroll frame).
+          window.dispatchEvent(new Event('scroll'))
+        }
+        await flushFrames()
+        results[name] = panelVisible()
+      }
+
+      try {
+        results.initial = panelVisible()
+        await triggerStep(
+          'leadEnd95_h2At110',
+          {
+            lead: { row: box(-200, 95), prose: box(-200, 95) },
+            sec1: { row: box(110, 650), prose: box(110, 650), heading: box(110, 146) },
+            sec2: { row: box(690, 1250), prose: box(690, 1250), heading: box(690, 726) },
+            sec3: { row: box(1290, 1750), prose: box(1290, 1750), heading: box(1290, 1326) },
+            sec4: { row: box(1790, 2110), prose: box(1790, 2110), heading: box(1790, 1826) },
+          },
+          225,
+          [leadAnchor, sec1Heading],
+          leadAnchor,
+        )
+        await triggerStep(
+          'boundary156',
+          {
+            lead: { row: box(-700, -400), prose: box(-700, -400) },
+            sec1: { row: box(-340, 130), prose: box(-340, 130), heading: box(-340, -304) },
+            sec2: { row: box(156, 700), prose: box(156, 700), heading: box(156, 192) },
+            sec3: { row: box(740, 1200), prose: box(740, 1200), heading: box(740, 776) },
+            sec4: { row: box(1240, 1560), prose: box(1240, 1560), heading: box(1240, 1276) },
+          },
+          784,
+          [sec2Heading],
+          sec1Heading,
+        )
+        await triggerStep(
+          'boundary157',
+          {
+            lead: { row: box(-700, -400), prose: box(-700, -400) },
+            sec1: { row: box(-340, 130), prose: box(-340, 130), heading: box(-340, -304) },
+            sec2: { row: box(157, 700), prose: box(157, 700), heading: box(157, 193) },
+            sec3: { row: box(740, 1200), prose: box(740, 1200), heading: box(740, 776) },
+            sec4: { row: box(1240, 1560), prose: box(1240, 1560), heading: box(1240, 1276) },
+          },
+          783,
+          [sec2Heading],
+          sec2Heading,
+        )
+        await triggerStep(
+          'tallSection440',
+          {
+            lead: { row: box(-720, -400), prose: box(-720, -400) },
+            sec1: { row: box(-360, 400), prose: box(-360, 400), heading: box(-360, -324) },
+            sec2: { row: box(440, 940), prose: box(440, 940), heading: box(440, 476) },
+            sec3: { row: box(980, 1400), prose: box(980, 1400), heading: box(980, 1016) },
+            sec4: { row: box(1440, 1800), prose: box(1440, 1800), heading: box(1440, 1476) },
+          },
+          720,
+          [sec2Heading],
+          sec2Heading,
+        )
+        await triggerStep(
+          'emptySection',
+          {
+            lead: { row: box(-1500, -1200), prose: box(-1500, -1200) },
+            sec1: { row: box(-1140, -600), prose: box(-1140, -600), heading: box(-1140, -1104) },
+            sec2: { row: box(-560, 95), prose: box(-560, 95), heading: box(-560, -524) },
+            sec3: { row: box(110, 560), prose: box(110, 560), heading: box(110, 146) },
+            sec4: { row: box(600, 920), prose: box(600, 920), heading: box(600, 636) },
+          },
+          1430,
+          [sec3Heading],
+          sec2Heading,
+        )
+        await triggerStep(
+          'bottomFinalRow',
+          {
+            lead: { row: box(-1800, -1500), prose: box(-1800, -1500) },
+            sec1: { row: box(-1440, -900), prose: box(-1440, -900), heading: box(-1440, -1404) },
+            sec2: { row: box(-860, -300), prose: box(-860, -300), heading: box(-860, -824) },
+            sec3: { row: box(-260, 480), prose: box(-260, 480), heading: box(-260, -224) },
+            sec4: { row: box(550, 740), prose: box(550, 740), heading: box(550, 586) },
+          },
+          1556,
+          [sec4Heading],
+          sec3Heading,
+        )
+      } finally {
+        dispose()
+      }
+      return results
+    }
+
+    const expected = {
+      initial: ['s0'],
+      leadEnd95_h2At110: ['s1'],
+      boundary156: ['s2'],
+      boundary157: ['s1'],
+      tallSection440: ['s1'],
+      emptySection: [],
+      bottomFinalRow: ['s4'],
+    }
+    expect(await runScenarioMatrix('available')).toEqual(expected)
+    expect(await runScenarioMatrix('unavailable')).toEqual(expected)
+    expect(await runScenarioMatrix('delayed')).toEqual(expected)
+    expect(await runScenarioMatrix('stale')).toEqual(expected)
+
+    // Standalone serialized marginNotesScript stays self-contained and matches y=110 selection.
+    vi.unstubAllGlobals()
+    const { setRects } = setupPhoneDoc({ stickyTop: '16px' })
+    setRects({
+      lead: { row: box(-200, 95), prose: box(-200, 95) },
+      sec1: { row: box(110, 600), prose: box(110, 600), heading: box(110, 146) },
+      sec2: { row: box(640, 1200), prose: box(640, 1200), heading: box(640, 676) },
+      sec3: { row: box(1240, 1800), prose: box(1240, 1800), heading: box(1240, 1276) },
+      sec4: { row: box(1840, 2200), prose: box(1840, 2200), heading: box(1840, 1876) },
+    })
+    new Function('document', marginNotesScript)(document)
+    expect(panelVisible()).toEqual(['s1'])
+  })
+
+  it('remeasures viewport-relative --mn-sticky-top (10vh: 80px -> 60px) on resize even when IntersectionObserver is unavailable', async () => {
+    const runResizeCheck = async (
+      withIo: boolean,
+    ): Promise<{
+      at800: string[]
+      at600: string[]
+      backTo800: string[]
+    }> => {
+      vi.unstubAllGlobals()
+      if (withIo) {
+        vi.stubGlobal(
+          'IntersectionObserver',
+          class {
+            observe(): void {}
+            disconnect(): void {}
+          },
+        )
+      } else {
+        vi.stubGlobal('IntersectionObserver', undefined)
+      }
+
+      const { strip, bar, setRects } = setupPhoneDoc({ stickyTop: '10vh', scrollHeight: 2400 })
+      // jsdom evaluates CSS vh against a fixed 768px internal viewport rather than window.innerHeight;
+      // resolve the hidden layout probe's `top: var(--mn-sticky-top,0px)` against live window.innerHeight
+      // just as real browsers do on viewport resize.
+      const nativeGetComputedStyle = window.getComputedStyle.bind(window)
+      const gcsSpy = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+        const style = nativeGetComputedStyle(el, pseudo)
+        if (
+          el instanceof HTMLElement &&
+          el.getAttribute('aria-hidden') === 'true' &&
+          el.style.position === 'fixed' &&
+          el.style.top === 'var(--mn-sticky-top,0px)'
+        ) {
+          return new Proxy(style, {
+            get(target, prop, receiver) {
+              if (prop === 'top') return `${(10 * window.innerHeight) / 100}px`
+              const val = Reflect.get(target, prop, receiver)
+              return typeof val === 'function' ? val.bind(target) : val
+            },
+          })
+        }
+        return style
+      })
+      const setHeight = (height: number): void => {
+        vi.stubGlobal('innerHeight', height)
+        strip.getBoundingClientRect = () => new DOMRect(0, height - 52, 390, 52)
+        bar.getBoundingClientRect = () => new DOMRect(0, height - 52, 390, 52)
+      }
+      setHeight(800)
+
+      // At innerHeight=800, 10vh=80px -> headingLimit=220px, so heading at y=210 selects sec1.
+      // At innerHeight=600, 10vh=60px -> headingLimit=200px, so heading at y=210 falls outside
+      // the upper heading band and active lead prose crossing top=60px selects lead (s0).
+      setRects({
+        lead: { row: box(-200, 180), prose: box(-200, 180) },
+        sec1: { row: box(210, 700), prose: box(210, 700), heading: box(210, 246) },
+        sec2: { row: box(740, 1250), prose: box(740, 1250), heading: box(740, 776) },
+        sec3: { row: box(1290, 1750), prose: box(1290, 1750), heading: box(1290, 1326) },
+        sec4: { row: box(1790, 2110), prose: box(1790, 2110), heading: box(1790, 1826) },
+      })
+
+      const dispose = attachMarginNotes(document)
+      try {
+        const at800 = panelVisible()
+
+        setHeight(600)
+        window.dispatchEvent(new Event('resize'))
+        await flushFrames()
+        const at600 = panelVisible()
+
+        setHeight(800)
+        window.dispatchEvent(new Event('resize'))
+        await flushFrames()
+        const backTo800 = panelVisible()
+
+        return { at800, at600, backTo800 }
+      } finally {
+        dispose()
+        gcsSpy.mockRestore()
+      }
+    }
+
+    const expected = { at800: ['s1'], at600: ['s0'], backTo800: ['s1'] }
+    expect(await runResizeCheck(true)).toEqual(expected)
+    expect(await runResizeCheck(false)).toEqual(expected)
   })
 })

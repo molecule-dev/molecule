@@ -798,6 +798,8 @@ export const TITLE_PARITY_PENDING = 'scripts/test-title-parity-pending.json'
  */
 export const TITLE_PARITY_EXEMPT = {
   [REFERENCE]: {
+    'src/__tests__/forward-ref-dts.test.ts':
+      'verifies React-specific ForwardRefExoticComponent declaration emit and @molecule/app-ui-react Behavioral Guarantees JSDoc headings; other framework kits do not emit React forwardRef types',
     'src/__tests__/mixed-overlay-react.test.tsx':
       'exercises the React OverlayHost context and its zero-node portal placement, React ref forwarding to the host div, React portal and iterable ReactNode slots, and React Strict Mode effect replay; the DOM ports cover shared keyboard, focus and scroll behavior in their own renderers',
     'src/elements/':

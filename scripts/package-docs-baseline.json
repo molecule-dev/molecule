@@ -12,6 +12,7 @@
   },
   "packages/api/bonds/accounting/quickbooks": {
     "introBytes": 7357,
+    "defaultAuthoredProseBytes": 7357,
     "exportNotes": {
       "QuickBooksApiError": 624,
       "quickBooksRequest": 864,
@@ -21,6 +22,7 @@
   "packages/api/bonds/accounting/xero": {
     "firstExampleBytes": 1480,
     "introBytes": 5237,
+    "defaultAuthoredProseBytes": 5237,
     "exportNotes": {
       "XeroApiError": 669,
       "verifyWebhookSignature": 1401,
@@ -32,14 +34,21 @@
       "createHttpSink": 561
     }
   },
+  "packages/api/bonds/agent-runtime/claude-code": {
+    "defaultAuthoredProseBytes": 3845
+  },
   "packages/api/bonds/agent-runtime/pi": {
     "introBytes": 5154,
+    "defaultAuthoredProseBytes": 5154,
     "exportNotes": {
       "DEFAULT_MODEL_MAP": 632
     }
   },
   "packages/api/bonds/agent-transcript/autodetect": {
     "summaryBytes": 1088,
+    "behavioralGuaranteesBytes": 3015,
+    "defaultAuthoredProseBytes": 4977,
+    "maxBehaviorBulletBytes": 1468,
     "exportNotes": {
       "prepareTranscriptArtifacts": 804,
       "readTranscriptFiles": 1174,
@@ -48,18 +57,28 @@
   },
   "packages/api/bonds/ai-agents/llm": {
     "introBytes": 5520,
+    "defaultAuthoredProseBytes": 5520,
     "exportNotes": {
       "AgentRunError": 980
     }
   },
   "packages/api/bonds/ai-decisions/intern-decision": {
-    "introBytes": 4227
+    "introBytes": 4227,
+    "defaultAuthoredProseBytes": 4227
+  },
+  "packages/api/bonds/ai-decisions/jeff": {
+    "defaultAuthoredProseBytes": 4028
   },
   "packages/api/bonds/ai-decisions/kev": {
-    "introBytes": 4624
+    "introBytes": 4624,
+    "defaultAuthoredProseBytes": 4624
+  },
+  "packages/api/bonds/ai-decisions/laya": {
+    "defaultAuthoredProseBytes": 3232
   },
   "packages/api/bonds/ai-decisions/liquid-d1": {
-    "introBytes": 4488
+    "introBytes": 4488,
+    "defaultAuthoredProseBytes": 4488
   },
   "packages/api/bonds/ai-decisions/llm": {
     "exportNotes": {
@@ -67,20 +86,27 @@
     }
   },
   "packages/api/bonds/ai-embeddings/embeddinggemma": {
-    "introBytes": 4635
+    "introBytes": 4635,
+    "defaultAuthoredProseBytes": 4635
+  },
+  "packages/api/bonds/ai-embeddings/gemini": {
+    "defaultAuthoredProseBytes": 3240
   },
   "packages/api/bonds/ai-image-generation/fal": {
     "introBytes": 5845,
+    "defaultAuthoredProseBytes": 5845,
     "exportNotes": {
       "FalImageError": 655
     }
   },
   "packages/api/bonds/ai-image-generation/minimax": {
-    "introBytes": 4623
+    "introBytes": 4623,
+    "defaultAuthoredProseBytes": 4623
   },
   "packages/api/bonds/ai-image-generation/replicate": {
     "firstExampleBytes": 1122,
     "introBytes": 4724,
+    "defaultAuthoredProseBytes": 4724,
     "exportNotes": {
       "ReplicateFailureReason": 560,
       "ReplicateImageError": 849,
@@ -88,67 +114,84 @@
     }
   },
   "packages/api/bonds/ai-image-generation/vllm-omni": {
-    "introBytes": 5911
+    "introBytes": 5911,
+    "defaultAuthoredProseBytes": 5911
   },
   "packages/api/bonds/ai-rag/llm": {
     "summaryBytes": 911,
     "firstExampleBytes": 1050
   },
   "packages/api/bonds/ai-speech/assemblyai": {
+    "defaultAuthoredProseBytes": 3427,
     "exportNotes": {
       "AssemblyAIApiError": 858
     }
   },
+  "packages/api/bonds/ai-speech/audio8": {
+    "defaultAuthoredProseBytes": 3141
+  },
+  "packages/api/bonds/ai-speech/confucius4": {
+    "defaultAuthoredProseBytes": 3513
+  },
   "packages/api/bonds/ai-speech/deepgram": {
+    "defaultAuthoredProseBytes": 3653,
     "exportNotes": {
       "DeepgramApiError": 905
     }
   },
+  "packages/api/bonds/ai-speech/nemo-speech": {
+    "defaultAuthoredProseBytes": 3427
+  },
   "packages/api/bonds/ai-speech/whistle": {
+    "defaultAuthoredProseBytes": 3922,
     "exportNotes": {
       "decodeWavToMono16k": 530
     }
   },
-  "packages/api/bonds/ai-summarization/llm": {
-    "summaryBytes": 1591,
-    "exportNotes": {
-      "PublishedSummaryFailurePolicy": 675,
-      "createProvider": 1530,
-      "createPublishedSummaries": 1821,
-      "decorateSummarizer": 823,
-      "summarizeBatchStrict": 680,
-      "summarizeCached": 1137,
-      "summarizeCachedStrict": 1773,
-      "toPublishedSummaryRecord": 790,
-      "withSummaryPolicy": 700
-    }
+  "packages/api/bonds/ai-translation/amazon": {
+    "defaultAuthoredProseBytes": 3115
+  },
+  "packages/api/bonds/ai-translation/bergamot": {
+    "defaultAuthoredProseBytes": 3311
+  },
+  "packages/api/bonds/ai-translation/madlad": {
+    "defaultAuthoredProseBytes": 3265
+  },
+  "packages/api/bonds/ai-vector-store/qdrant": {
+    "defaultAuthoredProseBytes": 3396
   },
   "packages/api/bonds/ai-vector-store/upstash": {
+    "defaultAuthoredProseBytes": 3443,
     "exportNotes": {
       "UpstashVectorApiError": 531
     }
   },
   "packages/api/bonds/ai-vector-store/weaviate": {
     "summaryBytes": 1011,
+    "defaultAuthoredProseBytes": 3922,
     "exportNotes": {
       "toWeaviateClassName": 572
     }
   },
   "packages/api/bonds/ai-video-generation/kandinsky": {
     "introBytes": 4848,
+    "defaultAuthoredProseBytes": 4848,
     "exportNotes": {
       "framesForDuration": 674,
       "kandinskyDimension": 524
     }
   },
   "packages/api/bonds/ai-video-generation/ltx": {
-    "introBytes": 4884
+    "introBytes": 4884,
+    "defaultAuthoredProseBytes": 4884
   },
   "packages/api/bonds/ai-video-generation/minimax": {
-    "introBytes": 4922
+    "introBytes": 4922,
+    "defaultAuthoredProseBytes": 4922
   },
   "packages/api/bonds/ai/bedrock": {
     "introBytes": 5721,
+    "defaultAuthoredProseBytes": 5721,
     "exportNotes": {
       "BedrockApiError": 556,
       "bedrockFetch": 650,
@@ -162,12 +205,14 @@
   "packages/api/bonds/ai/groq": {
     "firstExampleBytes": 1246,
     "introBytes": 5384,
+    "defaultAuthoredProseBytes": 5384,
     "exportNotes": {
       "GroqApiError": 536,
       "listModels": 623
     }
   },
   "packages/api/bonds/ai/mistral": {
+    "defaultAuthoredProseBytes": 3913,
     "exportNotes": {
       "MistralApiError": 656,
       "jsonResponseFormat": 535,
@@ -176,6 +221,7 @@
   },
   "packages/api/bonds/ai/openrouter": {
     "introBytes": 5710,
+    "defaultAuthoredProseBytes": 5710,
     "exportNotes": {
       "OpenRouterApiError": 588,
       "listModels": 534
@@ -183,16 +229,19 @@
   },
   "packages/api/bonds/analytics/amplitude": {
     "introBytes": 4930,
+    "defaultAuthoredProseBytes": 4930,
     "exportNotes": {
       "AmplitudeApiError": 564,
       "uploadEvents": 528
     }
   },
   "packages/api/bonds/analytics/axiom": {
-    "introBytes": 4368
+    "introBytes": 4368,
+    "defaultAuthoredProseBytes": 4368
   },
   "packages/api/bonds/analytics/ga4": {
     "introBytes": 7129,
+    "defaultAuthoredProseBytes": 7129,
     "exportNotes": {
       "Ga4ApiError": 547,
       "createProvider": 671,
@@ -213,6 +262,7 @@
   "packages/api/bonds/analytics/plausible": {
     "summaryBytes": 957,
     "introBytes": 6866,
+    "defaultAuthoredProseBytes": 6866,
     "exportNotes": {
       "createProvider": 514,
       "sendPlausibleEvent": 941
@@ -226,17 +276,20 @@
   "packages/api/bonds/analytics/segment": {
     "firstExampleBytes": 1196,
     "introBytes": 4901,
+    "defaultAuthoredProseBytes": 4901,
     "exportNotes": {
       "SegmentApiError": 513
     }
   },
   "packages/api/bonds/archive/zip": {
+    "defaultAuthoredProseBytes": 3713,
     "exportNotes": {
       "create": 669,
       "extract": 588
     }
   },
   "packages/api/bonds/bank-connections/plaid": {
+    "defaultAuthoredProseBytes": 3749,
     "exportNotes": {
       "PlaidApiError": 646,
       "PlaidWebhookVerificationFailure": 718,
@@ -252,6 +305,7 @@
     "summaryBytes": 955
   },
   "packages/api/bonds/captcha/hcaptcha": {
+    "defaultAuthoredProseBytes": 3778,
     "exportNotes": {
       "HCaptchaApiError": 552,
       "siteverify": 738
@@ -259,12 +313,14 @@
   },
   "packages/api/bonds/captcha/recaptcha": {
     "introBytes": 4671,
+    "defaultAuthoredProseBytes": 4671,
     "exportNotes": {
       "RecaptchaApiError": 607,
       "siteverify": 930
     }
   },
   "packages/api/bonds/captcha/turnstile": {
+    "defaultAuthoredProseBytes": 3355,
     "exportNotes": {
       "TurnstileApiError": 597,
       "siteverify": 740
@@ -283,12 +339,14 @@
   "packages/api/bonds/channel/teams": {
     "firstExampleBytes": 1185,
     "introBytes": 4148,
+    "defaultAuthoredProseBytes": 4148,
     "exportNotes": {
       "TeamsApiError": 696
     }
   },
   "packages/api/bonds/cms/contentful": {
     "introBytes": 4476,
+    "defaultAuthoredProseBytes": 4476,
     "exportNotes": {
       "ContentfulApiError": 590,
       "contentfulCollection": 692,
@@ -297,6 +355,7 @@
   },
   "packages/api/bonds/cms/ghost": {
     "introBytes": 5560,
+    "defaultAuthoredProseBytes": 5560,
     "exportNotes": {
       "GhostApiError": 660,
       "ghostBrowse": 856,
@@ -305,6 +364,7 @@
   },
   "packages/api/bonds/cms/sanity": {
     "introBytes": 4198,
+    "defaultAuthoredProseBytes": 4198,
     "exportNotes": {
       "SanityApiError": 553,
       "resolveSanityRequestConfig": 632,
@@ -314,6 +374,7 @@
   "packages/api/bonds/cms/strapi": {
     "firstExampleBytes": 1289,
     "introBytes": 6738,
+    "defaultAuthoredProseBytes": 6738,
     "exportNotes": {
       "StrapiApiError": 798,
       "resolveStrapiRequestConfig": 604,
@@ -322,6 +383,7 @@
   },
   "packages/api/bonds/code-sandbox/docker": {
     "introBytes": 5639,
+    "defaultAuthoredProseBytes": 5639,
     "exportNotes": {
       "resolvePublishPorts": 557,
       "withTransientRetry": 1405
@@ -330,6 +392,7 @@
   "packages/api/bonds/code-sandbox/e2b": {
     "summaryBytes": 1148,
     "introBytes": 9963,
+    "defaultAuthoredProseBytes": 9963,
     "exportNotes": {
       "E2BSandboxProvider": 575,
       "NON_PUBLIC_IPV4_CIDRS": 756
@@ -338,6 +401,7 @@
   "packages/api/bonds/code-sandbox/flyio": {
     "firstExampleBytes": 1466,
     "introBytes": 24445,
+    "defaultAuthoredProseBytes": 24445,
     "exportNotes": {
       "FLY_EXEC_MAX_ARG_BYTES": 530,
       "FlyNetworkPolicyRule": 573,
@@ -366,9 +430,13 @@
       "verdictForProbeExit": 1003
     }
   },
+  "packages/api/bonds/code-sandbox/flyio-sprites": {
+    "defaultAuthoredProseBytes": 3357
+  },
   "packages/api/bonds/commerce-platform/shopify": {
     "firstExampleBytes": 1452,
     "introBytes": 6008,
+    "defaultAuthoredProseBytes": 6008,
     "exportNotes": {
       "quoteSearchValue": 600,
       "shopifyGraphql": 1039,
@@ -378,6 +446,7 @@
   "packages/api/bonds/commerce-platform/woocommerce": {
     "firstExampleBytes": 1346,
     "introBytes": 7183,
+    "defaultAuthoredProseBytes": 7183,
     "exportNotes": {
       "isWebhookPing": 573,
       "quoteSearchValue": 516,
@@ -387,6 +456,7 @@
   "packages/api/bonds/crm/hubspot": {
     "firstExampleBytes": 1430,
     "introBytes": 5412,
+    "defaultAuthoredProseBytes": 5412,
     "exportNotes": {
       "HubSpotApiError": 614,
       "hubspotRequest": 658,
@@ -396,6 +466,7 @@
   "packages/api/bonds/crm/salesforce": {
     "firstExampleBytes": 1310,
     "introBytes": 6848,
+    "defaultAuthoredProseBytes": 6848,
     "exportNotes": {
       "SalesforceApiError": 734,
       "escapeSoqlString": 645,
@@ -405,6 +476,7 @@
   "packages/api/bonds/database/duckdb": {
     "summaryBytes": 774,
     "introBytes": 4314,
+    "defaultAuthoredProseBytes": 4314,
     "exportNotes": {
       "ConnectionLock": 786,
       "acquireInstance": 825,
@@ -447,12 +519,14 @@
   },
   "packages/api/bonds/database/pglite": {
     "introBytes": 4216,
+    "defaultAuthoredProseBytes": 4216,
     "exportNotes": {
       "ConnectionLock": 682,
       "createMigrator": 559
     }
   },
   "packages/api/bonds/database/postgresql": {
+    "defaultAuthoredProseBytes": 4048,
     "exportNotes": {
       "deriveSsl": 1139,
       "isLocalUrl": 697
@@ -460,6 +534,7 @@
   },
   "packages/api/bonds/database/sqlite": {
     "introBytes": 4562,
+    "defaultAuthoredProseBytes": 4562,
     "exportNotes": {
       "coerceSqliteParam": 568,
       "convertPlaceholders": 1099,
@@ -477,6 +552,7 @@
     }
   },
   "packages/api/bonds/database/turso": {
+    "defaultAuthoredProseBytes": 3717,
     "exportNotes": {
       "TursoSqlError": 606,
       "encodeValue": 820,
@@ -503,12 +579,14 @@
   },
   "packages/api/bonds/directions/mapbox": {
     "firstExampleBytes": 1131,
+    "defaultAuthoredProseBytes": 4065,
     "exportNotes": {
       "MapboxDirectionsApiError": 663
     }
   },
   "packages/api/bonds/directions/osrm": {
     "introBytes": 4198,
+    "defaultAuthoredProseBytes": 4198,
     "exportNotes": {
       "OsrmApiError": 598,
       "resolveOsrmBaseUrl": 632
@@ -521,6 +599,7 @@
   },
   "packages/api/bonds/documents/confluence": {
     "introBytes": 7111,
+    "defaultAuthoredProseBytes": 7111,
     "exportNotes": {
       "ConfluenceApiError": 777,
       "confluenceRequest": 576,
@@ -530,6 +609,7 @@
   },
   "packages/api/bonds/documents/notion": {
     "introBytes": 4849,
+    "defaultAuthoredProseBytes": 4849,
     "exportNotes": {
       "NotionApiError": 636,
       "notionRequest": 546,
@@ -540,6 +620,7 @@
   "packages/api/bonds/email-marketing/klaviyo": {
     "firstExampleBytes": 1134,
     "introBytes": 5871,
+    "defaultAuthoredProseBytes": 5871,
     "exportNotes": {
       "KlaviyoApiError": 637,
       "klaviyoRequest": 811
@@ -548,6 +629,7 @@
   "packages/api/bonds/email-marketing/loops": {
     "firstExampleBytes": 1173,
     "introBytes": 4726,
+    "defaultAuthoredProseBytes": 4726,
     "exportNotes": {
       "loopsRequest": 645
     }
@@ -555,6 +637,7 @@
   "packages/api/bonds/email-marketing/mailchimp": {
     "firstExampleBytes": 1113,
     "introBytes": 4400,
+    "defaultAuthoredProseBytes": 4400,
     "exportNotes": {
       "MailchimpApiError": 608,
       "mailchimpRequest": 723
@@ -568,6 +651,7 @@
     }
   },
   "packages/api/bonds/emails-inbound/agentmail": {
+    "maxBehaviorBulletBytes": 479,
     "exportNotes": {
       "downloadAttachment": 569,
       "parseWebhookPayload": 1563,
@@ -592,11 +676,13 @@
     }
   },
   "packages/api/bonds/emails/brevo": {
+    "defaultAuthoredProseBytes": 3385,
     "exportNotes": {
       "BrevoApiError": 564
     }
   },
   "packages/api/bonds/emails/postmark": {
+    "defaultAuthoredProseBytes": 3680,
     "exportNotes": {
       "PostmarkApiError": 631
     }
@@ -618,12 +704,14 @@
   },
   "packages/api/bonds/encryption/aes": {
     "introBytes": 4987,
+    "defaultAuthoredProseBytes": 4987,
     "exportNotes": {
       "createProvider": 563,
       "provider": 516
     }
   },
   "packages/api/bonds/esign/docusign": {
+    "defaultAuthoredProseBytes": 3514,
     "exportNotes": {
       "DocuSignApiError": 560,
       "docusignRequest": 788
@@ -637,6 +725,7 @@
   "packages/api/bonds/external-auth/auth0": {
     "summaryBytes": 2158,
     "introBytes": 5690,
+    "defaultAuthoredProseBytes": 5690,
     "exportNotes": {
       "Auth0ApiError": 688,
       "verifyAuth0Token": 908
@@ -645,6 +734,7 @@
   "packages/api/bonds/external-auth/clerk": {
     "summaryBytes": 1854,
     "introBytes": 6788,
+    "defaultAuthoredProseBytes": 6788,
     "exportNotes": {
       "ClerkApiError": 624,
       "ClerkSettings": 549,
@@ -659,6 +749,7 @@
   "packages/api/bonds/external-auth/firebase": {
     "summaryBytes": 1527,
     "introBytes": 5139,
+    "defaultAuthoredProseBytes": 5139,
     "exportNotes": {
       "FirebaseAuthApiError": 573,
       "getFirebaseSigningKey": 689,
@@ -675,6 +766,7 @@
   "packages/api/bonds/feature-flags/launchdarkly": {
     "summaryBytes": 1164,
     "introBytes": 6337,
+    "defaultAuthoredProseBytes": 6337,
     "exportNotes": {
       "LaunchDarklyApiError": 685
     }
@@ -682,12 +774,14 @@
   "packages/api/bonds/feature-flags/openfeature": {
     "firstExampleBytes": 1160,
     "introBytes": 4973,
+    "defaultAuthoredProseBytes": 4973,
     "exportNotes": {
       "OpenFeatureApiError": 648
     }
   },
   "packages/api/bonds/feature-flags/posthog": {
     "introBytes": 5247,
+    "defaultAuthoredProseBytes": 5247,
     "exportNotes": {
       "PostHogApiError": 588
     }
@@ -705,17 +799,25 @@
   },
   "packages/api/bonds/http/relay": {
     "summaryBytes": 872,
+    "defaultAuthoredProseBytes": 3892,
     "exportNotes": {
       "RelayErrorKind": 769
     }
   },
+  "packages/api/bonds/icalendar/default": {
+    "defaultAuthoredProseBytes": 3262
+  },
   "packages/api/bonds/image/cloudinary": {
+    "defaultAuthoredProseBytes": 3439,
     "exportNotes": {
       "signCloudinaryParams": 633
     }
   },
   "packages/api/bonds/impersonation/default": {
     "summaryBytes": 881
+  },
+  "packages/api/bonds/import-export/csv": {
+    "maxBehaviorBulletBytes": 400
   },
   "packages/api/bonds/instance-leadership/postgresql": {
     "exportNotes": {
@@ -724,6 +826,7 @@
   },
   "packages/api/bonds/ip-geolocation/ipinfo": {
     "introBytes": 4161,
+    "defaultAuthoredProseBytes": 4161,
     "exportNotes": {
       "IpinfoApiError": 611,
       "createProvider": 578,
@@ -733,6 +836,7 @@
   },
   "packages/api/bonds/ip-geolocation/maxmind": {
     "introBytes": 5286,
+    "defaultAuthoredProseBytes": 5286,
     "exportNotes": {
       "MaxMindApiError": 820,
       "createProvider": 710,
@@ -743,11 +847,13 @@
   "packages/api/bonds/kyc/onfido": {
     "summaryBytes": 1986,
     "firstExampleBytes": 1123,
-    "introBytes": 4952
+    "introBytes": 4952,
+    "defaultAuthoredProseBytes": 4952
   },
   "packages/api/bonds/kyc/persona": {
     "summaryBytes": 1229,
     "introBytes": 4682,
+    "defaultAuthoredProseBytes": 4682,
     "exportNotes": {
       "verifyPersonaSignature": 702
     }
@@ -760,14 +866,22 @@
       "createLogger": 836
     }
   },
+  "packages/api/bonds/magic-link/default": {
+    "defaultAuthoredProseBytes": 3745
+  },
+  "packages/api/bonds/malware-scan/clamav": {
+    "defaultAuthoredProseBytes": 3437
+  },
   "packages/api/bonds/malware-scan/virustotal": {
     "introBytes": 4833,
+    "defaultAuthoredProseBytes": 4833,
     "exportNotes": {
       "VirusTotalApiError": 683
     }
   },
   "packages/api/bonds/mcp/http": {
-    "firstExampleBytes": 1281
+    "firstExampleBytes": 1281,
+    "defaultAuthoredProseBytes": 3226
   },
   "packages/api/bonds/media-streaming/hls": {
     "exportNotes": {
@@ -777,6 +891,7 @@
   "packages/api/bonds/media-streaming/mux": {
     "firstExampleBytes": 1329,
     "introBytes": 5643,
+    "defaultAuthoredProseBytes": 5643,
     "exportNotes": {
       "classifyMediaInput": 547,
       "verifyWebhookEvent": 729,
@@ -785,6 +900,7 @@
   },
   "packages/api/bonds/mentions/default": {
     "introBytes": 4620,
+    "defaultAuthoredProseBytes": 4620,
     "exportNotes": {
       "isSafeMentionUrl": 520
     }
@@ -800,14 +916,19 @@
       "uploadParserFactory": 522
     }
   },
+  "packages/api/bonds/model-hosting/modal": {
+    "defaultAuthoredProseBytes": 3500
+  },
   "packages/api/bonds/monitoring/datadog": {
     "introBytes": 4967,
+    "defaultAuthoredProseBytes": 4967,
     "exportNotes": {
       "createProvider": 750
     }
   },
   "packages/api/bonds/monitoring/opentelemetry": {
     "introBytes": 4697,
+    "defaultAuthoredProseBytes": 4697,
     "exportNotes": {
       "OpenTelemetryApiError": 689,
       "createProvider": 614,
@@ -815,6 +936,9 @@
       "resolveResource": 597,
       "resolveSignalUrl": 705
     }
+  },
+  "packages/api/bonds/notifications/novu": {
+    "defaultAuthoredProseBytes": 3809
   },
   "packages/api/bonds/nutrition-database/open-food-facts": {
     "exportNotes": {
@@ -854,6 +978,7 @@
   },
   "packages/api/bonds/oauth/google": {
     "summaryBytes": 2913,
+    "defaultAuthoredProseBytes": 3909,
     "exportNotes": {
       "getAuthorizeUrl": 1136,
       "verify": 683
@@ -867,6 +992,7 @@
   },
   "packages/api/bonds/oauth/microsoft": {
     "summaryBytes": 2003,
+    "defaultAuthoredProseBytes": 3367,
     "exportNotes": {
       "MicrosoftOAuthCodeRejectedError": 536,
       "allowedIssuers": 1230,
@@ -899,6 +1025,7 @@
     }
   },
   "packages/api/bonds/passkeys/webauthn": {
+    "defaultAuthoredProseBytes": 3580,
     "exportNotes": {
       "assertRpBinding": 542,
       "getRpConfig": 529,
@@ -907,6 +1034,7 @@
     }
   },
   "packages/api/bonds/payments/apple": {
+    "defaultAuthoredProseBytes": 3138,
     "exportNotes": {
       "decodeAndVerifyJWS": 1592,
       "describeAppleStatus": 642,
@@ -918,6 +1046,7 @@
   },
   "packages/api/bonds/payments/capture": {
     "introBytes": 5088,
+    "defaultAuthoredProseBytes": 5088,
     "exportNotes": {
       "PaymentsCaptureErrorKey": 569
     }
@@ -931,6 +1060,7 @@
   "packages/api/bonds/payments/paddle": {
     "summaryBytes": 1237,
     "introBytes": 6751,
+    "defaultAuthoredProseBytes": 6751,
     "exportNotes": {
       "PaddleApiError": 678,
       "authenticateWebhook": 735,
@@ -948,6 +1078,7 @@
   },
   "packages/api/bonds/payments/paypal": {
     "introBytes": 5154,
+    "defaultAuthoredProseBytes": 5154,
     "exportNotes": {
       "createOrder": 1041,
       "createPlan": 818,
@@ -962,6 +1093,7 @@
   "packages/api/bonds/payments/polar": {
     "summaryBytes": 1296,
     "introBytes": 7927,
+    "defaultAuthoredProseBytes": 7927,
     "exportNotes": {
       "PolarApiError": 593,
       "authenticateWebhook": 734,
@@ -976,6 +1108,7 @@
   },
   "packages/api/bonds/payments/revenuecat": {
     "introBytes": 5483,
+    "defaultAuthoredProseBytes": 5483,
     "exportNotes": {
       "authenticateWebhook": 851,
       "findSubscription": 717,
@@ -1006,6 +1139,7 @@
   "packages/api/bonds/pii/default": {
     "firstExampleBytes": 1032,
     "introBytes": 6211,
+    "defaultAuthoredProseBytes": 6211,
     "exportNotes": {
       "redactObject": 566
     }
@@ -1027,6 +1161,7 @@
   "packages/api/bonds/project-archive/object-storage": {
     "summaryBytes": 1065,
     "introBytes": 8072,
+    "defaultAuthoredProseBytes": 8072,
     "exportNotes": {
       "ArchiveOrphanCleanup": 553,
       "provider": 959
@@ -1035,6 +1170,7 @@
   "packages/api/bonds/project-management/jira": {
     "firstExampleBytes": 1347,
     "introBytes": 7518,
+    "defaultAuthoredProseBytes": 7518,
     "exportNotes": {
       "jiraRequest": 881,
       "verifyWebhookSignature": 1103
@@ -1043,6 +1179,7 @@
   "packages/api/bonds/project-management/linear": {
     "firstExampleBytes": 1231,
     "introBytes": 5124,
+    "defaultAuthoredProseBytes": 5124,
     "exportNotes": {
       "LinearApiError": 700,
       "linearRequest": 957,
@@ -1050,15 +1187,20 @@
     }
   },
   "packages/api/bonds/push-notifications/apns": {
+    "defaultAuthoredProseBytes": 3577,
     "exportNotes": {
       "ApnsPushError": 668,
       "buildApnsRequest": 1054
     }
   },
+  "packages/api/bonds/push-notifications/molecule": {
+    "defaultAuthoredProseBytes": 3587
+  },
   "packages/api/bonds/push-notifications/onesignal": {
     "summaryBytes": 1344,
     "firstExampleBytes": 1291,
     "introBytes": 5799,
+    "defaultAuthoredProseBytes": 5799,
     "exportNotes": {
       "OneSignalApiError": 546,
       "buildOneSignalNotification": 1386,
@@ -1093,6 +1235,7 @@
   "packages/api/bonds/realtime/ably": {
     "summaryBytes": 1683,
     "introBytes": 6620,
+    "defaultAuthoredProseBytes": 6620,
     "exportNotes": {
       "AblyApiError": 526,
       "encodeAblyData": 532,
@@ -1104,11 +1247,13 @@
   "packages/api/bonds/realtime/pusher": {
     "summaryBytes": 1547,
     "introBytes": 4876,
+    "defaultAuthoredProseBytes": 4876,
     "exportNotes": {
       "PusherApiError": 587
     }
   },
   "packages/api/bonds/realtime/sse": {
+    "maxBehaviorBulletBytes": 402,
     "exportNotes": {
       "createSseHandler": 544
     }
@@ -1121,9 +1266,13 @@
       "clientIdToAwarenessId": 874
     }
   },
+  "packages/api/bonds/referral/database": {
+    "defaultAuthoredProseBytes": 3131
+  },
   "packages/api/bonds/scheduling/calcom": {
     "firstExampleBytes": 1429,
     "introBytes": 5474,
+    "defaultAuthoredProseBytes": 5474,
     "exportNotes": {
       "CALCOM_API_VERSIONS": 581,
       "CalcomApiError": 559,
@@ -1133,6 +1282,7 @@
   },
   "packages/api/bonds/scheduling/calendly": {
     "introBytes": 7028,
+    "defaultAuthoredProseBytes": 7028,
     "exportNotes": {
       "CalendlyApiError": 562,
       "calendlyRequest": 685,
@@ -1143,6 +1293,7 @@
   },
   "packages/api/bonds/search/algolia": {
     "introBytes": 5732,
+    "defaultAuthoredProseBytes": 5732,
     "exportNotes": {
       "AlgoliaApiError": 537,
       "algoliaRequest": 588,
@@ -1150,6 +1301,7 @@
     }
   },
   "packages/api/bonds/secrets/1password": {
+    "defaultAuthoredProseBytes": 3344,
     "exportNotes": {
       "OnePasswordApiError": 604,
       "createOnePasswordProvider": 701
@@ -1157,12 +1309,14 @@
   },
   "packages/api/bonds/secrets/aws": {
     "introBytes": 4605,
+    "defaultAuthoredProseBytes": 4605,
     "exportNotes": {
       "AwsSecretsApiError": 651,
       "createAwsSecretsProvider": 659
     }
   },
   "packages/api/bonds/secrets/infisical": {
+    "defaultAuthoredProseBytes": 3308,
     "exportNotes": {
       "InfisicalApiError": 609,
       "InfisicalProviderOptions": 522,
@@ -1189,6 +1343,7 @@
     "summaryBytes": 1014,
     "firstExampleBytes": 1167,
     "introBytes": 4451,
+    "defaultAuthoredProseBytes": 4451,
     "exportNotes": {
       "createProvider": 570,
       "verifyWebhookSignatureV2": 979,
@@ -1202,6 +1357,7 @@
     }
   },
   "packages/api/bonds/sms/telnyx": {
+    "defaultAuthoredProseBytes": 3493,
     "exportNotes": {
       "TelnyxApiError": 526,
       "createProvider": 638,
@@ -1222,6 +1378,7 @@
   },
   "packages/api/bonds/spreadsheets/google-sheets": {
     "introBytes": 5117,
+    "defaultAuthoredProseBytes": 5117,
     "exportNotes": {
       "GoogleSheetsApiError": 778,
       "createProvider": 552,
@@ -1230,6 +1387,7 @@
   },
   "packages/api/bonds/sso/okta": {
     "introBytes": 5864,
+    "defaultAuthoredProseBytes": 5864,
     "exportNotes": {
       "OktaApiError": 979,
       "exchangeCode": 1664,
@@ -1240,6 +1398,7 @@
   },
   "packages/api/bonds/sso/workos": {
     "introBytes": 4551,
+    "defaultAuthoredProseBytes": 4551,
     "exportNotes": {
       "WorkOSApiError": 684,
       "createWebhookSignatureHeader": 562,
@@ -1249,9 +1408,13 @@
       "verifyWebhookSignature": 910
     }
   },
+  "packages/api/bonds/store-credit/database": {
+    "defaultAuthoredProseBytes": 3727
+  },
   "packages/api/bonds/support/intercom": {
     "firstExampleBytes": 1149,
     "introBytes": 5354,
+    "defaultAuthoredProseBytes": 5354,
     "exportNotes": {
       "IntercomApiError": 639,
       "createIdentityVerificationHash": 624,
@@ -1261,6 +1424,7 @@
   },
   "packages/api/bonds/support/zendesk": {
     "introBytes": 5626,
+    "defaultAuthoredProseBytes": 5626,
     "exportNotes": {
       "ZendeskApiError": 646,
       "verifyWebhookSignature": 1357,
@@ -1270,6 +1434,7 @@
   "packages/api/bonds/tax/avalara": {
     "firstExampleBytes": 1130,
     "introBytes": 6470,
+    "defaultAuthoredProseBytes": 6470,
     "exportNotes": {
       "AvalaraApiError": 959,
       "createProvider": 748,
@@ -1282,6 +1447,7 @@
   },
   "packages/api/bonds/tax/taxjar": {
     "firstExampleBytes": 1026,
+    "defaultAuthoredProseBytes": 4036,
     "exportNotes": {
       "TaxJarApiError": 815,
       "fetchTaxJarRate": 706,
@@ -1289,12 +1455,18 @@
       "parseTaxJarTax": 582
     }
   },
+  "packages/api/bonds/text-provenance/overlap": {
+    "behavioralGuaranteesBytes": 2505,
+    "defaultAuthoredProseBytes": 3859,
+    "maxBehaviorBulletBytes": 565
+  },
   "packages/api/bonds/travel/amadeus": {
     "summaryBytes": 1067
   },
   "packages/api/bonds/uploads/azure-blob": {
     "summaryBytes": 770,
     "introBytes": 5178,
+    "defaultAuthoredProseBytes": 5178,
     "exportNotes": {
       "AzureBlobApiError": 559,
       "azureFetch": 596,
@@ -1304,7 +1476,8 @@
     }
   },
   "packages/api/bonds/uploads/encrypted": {
-    "introBytes": 4760
+    "introBytes": 4760,
+    "defaultAuthoredProseBytes": 4760
   },
   "packages/api/bonds/uploads/filesystem": {
     "summaryBytes": 1142,
@@ -1315,16 +1488,19 @@
   },
   "packages/api/bonds/uploads/gcs": {
     "introBytes": 5867,
+    "defaultAuthoredProseBytes": 5867,
     "exportNotes": {
       "GcsApiError": 533,
       "upload": 575
     }
   },
   "packages/api/bonds/uploads/mirror": {
-    "introBytes": 4389
+    "introBytes": 4389,
+    "defaultAuthoredProseBytes": 4389
   },
   "packages/api/bonds/uploads/s3": {
     "introBytes": 7123,
+    "defaultAuthoredProseBytes": 7123,
     "exportNotes": {
       "bucketProtectionMeets": 640,
       "configFromEnv": 515,
@@ -1335,6 +1511,7 @@
     "summaryBytes": 1692,
     "firstExampleBytes": 1351,
     "introBytes": 4902,
+    "defaultAuthoredProseBytes": 4902,
     "exportNotes": {
       "GoogleMeetApiError": 560,
       "GoogleMeetVideoMeetingsConfig": 760,
@@ -1373,6 +1550,7 @@
     }
   },
   "packages/api/bonds/web-search/tavily": {
+    "defaultAuthoredProseBytes": 3387,
     "exportNotes": {
       "TavilyApiError": 587,
       "TavilyErrorCode": 634
@@ -1385,6 +1563,7 @@
   },
   "packages/api/bonds/workflow/inngest": {
     "introBytes": 5290,
+    "defaultAuthoredProseBytes": 5290,
     "exportNotes": {
       "sendInngestEvents": 686,
       "verifyInngestSignature": 839
@@ -1392,6 +1571,7 @@
   },
   "packages/api/bonds/workflow/trigger-dev": {
     "introBytes": 4821,
+    "defaultAuthoredProseBytes": 4821,
     "exportNotes": {
       "TriggerDevApiError": 724,
       "batchTriggerTasks": 601,
@@ -1403,6 +1583,7 @@
   },
   "packages/api/ci/gitlab": {
     "summaryBytes": 788,
+    "defaultAuthoredProseBytes": 3368,
     "exportNotes": {
       "deployJob": 634,
       "mergePipelines": 620,
@@ -1416,6 +1597,9 @@
       "mergePipelines": 620
     }
   },
+  "packages/api/core/accounting": {
+    "defaultAuthoredProseBytes": 3211
+  },
   "packages/api/core/activity": {
     "exportNotes": {
       "record": 663
@@ -1425,6 +1609,7 @@
     "summaryBytes": 981
   },
   "packages/api/core/ai": {
+    "behavioralGuaranteesBytes": 1724,
     "exportNotes": {
       "AiStreamStallEvent": 800,
       "ProviderResponseMeta": 857,
@@ -1444,7 +1629,8 @@
   "packages/api/core/ai-decisions": {
     "summaryBytes": 1835,
     "firstExampleBytes": 1088,
-    "introBytes": 5033
+    "introBytes": 5033,
+    "defaultAuthoredProseBytes": 5033
   },
   "packages/api/core/ai-rag": {
     "firstExampleBytes": 1424
@@ -1452,11 +1638,13 @@
   "packages/api/core/ai-speech": {
     "firstExampleBytes": 1158,
     "introBytes": 4202,
+    "defaultAuthoredProseBytes": 4202,
     "exportNotes": {
       "TranscriptionStreamEvent": 607
     }
   },
   "packages/api/core/ai-summarization": {
+    "maxBehaviorBulletBytes": 792,
     "exportNotes": {
       "isProviderMissingError": 526,
       "resolveEffectiveConstraints": 731,
@@ -1465,6 +1653,7 @@
   },
   "packages/api/core/ai-tools": {
     "introBytes": 12724,
+    "defaultAuthoredProseBytes": 12724,
     "exportNotes": {
       "EMPTY_PAGE_CAUSE_TESTS": 1192,
       "InstalledPackageFacts": 637,
@@ -1592,6 +1781,9 @@
       "withoutTimeoutWrapper": 1184
     }
   },
+  "packages/api/core/ai-video-generation": {
+    "defaultAuthoredProseBytes": 3287
+  },
   "packages/api/core/analytics": {
     "exportNotes": {
       "trackBondFailure": 763
@@ -1599,6 +1791,7 @@
   },
   "packages/api/core/archive": {
     "firstExampleBytes": 1036,
+    "defaultAuthoredProseBytes": 3834,
     "exportNotes": {
       "ArchiveErrorCode": 1111,
       "ArchiveProvider": 608,
@@ -1607,14 +1800,23 @@
   },
   "packages/api/core/bank-connections": {
     "summaryBytes": 993,
-    "firstExampleBytes": 1269
+    "firstExampleBytes": 1269,
+    "defaultAuthoredProseBytes": 3885
+  },
+  "packages/api/core/cache": {
+    "defaultAuthoredProseBytes": 4096
+  },
+  "packages/api/core/channel": {
+    "maxBehaviorBulletBytes": 424
   },
   "packages/api/core/cms": {
-    "introBytes": 4187
+    "introBytes": 4187,
+    "defaultAuthoredProseBytes": 4187
   },
   "packages/api/core/code-sandbox": {
     "summaryBytes": 1341,
     "introBytes": 5188,
+    "defaultAuthoredProseBytes": 5188,
     "exportNotes": {
       "HibernationOutcome": 857,
       "ProductionHostingCapabilities": 853,
@@ -1626,13 +1828,16 @@
     }
   },
   "packages/api/core/commerce-platform": {
-    "firstExampleBytes": 1367
+    "firstExampleBytes": 1367,
+    "defaultAuthoredProseBytes": 3555
   },
   "packages/api/core/crm": {
-    "firstExampleBytes": 1271
+    "firstExampleBytes": 1271,
+    "defaultAuthoredProseBytes": 3382
   },
   "packages/api/core/database": {
     "introBytes": 5870,
+    "defaultAuthoredProseBytes": 5870,
     "exportNotes": {
       "findMany": 1386,
       "findOne": 582,
@@ -1652,6 +1857,7 @@
   },
   "packages/api/core/deploy-target": {
     "summaryBytes": 834,
+    "defaultAuthoredProseBytes": 3577,
     "exportNotes": {
       "DeployOrigin": 590,
       "DeployUnmatchedPaths": 559
@@ -1660,10 +1866,14 @@
   "packages/api/core/directions": {
     "firstExampleBytes": 1151,
     "introBytes": 4349,
+    "defaultAuthoredProseBytes": 4349,
     "exportNotes": {
       "getDistanceMatrix": 694,
       "getRoute": 685
     }
+  },
+  "packages/api/core/documents": {
+    "defaultAuthoredProseBytes": 3448
   },
   "packages/api/core/drug-database": {
     "exportNotes": {
@@ -1672,6 +1882,7 @@
   },
   "packages/api/core/email-marketing": {
     "firstExampleBytes": 1386,
+    "defaultAuthoredProseBytes": 3729,
     "exportNotes": {
       "MarketingContactNotFoundError": 520
     }
@@ -1682,6 +1893,7 @@
     }
   },
   "packages/api/core/emails-inbound": {
+    "maxBehaviorBulletBytes": 429,
     "exportNotes": {
       "InboundEmailProvider": 678
     }
@@ -1689,12 +1901,14 @@
   "packages/api/core/encryption": {
     "firstExampleBytes": 1260,
     "introBytes": 5385,
+    "defaultAuthoredProseBytes": 5385,
     "exportNotes": {
       "ENCRYPTED_STREAM_FORMAT": 1833,
       "EncryptionStreamErrorCode": 1510
     }
   },
   "packages/api/core/entitlements": {
+    "defaultAuthoredProseBytes": 3489,
     "exportNotes": {
       "EffectivePlanKeyResolver": 840,
       "buildLimitError": 522,
@@ -1723,6 +1937,7 @@
   },
   "packages/api/core/icalendar": {
     "firstExampleBytes": 1098,
+    "defaultAuthoredProseBytes": 3553,
     "exportNotes": {
       "ICalEvent": 824
     }
@@ -1738,6 +1953,7 @@
   "packages/api/core/ip-geolocation": {
     "firstExampleBytes": 1342,
     "introBytes": 4897,
+    "defaultAuthoredProseBytes": 4897,
     "exportNotes": {
       "GeoHeaderSource": 649,
       "extractGeoFromHeaders": 1630,
@@ -1749,6 +1965,7 @@
   },
   "packages/api/core/jwt": {
     "introBytes": 4631,
+    "defaultAuthoredProseBytes": 4631,
     "exportNotes": {
       "sign": 2240,
       "verify": 516
@@ -1761,10 +1978,12 @@
     }
   },
   "packages/api/core/mcp": {
-    "firstExampleBytes": 1232
+    "firstExampleBytes": 1232,
+    "defaultAuthoredProseBytes": 3374
   },
   "packages/api/core/mentions": {
-    "firstExampleBytes": 1152
+    "firstExampleBytes": 1152,
+    "defaultAuthoredProseBytes": 3181
   },
   "packages/api/core/metrics": {
     "exportNotes": {
@@ -1774,12 +1993,16 @@
   },
   "packages/api/core/model-hosting": {
     "summaryBytes": 1541,
-    "introBytes": 4529
+    "introBytes": 4529,
+    "defaultAuthoredProseBytes": 4529
   },
   "packages/api/core/moderation": {
     "exportNotes": {
       "ContentClassifierProvider": 694
     }
+  },
+  "packages/api/core/multi-tenancy": {
+    "defaultAuthoredProseBytes": 3227
   },
   "packages/api/core/nutrition-database": {
     "exportNotes": {
@@ -1799,6 +2022,7 @@
     }
   },
   "packages/api/core/passkeys": {
+    "defaultAuthoredProseBytes": 3281,
     "exportNotes": {
       "PasskeyProvider": 573,
       "verifyAuthentication": 657,
@@ -1814,6 +2038,7 @@
   "packages/api/core/payments": {
     "firstExampleBytes": 1441,
     "introBytes": 5474,
+    "defaultAuthoredProseBytes": 5474,
     "exportNotes": {
       "PurchaseVerifier": 597,
       "SubscriptionVerifier": 946,
@@ -1827,6 +2052,7 @@
   },
   "packages/api/core/pii": {
     "firstExampleBytes": 1098,
+    "defaultAuthoredProseBytes": 3295,
     "exportNotes": {
       "PiiRedactMode": 553
     }
@@ -1838,6 +2064,7 @@
   },
   "packages/api/core/project-archive": {
     "introBytes": 10106,
+    "defaultAuthoredProseBytes": 10106,
     "exportNotes": {
       "ARCHIVE_FORMAT_VERSION": 732,
       "ArchiveManifest": 985,
@@ -1848,13 +2075,18 @@
     }
   },
   "packages/api/core/project-management": {
-    "firstExampleBytes": 1338
+    "firstExampleBytes": 1338,
+    "defaultAuthoredProseBytes": 3574
   },
   "packages/api/core/push-notifications": {
+    "maxBehaviorBulletBytes": 472,
     "exportNotes": {
       "sendToDevice": 594,
       "sendToDevices": 575
     }
+  },
+  "packages/api/core/queue": {
+    "defaultAuthoredProseBytes": 3208
   },
   "packages/api/core/rate-limit": {
     "exportNotes": {
@@ -1864,6 +2096,7 @@
   },
   "packages/api/core/realtime": {
     "summaryBytes": 1278,
+    "defaultAuthoredProseBytes": 3566,
     "exportNotes": {
       "onJoinRequest": 584
     }
@@ -1874,7 +2107,8 @@
     }
   },
   "packages/api/core/scheduling": {
-    "firstExampleBytes": 1474
+    "firstExampleBytes": 1474,
+    "defaultAuthoredProseBytes": 3861
   },
   "packages/api/core/secrets": {
     "exportNotes": {
@@ -1883,14 +2117,17 @@
   },
   "packages/api/core/short-links": {
     "firstExampleBytes": 1104,
+    "defaultAuthoredProseBytes": 3385,
     "exportNotes": {
       "validateTargetUrl": 574
     }
   },
   "packages/api/core/spreadsheets": {
-    "firstExampleBytes": 1266
+    "firstExampleBytes": 1266,
+    "defaultAuthoredProseBytes": 3280
   },
   "packages/api/core/sso": {
+    "defaultAuthoredProseBytes": 3138,
     "exportNotes": {
       "exchangeCode": 843,
       "getAuthorizationUrl": 614
@@ -1898,27 +2135,18 @@
   },
   "packages/api/core/store-credit": {
     "firstExampleBytes": 1458,
-    "introBytes": 4169
+    "introBytes": 4169,
+    "defaultAuthoredProseBytes": 4169
   },
   "packages/api/core/support": {
-    "firstExampleBytes": 1496
+    "firstExampleBytes": 1496,
+    "defaultAuthoredProseBytes": 3208
   },
   "packages/api/core/tax": {
     "firstExampleBytes": 1036,
+    "defaultAuthoredProseBytes": 3941,
     "exportNotes": {
       "calculateTax": 600
-    }
-  },
-  "packages/api/core/text-provenance": {
-    "summaryBytes": 1036,
-    "exportNotes": {
-      "createAttributionProjection": 673,
-      "projectAuxiliarySpans": 568,
-      "serializeAttributionProjection": 1494,
-      "withPublishedAuxiliary": 566
-    },
-    "topics": {
-      "Behavioral Guarantees": 4412
     }
   },
   "packages/api/core/travel": {
@@ -1927,7 +2155,8 @@
     }
   },
   "packages/api/core/two-factor": {
-    "introBytes": 5249
+    "introBytes": 5249,
+    "defaultAuthoredProseBytes": 5249
   },
   "packages/api/core/uploads": {
     "exportNotes": {
@@ -1961,6 +2190,7 @@
   },
   "packages/api/infrastructure/bonds-default-express": {
     "summaryBytes": 1119,
+    "defaultAuthoredProseBytes": 3664,
     "exportNotes": {
       "createMigratorPglite": 933,
       "setupDatabasePglite": 784,
@@ -1973,6 +2203,7 @@
   "packages/api/infrastructure/resource": {
     "summaryBytes": 2496,
     "introBytes": 5024,
+    "defaultAuthoredProseBytes": 5024,
     "exportNotes": {
       "MoleculeRequest": 952,
       "create": 907,
@@ -2003,6 +2234,7 @@
     }
   },
   "packages/api/middleware/billing-routes": {
+    "maxBehaviorBulletBytes": 740,
     "exportNotes": {
       "createBillingRoutes": 2145
     }
@@ -2048,8 +2280,11 @@
     }
   },
   "packages/api/resources/article": {
-    "summaryBytes": 9103,
-    "introBytes": 9553,
+    "summaryBytes": 8895,
+    "introBytes": 9345,
+    "behavioralGuaranteesBytes": 3561,
+    "defaultAuthoredProseBytes": 12949,
+    "maxBehaviorBulletBytes": 649,
     "exportNotes": {
       "checkArticleResourceAccess": 807,
       "createArticleHandlers": 758,
@@ -2065,12 +2300,19 @@
       "createArticleRouter": 1366
     }
   },
+  "packages/api/resources/booking": {
+    "behavioralGuaranteesBytes": 2058,
+    "maxBehaviorBulletBytes": 665
+  },
   "packages/api/resources/cart": {
     "exportNotes": {
       "addItem": 757
     }
   },
   "packages/api/resources/comment": {
+    "behavioralGuaranteesBytes": 4042,
+    "defaultAuthoredProseBytes": 5102,
+    "maxBehaviorBulletBytes": 856,
     "exportNotes": {
       "authorizeCommentResource": 947,
       "canAccessCommentResource": 872,
@@ -2082,13 +2324,15 @@
     }
   },
   "packages/api/resources/comment#./express": {
+    "maxBehaviorBulletBytes": 407,
     "exportNotes": {
       "createCommentRouter": 1665
     }
   },
   "packages/api/resources/device": {
     "summaryBytes": 1094,
-    "introBytes": 4360
+    "introBytes": 4360,
+    "defaultAuthoredProseBytes": 4360
   },
   "packages/api/resources/device-auth-token": {
     "exportNotes": {
@@ -2109,6 +2353,7 @@
   },
   "packages/api/resources/follow": {
     "summaryBytes": 1692,
+    "defaultAuthoredProseBytes": 3537,
     "exportNotes": {
       "follow": 998,
       "getFollowedIds": 609
@@ -2196,6 +2441,7 @@
   },
   "packages/api/resources/share": {
     "introBytes": 4271,
+    "defaultAuthoredProseBytes": 4271,
     "exportNotes": {
       "ShareAdminAuthorizer": 676,
       "requestHandlerMap": 643,
@@ -2204,6 +2450,7 @@
   },
   "packages/api/resources/status-page": {
     "summaryBytes": 1230,
+    "defaultAuthoredProseBytes": 3099,
     "exportNotes": {
       "createRequestHandlerMap": 885,
       "isStatusAdmin": 612,
@@ -2241,6 +2488,7 @@
     }
   },
   "packages/api/resources/trash": {
+    "defaultAuthoredProseBytes": 3106,
     "exportNotes": {
       "RestoreCallback": 574,
       "isTrashAdmin": 532,
@@ -2252,6 +2500,9 @@
   "packages/api/resources/user": {
     "summaryBytes": 15110,
     "introBytes": 15952,
+    "behavioralGuaranteesBytes": 11692,
+    "defaultAuthoredProseBytes": 28163,
+    "maxBehaviorBulletBytes": 1533,
     "exportNotes": {
       "UserRequestHandlerMap": 912,
       "checkPassword": 743,
@@ -2277,6 +2528,7 @@
   },
   "packages/api/resources/version-history": {
     "firstExampleBytes": 1298,
+    "defaultAuthoredProseBytes": 3552,
     "exportNotes": {
       "isVersionAuthorized": 673,
       "isVersionHistoryAdmin": 556,
@@ -2289,6 +2541,7 @@
     "emDashCount": 7
   },
   "packages/api/staging/docker-compose": {
+    "defaultAuthoredProseBytes": 3473,
     "exportNotes": {
       "fallbackPort": 776,
       "generateApiDeploymentArtifacts": 550,
@@ -2299,6 +2552,7 @@
     }
   },
   "packages/api/testing": {
+    "defaultAuthoredProseBytes": 3453,
     "exportNotes": {
       "expectJsonResponse": 827
     }
@@ -2309,6 +2563,9 @@
     }
   },
   "packages/api/testing/mock-server": {
+    "behavioralGuaranteesBytes": 2590,
+    "defaultAuthoredProseBytes": 3685,
+    "maxBehaviorBulletBytes": 731,
     "exportNotes": {
       "applyDelay": 519,
       "loadFixturesFromDirectory": 695
@@ -2339,6 +2596,7 @@
   },
   "packages/api/utilities/audio-render": {
     "introBytes": 4201,
+    "defaultAuthoredProseBytes": 4201,
     "exportNotes": {
       "cancelRender": 763,
       "getRenderStatus": 829,
@@ -2355,6 +2613,7 @@
   },
   "packages/api/utilities/database-remote": {
     "summaryBytes": 3137,
+    "defaultAuthoredProseBytes": 3694,
     "exportNotes": {
       "connectRemote": 1621,
       "serverTarget": 513
@@ -2395,6 +2654,7 @@
   "packages/api/utilities/git-workspace": {
     "summaryBytes": 1128,
     "introBytes": 23627,
+    "defaultAuthoredProseBytes": 23627,
     "exportNotes": {
       "DEFAULT_SKIP_DIRS": 1765,
       "GitExec": 791,
@@ -2524,47 +2784,10 @@
       "allocatePort": 556
     }
   },
-  "packages/api/utilities/static-site": {
-    "summaryBytes": 1059,
-    "exportNotes": {
-      "PublishedSiteAssets": 668,
-      "assertSafeOutDir": 769,
-      "buildSite": 1069,
-      "composeBuildSiteHooks": 878,
-      "createPublishedSiteAssets": 595
-    }
-  },
-  "packages/api/utilities/static-site#./annotated": {
-    "summaryBytes": 2429,
-    "firstExampleChars": 4515,
-    "firstExampleBytes": 4515,
-    "introBytes": 6964,
-    "exportNotes": {
-      "createAnnotatedAssetTags": 798,
-      "createAnnotatedSiteHooks": 646,
-      "createChronologicalProvenanceProvider": 570,
-      "createFixtureSummarizer": 1475,
-      "groupBlocksIntoSections": 891,
-      "prepareAnnotatedDocument": 1724,
-      "resolveAnnotatedPageRender": 889,
-      "resolveDeclaredTranscripts": 592
-    }
-  },
-  "packages/api/utilities/static-site#./dev": {
-    "exportNotes": {
-      "createStaticPreviewServer": 647
-    }
-  },
-  "packages/api/utilities/static-site#./testing": {
-    "summaryBytes": 1946,
-    "exportNotes": {
-      "assertStaticSiteLocalhostUrlPolicy": 1096,
-      "registerStaticSiteConformanceSuite": 668
-    }
-  },
   "packages/api/utilities/static-verify": {
     "summaryBytes": 1550,
     "firstExampleBytes": 1268,
+    "defaultAuthoredProseBytes": 3626,
     "exportNotes": {
       "assertNoLocalDeploymentUrls": 651,
       "assertOutputOwnership": 777,
@@ -2582,6 +2805,7 @@
   },
   "packages/api/utilities/video-render": {
     "introBytes": 4756,
+    "defaultAuthoredProseBytes": 4756,
     "exportNotes": {
       "resolveMediaSource": 582
     }
@@ -2595,11 +2819,13 @@
     }
   },
   "packages/app/bonds/ai-chat/http": {
-    "introBytes": 4148
+    "introBytes": 4148,
+    "defaultAuthoredProseBytes": 4148
   },
   "packages/app/bonds/analytics/ga4": {
     "summaryBytes": 1270,
     "introBytes": 5056,
+    "defaultAuthoredProseBytes": 5056,
     "exportNotes": {
       "createProvider": 1614
     }
@@ -2610,6 +2836,7 @@
     }
   },
   "packages/app/bonds/analytics/plausible": {
+    "defaultAuthoredProseBytes": 3961,
     "exportNotes": {
       "buildEventPayload": 1117,
       "createProvider": 1743,
@@ -2660,6 +2887,7 @@
     "summaryBytes": 1141,
     "firstExampleBytes": 1078,
     "introBytes": 5182,
+    "defaultAuthoredProseBytes": 5182,
     "exportNotes": {
       "buildBrowserReadinessEnv": 716,
       "checkBrowserReady": 896,
@@ -2668,7 +2896,8 @@
   },
   "packages/app/bonds/e2e/preview": {
     "summaryBytes": 1664,
-    "introBytes": 6215
+    "introBytes": 6215,
+    "defaultAuthoredProseBytes": 6215
   },
   "packages/app/bonds/e2e/preview#./vite": {
     "emDashCount": 1
@@ -2677,6 +2906,9 @@
     "exportNotes": {
       "createProvider": 556
     }
+  },
+  "packages/app/bonds/error-tracking/posthog": {
+    "defaultAuthoredProseBytes": 3779
   },
   "packages/app/bonds/fonts/ionicons": {
     "exportNotes": {
@@ -2687,6 +2919,7 @@
     "summaryBytes": 856
   },
   "packages/app/bonds/http/axios": {
+    "defaultAuthoredProseBytes": 3543,
     "exportNotes": {
       "createAxiosClient": 770
     }
@@ -2707,33 +2940,47 @@
     }
   },
   "packages/app/bonds/local-database/sqlite-wasm": {
-    "summaryBytes": 1229
+    "summaryBytes": 1229,
+    "defaultAuthoredProseBytes": 3751
   },
   "packages/app/bonds/markdown/marked": {
     "summaryBytes": 1788,
+    "behavioralGuaranteesBytes": 2774,
+    "defaultAuthoredProseBytes": 5427,
+    "maxBehaviorBulletBytes": 546,
     "exportNotes": {
       "parseMarkdownBlocks": 1143
     }
   },
+  "packages/app/bonds/markdown/react-markdown": {
+    "defaultAuthoredProseBytes": 3886
+  },
+  "packages/app/bonds/native/push/capacitor": {
+    "maxBehaviorBulletBytes": 402
+  },
   "packages/app/bonds/realtime/socketio": {
-    "summaryBytes": 1091
+    "summaryBytes": 1091,
+    "defaultAuthoredProseBytes": 3273
   },
   "packages/app/bonds/realtime/sse": {
     "summaryBytes": 1491,
     "firstExampleBytes": 1209,
     "introBytes": 6148,
+    "defaultAuthoredProseBytes": 6148,
     "exportNotes": {
       "SseRequestError": 516,
       "createSseProvider": 579
     }
   },
   "packages/app/bonds/realtime/ws": {
+    "maxBehaviorBulletBytes": 487,
     "exportNotes": {
       "createWsProvider": 538
     }
   },
   "packages/app/bonds/routing/angular-router": {
     "summaryBytes": 1183,
+    "defaultAuthoredProseBytes": 3401,
     "exportNotes": {
       "ListRouteNav": 1713,
       "createAngularRouter": 1128,
@@ -2747,6 +2994,7 @@
     }
   },
   "packages/app/bonds/routing/next": {
+    "defaultAuthoredProseBytes": 3502,
     "exportNotes": {
       "MoleculeRouterProvider": 914,
       "createNextHistory": 1241,
@@ -2755,6 +3003,7 @@
     }
   },
   "packages/app/bonds/routing/react-navigation": {
+    "defaultAuthoredProseBytes": 3317,
     "exportNotes": {
       "NavigationRef": 620,
       "createReactNavigationRouter": 660,
@@ -2764,6 +3013,7 @@
   "packages/app/bonds/routing/react-router": {
     "summaryBytes": 5059,
     "introBytes": 9252,
+    "defaultAuthoredProseBytes": 9252,
     "exportNotes": {
       "ListRouteNav": 707,
       "MoleculeRouterProvider": 1781,
@@ -2789,6 +3039,7 @@
   },
   "packages/app/bonds/routing/sveltekit": {
     "summaryBytes": 1306,
+    "defaultAuthoredProseBytes": 3949,
     "exportNotes": {
       "KitPageState": 515,
       "createSvelteKitNavigation": 932,
@@ -2816,16 +3067,21 @@
     }
   },
   "packages/app/bonds/theme/css-variables": {
+    "defaultAuthoredProseBytes": 3227,
     "exportNotes": {
       "CSSVariablesThemeStrategy": 893,
       "generateThemesCSS": 719
     }
+  },
+  "packages/app/bonds/tour/shepherd": {
+    "defaultAuthoredProseBytes": 3104
   },
   "packages/app/bonds/ui/nativewind#./preset": {
     "summaryBytes": 1345
   },
   "packages/app/bonds/ui/tailwind": {
     "introBytes": 6190,
+    "defaultAuthoredProseBytes": 6190,
     "exportNotes": {
       "DRAWS_NOTHING": 591,
       "argDomain": 636,
@@ -2864,6 +3120,7 @@
   "packages/app/core/auth": {
     "summaryBytes": 19207,
     "introBytes": 24786,
+    "defaultAuthoredProseBytes": 24786,
     "exportNotes": {
       "AuthClientConfig": 3065,
       "AuthError": 1450,
@@ -2887,6 +3144,7 @@
   "packages/app/core/e2e": {
     "summaryBytes": 1847,
     "introBytes": 5649,
+    "defaultAuthoredProseBytes": 5649,
     "exportNotes": {
       "e2eDevServers": 721,
       "e2eRunnerDefaults": 1061
@@ -2895,6 +3153,7 @@
   "packages/app/core/fonts": {
     "summaryBytes": 1648,
     "introBytes": 6633,
+    "defaultAuthoredProseBytes": 6633,
     "exportNotes": {
       "resolveFontBasePath": 591,
       "setFont": 1223
@@ -2909,6 +3168,7 @@
   "packages/app/core/http": {
     "summaryBytes": 3339,
     "introBytes": 12455,
+    "defaultAuthoredProseBytes": 12455,
     "exportNotes": {
       "HttpClient": 773,
       "HttpError": 1379,
@@ -2925,6 +3185,7 @@
     }
   },
   "packages/app/core/i18n": {
+    "defaultAuthoredProseBytes": 3260,
     "exportNotes": {
       "I18nError": 720,
       "deepMerge": 582,
@@ -2959,6 +3220,7 @@
   "packages/app/core/query": {
     "summaryBytes": 1347,
     "introBytes": 6442,
+    "defaultAuthoredProseBytes": 6442,
     "exportNotes": {
       "QueryResource": 1425,
       "createQueryResource": 1707
@@ -2981,6 +3243,7 @@
     }
   },
   "packages/app/core/state": {
+    "defaultAuthoredProseBytes": 3400,
     "exportNotes": {
       "OptimisticCommit": 634,
       "createLazyStore": 546,
@@ -3002,6 +3265,7 @@
   "packages/app/core/ui": {
     "summaryBytes": 4086,
     "introBytes": 11722,
+    "defaultAuthoredProseBytes": 11722,
     "exportNotes": {
       "BoxShadow": 716,
       "FormProps": 581,
@@ -3222,6 +3486,7 @@
   },
   "packages/app/features/auth-shell-react": {
     "summaryBytes": 1265,
+    "defaultAuthoredProseBytes": 3134,
     "exportNotes": {
       "AuthShellSplitRowProps": 580
     }
@@ -3233,7 +3498,8 @@
     "summaryBytes": 1233
   },
   "packages/app/features/auth-shell-vue": {
-    "summaryBytes": 1420
+    "summaryBytes": 1420,
+    "defaultAuthoredProseBytes": 3076
   },
   "packages/app/features/auth-ui-angular": {
     "exportNotes": {
@@ -3603,6 +3869,7 @@
   },
   "packages/app/features/data-table-ui-angular": {
     "summaryBytes": 1235,
+    "defaultAuthoredProseBytes": 3119,
     "exportNotes": {
       "DataTableCard": 887,
       "RowWithActions": 591,
@@ -3678,6 +3945,9 @@
   },
   "packages/app/features/e2e-fixtures-default": {
     "summaryBytes": 948,
+    "behavioralGuaranteesBytes": 2595,
+    "defaultAuthoredProseBytes": 4337,
+    "maxBehaviorBulletBytes": 1014,
     "exportNotes": {
       "expectHttpResponse": 990,
       "installE2ERuntime": 553,
@@ -3726,6 +3996,7 @@
   },
   "packages/app/features/embeddable-chat-widget": {
     "summaryBytes": 842,
+    "defaultAuthoredProseBytes": 3272,
     "exportNotes": {
       "EmbeddableChatLauncher": 520,
       "mountEmbeddableChatWidget": 516
@@ -3733,6 +4004,7 @@
   },
   "packages/app/features/embeddable-chat-widget-angular": {
     "summaryBytes": 1000,
+    "defaultAuthoredProseBytes": 3248,
     "exportNotes": {
       "EmbeddableChatLauncher": 762,
       "EmbeddableChatPanel": 723,
@@ -3742,6 +4014,7 @@
   },
   "packages/app/features/embeddable-chat-widget-solid": {
     "summaryBytes": 999,
+    "defaultAuthoredProseBytes": 3618,
     "exportNotes": {
       "EmbeddableChatWidget": 527,
       "mountEmbeddableChatWidget": 660
@@ -3749,12 +4022,14 @@
   },
   "packages/app/features/embeddable-chat-widget-svelte": {
     "summaryBytes": 997,
+    "defaultAuthoredProseBytes": 3516,
     "exportNotes": {
       "mountEmbeddableChatWidget": 660
     }
   },
   "packages/app/features/embeddable-chat-widget-vue": {
     "summaryBytes": 998,
+    "defaultAuthoredProseBytes": 3675,
     "exportNotes": {
       "EmbeddableChatLauncher": 519,
       "mountEmbeddableChatWidget": 710
@@ -3818,6 +4093,7 @@
   "packages/app/features/faceted-search-angular": {
     "summaryBytes": 879,
     "firstExampleBytes": 1154,
+    "defaultAuthoredProseBytes": 3278,
     "exportNotes": {
       "FilterPill": 532
     }
@@ -4275,7 +4551,8 @@
   },
   "packages/app/features/header-react": {
     "summaryBytes": 3078,
-    "introBytes": 5151
+    "introBytes": 5151,
+    "defaultAuthoredProseBytes": 5151
   },
   "packages/app/features/header-solid": {
     "exportNotes": {
@@ -4473,6 +4750,7 @@
   },
   "packages/app/features/ide-react": {
     "introBytes": 6834,
+    "defaultAuthoredProseBytes": 6834,
     "exportNotes": {
       "ResizeHandle": 620,
       "TabBar": 692
@@ -4517,12 +4795,14 @@
   },
   "packages/app/features/image-gallery-editor-angular": {
     "summaryBytes": 1145,
+    "defaultAuthoredProseBytes": 3490,
     "exportNotes": {
       "ImageGalleryEditor": 903
     }
   },
   "packages/app/features/image-gallery-editor-react": {
-    "summaryBytes": 932
+    "summaryBytes": 932,
+    "defaultAuthoredProseBytes": 3399
   },
   "packages/app/features/image-gallery-editor-solid": {
     "summaryBytes": 1057
@@ -4531,7 +4811,8 @@
     "summaryBytes": 1060
   },
   "packages/app/features/image-gallery-editor-vue": {
-    "summaryBytes": 1051
+    "summaryBytes": 1051,
+    "defaultAuthoredProseBytes": 3157
   },
   "packages/app/features/inbox-row-angular": {
     "exportNotes": {
@@ -4636,6 +4917,7 @@
   },
   "packages/app/features/kpi-card-angular": {
     "summaryBytes": 1506,
+    "defaultAuthoredProseBytes": 3109,
     "exportNotes": {
       "KpiCard": 745
     }
@@ -4658,6 +4940,7 @@
   "packages/app/features/layer-panel-angular": {
     "summaryBytes": 1220,
     "firstExampleBytes": 1461,
+    "defaultAuthoredProseBytes": 3157,
     "exportNotes": {
       "LayerPanel": 786,
       "moveLayer": 694
@@ -4711,6 +4994,7 @@
   "packages/app/features/legal-pages-angular": {
     "summaryBytes": 1151,
     "introBytes": 4217,
+    "defaultAuthoredProseBytes": 4217,
     "exportNotes": {
       "ContentPageShell": 714,
       "LegalContentPage": 697,
@@ -4723,6 +5007,7 @@
   },
   "packages/app/features/legal-pages-react": {
     "summaryBytes": 890,
+    "defaultAuthoredProseBytes": 3222,
     "exportNotes": {
       "ContentPageShell": 562,
       "LegalContentPage": 603,
@@ -4732,6 +5017,7 @@
   },
   "packages/app/features/legal-pages-solid": {
     "summaryBytes": 1143,
+    "defaultAuthoredProseBytes": 3478,
     "exportNotes": {
       "ContentPageShell": 753,
       "LegalContentPage": 640,
@@ -4742,12 +5028,14 @@
   },
   "packages/app/features/legal-pages-svelte": {
     "summaryBytes": 1145,
+    "defaultAuthoredProseBytes": 3581,
     "exportNotes": {
       "useLegalModals": 767
     }
   },
   "packages/app/features/legal-pages-vue": {
     "summaryBytes": 1139,
+    "defaultAuthoredProseBytes": 3797,
     "exportNotes": {
       "ContentPageShell": 836,
       "LegalContentPage": 756,
@@ -4786,6 +5074,7 @@
   "packages/app/features/listing-card-angular": {
     "summaryBytes": 1442,
     "firstExampleBytes": 1418,
+    "defaultAuthoredProseBytes": 3534,
     "exportNotes": {
       "ListingCard": 626,
       "ListingCardBody": 591,
@@ -4806,7 +5095,8 @@
   },
   "packages/app/features/listing-card-vue": {
     "summaryBytes": 1097,
-    "firstExampleBytes": 1200
+    "firstExampleBytes": 1200,
+    "defaultAuthoredProseBytes": 3361
   },
   "packages/app/features/log-viewer-angular": {
     "exportNotes": {
@@ -4871,51 +5161,17 @@
   "packages/app/features/margin-notes-angular": {
     "summaryBytes": 1482,
     "introBytes": 4482,
+    "defaultAuthoredProseBytes": 4482,
     "exportNotes": {
       "MarginNotes": 872,
       "buildRows": 1000,
       "mergeRepeatedNotes": 689
     }
   },
-  "packages/app/features/margin-notes-html": {
-    "summaryBytes": 2227,
-    "exportNotes": {
-      "attachMarginNotes": 1100,
-      "buildMarginNotesTargetAttrs": 582,
-      "buildRows": 1493,
-      "createMarginNotesPieceAttributes": 747,
-      "marginNotesCss": 1027,
-      "marginNotesTargetAttrs": 601,
-      "mergeMarginNotesTargetAttrs": 1060,
-      "mergeRepeatedNotes": 673,
-      "renderMarginNotes": 682,
-      "scrollMarginNotesSectionIntoView": 762,
-      "serializeMarginNotesTargetAttrs": 601
-    }
-  },
-  "packages/app/features/margin-notes-html#./testing": {
-    "summaryBytes": 2213,
-    "firstExampleChars": 2514,
-    "firstExampleBytes": 2514,
-    "introBytes": 4747,
-    "exportNotes": {
-      "assertMarginNotesDesktopGeometry": 551,
-      "assertMarginNotesHoverFocus": 879,
-      "assertMarginNotesLinksAndAssets": 843,
-      "assertMarginNotesPhonePanel": 697,
-      "assertMarginNotesRelationships": 606,
-      "assertMarginNotesScrollBehavior": 1104,
-      "formatMarginNotesMeasurement": 565,
-      "observeMarginNotesState": 526,
-      "recordMarginNotesMeasurement": 744,
-      "verifyMarginNotesDesktopPage": 714,
-      "verifyMarginNotesPhonePage": 798,
-      "verifyMarginNotesPlainPage": 680
-    }
-  },
   "packages/app/features/margin-notes-react": {
     "summaryBytes": 1412,
     "introBytes": 4714,
+    "defaultAuthoredProseBytes": 4714,
     "exportNotes": {
       "MarginNotes": 651,
       "buildRows": 1000,
@@ -4925,6 +5181,7 @@
   "packages/app/features/margin-notes-solid": {
     "summaryBytes": 1166,
     "introBytes": 4173,
+    "defaultAuthoredProseBytes": 4173,
     "exportNotes": {
       "MarginNotes": 730,
       "buildRows": 1000,
@@ -4934,6 +5191,7 @@
   "packages/app/features/margin-notes-svelte": {
     "summaryBytes": 1168,
     "introBytes": 4202,
+    "defaultAuthoredProseBytes": 4202,
     "exportNotes": {
       "buildRows": 1000,
       "mergeRepeatedNotes": 689
@@ -4942,6 +5200,7 @@
   "packages/app/features/margin-notes-vue": {
     "summaryBytes": 1162,
     "introBytes": 4260,
+    "defaultAuthoredProseBytes": 4260,
     "exportNotes": {
       "MarginNotes": 661,
       "buildRows": 1000,
@@ -4955,6 +5214,7 @@
   },
   "packages/app/features/message-bubble-angular": {
     "summaryBytes": 1000,
+    "defaultAuthoredProseBytes": 3075,
     "exportNotes": {
       "MessageList": 557
     }
@@ -5065,7 +5325,8 @@
   },
   "packages/app/features/node-editor-panel-solid": {
     "summaryBytes": 770,
-    "firstExampleBytes": 1083
+    "firstExampleBytes": 1083,
+    "defaultAuthoredProseBytes": 3131
   },
   "packages/app/features/node-editor-panel-svelte": {
     "summaryBytes": 772
@@ -5194,6 +5455,7 @@
   },
   "packages/app/features/oauth-buttons-angular": {
     "summaryBytes": 1660,
+    "defaultAuthoredProseBytes": 3163,
     "exportNotes": {
       "OAuthButtons": 626
     }
@@ -5445,6 +5707,7 @@
   "packages/app/features/query-angular": {
     "summaryBytes": 1682,
     "introBytes": 9200,
+    "defaultAuthoredProseBytes": 9200,
     "exportNotes": {
       "QueryContent": 1392,
       "useListQuery": 819,
@@ -5454,6 +5717,7 @@
   "packages/app/features/query-react": {
     "summaryBytes": 7288,
     "introBytes": 15366,
+    "defaultAuthoredProseBytes": 15366,
     "exportNotes": {
       "QueryContent": 1570,
       "useListQuery": 1017,
@@ -5463,6 +5727,7 @@
   "packages/app/features/query-solid": {
     "summaryBytes": 1887,
     "introBytes": 10145,
+    "defaultAuthoredProseBytes": 10145,
     "exportNotes": {
       "QueryContent": 1955,
       "useListQuery": 765,
@@ -5472,6 +5737,7 @@
   "packages/app/features/query-svelte": {
     "summaryBytes": 1285,
     "introBytes": 6359,
+    "defaultAuthoredProseBytes": 6359,
     "exportNotes": {
       "useListQuery": 836,
       "useQuery": 2326
@@ -5480,6 +5746,7 @@
   "packages/app/features/query-vue": {
     "summaryBytes": 2025,
     "introBytes": 9809,
+    "defaultAuthoredProseBytes": 9809,
     "exportNotes": {
       "QueryContent": 2069,
       "useListQuery": 776,
@@ -5771,6 +6038,7 @@
     "summaryBytes": 2284,
     "firstExampleBytes": 1287,
     "introBytes": 4507,
+    "defaultAuthoredProseBytes": 4507,
     "exportNotes": {
       "AccountSection": 853,
       "AppearanceSection": 652,
@@ -5789,6 +6057,7 @@
   },
   "packages/app/features/settings-panel-react": {
     "summaryBytes": 2015,
+    "defaultAuthoredProseBytes": 3639,
     "exportNotes": {
       "AccountSection": 738,
       "AuthSection": 1114,
@@ -5804,6 +6073,7 @@
   },
   "packages/app/features/settings-panel-solid": {
     "summaryBytes": 2245,
+    "defaultAuthoredProseBytes": 3827,
     "exportNotes": {
       "AccountSection": 676,
       "AuthSection": 1106,
@@ -5818,11 +6088,13 @@
     }
   },
   "packages/app/features/settings-panel-svelte": {
-    "summaryBytes": 2146
+    "summaryBytes": 2146,
+    "defaultAuthoredProseBytes": 3920
   },
   "packages/app/features/settings-panel-vue": {
     "summaryBytes": 2308,
     "introBytes": 4194,
+    "defaultAuthoredProseBytes": 4194,
     "exportNotes": {
       "AccountSection": 654,
       "AuthSection": 1074,
@@ -5861,6 +6133,9 @@
     "exportNotes": {
       "SidebarLayout": 795
     }
+  },
+  "packages/app/features/sidebar-layout-react": {
+    "defaultAuthoredProseBytes": 3201
   },
   "packages/app/features/sidebar-layout-solid": {
     "exportNotes": {
@@ -6011,6 +6286,7 @@
   "packages/app/features/tag-input-angular": {
     "summaryBytes": 999,
     "firstExampleBytes": 1218,
+    "defaultAuthoredProseBytes": 3754,
     "exportNotes": {
       "TagChip": 848,
       "TagInput": 601,
@@ -6021,6 +6297,7 @@
   "packages/app/features/tag-input-react": {
     "summaryBytes": 3032,
     "introBytes": 4854,
+    "defaultAuthoredProseBytes": 4854,
     "exportNotes": {
       "TagChip": 546,
       "TagInput": 667,
@@ -6030,6 +6307,7 @@
   "packages/app/features/tag-input-solid": {
     "summaryBytes": 972,
     "firstExampleBytes": 1134,
+    "defaultAuthoredProseBytes": 3342,
     "exportNotes": {
       "TagChip": 575,
       "TagInput": 710,
@@ -6038,6 +6316,7 @@
   },
   "packages/app/features/tag-input-svelte": {
     "summaryBytes": 972,
+    "defaultAuthoredProseBytes": 3478,
     "exportNotes": {
       "useTagInput": 1042
     }
@@ -6051,6 +6330,7 @@
     }
   },
   "packages/app/features/thread-tree-react": {
+    "maxBehaviorBulletBytes": 459,
     "exportNotes": {
       "ThreadTree": 1175
     }
@@ -6158,13 +6438,16 @@
     "summaryBytes": 881
   },
   "packages/app/features/transactions-table-solid": {
-    "summaryBytes": 1150
+    "summaryBytes": 1150,
+    "defaultAuthoredProseBytes": 3189
   },
   "packages/app/features/transactions-table-svelte": {
-    "summaryBytes": 1159
+    "summaryBytes": 1159,
+    "defaultAuthoredProseBytes": 3143
   },
   "packages/app/features/transactions-table-vue": {
-    "summaryBytes": 1167
+    "summaryBytes": 1167,
+    "defaultAuthoredProseBytes": 3210
   },
   "packages/app/features/transport-bar-react": {
     "exportNotes": {
@@ -6240,6 +6523,7 @@
   "packages/app/features/vite-config-default": {
     "summaryBytes": 1022,
     "introBytes": 11324,
+    "defaultAuthoredProseBytes": 11324,
     "exportNotes": {
       "createDefaultViteConfig": 818,
       "createFrameworkViteConfig": 1689,
@@ -6438,6 +6722,7 @@
   },
   "packages/app/frameworks/angular-ui": {
     "summaryBytes": 1277,
+    "defaultAuthoredProseBytes": 3609,
     "exportNotes": {
       "Alert": 649,
       "AuthGuard": 1154,
@@ -6471,6 +6756,7 @@
     "summaryBytes": 5255,
     "firstExampleBytes": 1051,
     "introBytes": 14481,
+    "defaultAuthoredProseBytes": 14481,
     "exportNotes": {
       "MoleculeProvider": 567,
       "SessionReady": 1735,
@@ -6522,11 +6808,12 @@
     }
   },
   "packages/app/frameworks/react-ui": {
-    "summaryBytes": 4875,
-    "introBytes": 12380,
+    "summaryBytes": 4722,
+    "introBytes": 12227,
+    "defaultAuthoredProseBytes": 12227,
     "exportNotes": {
       "AuthGuard": 1525,
-      "FloatingInput": 840,
+      "FloatingInput": 837,
       "Form": 691,
       "Icon": 686,
       "LanguagePicker": 842,
@@ -6643,6 +6930,7 @@
   },
   "packages/app/frameworks/svelte-ui": {
     "summaryBytes": 1734,
+    "defaultAuthoredProseBytes": 3102,
     "exportNotes": {
       "DropdownTriggerProps": 708,
       "cn": 564,
@@ -6672,6 +6960,7 @@
   "packages/app/frameworks/vue": {
     "summaryBytes": 1069,
     "firstExampleBytes": 1152,
+    "defaultAuthoredProseBytes": 3287,
     "exportNotes": {
       "Link": 1124,
       "SessionReady": 1482,
@@ -6746,6 +7035,7 @@
     }
   },
   "packages/app/infrastructure/bond": {
+    "defaultAuthoredProseBytes": 3585,
     "exportNotes": {
       "requireSingleton": 630
     }
@@ -6753,6 +7043,7 @@
   "packages/app/infrastructure/bonds-default": {
     "summaryBytes": 2744,
     "introBytes": 5489,
+    "defaultAuthoredProseBytes": 5489,
     "exportNotes": {
       "createDefaultAuthClient": 1555,
       "createDefaultAuthClientWithFetchClient": 1444,
@@ -6763,6 +7054,7 @@
   "packages/app/infrastructure/bonds-default-angular": {
     "summaryBytes": 2994,
     "introBytes": 5743,
+    "defaultAuthoredProseBytes": 5743,
     "exportNotes": {
       "bootstrapApp": 1340,
       "setupAppRoutingAngularRouter": 535
@@ -6770,11 +7062,13 @@
   },
   "packages/app/infrastructure/bonds-default-react": {
     "summaryBytes": 3095,
-    "introBytes": 5748
+    "introBytes": 5748,
+    "defaultAuthoredProseBytes": 5748
   },
   "packages/app/infrastructure/bonds-default-solid": {
     "summaryBytes": 2785,
     "introBytes": 5294,
+    "defaultAuthoredProseBytes": 5294,
     "exportNotes": {
       "bootstrapApp": 907,
       "setupAppRoutingSolidRouter": 566
@@ -6783,6 +7077,7 @@
   "packages/app/infrastructure/bonds-default-svelte": {
     "summaryBytes": 2780,
     "introBytes": 5290,
+    "defaultAuthoredProseBytes": 5290,
     "exportNotes": {
       "bootstrapApp": 1004,
       "setupAppRoutingSvelteKit": 829
@@ -6791,6 +7086,7 @@
   "packages/app/infrastructure/bonds-default-vue": {
     "summaryBytes": 2773,
     "introBytes": 5268,
+    "defaultAuthoredProseBytes": 5268,
     "exportNotes": {
       "bootstrapApp": 885,
       "setupAppRoutingVueRouter": 611
@@ -6820,6 +7116,7 @@
     }
   },
   "packages/app/native/push": {
+    "defaultAuthoredProseBytes": 3219,
     "exportNotes": {
       "enablePushOnCurrentDevice": 1108
     }

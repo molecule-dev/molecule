@@ -631,17 +631,13 @@ export function closeServerGracefully(server: Server, timeoutMs = 250): Promise<
 }
 
 /**
- * Create a local static preview HTTP server with canonical trailing-slash
- * redirects, `basePath` mounting, optional root-to-`basePath` `302` redirect
- * (`redirectRoot`, default `true` for `GET`/`HEAD /`), swap-retry asset reads,
- * strict path-traversal and symlink containment, and optional isolated SSE live
- * reload.
- *
- * Each server instance owns its own isolated SSE client set and keepalive timer.
+ * Creates a local static preview server with trailing-slash redirects, `basePath`
+ * mounting, optional root-to-`basePath` 302 (`redirectRoot`), swap-retry reads,
+ * symlink/traversal containment, and isolated optional SSE live reload.
  *
  * @param site - Site output directory and `basePath` mounting config.
- * @param options - Optional live-reload, `redirectRoot`, MIME, and swap-retry configuration.
- * @returns Node HTTP `Server` augmented with `notifyReload`, `closeClients`, and `closeGracefully`.
+ * @param options - Optional live-reload, `redirectRoot`, MIME, and swap-retry options.
+ * @returns Node HTTP `Server` with `notifyReload`, `closeClients`, and `closeGracefully`.
  */
 export function createStaticPreviewServer(
   site: Pick<SiteConfig, 'outDir' | 'basePath' | 'mountBasePath'>,

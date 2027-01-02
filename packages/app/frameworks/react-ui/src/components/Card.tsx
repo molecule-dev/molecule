@@ -4,7 +4,12 @@
  * @module
  */
 
-import { forwardRef } from 'react'
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import type { KitKeyboardEvent } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -22,7 +27,9 @@ const variantMap: Record<string, 'default' | 'elevated' | 'outline' | 'ghost'> =
 /**
  * Card component.
  */
-export const Card = forwardRef<HTMLDivElement, CardProps & { 'data-mol-id'?: string }>(
+export const Card: ForwardRefExoticComponent<
+  PropsWithoutRef<CardProps & { 'data-mol-id'?: string }> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, CardProps & { 'data-mol-id'?: string }>(
   (
     {
       children,
@@ -122,7 +129,9 @@ Card.displayName = 'Card'
 /**
  * Card header component.
  */
-export const CardHeader = forwardRef<HTMLDivElement, CardSectionProps>(
+export const CardHeader: ForwardRefExoticComponent<
+  PropsWithoutRef<CardSectionProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, CardSectionProps>(
   ({ children, className, style, ...props }, ref) => {
     const cm = getClassMap()
 
@@ -145,7 +154,9 @@ CardHeader.displayName = 'CardHeader'
 /**
  * Card title component.
  */
-export const CardTitle = forwardRef<HTMLHeadingElement, CardSectionProps>(
+export const CardTitle: ForwardRefExoticComponent<
+  PropsWithoutRef<CardSectionProps> & RefAttributes<HTMLHeadingElement>
+> = forwardRef<HTMLHeadingElement, CardSectionProps>(
   ({ children, className, style, ...props }, ref) => {
     const cm = getClassMap()
 
@@ -168,7 +179,9 @@ CardTitle.displayName = 'CardTitle'
 /**
  * Card description component.
  */
-export const CardDescription = forwardRef<HTMLParagraphElement, CardSectionProps>(
+export const CardDescription: ForwardRefExoticComponent<
+  PropsWithoutRef<CardSectionProps> & RefAttributes<HTMLParagraphElement>
+> = forwardRef<HTMLParagraphElement, CardSectionProps>(
   ({ children, className, style, ...props }, ref) => {
     const cm = getClassMap()
 
@@ -191,7 +204,9 @@ CardDescription.displayName = 'CardDescription'
 /**
  * Card content component.
  */
-export const CardContent = forwardRef<HTMLDivElement, CardSectionProps>(
+export const CardContent: ForwardRefExoticComponent<
+  PropsWithoutRef<CardSectionProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, CardSectionProps>(
   ({ children, className, style, ...props }, ref) => {
     const cm = getClassMap()
 
@@ -214,7 +229,9 @@ CardContent.displayName = 'CardContent'
 /**
  * Card footer component.
  */
-export const CardFooter = forwardRef<HTMLDivElement, CardSectionProps>(
+export const CardFooter: ForwardRefExoticComponent<
+  PropsWithoutRef<CardSectionProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, CardSectionProps>(
   ({ children, className, style, ...props }, ref) => {
     const cm = getClassMap()
 

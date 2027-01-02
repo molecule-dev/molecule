@@ -468,4 +468,61 @@ describe('the config', () => {
       await expectNoRouterReport(source)
     })
   })
+
+  describe('Playwright no-empty-pattern parameter override (W38-09)', () => {
+    const playwrightTestSource = [
+      "import { test } from '@playwright/test'",
+      '',
+      "test('checks output', async ({}, testInfo) => {",
+      '  void testInfo',
+      '})',
+      '',
+    ].join('\n')
+
+    it.each([
+      'e2e/build-output.spec.ts',
+      'e2e/helpers.ts',
+      'tests/output.spec.ts',
+      'tests/output.e2e.ts',
+    ])('allows empty object pattern parameter in %s', async (relPath) => {
+      const [result] = await eslint.lintText(playwrightTestSource, {
+        filePath: join(dir, relPath),
+      })
+      expect(result.fatalErrorCount).toBe(0)
+      expect(result.messages).toEqual([])
+    })
+
+    it.each(['e2e/build-output.spec.ts', 'tests/output.spec.ts', 'tests/output.e2e.ts'])(
+      'still rejects empty destructuring assignments and empty array params in %s',
+      async (relPath) => {
+        const [assignResult] = await eslint.lintText(
+          'export function check(obj: Record<string, unknown>): void {\n  const {} = obj\n}\n',
+          { filePath: join(dir, relPath) },
+        )
+        expect(assignResult.messages.filter((m) => m.ruleId === 'no-empty-pattern')).toMatchObject([
+          { severity: 2, line: 2 },
+        ])
+
+        const [arrayParamResult] = await eslint.lintText(
+          'export function check([], value: string): string {\n  return value\n}\n',
+          { filePath: join(dir, relPath) },
+        )
+        expect(
+          arrayParamResult.messages.filter((m) => m.ruleId === 'no-empty-pattern'),
+        ).toMatchObject([{ severity: 2, line: 1 }])
+      },
+    )
+
+    it.each(['src/utils.ts', 'src/__tests__/utils.test.ts'])(
+      'still rejects empty object pattern parameters outside E2E/spec globs in %s',
+      async (relPath) => {
+        const [result] = await eslint.lintText(playwrightTestSource, {
+          filePath: join(dir, relPath),
+        })
+        expect(result.messages.filter((m) => m.ruleId === 'no-empty-pattern')).toMatchObject([
+          { severity: 2, line: 3 },
+        ])
+      },
+    )
+  })
 })

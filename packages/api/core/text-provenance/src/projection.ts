@@ -299,16 +299,12 @@ function freezePromptsDefensively(prompts: readonly string[]): readonly string[]
 }
 
 /**
- * Derive an immutable {@link DocumentAttributionProjection} once from the
- * original document text units and optional auxiliary generated content.
+ * Derives an immutable {@link DocumentAttributionProjection} from original
+ * document units and optional `auxiliary` items (stored outside `units` and
+ * word totals). Empty `sessions` marks every unit `'human'` with real word
+ * counts even without a bonded provider.
  *
- * Auxiliary generated items (such as section summaries or margin notes) are
- * stored under `projection.auxiliary` and never enter `units`, `words`,
- * `aiWords`, `aiShare`, or `prompts`. When `sessions` is empty (`[]` or
- * omitted), every unit is marked `'human'` with accurate real word counts
- * (never `0` for non-empty prose), even when no attribution provider is bonded.
- *
- * @param input - Original text units, sessions or precomputed attribution, and optional auxiliary items.
+ * @param input - Original text units, sessions/attribution, and optional auxiliary items.
  * @returns Deeply frozen {@link DocumentAttributionProjection}.
  */
 export function createAttributionProjection(
@@ -607,29 +603,14 @@ function serializeAuxiliaryItems(
 }
 
 /**
- * Serializes a {@link DocumentAttributionProjection} into a stable, deeply
- * frozen public {@link PublishedProvenance} DTO safe to write as JSON.
+ * Serializes a {@link DocumentAttributionProjection} into a deeply frozen
+ * allowlisted {@link PublishedProvenance} DTO (`version: 1`) without leaking
+ * `source` indices. Defaults to `'strict'` (throwing
+ * {@link ProvenancePublicationError} on unresolved AI metadata); `'lenient'`
+ * keeps `origin: 'ai'` with unresolved fields omitted.
  *
- * Enforces every publication boundary guarantee:
- * - Separates original authored `spans` from `auxiliary` generated content
- *   (auxiliary spans never enter `spans`, `models`, `prompts`, or word counts).
- * - Preserves accurate original `words`, `aiWords`, and `aiShare` (even when
- *   `sessions` was empty, never reporting `0` for non-empty prose).
- * - Derives top-level `models` and `prompts` strictly from original AI units in
- *   first-appearance order (deduplicating repeated prompts while keeping each
- *   span's own `prompt` and `model`).
- * - Preserves distinct `sectionId` (logical anchor) and `contentHash` (cache or
- *   content identity) on auxiliary items.
- * - Defaults to `'strict'` mode, rejecting unresolved AI metadata (missing
- *   `prompt`, missing `model`, or placeholder model values like `'unknown'`)
- *   with a {@link ProvenancePublicationError} instead of silently downgrading
- *   the unit to `'human'` or stamping `'unknown'`. Pass `{ mode: 'lenient' }`
- *   to keep unresolved AI units as `origin: 'ai'` with unresolved fields omitted.
- * - Emits only explicit public DTO fields, never leaking internal `source`
- *   session/turn indices or extra projection properties via object spread.
- *
- * @param projection - Projection derived from the original document.
- * @param options - Strict (default) or lenient serialization mode.
+ * @param projection - Projection from original document.
+ * @param options - Strict (default) or lenient mode.
  * @returns Deeply frozen public provenance DTO.
  */
 export function serializeAttributionProjection(
@@ -773,14 +754,14 @@ export function serializeAttributionProjection(
 }
 
 /**
- * Returns a new deeply frozen {@link PublishedProvenance} DTO with `auxiliary`
- * replaced while keeping original document `words`, `aiWords`, `aiShare`,
- * `models`, `prompts`, and `spans` strictly isolated and unchanged.
+ * Returns a new frozen {@link PublishedProvenance} DTO with `auxiliary`
+ * replaced while keeping original `words`, `aiWords`, `aiShare`, `models`,
+ * `prompts`, and `spans` unchanged.
  *
- * @param provenance - Existing public provenance DTO derived from original document units.
- * @param auxiliary - Replacement auxiliary generated items (pass `[]` to clear).
- * @param options - Optional strict (default) or lenient validation mode for auxiliary items.
- * @returns New deeply frozen public provenance DTO with identical original authorship fields.
+ * @param provenance - Existing public provenance DTO.
+ * @param auxiliary - Replacement auxiliary items (`[]` to clear).
+ * @param options - Optional strict (default) or lenient validation mode.
+ * @returns Frozen provenance DTO with identical original authorship fields.
  */
 export function withPublishedAuxiliary<
   TSpan extends PublishedProvenanceSpan = PublishedProvenanceSpan,
@@ -830,16 +811,12 @@ export function withPublishedAuxiliary<
 }
 
 /**
- * Projects available auxiliary generated items from a {@link PublishedProvenance}
- * DTO into deeply frozen {@link PublishedAuxiliarySpan} records for callers that
- * render or inspect generated auxiliary spans alongside original document spans.
+ * Projects available `auxiliary` items from a {@link PublishedProvenance} DTO
+ * into frozen {@link PublishedAuxiliarySpan} records, omitting `available: false`
+ * items without affecting original authorship fields.
  *
- * Unavailable items (`available: false`) are omitted cleanly, and original
- * `words`, `aiWords`, `aiShare`, `models`, `prompts`, and `spans` remain
- * strictly unaffected.
- *
- * @param provenance - Published provenance DTO (or an object containing `auxiliary`).
- * @returns Deeply frozen array of available auxiliary spans in declaration order.
+ * @param provenance - Published provenance DTO (or object with `auxiliary`).
+ * @returns Frozen array of available auxiliary spans in declaration order.
  */
 export function projectAuxiliarySpans(
   provenance: Pick<PublishedProvenance, 'auxiliary'>,

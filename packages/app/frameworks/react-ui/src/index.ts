@@ -20,20 +20,16 @@
  * - **`Pagination` / `PaginationProps`:** `page: number`, `totalPages: number`, `onChange: (page: number) => void`, `siblings?`, `boundaries?`, `showFirstLast?`, `showPrevNext?` (default `true`), `labels?` (`{ nav?, first?, previous?, next?, last?, goToPage?(page) }`), `disabled?`. Default accessible labels: nav `"Pagination"`, previous `"Go to previous page"`, next `"Go to next page"`, first `"Go to first page"`, last `"Go to last page"`, page `"Go to page {{page}}"` (`aria-current="page"` on active page). Compose with `useListRoute`: `<Pagination page={list.page} totalPages={Math.ceil(total / list.pageSize)} onChange={list.setPage} />` outside `items.length > 0` (gate on `totalPages > 1 || list.page > 1`) so empty page 2+ stays escapable; never wrap `<Pagination>` in another `<nav>`.
  * - **`InputProps`:** `type?`, `size?`, `align?` (`'left'` default), `label?`, `labelPosition?` (`'inside' | 'outside'`), `error?`, `hint?`, `leftElement?: ReactNode`, `rightElement?: ReactNode`, `clearable?`, `onClear?`, `clearLabel?`, `onChange?: EventHandler<KitFieldChangeEvent>` (`e.target.value: string`), `onValueChange?: (value: string) => void`.
  * - **`BadgeProps`:** `children?: ReactNode`, `color?: ColorVariant`, `variant?: 'solid' | 'outline' | 'subtle'`, `size?: Size`, `rounded?: boolean`.
- * - **`PageHeaderProps`:** `title?: string` (`PageHeader` renders `title` as an `<h1>` heading element when `title != null` or when both `title` and `children` are omitted; do not add a duplicate `<h1>`), `description?: string` (rendered as `<p>`), `actions?: ReactNode`, `breadcrumbs?: Array<{ label: string; href?: string }>`, `children?: ReactNode`.
+ * - **`PageHeaderProps`:** `title?: string`, `description?: string` (`<p>`), `actions?: ReactNode`, `breadcrumbs?: Array<{ label: string; href?: string }>`, `children?: ReactNode`.
  *
- * Server-backed boolean actions use `OptimisticToggleButton`: pass a loaded `value`, a
- * `commit(desired)` returning the confirmed boolean, and translated `activeLabel` and
- * `inactiveLabel`. The label and pressed state change on the first tap; saves run in order
- * and the newest failure rolls back. Mount after the initial record loads, key by record,
- * and keep it mounted during refetches. Authorization and self-record checks stay in the app.
- * Each label names the complete action, including its target when useful: for a document,
- * `inactiveLabel="Favorite document"` and `activeLabel="Unfavorite document"`. A static
- * target label such as `"document"` does not tell the person which action the button performs.
- * Count-only/icon controls can pass their own React nodes and accessible labels. For a
- * POST/DELETE relationship, `createQueryResource().toggle(viewer, id, action, desired)` from
- * `@molecule/app-query` supplies the request direction; return the saved flag from `commit`.
- * A local menu or panel uses `Button`/`Switch` with local state and no server commit.
+ * Server-backed boolean actions use `OptimisticToggleButton`: pass loaded `value`,
+ * `commit(desired)` returning the confirmed boolean, and translated `activeLabel`/`inactiveLabel`
+ * naming the action (e.g. `"Favorite document"` / `"Unfavorite document"`). Label and pressed
+ * state update on first tap; saves serialize and the newest failure rolls back. Mount after load,
+ * key by record, keep mounted across refetches, and keep auth/self-record checks in the app.
+ * Count-only/icon controls can supply custom React nodes and accessible labels. For POST/DELETE
+ * toggles, `createQueryResource().toggle(viewer, id, action, desired)` supplies request direction.
+ * Local menus/panels use `Button`/`Switch` with local state and no server commit.
  *
  * @example
  * ```tsx
@@ -128,7 +124,7 @@
  * ```
  *
  * @remarks
- * Wiring prerequisites (get these right before debugging anything else):
+ * Wiring prerequisites:
  *
  * - **A ClassMap bond must be set before first render.** Every component resolves styling via
  *   `getClassMap()` from `@molecule/app-ui`, which THROWS ("No UIClassMap has been set") until
@@ -162,8 +158,7 @@
  *     page-size selector); for those use `<PaginationBar>` from
  *     `@molecule/app-pagination-bar-react`.
  *
- * A11y contracts worth knowing before you debug "it doesn't look like it's
- * doing anything" on these components:
+ * A11y contracts:
  *
  * - **`Modal`** implements the WAI-ARIA APG dialog pattern: opening moves
  *   focus to the first focusable element inside the dialog (or the dialog
@@ -224,6 +219,11 @@
  * - **React Native** uses the `@molecule/app-ui-react-native` peer for elements and overlays.
  *   Native scaffolds include that kit. **`FileField`** uses the browser chooser on web and the
  *   bonded file picker on iOS and Android. Expo scaffolds wire the Expo picker.
+ *
+ * ### Behavioral Guarantees
+ *
+ * - **DOM attributes (`Card`, `Button`, `Input`):** `Card`, `Button` and `Input` forward `automationId` as `data-mol-id`, `testId` as `data-testid`, and `id` as the DOM id (`Input` places these on the native input).
+ * - **`PageHeader` heading:** `PageHeader` `title` renders an `h1`; custom children without a title suppress the default heading (avoid adding a duplicate `<h1>`).
  *
  * @module
  */

@@ -1,32 +1,16 @@
 import type { MarginNote, MarginNoteKind, MarginNotesBlock, MarginNotesRow } from './types.js'
 
 /**
- * Group blocks into layout rows and place each note once.
+ * Groups blocks into reading-order rows, placing each note once in its first row.
  *
- * A row runs for as long as its blocks are covered by a note it OPENED with: a
- * section's summary (every block of the section refers to it) keeps the whole
- * section in one row, and a note that first appears mid-row (such as a prompt
- * behind one of the section's paragraphs) joins that row's gutter but does not
- * extend the row. (A prompt that produced paragraphs in several sections once
- * carried a row across the next heading, and that section's summary was drawn
- * beside the previous section.) A sticky note is
- * bounded by its row, so this is what keeps a summary pinned until its section
- * ends; splitting the row wherever the note set changed released it after the
- * first paragraph. A run of blocks with no notes is a row of its own. Each note
- * is shown once, in the first row that refers to it.
+ * Consecutive blocks with the same `section` share one row; changing `section` starts a new row.
+ * Otherwise, rows extend while covered by an opening non-`'tap'` note; `'tap'` and mid-row notes
+ * never extend rows.
  *
- * Only a note about the whole section keeps a row going: a note of a `'tap'`
- * kind is about one paragraph, so it never carries a row past its block. Before
- * that, a prompt that wrote a post's opening AND the next section's first
- * paragraph opened the first row with the summary, and the next section's
- * summary was stacked under it, 180–200 px above its own heading (X0 x375,
- * x376, 2026-09-29).
- *
- * @param blocks - The text, in reading order.
- * @param notes - Every note the blocks refer to; ids with no note are ignored.
- * @param kinds - The note kinds; a `'tap'` kind never extends a row. Without
- *   them every note does.
- * @returns The rows, in reading order.
+ * @param blocks - Blocks in reading order.
+ * @param notes - Referenced notes; unknown ids are ignored.
+ * @param kinds - Note kinds (`panel: 'tap'` never extends a row).
+ * @returns Layout rows in reading order.
  */
 export function buildRows(
   blocks: MarginNotesBlock[],
@@ -84,17 +68,13 @@ export function buildRows(
 }
 
 /**
- * One note per act of writing: when consecutive blocks each carry their own
- * note with the same kind, label and HTML (one prompt that produced three
- * paragraphs, recorded as three notes), every later block is pointed at the
- * first block's note instead. {@link buildRows} places each note once, so the
- * prompt is shown once, beside the first paragraph it produced, and hovering
- * any of those paragraphs highlights that one note. The same text appearing
- * again after a block without it is a new act, and keeps its own note.
+ * Deduplicates identical notes (`kind`, `label`, trimmed `html`, `groupKey`) across consecutive
+ * blocks by remapping later blocks (and `targetsInHtml` `data-mn-notes`) to the first note's id
+ * unless `merge === false`. Reappearing after a gap keeps its own note.
  *
- * @param blocks - The text, in reading order.
- * @param notes - Every note the blocks refer to.
- * @returns The blocks, with repeated notes pointed at the first copy.
+ * @param blocks - Blocks in reading order.
+ * @param notes - Notes referenced by `blocks`.
+ * @returns Blocks with consecutive duplicate note ids remapped.
  */
 export function mergeRepeatedNotes(
   blocks: MarginNotesBlock[],

@@ -216,17 +216,9 @@ function assertNotExistingNonDirectory(candidate: string, rawOutDir: string): vo
 }
 
 /**
- * Verify that `site.outDir` cannot overwrite or delete `rootDir`, `postsDir`,
- * `publicDir`, protected project directories (`src`, `.git`, `node_modules`),
- * or any existing non-directory file during atomic staged publication.
- *
- * Canonicalizes paths (resolving symlinks and walking up to the nearest
- * existing parent for non-existent paths) and rejects any `outDir` that:
- * - is a filesystem root,
- * - equals or contains `rootDir`,
- * - overlaps `postsDir`, `publicDir`, or `<rootDir>/{src,.git,node_modules}` in
- *   either direction (lexically or via symlinks), or
- * - targets an existing non-directory file (for example `package.json` or `README.md`).
+ * Verifies `site.outDir` is safe for destructive replacement: canonicalizes
+ * symlinks and rejects filesystem roots, `rootDir` overlap, `postsDir`/`publicDir`
+ * or protected dirs (`src`, `.git`, `node_modules`), and non-directory files.
  *
  * @param site - Resolved directory paths for the static site build.
  * @throws {Error} When `outDir` is unsafe for destructive replacement.

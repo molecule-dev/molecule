@@ -2,27 +2,11 @@
  * Strict LLM summarization, identity-preserving decoration, and persistent
  * offline-safe caching for molecule.dev.
  *
- * **Strict publication first:** compose `createPublishedSummaries()` +
- * `createProvider()` + `createFileSummaryCache()` (with `decorateSummarizer()`,
- * `withSummaryPolicy()`, or `inheritSummarizerIdentity()` for wrappers). Never
- * write a custom retry loop or fabricate local prose on provider failure; keep
- * unavailable rows as `{ available: false, reason }`.
- *
- * ### Transport, Cache & Publication Contract
- *
- * | API / Field | Behavior |
- * | --- | --- |
- * | `input.text` | First `user` message in `params.messages` |
- * | `input.focus` | Added to `params.system` (`Focus on: ...`) and hashed into `summaryKey()` / `summaryContentKey()` |
- * | `options.prompt` | Provenance metadata only (never in `params.messages` or `params.system`; not hashed) |
- * | `result.prompt` | Generated system instructions returned by `provider.summarize()` |
- * | `requireMetadata: true` | Validates non-placeholder `model` + `prompt` BEFORE cache admission and on warm/offline reads (`'missing-metadata'` on failure) |
- * | `onProviderError: 'throw'` | Throws `PublishedSummaryProviderError` on provider errors while allowing keyless `summarizers: []` / `offline: true` misses |
- * | Wrapper helpers | `decorateSummarizer()`, `withSummaryPolicy()`, `inheritSummarizerIdentity()` keep one cache key per content/model/policy |
- *
- * `createProvider()` cleans `<think>`/`TL;DR:` prefixes, selects whole sentences
- * via `firstSentences()`, enforces caps + `validateSummary` across retries and
- * cache reads, and never caches ineligible results.
+ * Compose `createPublishedSummaries()` + `createProvider()` +
+ * `createFileSummaryCache()` (with `decorateSummarizer()`, `withSummaryPolicy()`,
+ * or `inheritSummarizerIdentity()` for wrappers). `createProvider()` selects
+ * whole sentences via `firstSentences()` without regex slicing; keep
+ * unavailable rows as `{ available: false }`.
  *
  * @example
  * ```typescript
@@ -73,11 +57,25 @@
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **Offline & keyless caching (`createFileSummaryCache`, `summarizers: []`):** never short-circuit before opening the cache when keys are absent. Passing `summarizers: []` (with `offline` not `false`) or `offline: true` performs safe offline lookup with zero global provider fallback, revalidates caps + `validateSummary`, preserves stored `model`/`prompt`, and marks only uncached/conflicting rows unavailable (`'provider-missing' | 'offline-cache-miss'`). File caches write `{ version: 1, entries }` atomically (`0o600`, no-op when unchanged) and recover from corrupt JSON as a cold cache.
- * - **Transport contract, symmetric `policyId` matching & provider identity:** `input.text` is the first `user` message in `params.messages`, `input.focus` goes into `params.system` and participates in `summaryKey()`/`summaryContentKey()` (alongside normalized `text`, caps, `format`, `model`, `provider`, and `policyId`), `options.prompt` is non-key provenance metadata recorded only on fresh cache rows (warm hits preserve historical `prompt`/`model` and never send `options.prompt` in `params.messages`), `result.prompt` returns the provider's generated system instructions, and retry feedback appends extra `assistant`/`user` messages. On keyless `summarizers: []` or `offline: true` builds, an explicit `policyId` matches ONLY entries with that exact normalized `policyId`, while an omitted `policyId` matches unambiguous policy-tagged entries via `entry.policyId`; conflicting entries miss. `decorateSummarizer()`, `withSummaryPolicy()`, `inheritSummarizerIdentity()`, `resolveSummarizerIdentity()`, and `getLlmProviderConfig()` preserve wrapped `aiProvider`/`model` cache identity while isolating distinct `model` or `policyId` policies.
- * - **Built-in cleaning, complete sentences & validation (`validateSummary`):** `createProvider({ aiProvider, model?, maxAttempts?, validateSummary?, policyId? })` defaults capped requests (`maxWords`, `maxCharacters`, `sentences`, `format: 'tldr'`) to `sentences: 1` and `maxAttempts: 3` (~70% word / ~75% char targets, `temperature` omitted, `maxTokens >= 2048`). `cleanSummary()` strips `<think>`/`<thinking>`, `TL;DR:`/`Summary:` prefixes, outer quotes, and inline markdown; `firstSentences()` (`Intl.Segmenter`) selects whole sentences before `satisfiesSummaryCaps()` + `validateSummary` on retries and cache reads. Invalid outputs are never cached; publish accepted `row.summary` unchanged without regex splitters (which corrupt domains like `example.dev` or versions like `v2.1`) or fabricated prose fallbacks.
- * - **Publication boundary & failure behavior (`createPublishedSummaries`, `toPublishedSummaryRecord`):** returns deeply frozen discriminated `PublishedSummary` rows (`available: true` with `summary`, `contentKey`, `cached`, `model?`, `prompt?`, `cacheKey?`; `{ available: false }` forbids `summary`/`model`/`prompt` at compile time and sets `reason`: `'empty-input' | 'offline-cache-miss' | 'provider-missing' | 'cap-exceeded' | 'invalid-output' | 'provider-error' | 'missing-metadata'`). `requireMetadata: true` converts rows lacking non-placeholder `model`/`prompt` to `'missing-metadata'`; `onProviderError: 'throw'` throws `PublishedSummaryProviderError` on configured-provider errors/exhaustion while allowing keyless `summarizers: []` and `offline: true` misses.
- * - **Concurrency, dedup, cancellation & server-only runtime:** `summarizeBatchStrict()` bounds concurrency (default `4`), shares one upstream call across identical concurrent inputs with ref-counted `AbortSignal` isolation (aborting one waiter never cancels peers; aborting all cancels upstream without caching), tries explicit `summarizers` in order with zero silent global fallback, and throws in browser bundles (Node `fs`/`crypto`). Best-effort `summarizeCached()` / `provider.summarize()` remain available for `withinCap: false` fallback.
+ * - **Offline & keyless cache:** `summarizers: []` (`offline !== false`) or `offline: true` reads cached entries without global fallback, revalidates caps/`validateSummary`, keeps stored `model`/`prompt`, and marks misses `'provider-missing' | 'offline-cache-miss'`. File caches write atomically (`0o600`) and recover from corrupt JSON.
+ * - **Identity & wrappers:** `summaryKey()`/`summaryContentKey()` hash `text`, `focus`, caps, `format`, `model`, `provider`, and `policyId` (not `options.prompt`). Keyless reads require exact `policyId` when set, else unambiguous hits. `decorateSummarizer()`, `withSummaryPolicy()`, and `inheritSummarizerIdentity()` preserve identity.
+ * - **Cleaning & retries:** `createProvider()` defaults capped calls to `sentences: 1`, `maxAttempts: 3`, strips `<think>`/`TL;DR:`, selects whole sentences via `firstSentences()`, and validates caps + `validateSummary` on retries/cache reads. Invalid outputs are never cached.
+ * - **Publication & failures:** `createPublishedSummaries()` returns frozen `{ available: true | false }` rows. `requireMetadata: true` checks non-placeholder `model`/`prompt` before caching (`'missing-metadata'`); `onProviderError: 'throw'` throws `PublishedSummaryProviderError` on provider errors while allowing keyless misses.
+ * - **Concurrency & runtime:** `summarizeBatchStrict()` defaults concurrency to `4`, deduplicates concurrent calls with ref-counted `AbortSignal` isolation, tries `summarizers` in order without global fallback, and is server-only.
+ *
+ * ### Transport and Cache Contract
+ *
+ * | API / Field | Behavior |
+ * | --- | --- |
+ * | `input.text` | First `user` message in `params.messages` |
+ * | `input.focus` | Added to `params.system` (`Focus on: ...`) and hashed into `summaryKey()` / `summaryContentKey()` |
+ * | `options.prompt` | Provenance metadata only (never in `params.messages` or `params.system`; not hashed; recorded on fresh rows only) |
+ * | `result.prompt` | Generated system instructions returned by `provider.summarize()` |
+ * | Retry feedback | Appends extra `assistant`/`user` messages in `params.messages` while keeping `params.system` intact |
+ * | `requireMetadata: true` | Validates non-placeholder `model` + `prompt` BEFORE cache admission and on warm/offline reads (`'missing-metadata'` on failure) |
+ * | `onProviderError: 'throw'` | Throws `PublishedSummaryProviderError` on provider errors while allowing keyless `summarizers: []` / `offline: true` misses |
+ * | Wrapper helpers | `decorateSummarizer()`, `withSummaryPolicy()`, `inheritSummarizerIdentity()`, `resolveSummarizerIdentity()`, `getLlmProviderConfig()` keep one cache key per content/model/policy |
+ * | Unchanged output | Publish accepted `row.summary` unchanged; never apply regex sentence splitters (which break domains like `example.dev` or versions like `v2.1`) |
  *
  * @example
  * ```typescript

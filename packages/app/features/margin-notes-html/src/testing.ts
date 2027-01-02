@@ -1,34 +1,52 @@
 /**
- * Framework-free, dependency-free Playwright-compatible assertions for
- * `@molecule/app-margin-notes-html`.
+ * Framework-free, dependency-free Playwright assertions for
+ * `@molecule/app-margin-notes-html` using structural `MarginNotesPageLike`,
+ * `MarginNotesLocatorLike`, and `MarginNotesTestInfoLike` interfaces.
  *
- * **Use the 3 short composed page verifiers first** (every call returns
- * structured measurements AND records `mol-check` annotations onto `testInfo`
- * directly):
+ * @example
+ * ```typescript
+ * import { expect, test } from '@playwright/test'
+ * import { verifyMarginNotesDesktopPage } from '@molecule/app-margin-notes-html/testing'
+ *
+ * test('verifies annotated desktop page', async ({ page }, testInfo) => {
+ *   await page.setViewportSize({ width: 1280, height: 900 })
+ *   await page.goto('/posts/annotated/')
+ *   await page.locator('[data-mn-root][data-mn-attached]').waitFor()
+ *   const desktop = await verifyMarginNotesDesktopPage(page, {
+ *     testInfo,
+ *     assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
+ *   })
+ *   expect(desktop.geometry.typography.notesSmallerThanProse).toBe(true)
+ *   expect(desktop.assets?.failedCount).toBe(0)
+ * })
+ * ```
+ *
+ * @remarks
+ * Behavioral Guarantees:
+ *
+ * - **Composed verifiers first:** `verifyMarginNotesDesktopPage`, `verifyMarginNotesPlainPage`, and `verifyMarginNotesPhonePage` return structured measurements and record `mol-check` annotations onto `testInfo` directly.
+ * - **Plain pages:** never wait for `[data-mn-attached]` on note-free pages; `verifyMarginNotesPlainPage` checks prose scale parity, zero gutter/bar/switches, and no `margin-notes.js`.
+ * - **Relationships & scroll:** use `observeMarginNotesState`, `assertMarginNotesRelationships`, and `assertMarginNotesScrollBehavior` for multi-ID `data-mn-notes`, canonical relocation (`data-mn-where="panel"` vs `"gutter"`), and real desktop/phone scrolling.
+ *
+ * ### Composed Verifiers & Atomic Helpers
  *
  * | Verifier | Checks run in one call | Key returned fields |
  * |---|---|---|
- * | `verifyMarginNotesDesktopPage(page, { testInfo, checkIds?, assets? })` | Desktop geometry & typography, two-way hover/focus emphasis + tint, synchronized switches, `>= 44px` tap targets, links/assets/JSON | `geometry`, `hoverFocus`, `switches`, `tapTargets`, `assets`, `measurements` |
+ * | `verifyMarginNotesDesktopPage(page, { testInfo, checkIds?, assets?, scroll? })` | Desktop geometry & typography, two-way hover/focus emphasis + tint, synchronized switches, `>= 44px` tap targets, links/assets/JSON | `geometry`, `hoverFocus`, `switches`, `tapTargets`, `assets`, `scroll`, `measurements` |
  * | `verifyMarginNotesPlainPage(page, { testInfo, checkIds?, expectedProseFontSizePx?, assets? })` | Centered `[data-mn-root]` without `[data-mn-attached]`, zero gutter/bar/switches, prose font-size parity, no `margin-notes.js` | `plain`, `proseScaleMatched`, `assets`, `measurements` |
- * | `verifyMarginNotesPhonePage(page, { testInfo, checkIds?, panel?: { requireTapKind: true }, assets? })` | Touch bottom bar, `30vh` panel, tap reveal + 3 dismiss paths (`secondTap`, `escape`, `dismissButton`), switches, tap targets, assets | `panel`, `switches`, `tapTargets`, `assets`, `measurements` |
+ * | `verifyMarginNotesPhonePage(page, { testInfo, checkIds?, panel?: { requireTapKind: true }, assets?, scroll? })` | Touch bottom bar, `30vh` panel, tap reveal + 3 dismiss paths (`secondTap`, `escape`, `dismissButton`), switches, tap targets, assets | `panel`, `switches`, `tapTargets`, `assets`, `scroll`, `measurements` |
  *
- * Uses structural `MarginNotesPageLike` / `MarginNotesLocatorLike` /
- * `MarginNotesTestInfoLike` interfaces directly assignable from Playwright
- * `Page`, `Locator`, and `TestInfo` with zero runtime Playwright dependency.
- * Also exports `observeMarginNotesState`, `assertMarginNotesRelationships`, and
- * `assertMarginNotesScrollBehavior` to inspect space-separated multi-ID
- * `data-mn-notes` targets, hidden default-off notes, phone
- * `[data-mn-panel][data-mn-open]` DOM node relocation (`data-mn-where="panel"`
- * vs `"gutter"`), and real desktop/phone scrolling outcomes across the root.
  * Atomic helpers (`assertMarginNotesDesktopGeometry`, `assertMarginNotesHoverFocus`,
  * `assertMarginNotesSwitches`, `assertMarginNotesSwitchToggle`,
  * `assertMarginNotesPhonePanel`, `assertMarginNotesTapTargets`,
  * `assertMarginNotesPlainDocument`, `assertMarginNotesLinksAndAssets`,
  * `assertMarginNotesScrollBehavior`) and formatters
- * (`formatMarginNotesMeasurement`, `recordMarginNotesMeasurement`) are also
- * exported for custom specs.
+ * (`formatMarginNotesMeasurement`, `recordMarginNotesMeasurement`,
+ * `formatMarginNotesCheckLine`, `toMarginNotesAnnotation`) are also exported
+ * for custom specs.
  *
- * @example
+ * ### Multi-Viewport Desktop, Plain, and Phone Verification
+ *
  * ```typescript
  * import { expect, test } from '@playwright/test'
  * import {
@@ -37,52 +55,49 @@
  *   verifyMarginNotesPlainPage,
  * } from '@molecule/app-margin-notes-html/testing'
  *
- * test('verifies annotated desktop, plain page, and phone touch margin-notes behavior', async ({ browser }, testInfo) => {
- *   // 1. Desktop annotated page: geometry, hover/focus, switches, tap targets, links/assets, and mol-check annotations
+ * test('verifies desktop, plain, and touch phone margin-notes behavior', async ({ browser }, testInfo) => {
  *   const desktopPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
- *   await desktopPage.goto('/posts/annotated/')
- *   await desktopPage.locator('[data-mn-root][data-mn-attached]').waitFor()
+ *   try {
+ *     await desktopPage.goto('/posts/annotated/')
+ *     await desktopPage.locator('[data-mn-root][data-mn-attached]').waitFor()
+ *     const desktop = await verifyMarginNotesDesktopPage(desktopPage, {
+ *       testInfo,
+ *       assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
+ *     })
+ *     expect(desktop.hoverFocus?.cleanedUp).toBe(true)
+ *     expect(desktop.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
  *
- *   const desktop = await verifyMarginNotesDesktopPage(desktopPage, {
- *     testInfo,
- *     assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
- *   })
- *   expect(desktop.geometry.typography.notesSmallerThanProse).toBe(true)
- *   expect(desktop.hoverFocus?.cleanedUp).toBe(true)
- *   expect(desktop.switches?.kindIds.length).toBeGreaterThan(0)
- *   expect(desktop.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
- *   expect(desktop.assets?.failedCount).toBe(0)
+ *     await desktopPage.goto('/posts/plain/')
+ *     const plain = await verifyMarginNotesPlainPage(desktopPage, {
+ *       testInfo,
+ *       expectedProseFontSizePx: desktop.geometry.typography.proseFontSizePx,
+ *       assets: { requiredResources: ['margin-notes.css'], forbiddenResources: ['margin-notes.js'] },
+ *     })
+ *     expect(plain.plain.gutterCount).toBe(0)
+ *     expect(plain.proseScaleMatched).toBe(true)
+ *   } finally {
+ *     await desktopPage.close()
+ *   }
  *
- *   // 2. Plain note-free page: never wait for [data-mn-attached]; verifies shared scale, zero chrome, and no margin-notes.js
- *   await desktopPage.goto('/posts/plain/')
- *   const plain = await verifyMarginNotesPlainPage(desktopPage, {
- *     testInfo,
- *     expectedProseFontSizePx: desktop.geometry.typography.proseFontSizePx,
- *     assets: { requiredResources: ['margin-notes.css'], forbiddenResources: ['margin-notes.js'] },
- *   })
- *   expect(plain.plain.gutterCount).toBe(0)
- *   expect(plain.proseScaleMatched).toBe(true)
- *   await desktopPage.close()
- *
- *   // 3. Phone touch viewport: bottom bar, 30vh panel, tap reveal, all 3 dismiss paths, switches, tap targets, and assets
  *   const phoneCtx = await browser.newContext({
  *     viewport: { width: 390, height: 844 },
  *     hasTouch: true,
  *     isMobile: true,
  *   })
- *   const phonePage = await phoneCtx.newPage()
- *   await phonePage.goto('/posts/annotated/')
- *   await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
- *
- *   const phone = await verifyMarginNotesPhonePage(phonePage, {
- *     testInfo,
- *     panel: { requireTapKind: true },
- *     assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
- *   })
- *   expect(phone.panel.canonicalNoteCount).toBeGreaterThan(0)
- *   expect(phone.panel.dismissVerified).toEqual({ secondTap: true, escape: true, dismissButton: true })
- *   expect(phone.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
- *   await phoneCtx.close()
+ *   try {
+ *     const phonePage = await phoneCtx.newPage()
+ *     await phonePage.goto('/posts/annotated/')
+ *     await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
+ *     const phone = await verifyMarginNotesPhonePage(phonePage, {
+ *       testInfo,
+ *       panel: { requireTapKind: true },
+ *       assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
+ *     })
+ *     expect(phone.panel.dismissVerified).toEqual({ secondTap: true, escape: true, dismissButton: true })
+ *     expect(phone.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
+ *   } finally {
+ *     await phoneCtx.close()
+ *   }
  * })
  * ```
  *
@@ -628,15 +643,13 @@ async function activateControl(locator: MarginNotesLocatorLike, preferTap: boole
 }
 
 /**
- * Verifies desktop (`>= 768px`) margin-notes geometry, typography, placement,
- * and reading-line alignment: prose and gutter widths, sticky positioning
- * without clipping ancestors, note-to-target alignment, zero overlapping notes,
- * zero prose overlap, prose-vs-note font scale and kind accent distinction,
- * and zero horizontal page overflow.
+ * Verifies desktop (`>= 768px`) geometry, typography, and placement: prose/gutter widths,
+ * unclipped sticky notes, target alignment, zero note/prose overlap, prose-vs-note font scale,
+ * distinct kind accents, and zero horizontal overflow.
  *
- * @param page - Playwright `Page` (or structurally compatible test page).
+ * @param page - Playwright `Page` (or compatible test page).
  * @param options - Optional selector, typography, and geometry tolerances.
- * @returns Measured desktop geometry, typography, and placement summary.
+ * @returns Desktop geometry, typography, and placement summary.
  */
 export async function assertMarginNotesDesktopGeometry(
   page: MarginNotesPageLike,
@@ -1249,21 +1262,13 @@ export async function assertMarginNotesDesktopGeometry(
 }
 
 /**
- * Verifies desktop two-way hover and keyboard focus coupling between a linked
- * prose target (`[data-mn-block]` or `[data-mn-target]`) and its gutter
- * `[data-mn-note]`:
+ * Verifies desktop two-way hover and focus coupling: target hover/focus sets `[data-mn-emphasis]`
+ * on its gutter note, note hover/focus sets `[data-mn-tint]` and `--mn-tint-color` on its target,
+ * pointer and focus states track independently, and blur clears both.
  *
- * 1. Hovering the prose target sets `[data-mn-emphasis]` on the linked note.
- * 2. Focusing the prose target keeps `[data-mn-emphasis]` even when the pointer
- *    moves away onto the note (hover and focus are tracked independently).
- * 3. Hovering the gutter note sets `[data-mn-tint]` and `--mn-tint-color` on
- *    the linked prose target.
- * 4. Focusing the gutter note keeps `[data-mn-tint]` even after the pointer
- *    leaves the note, and blurring both clears all active emphasis/tint states.
- *
- * @param page - Playwright `Page` (or structurally compatible test page).
- * @param options - Optional root selector, note id, or explicit target selector.
- * @returns Structured verification summary for all two-way hover/focus transitions.
+ * @param page - Playwright `Page` (or compatible test page).
+ * @param options - Optional root selector, note id, or target selector.
+ * @returns Verification summary for hover/focus transitions.
  */
 export async function assertMarginNotesHoverFocus(
   page: MarginNotesPageLike,
@@ -1982,17 +1987,13 @@ export async function assertMarginNotesSwitches(
 }
 
 /**
- * Verifies phone (`< 768px`, e.g. `390px`) bottom bar and panel behavior:
- * fixed bottom bar placement and `--mn-bar-space` footer clearance, hidden
- * desktop side switches, zero horizontal overflow, single canonical note DOM
- * nodes, resolved `--mn-sticky-top` reading line, phone prose-vs-panel-note
- * typography, `30vh` panel height bound, scroll-following panel visibility when
- * a tap kind is switched ON, and off-state tap-to-reveal + dismissal (second
- * tap, `Escape`, and Hide notes).
+ * Verifies phone (`< 768px`) fixed bar, `--mn-bar-space` clearance, hidden desktop switches,
+ * zero overflow, canonical single-node `30vh` panel relocation, `--mn-sticky-top` reading line,
+ * typography scale, ON-state follow, and OFF-state tap reveal + dismiss (second tap, `Escape`, Hide notes).
  *
- * @param page - Playwright `Page` (or structurally compatible test page).
+ * @param page - Playwright `Page` (or compatible test page).
  * @param options - Optional selector, typography, and tap-kind options.
- * @returns Phone panel, placement, reading-line, and typography measurements.
+ * @returns Phone panel and typography measurements.
  */
 export async function assertMarginNotesPhonePanel(
   page: MarginNotesPageLike,
@@ -2464,15 +2465,40 @@ export async function assertMarginNotesPhonePanel(
         const rowIndex = row ? rows.indexOf(row) : -1
         const prevRow = rowIndex > 0 ? rows[rowIndex - 1] : null
         const prevProse = prevRow?.querySelector<HTMLElement>('[data-mn-prose]') ?? prevRow
+        const nextRow = rowIndex >= 0 && rowIndex + 1 < rows.length ? rows[rowIndex + 1] : null
+        const rowHeading = row?.querySelector<HTMLElement>(
+          '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
+        )
+        const nextHeading = nextRow?.querySelector<HTMLElement>(
+          '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
+        )
         const topPad = arg.readingLineTopPx
         const scrollY = window.scrollY || 0
         const elDocTop = scrollY + el.getBoundingClientRect().top
         let desiredY = Math.max(0, elDocTop - topPad - 8)
+        let minClearPrevY = 0
         if (prevProse) {
           const prevRect = prevProse.getBoundingClientRect()
           if (prevRect.bottom > prevRect.top) {
-            const minClearPrevY = Math.ceil(scrollY + prevRect.bottom - topPad) + 2
+            minClearPrevY = Math.ceil(scrollY + prevRect.bottom - topPad) + 2
             desiredY = Math.max(desiredY, minClearPrevY)
+          }
+        }
+        if (nextHeading) {
+          const nextHeadingDocTop = scrollY + nextHeading.getBoundingClientRect().top
+          const rowHeadingDocBottom = rowHeading
+            ? scrollY + rowHeading.getBoundingClientRect().bottom
+            : null
+          // Avoid pulling the following section's real heading into the upper
+          // reading band `[topPad, topPad + 140]` when our own row has no
+          // visible heading to take precedence in document order.
+          const ownHeadingStillVisible =
+            rowHeadingDocBottom !== null && rowHeadingDocBottom - desiredY > topPad + 1
+          if (!ownHeadingStillVisible) {
+            const maxYBeforeNextHeading = Math.max(0, Math.floor(nextHeadingDocTop - topPad - 142))
+            if (desiredY > maxYBeforeNextHeading) {
+              desiredY = Math.max(minClearPrevY, maxYBeforeNextHeading)
+            }
           }
         }
         window.scrollTo(0, Math.round(desiredY))
@@ -2936,20 +2962,13 @@ function matchesResourceMatcher(url: string, matcher: string | RegExp): boolean 
 }
 
 /**
- * Verifies live browser link, stylesheet, script, fragment, JSON artifact, and
- * strict-CSP integrity on the active page.
+ * Verifies live same-origin stylesheets, scripts, links, `#fragment` anchors, `.json` links,
+ * strict-CSP (no inline `<script>` by default), `margin-notes.css`/`margin-notes.js` loading
+ * parity with `data-mn-has-notes`, and optional `requiredResources`/`forbiddenResources` rules.
  *
- * Fetches same-origin `<link rel="stylesheet">`, `<script src>`, and `<a href>`
- * targets via `fetch()` in the page context, validates non-empty HTTP 2xx
- * responses, parses `.json` artifacts via `JSON.parse()`, verifies same-page
- * and cross-page `#fragment` anchors, rejects executable inline `<script>`
- * tags by default, verifies `margin-notes.css` / `margin-notes.js` loading
- * matches `data-mn-has-notes`, and enforces optional `requiredResources` and
- * `forbiddenResources` assertions.
- *
- * @param page - Playwright `Page` (or structurally compatible test page).
- * @param options - Optional asset, link, fragment, CSP, and required/forbidden resource checks.
- * @returns Structured resource verification counts and fetched resource entries.
+ * @param page - Playwright `Page` (or compatible test page).
+ * @param options - Optional link, asset, fragment, CSP, and resource filters.
+ * @returns Verification counts and fetched resource entries.
  */
 export async function assertMarginNotesLinksAndAssets(
   page: MarginNotesPageLike,
@@ -3446,14 +3465,12 @@ export interface MarginNotesRelationshipsOptions
 }
 
 /**
- * Observes the live margin-notes DOM across both gutter and phone panel: parses
- * space-separated multi-ID `data-mn-notes` attributes, tracks hidden default-off
- * notes, and detects phone panel node relocation (`data-mn-open`,
- * `data-mn-where="panel"` vs `"gutter"`) without assuming every note stays
- * inside `[data-mn-gutter]`.
+ * Observes live margin-notes DOM across gutter and phone panel: parses space-separated
+ * `data-mn-notes`, tracks hidden default-off notes, and reports panel relocation
+ * (`data-mn-open`, `data-mn-where="panel"` vs `"gutter"`).
  *
- * @param page - Playwright `Page` (or structurally compatible test page).
- * @param options - Optional root selector (`'[data-mn-root]'` default).
+ * @param page - Playwright `Page` (or compatible test page).
+ * @param options - Optional root selector (`'[data-mn-root]'`).
  * @returns Structured {@link MarginNotesObservedState} snapshot.
  */
 export async function observeMarginNotesState(
@@ -3575,14 +3592,12 @@ export async function observeMarginNotesState(
 }
 
 /**
- * Verifies canonical note uniqueness, space-separated multi-ID `data-mn-notes`
- * target-to-note links, hidden default-off note tracking, and phone panel node
- * relocation integrity (`data-mn-where="panel"` inside `[data-mn-panel][data-mn-open]`
- * vs `"gutter"` inside `[data-mn-sticky]`), throwing on dangling IDs,
- * duplicate canonical notes, or mismatched `data-mn-where`/panel state.
+ * Verifies canonical `[data-mn-note]` uniqueness, space-separated `data-mn-notes` links, hidden
+ * notes, and phone panel relocation (`data-mn-where="panel"` in open `[data-mn-panel]` vs
+ * `"gutter"` in `[data-mn-sticky]`), throwing on dangling IDs, duplicates, or container mismatches.
  *
- * @param page - Playwright `Page` (or structurally compatible test page).
- * @param options - Optional expectations for multi-ID targets, hidden notes, and panel placement.
+ * @param page - Playwright `Page` (or compatible test page).
+ * @param options - Optional multi-ID, hidden-note, and panel assertions.
  * @returns Verified {@link MarginNotesObservedState} snapshot.
  */
 export async function assertMarginNotesRelationships(
@@ -3703,23 +3718,14 @@ export interface MarginNotesScrollResult {
 }
 
 /**
- * Verifies real browser scrolling outcomes across desktop (`>= 768px`) and
- * phone (`< 768px`) viewports, then restores the original scroll position:
+ * Verifies real desktop (`>= 768px`) and phone (`< 768px`) scrolling, then restores scrollY:
+ * desktop checks sticky pinning near `--mn-sticky-top` and alignment (`<= maxAlignmentDriftPx`)
+ * without overlap; phone checks active-section panel transitions, bottom final row, and
+ * canonical relocation.
  *
- * - **Desktop:** scrolls across noted rows (including mid-row sticky scroll on
- *   tall rows), verifies real `window.scrollY` movement, verifies sticky travel
- *   near `--mn-sticky-top` without clipping or escaping row bounds, and asserts
- *   aligned visible gutter notes stay within `maxAlignmentDriftPx` (default `4px`)
- *   with zero note or prose overlap under live scroll state.
- * - **Phone:** scrolls through noted sections (clearing prior row anchors above
- *   `--mn-sticky-top`, including heading-free leads), scrolls to the bottom of
- *   the page for short final sections, returns to top, and asserts active
- *   `[data-mn-panel]` notes follow the reading line with canonical single-node
- *   integrity (`data-mn-where="panel"` vs `"gutter"`).
- *
- * @param page - Playwright `Page` (or structurally compatible test page).
- * @param options - Optional scroll thresholds, root selector, and check recording options.
- * @returns Structured {@link MarginNotesScrollResult} measurements.
+ * @param page - Playwright `Page` (or compatible test page).
+ * @param options - Optional thresholds, root selector, and recording options.
+ * @returns Structured {@link MarginNotesScrollResult} metrics.
  */
 export async function assertMarginNotesScrollBehavior(
   page: MarginNotesPageLike,
@@ -3798,6 +3804,13 @@ export async function assertMarginNotesScrollBehavior(
       const prevProseBottom = prevProse
         ? Math.round(initialScrollY + prevProse.getBoundingClientRect().bottom)
         : null
+      const nextRow = index + 1 < rows.length ? rows[index + 1] : null
+      const nextHeading = nextRow?.querySelector<HTMLElement>(
+        '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
+      )
+      const nextHeadingDocTop = nextHeading
+        ? Math.round(initialScrollY + nextHeading.getBoundingClientRect().top)
+        : null
       const activeOnNoteIds = rowNotes.filter((id) => {
         const note = root.querySelector<HTMLElement>(`[data-mn-note=${JSON.stringify(id)}]`)
         if (!note) return false
@@ -3809,6 +3822,7 @@ export async function assertMarginNotesScrollBehavior(
       })
       return {
         rowId,
+        hasHeading: Boolean(heading),
         rowDocTop: Math.round(initialScrollY + rowRect.top),
         gutterDocTop: Math.round(initialScrollY + (gutterRect?.top ?? rowRect.top)),
         gutterHeight: Math.round(gutterRect?.height ?? rowRect.height),
@@ -3817,6 +3831,7 @@ export async function assertMarginNotesScrollBehavior(
         visibleNoteCount: visibleNotes.length,
         anchorDocTop: Math.round(initialScrollY + anchorRect.top),
         prevProseBottom,
+        nextHeadingDocTop,
         rowNotes,
         activeOnNoteIds,
       }
@@ -3992,10 +4007,17 @@ export async function assertMarginNotesScrollBehavior(
           info.prevProseBottom !== null
             ? info.prevProseBottom - Math.round(plan.readingLineTopPx) + 2
             : 0
-        const targetY = Math.max(
-          0,
-          Math.min(Math.max(idealY, minClearPrev), plan.maxReachableScrollY),
-        )
+        let desiredY = Math.max(idealY, minClearPrev)
+        if (!info.hasHeading && info.nextHeadingDocTop !== null) {
+          const maxYBeforeNextHeading = Math.max(
+            0,
+            info.nextHeadingDocTop - Math.round(plan.readingLineTopPx) - 142,
+          )
+          if (desiredY > maxYBeforeNextHeading) {
+            desiredY = Math.max(minClearPrev, maxYBeforeNextHeading)
+          }
+        }
+        const targetY = Math.max(0, Math.min(desiredY, plan.maxReachableScrollY))
         const actualY = await scrollToY(targetY)
         if (actualY > maxScrollYPx) maxScrollYPx = actualY
 
@@ -4159,14 +4181,12 @@ export function formatMarginNotesCheckLine(
 }
 
 /**
- * Formats any structured margin-notes browser assertion result into a
- * machine-readable {@link MarginNotesMeasurementRecord} carrying concrete
- * numeric, boolean, and textual measurements suitable for test reports and
- * Playwright `mol-check` annotations.
+ * Formats any `assertMarginNotes*` result into a {@link MarginNotesMeasurementRecord} with
+ * structured metrics and a `mol-check` summary line.
  *
- * @param checkId - Stable check identifier (for example `'CHECK 12 [chk-a1b2c3d4]'` or `'margin-notes-desktop-geometry'`).
- * @param result - Structured result returned by any `assertMarginNotes*` helper.
- * @param assertion - Optional custom assertion description.
+ * @param checkId - Stable check id (e.g. `'CHECK 12 [chk-a1b2c3d4]'` or helper name).
+ * @param result - Result returned by an `assertMarginNotes*` helper.
+ * @param assertion - Optional assertion description.
  * @returns Structured {@link MarginNotesMeasurementRecord}.
  */
 export function formatMarginNotesMeasurement(
@@ -4417,16 +4437,14 @@ export function toMarginNotesAnnotation(
 }
 
 /**
- * Formats an assertion result into a {@link MarginNotesMeasurementRecord},
- * pushes its `mol-check` annotation onto `testInfo.annotations` when `testInfo`
- * is provided, and prints one compact runner stdout line when an explicit CHECK
- * number / manifest ID is recorded (or `options.emitStdout` is `true`).
+ * Formats an assertion result, pushes a `mol-check` annotation onto `testInfo.annotations` when
+ * provided, and logs one summary line for explicit CHECK refs (or `options.emitStdout: true`).
  *
- * @param testInfo - Optional Playwright `TestInfo` (or structurally compatible holder).
- * @param checkId - Stable check identifier (e.g. `'CHECK 12 [chk-a1b2c3d4]'` or `'margin-notes-desktop-geometry'`).
- * @param result - Structured result returned by any `assertMarginNotes*` helper.
- * @param assertion - Optional custom assertion description.
- * @param options - Optional stdout emission override.
+ * @param testInfo - Optional Playwright `TestInfo`.
+ * @param checkId - Stable check identifier.
+ * @param result - Result from an `assertMarginNotes*` helper.
+ * @param assertion - Optional description.
+ * @param options - Optional stdout override.
  * @returns Recorded {@link MarginNotesMeasurementRecord}.
  */
 export function recordMarginNotesMeasurement(
@@ -4516,17 +4534,13 @@ export interface MarginNotesDesktopPageResult {
 }
 
 /**
- * Verifies a complete desktop (`>= 768px`, `36rem` measure / `18rem` gutter /
- * `2.5rem` gap) annotated page in one composed call: geometry and typography
- * scale, two-way hover/focus emphasis + tint (handling space-separated
- * `data-mn-notes` and hidden default-off notes), synchronized side switches,
- * `>= 44px` tap targets, and browser link/asset integrity, recording every
- * measured result onto `options.testInfo` (using explicit `options.checkIds`
- * when supplied).
+ * Composed desktop (`>= 768px`) annotated-page verifier: runs geometry/typography, two-way
+ * hover/focus, side switches, `>= 44px` tap targets, links/assets, and optional scroll checks,
+ * recording `mol-check` annotations onto `options.testInfo` via `options.checkIds`.
  *
- * @param page - Playwright `Page` (or structurally compatible test page).
- * @param options - Optional sub-check configuration, `checkIds`, and `testInfo` recorder.
- * @returns Combined assertion results plus structured {@link MarginNotesMeasurementRecord} list.
+ * @param page - Playwright `Page` (or compatible test page).
+ * @param options - Sub-check options, `checkIds`, and `testInfo`.
+ * @returns Combined results and {@link MarginNotesMeasurementRecord} list.
  */
 export async function verifyMarginNotesDesktopPage(
   page: MarginNotesPageLike,
@@ -4676,17 +4690,13 @@ export interface MarginNotesPhonePageResult {
 }
 
 /**
- * Verifies a complete phone touch (`< 768px`, `hasTouch: true`) annotated page
- * in one composed call: fixed bottom bar + `--mn-bar-space` clearance, `30vh`
- * `[data-mn-panel][data-mn-open]` single-node relocation (`data-mn-where="panel"`
- * moving active notes out of `[data-mn-gutter]` and restoring them on dismiss),
- * tap reveal + all 3 dismiss paths (`secondTap`, `escape`, `dismissButton`),
- * synchronized bar switches, `>= 44px` touch targets, and browser link/asset
- * integrity, recording every measured result onto `options.testInfo`.
+ * Composed phone touch (`< 768px`, `hasTouch: true`) verifier: checks fixed bar + `--mn-bar-space`,
+ * `30vh` canonical panel relocation, tap reveal + 3 dismiss paths, bar switches, `>= 44px` touch
+ * targets, links/assets, and optional scroll, recording results onto `options.testInfo`.
  *
- * @param page - Touch-enabled Playwright `Page` (or structurally compatible test page).
- * @param options - Optional sub-check configuration, `checkIds`, and `testInfo` recorder.
- * @returns Combined assertion results plus structured {@link MarginNotesMeasurementRecord} list.
+ * @param page - Touch Playwright `Page` (or compatible test page).
+ * @param options - Sub-check options, `checkIds`, and `testInfo`.
+ * @returns Combined results and {@link MarginNotesMeasurementRecord} list.
  */
 export async function verifyMarginNotesPhonePage(
   page: MarginNotesPageLike,
@@ -4812,16 +4822,13 @@ export interface MarginNotesPlainPageResult {
 }
 
 /**
- * Verifies a plain note-free document page in one composed call: centered
- * `[data-mn-root]` without `data-mn-has-notes` or `data-mn-attached`, zero
- * gutter/switches/bar/notes, optional prose scale parity against an annotated
- * page (`expectedProseFontSizePx`), and browser link/asset integrity confirming
- * `margin-notes.css` loads while `margin-notes.js` is omitted, recording
- * measured results onto `options.testInfo`.
+ * Composed plain note-free page verifier: asserts centered `[data-mn-root]` without
+ * `data-mn-has-notes`/`data-mn-attached`, zero gutter/bar/switches/notes, optional
+ * `expectedProseFontSizePx` parity, and `margin-notes.css` loaded without `margin-notes.js`.
  *
- * @param page - Playwright `Page` (or structurally compatible test page).
- * @param options - Optional prose parity, link/asset checks, `checkIds`, and `testInfo` recorder.
- * @returns Combined plain document results plus structured {@link MarginNotesMeasurementRecord} list.
+ * @param page - Playwright `Page` (or compatible test page).
+ * @param options - Parity, link/asset, `checkIds`, and `testInfo` options.
+ * @returns Combined plain results and {@link MarginNotesMeasurementRecord} list.
  */
 export async function verifyMarginNotesPlainPage(
   page: MarginNotesPageLike,

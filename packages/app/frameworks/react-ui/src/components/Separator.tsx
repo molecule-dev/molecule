@@ -4,7 +4,12 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import React, {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import type { BaseProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -28,7 +33,9 @@ export interface SeparatorProps extends BaseProps {
 /**
  * Separator component.
  */
-export const Separator = forwardRef<HTMLDivElement, SeparatorProps>(
+export const Separator: ForwardRefExoticComponent<
+  PropsWithoutRef<SeparatorProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, SeparatorProps>(
   (
     { orientation = 'horizontal', decorative = true, className, style, testId, automationId },
     ref,

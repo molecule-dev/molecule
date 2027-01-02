@@ -3,7 +3,17 @@
  * @module
  */
 
-import { Children, forwardRef, type ReactNode, useId, useMemo, useRef } from 'react'
+import {
+  Children,
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type ReactNode,
+  type RefAttributes,
+  useId,
+  useMemo,
+  useRef,
+} from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
@@ -34,7 +44,9 @@ function isReactNode(value: unknown): value is ReactNode {
  * including overrides for `role`, `tabIndex` and `aria-labelledby`. The platform owns
  * the dialog's focus, dismissal order and scroll lock.
  */
-export const Modal = forwardRef<HTMLDivElement, ModalProps & { 'data-mol-id'?: string }>(
+export const Modal: ForwardRefExoticComponent<
+  PropsWithoutRef<ModalProps & { 'data-mol-id'?: string }> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, ModalProps & { 'data-mol-id'?: string }>(
   (
     {
       open,

@@ -4,7 +4,14 @@
  * @module
  */
 
-import { forwardRef, useId, useState } from 'react'
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+  useId,
+  useState,
+} from 'react'
 
 import type { FloatingInputProps, TextFieldProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -23,17 +30,17 @@ import { rootProps } from '../utilities/rootProps.js'
  * and still forwards every `onChange` event to the caller.
  *
  * The floating text is a real `<label htmlFor>` (not a bare `<span>`), so
- * it is the input's programmatic accessible name via label association —
+ * it is the input's programmatic accessible name via label association;
  * previously the accessible name came only from `placeholder` (stripped by
  * some AT/browser combos once the field has a value), and clicking the
  * floating text did nothing because it wasn't associated with anything.
  * `id` falls back to `useId()` when the caller doesn't pass one, mirroring
  * Input/Select/Textarea's id-collision fix.
  */
-export const FloatingInput = forwardRef<
-  HTMLInputElement,
-  FloatingInputProps & Pick<TextFieldProps, 'onValueChange'>
->(
+export const FloatingInput: ForwardRefExoticComponent<
+  PropsWithoutRef<FloatingInputProps & Pick<TextFieldProps, 'onValueChange'>> &
+    RefAttributes<HTMLInputElement>
+> = forwardRef<HTMLInputElement, FloatingInputProps & Pick<TextFieldProps, 'onValueChange'>>(
   (
     {
       placeholder,

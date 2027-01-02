@@ -41,17 +41,10 @@ const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 export type PublishedSummaryUnavailableReason = SummaryUnavailableReason
 
 /**
- * Policy controlling terminal handling when a configured summarization provider
- * fails or exhausts bounded retries with invalid/over-cap output (distinct from
- * intentional keyless/offline misses `'provider-missing'` / `'offline-cache-miss'`
- * or `'empty-input'`).
- *
- * - `'unavailable'` (default): record `{ available: false, reason, error? }`
- *   and return the batch result without throwing.
- * - `'throw'`: throw {@link PublishedSummaryProviderError} when any item fails
- *   due to a configured provider error, exhausted-retry cap/output rejection, or
- *   missing required metadata, while still allowing keyless/offline misses and
- *   empty inputs to resolve cleanly to `{ available: false }`.
+ * Terminal handling when a configured provider fails, exhausts retries, or
+ * lacks required metadata (distinct from keyless/offline misses or empty input):
+ * `'unavailable'` (default) records `{ available: false, reason }`; `'throw'`
+ * throws {@link PublishedSummaryProviderError}.
  */
 export type PublishedSummaryFailurePolicy = 'unavailable' | 'throw'
 
@@ -317,17 +310,12 @@ function normalizeItemId(rawId: unknown): string {
 }
 
 /**
- * Converts one {@link BatchSummaryItem} and its {@link StrictSummary} result into
- * a frozen, discriminated {@link PublishedSummary} record.
+ * Converts one {@link BatchSummaryItem} and {@link StrictSummary} into a
+ * frozen discriminated {@link PublishedSummary} (omitting `summary`/`model`/`prompt`
+ * when `available: false` and enforcing `requireMetadata` when set).
  *
- * Preserves accepted summary text, actual responding `model`, `prompt`, and
- * model-agnostic `contentKey` (`summaryContentKey(item.input)`) on the
- * `available: true` branch, and omits `summary`, `model`, and `prompt` on the
- * `available: false` branch so failed providers or rejected attempts never leak
- * half-populated rows or fallback prose.
- *
- * @param item - Logical item id and effective summarize input used for `result`.
- * @param result - Strict summary returned by `summarizeCachedStrict`, `summarizeBatchStrict`, or `summarizeStrict`.
+ * @param item - Logical item id and effective summarize input.
+ * @param result - Strict summary from `summarizeCachedStrict`/`summarizeBatchStrict`.
  * @param options - Optional publication checks (such as `requireMetadata`).
  * @returns Deeply frozen {@link PublishedSummary}.
  */
@@ -509,34 +497,15 @@ function resolveTerminalFailureHandling(options: CreatePublishedSummariesOptions
 }
 
 /**
- * Summarizes an ordered batch of items via {@link summarizeBatchStrict} and
- * returns immutable, discriminated {@link PublishedSummary} records ready for
- * static or API publication.
+ * Summarizes an ordered batch via {@link summarizeBatchStrict} into frozen
+ * discriminated {@link PublishedSummary} records. Pass `summarizers: []` for
+ * keyless cache reuse; `onProviderError: 'throw'` throws
+ * {@link PublishedSummaryProviderError} on provider errors while allowing
+ * keyless misses.
  *
- * Pass `summarizers` directly even when no API key is configured
- * (`summarizers: []`) instead of short-circuiting before opening the cache:
- * verified cache hits are reused offline with their stored `model`, `prompt`,
- * and `contentKey`, while only uncached or conflicting items resolve to
- * `{ available: false, reason: 'provider-missing' }` (or `'offline-cache-miss'`
- * when `offline: true`). `input.focus` controls the active steering
- * instruction and participates in cache identity (changing `focus` causes a
- * cache miss), whereas `options.prompt` records provenance metadata for newly
- * generated summaries while cached hits retain their original `prompt` and
- * `model`. The LLM provider already enforces bounded cap retries
- * (`attempts` / `maxAttempts`), so callers should not wrap this function in a
- * nested retry loop. Accepted summaries have already passed strict cap
- * enforcement and should be published unchanged without a regex sentence
- * splitter, second local validator, or extractive prose-copying fallback.
- *
- * Pass `onProviderError: 'throw'` (or `onFailure: 'throw'`) when a configured
- * provider breaking or exhausting retries with invalid/over-cap output must
- * fail the build loudly with {@link PublishedSummaryProviderError}, while still
- * allowing keyless/offline misses (`'provider-missing'`, `'offline-cache-miss'`)
- * to resolve cleanly to `{ available: false }`.
- *
- * @param items - Ordered list of `{ id, input }` entries to summarize.
- * @param options - Cache, concurrency, providers (including `[]`), defaults, metadata check, and failure policy/callbacks.
- * @returns Frozen {@link PublishedSummariesResult} containing ordered `items`, `byId`, and `stats`.
+ * @param items - Ordered `{ id, input }` entries.
+ * @param options - Cache, concurrency, providers, defaults, metadata, and failure policy.
+ * @returns Frozen {@link PublishedSummariesResult} (`items`, `byId`, `stats`).
  */
 export function createPublishedSummaries(
   items: readonly BatchSummaryItem[],

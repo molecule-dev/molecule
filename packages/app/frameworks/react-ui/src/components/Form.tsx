@@ -4,7 +4,16 @@
  * @module
  */
 
-import React, { forwardRef, useEffect, useId, useRef, useState } from 'react'
+import React, {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import type {
@@ -43,7 +52,9 @@ export interface ReactFormProps extends FormProps {
  * - **Native HTML forms:** omit `noValidate`, `onFormSubmit`, and `onSubmit` (using `action`
  *   and `method`) to preserve native browser validation and form submission.
  */
-export const Form = forwardRef<HTMLFormElement, ReactFormProps>((props, ref) => {
+export const Form: ForwardRefExoticComponent<
+  PropsWithoutRef<ReactFormProps> & RefAttributes<HTMLFormElement>
+> = forwardRef<HTMLFormElement, ReactFormProps>((props, ref) => {
   const {
     children,
     onFormSubmit,
@@ -192,7 +203,9 @@ const labelable = new Set(['button', 'input', 'meter', 'output', 'progress', 'se
 /**
  * Form field wrapper component.
  */
-export const FormField = forwardRef<HTMLDivElement, FormFieldProps>(
+export const FormField: ForwardRefExoticComponent<
+  PropsWithoutRef<FormFieldProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, FormFieldProps>(
   ({ children, label, name, error, hint, required, className, style, testId, ...rest }, ref) => {
     const cm = getClassMap()
     const generatedId = useId()
@@ -251,7 +264,19 @@ FormField.displayName = 'FormField'
  * `role` and `aria-invalid` take the types that element takes (the ones every kit component's
  * props declare); the other attributes reach the element as given.
  */
-export const Label = forwardRef<
+export const Label: ForwardRefExoticComponent<
+  PropsWithoutRef<
+    Omit<React.LabelHTMLAttributes<HTMLLabelElement>, 'role' | 'aria-invalid'> & {
+      /** The accessibility role (a listed role). */
+      role?: ElementRole
+      /** Whether the labelled value is invalid. */
+      'aria-invalid'?: AriaBoolean
+      /** Whether the label marks the field as required. */
+      required?: boolean
+    }
+  > &
+    RefAttributes<HTMLLabelElement>
+> = forwardRef<
   HTMLLabelElement,
   Omit<React.LabelHTMLAttributes<HTMLLabelElement>, 'role' | 'aria-invalid'> & {
     /** The accessibility role (a listed role). */

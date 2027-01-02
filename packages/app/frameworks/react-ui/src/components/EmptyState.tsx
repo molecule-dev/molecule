@@ -1,10 +1,15 @@
 /**
- * EmptyState component — shown when a list or section has no data.
+ * EmptyState component: shown when a list or section has no data.
  *
  * @module
  */
 
-import { forwardRef } from 'react'
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
@@ -18,7 +23,9 @@ import type { EmptyStateProps } from '../types.js'
  * Displays a centered placeholder with an optional icon, title, description,
  * and a primary action when a list or section has no content.
  */
-export const EmptyState = forwardRef<HTMLDivElement, EmptyStateProps>(
+export const EmptyState: ForwardRefExoticComponent<
+  PropsWithoutRef<EmptyStateProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, EmptyStateProps>(
   (
     {
       icon: iconProp,

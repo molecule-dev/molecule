@@ -4,7 +4,13 @@
  * @module
  */
 
-import React, { forwardRef, useId } from 'react'
+import React, {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+  useId,
+} from 'react'
 
 import { useOptimisticValue } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
@@ -55,7 +61,9 @@ export interface OptimisticToggleButtonProps extends Omit<
  * )}
  * ```
  */
-export const OptimisticToggleButton = forwardRef<HTMLButtonElement, OptimisticToggleButtonProps>(
+export const OptimisticToggleButton: ForwardRefExoticComponent<
+  PropsWithoutRef<OptimisticToggleButtonProps> & RefAttributes<HTMLButtonElement>
+> = forwardRef<HTMLButtonElement, OptimisticToggleButtonProps>(
   (
     { value, commit, activeLabel, inactiveLabel, children: childrenProp, onError, ...props },
     ref,

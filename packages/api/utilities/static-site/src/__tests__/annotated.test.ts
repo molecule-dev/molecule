@@ -1363,7 +1363,7 @@ describe('@molecule/api-static-site/annotated', () => {
     expect(annotatedSrc).not.toContain('\u2014')
     expect(indexSrc).not.toContain('\u2014')
 
-    // Extract the module JSDoc and its single compact integration @example block.
+    // Extract the module JSDoc, its minimal intro @example, and its titled Full Fixture Pipeline topic.
     const docEnd = annotatedSrc.indexOf('*/')
     expect(docEnd).toBeGreaterThan(0)
     const moduleDoc = annotatedSrc.slice(0, docEnd)
@@ -1371,10 +1371,34 @@ describe('@molecule/api-static-site/annotated', () => {
     expect(moduleDoc).toContain('groupBlocksIntoSections')
     expect(moduleDoc).toContain('includeLead: false')
     expect(moduleDoc).toContain('createFixtureSummarizer')
+    expect(moduleDoc).toContain('### Full Fixture Pipeline')
+
+    // Root index.ts must agree with annotated.ts: both summary and provenance use panel 'follow' (not 'tap').
+    expect(indexSrc).toContain('kinds `summary` (`follow`) + `provenance` (`follow`)')
+    expect(indexSrc).not.toContain('`provenance` (`tap`)')
 
     const exampleMatches = [...moduleDoc.matchAll(/@example[\s\S]*?```typescript\n([\s\S]*?)```/g)]
     expect(exampleMatches).toHaveLength(1)
-    const rawExample = exampleMatches[0]![1]!
+    const rawIntroExample = exampleMatches[0]![1]!
+      .split('\n')
+      .map((line) => line.replace(/^\s*\*\s?/, ''))
+      .join('\n')
+      .trim()
+
+    expect(rawIntroExample.length).toBeLessThanOrEqual(900)
+    expect(Buffer.byteLength(rawIntroExample, 'utf8')).toBeLessThanOrEqual(1024)
+    expect(rawIntroExample).toContain("from '@molecule/api-static-site'")
+    expect(rawIntroExample).toContain("from '@molecule/api-static-site/annotated'")
+    expect(rawIntroExample).toContain('composeBuildSiteHooks')
+    expect(rawIntroExample).toContain('createAnnotatedSiteHooks')
+    expect(rawIntroExample).toContain('resolveAnnotatedPageRender')
+    expect(rawIntroExample).toContain('withBase')
+
+    const topicMatch = moduleDoc.match(
+      /### Full Fixture Pipeline[\s\S]*?```typescript\n([\s\S]*?)```/,
+    )
+    expect(topicMatch).not.toBeNull()
+    const rawExample = topicMatch![1]!
       .split('\n')
       .map((line) => line.replace(/^\s*\*\s?/, ''))
       .join('\n')
@@ -1392,21 +1416,25 @@ describe('@molecule/api-static-site/annotated', () => {
     expect(rawExample).toContain('extraFiles')
     expect(rawExample).toContain('transcripts')
 
-    // 1. Type-check the Quick Start example directly against local TypeScript sources.
+    // 1. Type-check both the minimal intro Quick Start and the Full Fixture Pipeline topic against local sources.
     const tempDir = makeTempDir()
     const annotatedTsPath = join(srcDir, 'annotated.ts')
     const indexTsPath = join(srcDir, 'index.ts')
-    const typeCheckSource = rawExample
-      .replace(
-        "'@molecule/api-static-site/annotated'",
-        JSON.stringify(annotatedTsPath.replace(/\.ts$/, '.js')),
-      )
-      .replace("'@molecule/api-static-site'", JSON.stringify(indexTsPath.replace(/\.ts$/, '.js')))
+    const rewriteImports = (code: string): string =>
+      code
+        .replace(
+          "'@molecule/api-static-site/annotated'",
+          JSON.stringify(annotatedTsPath.replace(/\.ts$/, '.js')),
+        )
+        .replace("'@molecule/api-static-site'", JSON.stringify(indexTsPath.replace(/\.ts$/, '.js')))
+
+    const introTsFile = join(tempDir, 'intro-quickstart.mts')
     const exampleTsFile = join(tempDir, 'quickstart.mts')
-    writeFileSync(exampleTsFile, `${typeCheckSource}\nexport {}\n`, 'utf8')
+    writeFileSync(introTsFile, `${rewriteImports(rawIntroExample)}\nexport {}\n`, 'utf8')
+    writeFileSync(exampleTsFile, `${rewriteImports(rawExample)}\nexport {}\n`, 'utf8')
 
     const nodeTypesRoot = join(srcDir, '..', '..', '..', '..', '..', 'node_modules', '@types')
-    const program = ts.createProgram([exampleTsFile], {
+    const program = ts.createProgram([introTsFile, exampleTsFile], {
       target: ts.ScriptTarget.ES2022,
       module: ts.ModuleKind.NodeNext,
       moduleResolution: ts.ModuleResolutionKind.NodeNext,
@@ -1418,7 +1446,7 @@ describe('@molecule/api-static-site/annotated', () => {
     })
     const diagnostics = ts
       .getPreEmitDiagnostics(program)
-      .filter((d) => d.file?.fileName === exampleTsFile)
+      .filter((d) => d.file?.fileName === introTsFile || d.file?.fileName === exampleTsFile)
     expect(diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([])
 
     // 2. Transpile and execute the Quick Start example against the live source modules.
@@ -2128,7 +2156,7 @@ describe('@molecule/api-static-site/annotated', () => {
       eligible: true,
     })
 
-    // 3. Default kinds match documented contract: summary (defaultOn, follow) + provenance (defaultOff, tap).
+    // 3. Default kinds match documented contract: summary (defaultOn, follow) + provenance (defaultOff, follow).
     expect(DEFAULT_MARGIN_NOTE_KINDS).toEqual([
       { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true, panel: 'follow' },
       {

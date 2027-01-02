@@ -23,6 +23,14 @@
  *    - Default module intro (summary + first `@example` + untitled `@remarks`
  *      before the first `###` topic heading): `<= 4,096` UTF-8 bytes
  *      (`DEFAULT_MAX_INTRO_BYTES`)
+ *    - Default behavioral guarantees combined (`Behavioral Guarantees` /
+ *      `Key Contracts` sections): `<= 1,536` UTF-8 bytes
+ *      (`DEFAULT_MAX_BEHAVIORAL_GUARANTEES_BYTES`)
+ *    - Aggregate default authored prose (summary + first `@example` + untitled
+ *      `@remarks` + default `Behavioral Guarantees` / `Key Contracts`):
+ *      `<= 3,072` UTF-8 bytes (`DEFAULT_MAX_AUTHORED_PROSE_BYTES`)
+ *    - Individual default behavior bullet: `<= 384` UTF-8 bytes
+ *      (`DEFAULT_MAX_BEHAVIOR_BULLET_BYTES`)
  *    - Exported declaration usage note (authored JSDoc prose excluding
  *      `@example` fences): `<= 512` UTF-8 bytes (`DEFAULT_MAX_EXPORT_NOTE_BYTES`)
  *    - Named `### <Topic>` section inside `@remarks`: `<= 4,096` UTF-8 bytes
@@ -66,6 +74,12 @@ export const DEFAULT_MAX_EXAMPLE_CHARS = 900
 export const DEFAULT_MAX_EXAMPLE_BYTES = 1_024
 /** Default UTF-8 byte cap for default module intro (summary + first example + untitled remarks). */
 export const DEFAULT_MAX_INTRO_BYTES = 4_096
+/** Default UTF-8 byte cap for combined default behavioral guarantees bullets. */
+export const DEFAULT_MAX_BEHAVIORAL_GUARANTEES_BYTES = 1_536
+/** Default UTF-8 byte cap for aggregate default authored prose (including first `@example` and default behavioral guarantees). */
+export const DEFAULT_MAX_AUTHORED_PROSE_BYTES = 3_072
+/** Default UTF-8 byte cap for an individual default behavior bullet. */
+export const DEFAULT_MAX_BEHAVIOR_BULLET_BYTES = 384
 /** Default UTF-8 byte cap for an exported declaration's authored JSDoc usage prose. */
 export const DEFAULT_MAX_EXPORT_NOTE_BYTES = 512
 /** Default UTF-8 byte cap for each named `### <Topic>` section inside `@remarks`. */
@@ -129,13 +143,24 @@ const BASELINE_NUMERIC_FIELDS = [
   'firstExampleChars',
   'firstExampleBytes',
   'introBytes',
+  'behavioralGuaranteesBytes',
+  'defaultAuthoredProseBytes',
+  'maxBehaviorBulletBytes',
   'emDashCount',
 ]
+const AGGREGATE_BASELINE_FIELDS = new Set([
+  'behavioralGuaranteesBytes',
+  'defaultAuthoredProseBytes',
+  'maxBehaviorBulletBytes',
+])
 const MODULE_ONLY_BASELINE_FIELDS = [
   'summaryBytes',
   'firstExampleChars',
   'firstExampleBytes',
   'introBytes',
+  'behavioralGuaranteesBytes',
+  'defaultAuthoredProseBytes',
+  'maxBehaviorBulletBytes',
   'emDashCount',
   'topics',
 ]
@@ -524,6 +549,147 @@ export function splitRemarksTopics(remarksBlocks) {
     untitledIntro: untitledParts.join('\n\n'),
     topics,
   }
+}
+
+/**
+ * Checks whether a Markdown heading title names a default behavioral-guarantees
+ * section (`Behavioral Guarantees` or `Key Contracts`).
+ *
+ * @param title - Heading title text.
+ * @returns True if this heading is a default guarantees section.
+ */
+function isDefaultGuaranteesHeading(title) {
+  return /^(?:behavioral\s+guarantees|key\s+contracts)\b/i.test(title.replace(/[`*_]/g, '').trim())
+}
+
+/**
+ * Extracts individual default behavioral-guarantee bullets from one section text
+ * (module description or one `@remarks` block), ignoring fenced code blocks and
+ * Markdown tables and joining wrapped bullet continuations.
+ *
+ * @param text - Section text.
+ * @param startLine - 1-based line number of line 0 of `text`.
+ * @returns List of `{ text, line, bytes }` bullet descriptors.
+ */
+function extractBehaviorBulletsFromText(text, startLine = 1) {
+  if (!text) return []
+  const lines = text.split('\n')
+  const bullets = []
+  let inFence = false
+  let inGuaranteesLevel = null
+  let currentParagraph = []
+  let currentIndent = null
+  let currentLine = startLine
+  let parentPrefix = null
+
+  const flushParagraph = () => {
+    if (currentParagraph.length === 0) return
+    const raw = currentParagraph.join(' ').trim()
+    const paraIndent = currentIndent ?? 0
+    const paraLine = currentLine
+    currentParagraph = []
+    currentIndent = null
+    if (!raw) return
+    if (/^[-•*]\s+\[\s*\]/.test(raw)) return
+    const cleaned = raw
+      .replace(/^[-•*]\s+/, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (!cleaned) return
+    if (/^[^:]{2,96}:\s*$/.test(cleaned)) {
+      parentPrefix = { indent: paraIndent, label: cleaned.replace(/:\s*$/, '').trim() }
+      return
+    }
+    let finalText = cleaned
+    if (parentPrefix !== null && paraIndent > parentPrefix.indent) {
+      finalText = `${parentPrefix.label}: ${cleaned}`
+    } else if (parentPrefix !== null && paraIndent <= parentPrefix.indent) {
+      parentPrefix = null
+    }
+    bullets.push({
+      text: finalText,
+      line: paraLine,
+      bytes: utf8Bytes(finalText),
+    })
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      flushParagraph()
+      parentPrefix = null
+      inFence = !inFence
+      continue
+    }
+    if (inFence) continue
+
+    const headingMatch = /^(#{2,4})\s+(.+?)\s*#*\s*$/.exec(line.trim())
+    if (headingMatch) {
+      flushParagraph()
+      parentPrefix = null
+      const level = headingMatch[1].length
+      if (isDefaultGuaranteesHeading(headingMatch[2])) {
+        inGuaranteesLevel = level
+      } else if (inGuaranteesLevel !== null && level <= inGuaranteesLevel) {
+        inGuaranteesLevel = null
+      }
+      continue
+    }
+
+    if (inGuaranteesLevel === null) {
+      if (/^\s*(?:behavioral\s+guarantees|key\s+contracts)\s*:\s*$/i.test(line)) {
+        inGuaranteesLevel = 99
+      }
+      continue
+    }
+
+    const indent = (line.match(/^[ \t]*/)?.[0] ?? '').replace(/\t/g, '  ').length
+    const trimmed = line.trim()
+    if (!trimmed || /^\|/.test(trimmed)) {
+      flushParagraph()
+      parentPrefix = null
+      continue
+    }
+    if (/^[-•*]\s+/.test(trimmed)) {
+      flushParagraph()
+      currentIndent = indent
+      currentLine = startLine + i
+      currentParagraph.push(trimmed)
+      continue
+    }
+    if (currentIndent === null) {
+      currentIndent = indent
+      currentLine = startLine + i
+    }
+    currentParagraph.push(trimmed)
+  }
+
+  flushParagraph()
+  return bullets
+}
+
+/**
+ * Extracts all default behavioral guarantees (`Behavioral Guarantees` /
+ * `Key Contracts`) bullets across a parsed `@module` JSDoc block.
+ *
+ * @param moduleDoc - Parsed result from `extractModuleJsDoc`.
+ * @returns `{ bullets, totalBytes, maxBulletBytes, firstLine }`.
+ */
+export function extractDefaultBehavioralGuarantees(moduleDoc) {
+  if (!moduleDoc) {
+    return { bullets: [], totalBytes: 0, maxBulletBytes: 0, firstLine: 1 }
+  }
+  const bullets = [
+    ...extractBehaviorBulletsFromText(moduleDoc.description, moduleDoc.descriptionLine),
+    ...moduleDoc.remarks.flatMap((rem) =>
+      extractBehaviorBulletsFromText(rem.raw, rem.bodyStartLine ?? rem.line),
+    ),
+  ]
+  const totalBytes =
+    bullets.length > 0 ? utf8Bytes(bullets.map((bullet) => bullet.text).join('\n')) : 0
+  const maxBulletBytes = bullets.reduce((max, bullet) => Math.max(max, bullet.bytes), 0)
+  const firstLine = bullets[0]?.line ?? moduleDoc.commentStartLine
+  return { bullets, totalBytes, maxBulletBytes, firstLine }
 }
 
 /**
@@ -1542,6 +1708,9 @@ export function analyzePackageIndex(text, options) {
     maxSummaryBytes = DEFAULT_MAX_SUMMARY_BYTES,
     maxExampleBytes = DEFAULT_MAX_EXAMPLE_BYTES,
     maxIntroBytes = DEFAULT_MAX_INTRO_BYTES,
+    maxBehavioralGuaranteesBytes = DEFAULT_MAX_BEHAVIORAL_GUARANTEES_BYTES,
+    maxAuthoredProseBytes = DEFAULT_MAX_AUTHORED_PROSE_BYTES,
+    maxBehaviorBulletBytes = DEFAULT_MAX_BEHAVIOR_BULLET_BYTES,
     maxExportNoteBytes = DEFAULT_MAX_EXPORT_NOTE_BYTES,
     maxTopicBytes = DEFAULT_MAX_TOPIC_BYTES,
     sizeAllowlist = {},
@@ -1594,6 +1763,9 @@ export function analyzePackageIndex(text, options) {
       firstExampleBytes: 0,
       summaryBytes: 0,
       introBytes: 0,
+      behavioralGuaranteesBytes: 0,
+      defaultAuthoredProseBytes: 0,
+      maxBehaviorBulletBytes: 0,
       maxExportNoteBytes: observedMaxExportNoteBytes,
       exportNotes: overBudgetExportNotes,
       topics: {},
@@ -1833,6 +2005,82 @@ export function analyzePackageIndex(text, options) {
     problems,
   )
 
+  // 2b. Default behavioral guarantees combined, aggregate default authored prose, and individual behavior bullets.
+  const guarantees = extractDefaultBehavioralGuarantees(moduleDoc)
+  const behavioralGuaranteesBytes = guarantees.totalBytes
+  const maxBehaviorBulletBytesObserved = guarantees.maxBulletBytes
+  checkBaselineMetric(
+    {
+      fileRel: indexRel,
+      line: guarantees.firstLine,
+      baselineKey,
+      field: 'behavioralGuaranteesBytes',
+      label: 'default behavioral guarantees combined',
+      measured: behavioralGuaranteesBytes,
+      limit: maxBehavioralGuaranteesBytes,
+      cap: baselineEntry.behavioralGuaranteesBytes,
+      unit: 'UTF-8 bytes',
+      fixHint:
+        'consolidate Behavioral Guarantees / Key Contracts or move reference detail to a named ### <Topic> section',
+    },
+    problems,
+  )
+
+  if (maxBehaviorBulletBytesObserved > maxBehaviorBulletBytes) {
+    const bulletCap = baselineEntry.maxBehaviorBulletBytes
+    if (bulletCap === undefined) {
+      for (const bullet of guarantees.bullets) {
+        if (bullet.bytes > maxBehaviorBulletBytes) {
+          problems.push(
+            `${indexRel}:${bullet.line}: default behavior bullet is ${bullet.bytes} UTF-8 bytes (limit ${maxBehaviorBulletBytes} UTF-8 bytes); tighten the bullet or move detail into a named ### <Topic> section`,
+          )
+        }
+      }
+    } else if (maxBehaviorBulletBytesObserved > bulletCap) {
+      for (const bullet of guarantees.bullets) {
+        if (bullet.bytes > bulletCap) {
+          problems.push(
+            `${indexRel}:${bullet.line}: default behavior bullet grew from ${bulletCap} to ${bullet.bytes} UTF-8 bytes (limit ${maxBehaviorBulletBytes} UTF-8 bytes)`,
+          )
+        }
+      }
+    }
+  } else if (baselineEntry.maxBehaviorBulletBytes !== undefined) {
+    problems.push(
+      `${indexRel}: baseline bloat: default behavior bullet max is now ${maxBehaviorBulletBytesObserved} UTF-8 bytes (<= ${maxBehaviorBulletBytes} UTF-8 bytes); remove "maxBehaviorBulletBytes" for "${baselineKey}" from package-docs-baseline.json`,
+    )
+  }
+
+  const defaultGuaranteesTopicsText = topics
+    .filter((topic) => isDefaultGuaranteesHeading(topic.name))
+    .map((topic) => topic.text)
+    .join('\n\n')
+  const defaultAuthoredProseText = [
+    moduleDoc.description,
+    firstExampleRaw,
+    untitledIntro,
+    defaultGuaranteesTopicsText,
+  ]
+    .filter((part) => part.length > 0)
+    .join('\n\n')
+  const defaultAuthoredProseBytes = utf8Bytes(defaultAuthoredProseText)
+  checkBaselineMetric(
+    {
+      fileRel: indexRel,
+      line: moduleDoc.commentStartLine,
+      baselineKey,
+      field: 'defaultAuthoredProseBytes',
+      label: 'aggregate default authored prose (including first @example)',
+      measured: defaultAuthoredProseBytes,
+      limit: maxAuthoredProseBytes,
+      cap: baselineEntry.defaultAuthoredProseBytes,
+      unit: 'UTF-8 bytes',
+      fixHint:
+        'trim summary, first @example, or default Behavioral Guarantees and move extended details into named ### <Topic> sections',
+    },
+    problems,
+  )
+
   // 3. Exported declarations' authored JSDoc usage notes (excluding @example fences).
   const { observedMaxExportNoteBytes, overBudgetExportNotes } = checkExportNotes(
     exportNotes,
@@ -1880,6 +2128,15 @@ export function analyzePackageIndex(text, options) {
   }
   if (firstExampleBytes > maxExampleBytes) computed.firstExampleBytes = firstExampleBytes
   if (introBytes > maxIntroBytes) computed.introBytes = introBytes
+  if (behavioralGuaranteesBytes > maxBehavioralGuaranteesBytes) {
+    computed.behavioralGuaranteesBytes = behavioralGuaranteesBytes
+  }
+  if (defaultAuthoredProseBytes > maxAuthoredProseBytes) {
+    computed.defaultAuthoredProseBytes = defaultAuthoredProseBytes
+  }
+  if (maxBehaviorBulletBytesObserved > maxBehaviorBulletBytes) {
+    computed.maxBehaviorBulletBytes = maxBehaviorBulletBytesObserved
+  }
   if (Object.keys(overBudgetExportNotes).length > 0) {
     computed.exportNotes = overBudgetExportNotes
   }
@@ -1900,6 +2157,9 @@ export function analyzePackageIndex(text, options) {
     firstExampleBytes,
     summaryBytes,
     introBytes,
+    behavioralGuaranteesBytes,
+    defaultAuthoredProseBytes,
+    maxBehaviorBulletBytes: maxBehaviorBulletBytesObserved,
     maxExportNoteBytes: observedMaxExportNoteBytes,
     exportNotes: overBudgetExportNotes,
     topics: overBudgetTopics,
@@ -2116,6 +2376,21 @@ export function checkBaselineMonotonicity(label, current, baseRaw, baseRef) {
       (entry) => isPlainObject(entry) && Object.hasOwn(entry, 'maxExportNoteBytes'),
     )
 
+  const baseUsesLegacyAggregateSchema =
+    Object.values(base).some(
+      (entry) =>
+        isPlainObject(entry) &&
+        typeof entry.introBytes === 'number' &&
+        entry.introBytes > DEFAULT_MAX_AUTHORED_PROSE_BYTES,
+    ) &&
+    !Object.values(base).some(
+      (entry) =>
+        isPlainObject(entry) &&
+        (Object.hasOwn(entry, 'behavioralGuaranteesBytes') ||
+          Object.hasOwn(entry, 'defaultAuthoredProseBytes') ||
+          Object.hasOwn(entry, 'maxBehaviorBulletBytes')),
+    )
+
   const violations = []
   for (const [entryKey, curEntry] of Object.entries(current)) {
     if (!Object.hasOwn(base, entryKey)) {
@@ -2126,6 +2401,12 @@ export function checkBaselineMonotonicity(label, current, baseRaw, baseRef) {
         Object.keys(curEntry).length === 1 &&
         Object.hasOwn(curEntry, 'exportNotes')
       if (isLegacySubpathExportMigration) continue
+      const isLegacyAggregateMigration =
+        baseUsesLegacyAggregateSchema &&
+        isPlainObject(curEntry) &&
+        Object.keys(curEntry).length > 0 &&
+        Object.keys(curEntry).every((field) => AGGREGATE_BASELINE_FIELDS.has(field))
+      if (isLegacyAggregateMigration) continue
       violations.push(
         `${label}: baseline growth vs ${baseRef}: added "${entryKey}"; baseline is strictly shrink-only, remediate instead of adding entries`,
       )
@@ -2137,6 +2418,7 @@ export function checkBaselineMonotonicity(label, current, baseRaw, baseRef) {
     for (const field of BASELINE_NUMERIC_FIELDS) {
       if (!Object.hasOwn(curEntry, field)) continue
       if (!Object.hasOwn(baseEntry, field)) {
+        if (baseUsesLegacyAggregateSchema && AGGREGATE_BASELINE_FIELDS.has(field)) continue
         violations.push(
           `${label}: baseline growth vs ${baseRef}: added "${field}" (${JSON.stringify(curEntry[field])}) for "${entryKey}"`,
         )
@@ -2357,6 +2639,9 @@ function validateBaselineEntries(baseline, context) {
     maxSummaryBytes,
     maxExampleBytes,
     maxIntroBytes,
+    maxBehavioralGuaranteesBytes,
+    maxAuthoredProseBytes,
+    maxBehaviorBulletBytes,
     maxExportNoteBytes,
     maxTopicBytes,
   } = context
@@ -2371,6 +2656,9 @@ function validateBaselineEntries(baseline, context) {
     firstExampleChars: maxChars,
     firstExampleBytes: maxExampleBytes,
     introBytes: maxIntroBytes,
+    behavioralGuaranteesBytes: maxBehavioralGuaranteesBytes,
+    defaultAuthoredProseBytes: maxAuthoredProseBytes,
+    maxBehaviorBulletBytes,
     emDashCount: 0,
   }
 
@@ -2469,6 +2757,10 @@ export function checkPackageDocsQuality(options = {}) {
   const maxSummaryBytes = options.maxSummaryBytes ?? DEFAULT_MAX_SUMMARY_BYTES
   const maxExampleBytes = options.maxExampleBytes ?? DEFAULT_MAX_EXAMPLE_BYTES
   const maxIntroBytes = options.maxIntroBytes ?? DEFAULT_MAX_INTRO_BYTES
+  const maxBehavioralGuaranteesBytes =
+    options.maxBehavioralGuaranteesBytes ?? DEFAULT_MAX_BEHAVIORAL_GUARANTEES_BYTES
+  const maxAuthoredProseBytes = options.maxAuthoredProseBytes ?? DEFAULT_MAX_AUTHORED_PROSE_BYTES
+  const maxBehaviorBulletBytes = options.maxBehaviorBulletBytes ?? DEFAULT_MAX_BEHAVIOR_BULLET_BYTES
   const maxExportNoteBytes = options.maxExportNoteBytes ?? DEFAULT_MAX_EXPORT_NOTE_BYTES
   const maxTopicBytes = options.maxTopicBytes ?? DEFAULT_MAX_TOPIC_BYTES
   const sizeAllowlistPath =
@@ -2616,6 +2908,9 @@ export function checkPackageDocsQuality(options = {}) {
       maxSummaryBytes,
       maxExampleBytes,
       maxIntroBytes,
+      maxBehavioralGuaranteesBytes,
+      maxAuthoredProseBytes,
+      maxBehaviorBulletBytes,
       maxExportNoteBytes,
       maxTopicBytes,
       sizeAllowlist,
@@ -2648,6 +2943,9 @@ export function checkPackageDocsQuality(options = {}) {
         maxSummaryBytes,
         maxExampleBytes,
         maxIntroBytes,
+        maxBehavioralGuaranteesBytes,
+        maxAuthoredProseBytes,
+        maxBehaviorBulletBytes,
         maxExportNoteBytes,
         maxTopicBytes,
         sizeAllowlist,
@@ -2688,6 +2986,9 @@ export function checkPackageDocsQuality(options = {}) {
       maxSummaryBytes,
       maxExampleBytes,
       maxIntroBytes,
+      maxBehavioralGuaranteesBytes,
+      maxAuthoredProseBytes,
+      maxBehaviorBulletBytes,
       maxExportNoteBytes,
       maxTopicBytes,
       sizeAllowlist,
@@ -2711,6 +3012,9 @@ export function checkPackageDocsQuality(options = {}) {
       maxSummaryBytes,
       maxExampleBytes,
       maxIntroBytes,
+      maxBehavioralGuaranteesBytes,
+      maxAuthoredProseBytes,
+      maxBehaviorBulletBytes,
       maxExportNoteBytes,
       maxTopicBytes,
     }),
@@ -2753,6 +3057,9 @@ function runCli(argv) {
   let maxSummaryBytes = DEFAULT_MAX_SUMMARY_BYTES
   let maxExampleBytes = DEFAULT_MAX_EXAMPLE_BYTES
   let maxIntroBytes = DEFAULT_MAX_INTRO_BYTES
+  let maxBehavioralGuaranteesBytes = DEFAULT_MAX_BEHAVIORAL_GUARANTEES_BYTES
+  let maxAuthoredProseBytes = DEFAULT_MAX_AUTHORED_PROSE_BYTES
+  let maxBehaviorBulletBytes = DEFAULT_MAX_BEHAVIOR_BULLET_BYTES
   let maxExportNoteBytes = DEFAULT_MAX_EXPORT_NOTE_BYTES
   let maxTopicBytes = DEFAULT_MAX_TOPIC_BYTES
   const targets = []
@@ -2789,6 +3096,12 @@ function runCli(argv) {
       maxExampleBytes = Number(argv[++i])
     } else if (arg === '--max-intro-bytes' && argv[i + 1]) {
       maxIntroBytes = Number(argv[++i])
+    } else if (arg === '--max-behavioral-guarantees-bytes' && argv[i + 1]) {
+      maxBehavioralGuaranteesBytes = Number(argv[++i])
+    } else if (arg === '--max-authored-prose-bytes' && argv[i + 1]) {
+      maxAuthoredProseBytes = Number(argv[++i])
+    } else if (arg === '--max-behavior-bullet-bytes' && argv[i + 1]) {
+      maxBehaviorBulletBytes = Number(argv[++i])
     } else if (arg === '--max-export-note-bytes' && argv[i + 1]) {
       maxExportNoteBytes = Number(argv[++i])
     } else if (arg === '--max-topic-bytes' && argv[i + 1]) {
@@ -2814,6 +3127,9 @@ function runCli(argv) {
       maxSummaryBytes,
       maxExampleBytes,
       maxIntroBytes,
+      maxBehavioralGuaranteesBytes,
+      maxAuthoredProseBytes,
+      maxBehaviorBulletBytes,
       maxExportNoteBytes,
       maxTopicBytes,
       sizeAllowlistPath,

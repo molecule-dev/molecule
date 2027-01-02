@@ -4,7 +4,12 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import React, {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import type { CSSProperties, SkeletonProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -13,7 +18,9 @@ import { Box } from '@molecule/app-ui-react/elements'
 /**
  * Skeleton component.
  */
-export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(
+export const Skeleton: ForwardRefExoticComponent<
+  PropsWithoutRef<SkeletonProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, SkeletonProps>(
   (
     {
       width,
@@ -72,7 +79,9 @@ Skeleton.displayName = 'Skeleton'
 /**
  * Skeleton text line.
  */
-export const SkeletonText = forwardRef<HTMLDivElement, { lines?: number; className?: string }>(
+export const SkeletonText: ForwardRefExoticComponent<
+  PropsWithoutRef<{ lines?: number; className?: string }> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, { lines?: number; className?: string }>(
   ({ lines = 3, className }, ref) => {
     const cm = getClassMap()
 
@@ -91,7 +100,9 @@ SkeletonText.displayName = 'SkeletonText'
 /**
  * Skeleton circle (avatar placeholder).
  */
-export const SkeletonCircle = forwardRef<HTMLDivElement, { size?: number; className?: string }>(
+export const SkeletonCircle: ForwardRefExoticComponent<
+  PropsWithoutRef<{ size?: number; className?: string }> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, { size?: number; className?: string }>(
   ({ size = 40, className }, ref) => (
     <Skeleton ref={ref} circle width={size} height={size} className={className} />
   ),

@@ -750,25 +750,14 @@ export function createFileSummaryCache(file: string): SummaryCache {
 }
 
 /**
- * Summarize through the cache: a hit returns without a model call; a miss
- * summarizes and stores the result. A summary that did not meet its caps
- * (`withinCap: false`) is returned but not stored, so the next run tries again.
- *
- * Pass `offline: true` when no AI provider key is configured: cache hits still
- * return the stored summary (never bypassing the cache offline), and misses
- * return `{ summary: '', withinCap: false, cached: false, constraints, key }`
- * instead of calling a provider.
- *
- * Pass `strictCap: true` when an over-cap or unusable result must never be
- * published or crash a build: `onCapFailure` defaults to `'empty'` (unless
- * overridden on `input`), cached entries are revalidated against all active
- * caps (`maxWords`, `maxCharacters`, `sentences`), and if `withinCap === false`
- * after retries, `summary` is cleared to `''` so callers treat it as
- * unavailable rather than publishing an over-cap or truncated sentence.
+ * Summarizes through a cache (hits skip provider calls; `withinCap: false`
+ * results are not stored). `offline: true` serves cache hits and returns empty
+ * misses without calling a provider; `strictCap: true` revalidates cached rows
+ * and clears over-cap results to `''`.
  *
  * @param input - The summarize request.
- * @param options - Cache, optional provider override, offline flag, and strictCap flag.
- * @returns The result, with `cached: true` on a hit, `constraints`, `model` when known, and `key`.
+ * @param options - Cache, optional provider(s), `offline`, and `strictCap`.
+ * @returns Cached or fresh summary with `cached`, `constraints`, `model`, and `key`.
  */
 export async function summarizeCached(
   input: SummarizeInput,
@@ -1345,34 +1334,14 @@ function findOfflineCachedEntry(
 
 /**
  * Strict cached summarization returning a discriminated {@link StrictSummary}.
- *
- * Enforces `maxWords`, `maxCharacters` (trimmed Unicode code points), and
- * `sentences` (up to `N` complete sentences, defaulting to `1` in capped mode)
- * uniformly across every cache read (including keyless offline `contentKey`
- * lookups), every retry, every explicit fallback in `options.summarizers`, and
- * the final returned value. Stale or over-cap cache entries are rejected on
- * read and never served; invalid or over-cap provider outputs are never cached
- * and return `{ available: false, reason }` instead of an overlong string or an
- * uncaught error. Caller cancellation via `input.signal` is preserved and never
- * falls through to subsequent providers or writes to cache.
- *
- * An explicitly empty `options.summarizers: []` (with no `summarizer` and
- * `options.offline` not set to `false`) is cache-first and network-free by
- * default: it resolves offline identity without consulting any globally bonded
- * provider, returns a unique validated cached summary when present, rejects
- * ambiguous conflicting entries, and returns `{ available: false, reason:
- * 'provider-missing' }` on miss or ambiguity. Pass `offline: true` to force
- * cache-only lookup returning `'offline-cache-miss'` on miss, or pass
- * `offline: false` with `summarizers: []` to opt out of offline cache fallback.
- *
- * Each provider in `options.summarizers` uses its own isolated `summaryKey()`
- * (incorporating provider and model identity) and records optional safe
- * `prompt` provenance metadata on `CachedSummary` and the `available: true`
- * return branch.
+ * Revalidates `maxWords`, `maxCharacters`, `sentences`, and `validateSummary`
+ * on cache reads and retries; never caches invalid outputs. `summarizers: []`
+ * (`offline !== false`) or `offline: true` runs keyless lookup without global
+ * fallback.
  *
  * @param input - The summarize request.
- * @param options - Cache, optional provider(s), safe prompt provenance, and offline flag.
- * @returns Discriminated {@link StrictSummary} with `cached` and `key` metadata.
+ * @param options - Cache, providers, `prompt` metadata, and `offline`.
+ * @returns Discriminated {@link StrictSummary} with `cached` and `key`.
  */
 export async function summarizeCachedStrict(
   input: SummarizeInput,
@@ -1833,17 +1802,12 @@ export async function summarizeCachedStrict(
 }
 
 /**
- * Summarizes a batch of items through {@link summarizeCachedStrict} with
- * bounded concurrency and automatic deduplication of identical concurrent
- * inputs.
+ * Summarizes a batch via {@link summarizeCachedStrict} with bounded concurrency
+ * (default `4`), in-flight deduplication, ref-counted `AbortSignal` isolation,
+ * explicit provider/keyless-cache support, and `onFailure` callbacks.
  *
- * Retains explicit provider injection (`summarizer` / `summarizers`), offline
- * and keyless cache reuse (`offline: true` or `summarizers: []`), strict cap
- * enforcement without mid-sentence chopping, per-item failure reporting via
- * `options.onFailure`, and cooperative `AbortSignal` cancellation.
- *
- * @param items - Ordered list of `{ id, input }` entries to summarize.
- * @param options - Cache, concurrency bound (default `4`), providers, defaults, signal, and failure callback.
+ * @param items - Ordered `{ id, input }` entries to summarize.
+ * @param options - Cache, concurrency, providers, defaults, signal, and callbacks.
  * @returns Map of `id -> StrictSummary` in caller input order.
  */
 export async function summarizeBatchStrict(

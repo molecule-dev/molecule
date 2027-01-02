@@ -419,6 +419,16 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
       },
     },
     {
+      // Playwright requires an object destructuring pattern as the first callback
+      // parameter (`async ({}, testInfo) => {}`) when using `testInfo` without
+      // fixtures. Allow empty object patterns only as function parameters in E2E
+      // and spec files while still rejecting empty destructuring assignments.
+      files: ['**/e2e/**/*.ts', '**/*.spec.ts', '**/*.e2e.ts'],
+      rules: {
+        'no-empty-pattern': ['error', { allowObjectPatternsAsParameters: true }],
+      },
+    },
+    {
       // `expect(card?.querySelector('svg')).not.toBeNull()` passes when the card never rendered:
       // a test that asserts on an optional chain with a matcher that accepts undefined cannot fail
       // on the defect it was written for.

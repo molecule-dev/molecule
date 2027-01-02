@@ -4,7 +4,12 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import React, {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import type { BaseProps, ColorVariant, Size } from '@molecule/app-ui'
@@ -51,13 +56,15 @@ export interface ProgressProps extends BaseProps {
   indeterminate?: boolean
 }
 
-// sizeHeightMap removed — use cm.progressHeight(size) instead
-// colorMap removed — use cm.progressColor(color) instead
+// sizeHeightMap removed: use cm.progressHeight(size) instead
+// colorMap removed: use cm.progressColor(color) instead
 
 /**
  * Progress component.
  */
-export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
+export const Progress: ForwardRefExoticComponent<
+  PropsWithoutRef<ProgressProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, ProgressProps>(
   (
     {
       value,
@@ -105,7 +112,7 @@ export const Progress = forwardRef<HTMLDivElement, ProgressProps>(
           as="div"
           className={cm.cn(cm.progress(), cm.progressHeight(size))}
           role="progressbar"
-          // Clamp like the visual bar does — aria-valuenow outside
+          // Clamp like the visual bar does: aria-valuenow outside
           // [valuemin, valuemax] is invalid ARIA and screen readers may
           // announce nonsense percentages (e.g. value=150 of max=100).
           aria-valuenow={indeterminate ? undefined : Math.min(Math.max(value, 0), max)}

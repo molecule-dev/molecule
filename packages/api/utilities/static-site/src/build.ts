@@ -77,15 +77,12 @@ function resolveEmittedFileKey(files: ReadonlySet<string>, relPath: string): str
 }
 
 /**
- * Creates a read-only {@link PublishedSiteAssets} manifest from a site's
- * `basePath` and the site-relative FILE paths emitted into staging.
- *
- * `published.href(relPath)` resolves emitted asset, feed, JSON, and Markdown
- * file paths only (returning `undefined` for missing files or HTML directory
- * routes). Build page/directory links with `withBase(routes.postPath(slug), site.basePath)`.
+ * Creates a read-only {@link PublishedSiteAssets} manifest for emitted
+ * site-relative file paths (`published.href(relPath)` returns `undefined` for
+ * missing files or directory routes; use `withBase()` for HTML routes).
  *
  * @param site - Site config subset containing `basePath`.
- * @param emittedPaths - Iterable of site-relative emitted file paths (for example `'margin-notes.css'`).
+ * @param emittedPaths - Iterable of site-relative emitted file paths.
  * @returns Read-only {@link PublishedSiteAssets} manifest.
  */
 export function createPublishedSiteAssets(
@@ -160,18 +157,10 @@ export function mergeBuildSiteHooks<TPost extends StaticSitePost = StaticSitePos
 }
 
 /**
- * Compose multiple {@link BuildSiteHooks} layers left-to-right so every layer
- * contributes instead of replacing earlier hooks:
- *
- * - `routes`: merged left-to-right (later keys override earlier keys).
- * - `enrichPosts`: chained sequentially (each layer receives the prior layer's posts).
- * - `renderPost`: chained as middleware (outer layer's `defaultRender()` invokes the prior layer's `renderPost`, down to `render.postPage`).
- * - `extraFiles`: executed left-to-right and merged into one output map (later layers win on identical normalized paths).
- * - `watchDirs`: concatenated and deduplicated in order.
- * - `validateDist`: executed sequentially left-to-right (every validator runs).
- *
- * Use {@link mergeBuildSiteHooks} when a caller explicitly wants per-call
- * hooks to replace matching base hooks.
+ * Composes {@link BuildSiteHooks} layers left-to-right: merges `routes`, chains
+ * `enrichPosts`/`renderPost`/`validateDist`, merges `extraFiles` (later wins on
+ * duplicate paths), and deduplicates `watchDirs`. Use {@link mergeBuildSiteHooks}
+ * to replace matching hooks instead.
  *
  * @param layers - Ordered hook layers to compose.
  * @returns Fresh composed {@link BuildSiteHooks}.
@@ -282,24 +271,13 @@ export function composeBuildSiteHooks<TPost extends StaticSitePost = StaticSiteP
 }
 
 /**
- * Build a static site atomically into `site.outDir` with completely isolated
- * per-build state (no shared mutable module maps).
+ * Atomically builds a static site into `site.outDir` with isolated per-build
+ * state: loads/enriches posts (excluding drafts unless `includeDrafts`), stages
+ * assets/pages/feeds/sitemap/`llms.txt`/`posts.json`, runs `validateDist` +
+ * `verifyStagedOutput()`, and swaps into `outDir`.
  *
- * Execution order:
- * 1. Resolve `SiteConfig`, merge `baseHooks` + `hooks`, and build `routes`.
- * 2. Load items via `loadPosts` (excluding `draft: true` unless `includeDrafts: true`),
- *    run `hooks.enrichPosts`, and re-filter drafts.
- * 3. Build fresh per-build tag map and pagination slices.
- * 4. Inside `publishStagedBuild()` (`@molecule/api-static-verify`):
- *    copy `publicDir`, emit fallback `site.js`, raw Markdown copies, and
- *    `hooks.extraFiles`, build a read-only `PublishedSiteAssets` manifest of
- *    actually emitted artifacts, render pages with that manifest, emit
- *    sitemap / RSS / Atom / `llms.txt` / `posts.json`, and run `options.emit`.
- * 5. Run `hooks.validateDist`, then mandatory `verifyStagedOutput()`, then
- *    rollback-safe atomic swap into `outDir`.
- *
- * @param options - Build configuration, loaders, renderers, hooks, and output options.
- * @returns Summary containing resolved `outDir`, `emitRoot`, `postCount`, `tagCount`, and `fileCount`.
+ * @param options - Build configuration, loaders, renderers, hooks, and outputs.
+ * @returns Build summary (`outDir`, `emitRoot`, `postCount`, `tagCount`, `fileCount`).
  */
 export async function buildSite<TPost extends StaticSitePost = StaticSitePost>(
   options: BuildSiteOptions<TPost> = {},

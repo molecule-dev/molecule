@@ -1,20 +1,12 @@
 /**
- * Framework-free reading layout with sticky desktop margin notes, a phone bottom
- * panel (HTML + CSS + JS), and Playwright assertions at
- * `@molecule/app-margin-notes-html/testing`.
- *
- * | CSS var / contract | Default | Behavior |
- * |---|---|---|
- * | `--mn-measure` / `--mn-gutter` / `--mn-gap` | `36rem` / `18rem` / `2.5rem` | Centered prose and desktop grid (`>= 768px`) |
- * | `--mn-prose-size` / `--mn-prose-size-phone` / `--mn-line-height` | `1.25rem` / `1.125rem` / `1.6` | Shared prose typography across annotated and plain pages |
- * | `--mn-note-scale` / `--mn-panel-scale` / `--mn-sticky-top` / `--mn-surface` | `0.75` / `0.8` / `1rem` / `Canvas` | Note scale, sticky reading line, phone bar surface |
- * | `--mn-accent-1`..`3` | `#2563eb`, `#b45309`, `#047857` | Dark OS (unless `[data-theme="light"]`/`.light`) or `[data-theme="dark"]`/`.dark` |
- * | `renderMarginNotes()` | `{ html, switchesHtml, hasNotes }` | `[data-mn-root]` + `[data-mn-block="<id>"]` (no wrapper `id`); plain pages omit gutter/bar |
- * | `/testing` verifiers | `testInfo`, `checkIds`, `minCheckedNoteCount`, `requireTapKind` | `verifyMarginNotesDesktopPage`, `verifyMarginNotesPlainPage`, `verifyMarginNotesPhonePage`, `observeMarginNotesState`, `assertMarginNotesRelationships`, `assertMarginNotesScrollBehavior` |
- *
- * - **CSS order & plain pages:** load `marginNotesCss` BEFORE site CSS on ALL pages; load `marginNotesScript` ONLY when `hasNotes` is `true` (no-JS hides bar and shows gutter inline).
- * - **Follow vs tap (`< 768px`):** when ON, both `panel: 'follow'` and `panel: 'tap'` follow the active section; when OFF, `'follow'` hides while `'tap'` reveals on tap (`data-mn-pinned`, `[data-mn-dismiss]`) and dismisses via second tap, `Escape`, or `[data-mn-dismiss]`.
- * - **Reading line, relocation & styling:** rows anchor to leading `h1..h6` or `[data-mn-prose]` (lead); `getMarginNotesReadingLineTop(root)` (`<= 45%`), `scrollMarginNotesSectionIntoView(row)`, and bottom-of-page handle scrolling. `data-mn-notes` is whitespace-separated (`[data-mn-notes~="id"]`). Canonical `[data-mn-note]` nodes move between gutter (`data-mn-where="gutter"`) and `30vh` panel (`data-mn-where="panel"`). Target hover/focus owns `data-mn-emphasis`; note hover/focus owns `data-mn-tint`.
+ * Framework-free reading layout with sticky desktop (`>= 768px`) margin notes, a
+ * phone bottom panel, and Playwright verifiers at `@molecule/app-margin-notes-html/testing`.
+ * `renderMarginNotes()` returns `{ html, switchesHtml, hasNotes }` (`[data-mn-root]`);
+ * load `marginNotesCss` first on all pages and `marginNotesScript` only when `hasNotes`
+ * is `true`. Defaults: `--mn-measure` `36rem`, `--mn-gutter` `18rem`, `--mn-gap` `2.5rem`,
+ * `--mn-prose-size` `1.25rem`, `--mn-line-height` `1.6`, `--mn-note-scale` `0.75`,
+ * `--mn-sticky-top` `1rem`, `--mn-surface` `Canvas`, `--mn-accent-1` `#2563eb`. Helpers:
+ * `getMarginNotesReadingLineTop()`, `scrollMarginNotesSectionIntoView()`.
  *
  * @example
  * ```typescript
@@ -34,7 +26,6 @@
  *
  * @example
  * ```typescript
- * // Runnable Playwright desktop + plain + touch phone verification
  * import { expect, test } from '@playwright/test'
  * import {
  *   assertMarginNotesRelationships,
@@ -80,11 +71,29 @@
  * ```
  *
  * @remarks
+ * Behavioral Guarantees:
+ *
+ * - **CSS & script loading:** load `marginNotesCss` before site CSS on all pages; load `marginNotesScript` only when `hasNotes` is `true` (plain pages omit gutter/bar; no-JS hides bar and shows gutter inline).
+ * - **Switches & phone panel (`< 768px`):** when ON, both `panel: 'follow'` and `panel: 'tap'` follow the active section; when OFF, `'follow'` hides while `'tap'` pins on tap (`data-mn-pinned`, `[data-mn-dismiss]`) and dismisses via second tap, `Escape`, or `[data-mn-dismiss]`.
+ * - **Phone active section:** deterministic geometry picks bottom-of-page last visible row, then first visible heading (`h1..h6`) in `[top, min(top + 140, viewportHeight - stripHeight)]`, then prose crossing `top`, then last passed anchor; use `getMarginNotesReadingLineTop()` and `scrollMarginNotesSectionIntoView()`.
+ * - **Canonical relocation & hover/focus:** single `[data-mn-note]` nodes move between gutter (`data-mn-where="gutter"`) and `30vh` panel (`data-mn-where="panel"`); `data-mn-notes` is whitespace-separated; target owns `data-mn-emphasis`, note owns `data-mn-tint`.
+ *
+ * ### CSS Tokens & Verifiers
+ *
+ * | CSS var / contract | Default | Behavior |
+ * |---|---|---|
+ * | `--mn-measure` / `--mn-gutter` / `--mn-gap` | `36rem` / `18rem` / `2.5rem` | Centered prose and desktop grid (`>= 768px`) |
+ * | `--mn-prose-size` / `--mn-prose-size-phone` / `--mn-line-height` | `1.25rem` / `1.125rem` / `1.6` | Shared prose typography across annotated and plain pages |
+ * | `--mn-note-scale` / `--mn-panel-scale` / `--mn-sticky-top` / `--mn-surface` | `0.75` / `0.8` / `1rem` / `Canvas` | Note scale, sticky reading line (`<= 45%`), phone bar surface |
+ * | `--mn-accent-1`..`3` | `#2563eb`, `#b45309`, `#047857` | Dark OS (unless `[data-theme="light"]`/`.light`) or `[data-theme="dark"]`/`.dark` |
+ * | `renderMarginNotes()` | `{ html, switchesHtml, hasNotes }` | `[data-mn-root]` + `[data-mn-block="<id>"]` (no wrapper `id`); plain pages omit gutter/bar |
+ * | `/testing` verifiers | `testInfo`, `checkIds`, `minCheckedNoteCount`, `requireTapKind` | `verifyMarginNotesDesktopPage`, `verifyMarginNotesPlainPage`, `verifyMarginNotesPhonePage`, `observeMarginNotesState`, `assertMarginNotesRelationships`, `assertMarginNotesScrollBehavior` |
+ *
  * ### Detailed Browser Behavior Contract
  *
  * - **Runtime CSS vars & accents:** `attachMarginNotes()` maintains `--mn-offset`, `--mn-note-offset`, `--mn-target-offset`, `--mn-bar-space` (`bar.offsetHeight + 16px`, fallback `9rem` for `body::after`), `--mn-note-accent`, and `--mn-tint-color`. Accent slots `1..3` (`data-mn-accent="1".."3"`) emit zero inline `style`; custom `kind.accent` hex or slot `> 3` emits inline `--mn-note-accent`.
  * - **Enabled vs disabled follow & tap reveal:** when a kind's switch is ON, both `panel: 'follow'` and `panel: 'tap'` follow the active reading section on phones. When OFF, `'follow'` hides completely while `'tap'` stays hidden until tapping a linked block/target (`data-mn-pinned`), revealing its note(s) alongside any ON follow notes, scrolling the target clear of the fixed bar, and showing `[data-mn-dismiss]` ("Hide notes"). Second tap, `Escape`, or `[data-mn-dismiss]` restores the note(s) to `[data-mn-home]` in gutter order and hides `[data-mn-dismiss]`. Tapping a block with zero qualifying notes never opens an empty panel.
- * - **Reading-line selection, lead content & bottom-of-page:** each `[data-mn-row]` anchors to its leading heading (`h1..h6`) or its `[data-mn-prose]` container for a heading-free lead. Active selection retains a headed section while its prose still covers `--mn-sticky-top`, else picks the topmost anchor intersecting `[readingLineTop, viewportBottom - barStripHeight]`, with live-geometry fallback on deep jumps and bottom-of-page selection for short final sections.
+ * - **Phone active-section geometry:** each `[data-mn-row]` anchors to its leading heading (`h1..h6`) or its `[data-mn-prose]` container for a heading-free lead. One geometry snapshot per animation frame defines `top = --mn-sticky-top` (`<= 45%`), `bottom = innerHeight - stripHeight` (never expanding panel height), and `headingLimit = Math.min(top + 140, bottom)`. Selection order is: (1) last visible row at page bottom, (2) first visible real heading with `top <= headingLimit` (taking precedence over residual prose), (3) section whose prose crosses `top`, (4) last passed anchor, (5) first visible section, falling back to the first row. `IntersectionObserver` only schedules geometry evaluation.
  * - **Alignment, emphasis & tint ownership:** `align: 'row' | 'first-target'` and `collision: 'space-targets' | 'stack'` (`includeLeafBlocks: false` default on `createMarginNotesPieceAttributes`); tall multi-note desktop rows compensate `--mn-note-offset` during sticky scroll so visible downstream targets stay aligned while the leading note pins at `--mn-sticky-top`. Hovering or focusing a target sets `data-mn-emphasis` (painted note bg + shadow); hovering or focusing a note sets `data-mn-tint` + `--mn-tint-color` (painted target bg); hover and focus track independently and restore baseline styles on blur.
  * - **Canonical note queries:** query `[data-mn-note]` across `[data-mn-root]` (gutter + panel) for canonical counts; on phones (`< 768px`), active nodes move into `[data-mn-panel][data-mn-open]` (`tabindex="-1"`, `data-mol-id="margin-note-panel-<id>"`) and return to `[data-mn-sticky]` (`tabindex="0"`, `data-mol-id="margin-note-gutter-<id>"`) on dismiss or resize `>= 768px`.
  *

@@ -81,16 +81,10 @@ export interface StaticSitePost {
 export type StaticSitePostWith<TExtra extends Record<string, unknown>> = StaticSitePost & TExtra
 
 /**
- * Read-only manifest of site-relative FILE paths actually emitted by the active
- * {@link buildSite} publication pipeline (copied `publicDir` assets, fallback
- * `site.js`, raw Markdown copies, `hooks.extraFiles`, and enabled
- * machine-readable outputs such as `rss.xml`, `atom.xml`, `llms.txt`).
- *
- * Page renderers derive stylesheet, script, feed, and JSON/transcript file
- * links from `published.href(relPath)` so emitted HTML never references omitted
- * files. Directory/page routes (such as `routes.postPath(slug)`,
- * `routes.tagPath(tag)`, `'about/'`, or `'tags/'`) are NOT emitted files in
- * this manifest: build page route links with `withBase(routes.postPath(slug), site.basePath)`.
+ * Read-only manifest of site-relative FILE paths emitted by {@link buildSite}
+ * (`publicDir` copies, `site.js`, `.md`, `extraFiles`, feeds). Use
+ * `published.href(relPath)` for emitted files and
+ * `withBase(routes.postPath(slug), site.basePath)` for HTML directory routes.
  */
 export interface PublishedSiteAssets {
   /** Normalized site `basePath` applied when building public URLs. */

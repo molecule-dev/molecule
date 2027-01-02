@@ -1,20 +1,9 @@
 /**
- * Reusable fixture construction, 8 static-site engine conformance checks, and
- * separate project publication-policy assertions for `@molecule/api-static-site/testing`.
+ * Dependency-free fixture builders, 8 static-site engine conformance checks,
+ * and project publication-policy assertions for `@molecule/api-static-site/testing`.
  *
- * Framework-free and dependency-free: every check function throws standard
- * `AssertionError` instances and {@link registerStaticSiteConformanceSuite}
- * accepts any `{ describe, it, afterEach? }` test runner (Vitest, `node:test`,
- * Jest). Projects wire their own `buildSite`, `loadPosts`, `routes`, and
- * `siteHooks` into the shared conformance suite without duplicating 20 KB of
- * boilerplate tests or weakening engine safety checks when adding stricter
- * project-specific publication rules.
- *
- * ### Key Contracts
- *
- * - **Reusable fixtures (`createStaticSiteFixtureManager`, `createStaticSiteFixture`):** creates isolated temp directories (`root`, `postsDir`, `publicDir`, `outDir`) seeded with default public assets (`site.css`), `writePost`/`writePublic`/`writeFile` helpers, and deterministic `cleanup()`.
- * - **8 conformance groups (`registerStaticSiteConformanceSuite`, `createStaticSiteConformanceChecks`):** verifies HTML/feed/sitemap/`llms.txt`/`posts.json` emission and draft exclusion, mounted subpath output and concurrent `loadPosts` `basePath` isolation, broken asset/link and secret-leak rejection, mounted subtree URL ownership across anchors and embedded tags, front-matter calendar date validation, localhost prose vs deployment-URL policy, Markdown XSS sanitization and XML feed escaping, and metadata/tag/empty-body validation plus offline seeded-cache hook composition.
- * - **Separate project publication policies (`localhostProsePolicy`, `publicationPolicies`):** projects with stricter publication rules (such as a custom `validateDist` hook forbidding `localhost`/loopback mentions even in technical prose or feeds) configure `localhostProsePolicy: { mode: 'forbid', rejectError: /Loopback hostname/i }` or `publicationPolicies` separately without weakening engine safety coverage.
+ * Every check throws standard `AssertionError`s and works with any
+ * `{ describe, it, afterEach? }` test runner (Vitest, `node:test`, Jest).
  *
  * @example
  * ```typescript
@@ -26,11 +15,17 @@
  *
  * const fixtures = createStaticSiteFixtureManager({ prefix: 'my-site-test-' })
  * afterEach(() => fixtures.cleanup())
- * // Pass your project's buildSite, loadPosts, routes, and siteHooks.
  * // If project validateDist bans localhost/loopback mentions in prose, set:
  * // localhostProsePolicy: { mode: 'forbid', rejectError: /Loopback hostname/i }
  * export { fixtures, registerStaticSiteConformanceSuite }
  * ```
+ *
+ * @remarks
+ * ### Key Contracts
+ *
+ * - **Fixtures (`createStaticSiteFixtureManager`, `createStaticSiteFixture`):** creates isolated temp dirs (`root`, `postsDir`, `publicDir`, `outDir`) with `site.css`, `writePost`/`writePublic`/`writeFile`, and `cleanup()`.
+ * - **Engine checks (`registerStaticSiteConformanceSuite`, `createStaticSiteConformanceChecks`):** runs all 8 groups covering feeds/drafts, subpath `basePath` isolation, broken links/secrets, subtree URLs, dates, localhost policy, XSS/XML escaping, and metadata/offline hooks.
+ * - **Project policies (`localhostProsePolicy`, `publicationPolicies`):** set `localhostProsePolicy: { mode: 'forbid', rejectError: /Loopback hostname/i }` or `publicationPolicies` when custom `validateDist` bans loopback prose, without weakening engine safety checks.
  *
  * @module
  */
@@ -866,23 +861,10 @@ export async function assertStaticSiteFrontMatterDateValidation<
 }
 
 /**
- * Conformance Group 6: verifies the localhost prose vs deployment-URL policy.
- *
- * Under the default `{ mode: 'allow' }` policy, technical prose and code blocks
- * mentioning `http://localhost:3000` build cleanly while localhost deployment
- * URLs (`<a href>`, `<link rel="canonical">`) fail staging with
- * `/Local deployment URL/i`. If a project's custom `validateDist` hook rejects
- * the prose fixture under `{ mode: 'allow' }` while isolated engine
- * verification passes, the original error is rethrown with an actionable policy
- * hint pointing to `localhostProsePolicy: { mode: 'forbid', rejectError }`.
- *
- * Under `{ mode: 'forbid', rejectError: /Loopback hostname/i }`, verifies BOTH:
- * 1. Isolated engine verification (replacing the project's `validateDist` with
- *    `{ validateDist: () => undefined }` via `mergeBuildSiteHooks`) still
- *    preserves prose `http://localhost:3000` and rejects localhost deployment
- *    URLs with `/Local deployment URL/i`.
- * 2. The project's real strict hooks reject prose `http://localhost:3000`
- *    matching `localhostProsePolicy.rejectError`.
+ * Conformance Group 6: verifies localhost prose vs deployment-URL policy.
+ * Default `{ mode: 'allow' }` accepts localhost technical prose while rejecting
+ * localhost deployment URLs (`/Local deployment URL/i`). `{ mode: 'forbid', rejectError }`
+ * verifies both isolated engine behavior and strict project `validateDist` rejection.
  *
  * @param target - Project static-site wiring.
  */
@@ -1366,17 +1348,13 @@ export function createStaticSiteConformanceChecks<TPost extends StaticSitePost =
 }
 
 /**
- * Register the full 8-group static-site conformance suite (plus any optional
- * project-specific `publicationPolicies`) on a `{ describe, it }` test runner.
+ * Registers all 8 static-site conformance checks (plus optional
+ * `publicationPolicies`) on a `{ describe, it }` runner. Set
+ * `localhostProsePolicy: { mode: 'forbid', rejectError }` when project
+ * `validateDist` bans loopback prose.
  *
- * Projects whose `validateDist` hook forbids localhost/loopback mentions in
- * technical prose or feeds should set
- * `localhostProsePolicy: { mode: 'forbid', rejectError: /Loopback hostname/i }`
- * (matching the project validator's error) so both the strict project hook and
- * isolated engine deployment-URL checks are verified.
- *
- * @param runner - Test runner primitives (`{ describe, it, afterEach? }`, for example from Vitest).
- * @param target - Project static-site wiring (`buildSite`, `loadPosts`, `routes`, `siteHooks`, etc.).
+ * @param runner - Test runner primitives (`{ describe, it, afterEach? }`).
+ * @param target - Project static-site wiring (`buildSite`, `loadPosts`, `routes`, `siteHooks`).
  */
 export function registerStaticSiteConformanceSuite<TPost extends StaticSitePost = StaticSitePost>(
   runner: StaticSiteConformanceRunner,

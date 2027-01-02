@@ -1,24 +1,50 @@
 /**
- * Reusable annotated-document publishing pipeline, strict-CSP asset helpers,
- * static-site hooks, and deterministic summary test fixtures for
- * `@molecule/api-static-site/annotated`.
+ * Annotated-document publishing pipeline, strict-CSP asset helpers, site hooks,
+ * and deterministic summary test fixtures for `@molecule/api-static-site/annotated`.
  *
- * Lazily loads optional `@molecule/*` peers on demand; real
- * `AISummarizationProvider` and `SummaryCache` instances are directly
- * assignable with zero casts.
- *
- * ### Key Contracts
- *
- * - **Strict summaries (`prepareAnnotatedDocument`, `createAnnotatedSiteHooks`):** pass `summarizers` (or `[]` for keyless rebuilds), `maxAttempts`, `validateSummary` + `summaryPolicyId`, `requireSummaryMetadata: true` (validated before caching), and `failurePolicy` (`'omit' | 'throw-on-provider-error' | 'throw'`). Unavailable items emit `{ available: false, reason }`; never fabricate fallback prose.
- * - **Emitted assets & mounted links:** emits `<postRoute>/{summaries.json,provenance.json,transcripts/*}`, unconditional `margin-notes.css`, and conditional `margin-notes.js` (`hasNotes === true`) via `extraFiles` (defaults `<rootDir>/.cache/summaries.json`, `<rootDir>/transcripts`). `published.href(relPath)` and `resolveAnnotatedPageRender()` links (`page.assets.*`, `page.links.*`) are already base-prefixed (never re-wrap with `withBase`); wrap HTML routes with `withBase(routes.postPath(slug), site.basePath)`, render `page.headStyles` before `site.css`, and `page.bodyEndExtra` only when `page.hasNotes === true`.
- * - **Sections & policy (`groupBlocksIntoSections`, `DEFAULT_SECTION_POLICY`):** defaults to H2 (`headingLevel: 2`), `includeLead: true`, `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `format: 'tldr'`. `includeLead: false` keeps leading blocks in HTML (`eligible: false`); `sectionPolicy` accepts a fixed object or `(post, site) => DocumentSectionPolicy`.
- * - **Kinds, provenance & fixtures (`DEFAULT_MARGIN_NOTE_KINDS`):** `'summary'` (`defaultOn: true`, `panel: 'follow'`) and `'provenance'` (`defaultOn: false`, `panel: 'follow'`). Summaries stay in `provenance.auxiliary` (never altering authorship spans); `sectionPolicy.focus` steers LLM output and cache keys while `summaryPrompt` records provenance metadata. `createFixtureSummarizer` replays scripted responses verbatim.
+ * Lazily loads optional `@molecule/*` peers on demand; `AISummarizationProvider`
+ * and `SummaryCache` instances are directly assignable without casts.
  *
  * @example
  * ```typescript
- * // createAnnotatedSiteHooks automatically emits <postRoute>/summaries.json, <postRoute>/provenance.json,
- * // and declared transcript downloads via extraFiles (defaults: cacheFilePath <rootDir>/.cache/summaries.json,
- * // transcriptsDir <rootDir>/transcripts). Verify keyless warm/cold rebuilds directly in unit tests with summarizers: [].
+ * import { composeBuildSiteHooks, withBase } from '@molecule/api-static-site'
+ * import {
+ *   type AnnotatablePost,
+ *   createAnnotatedSiteHooks,
+ *   createFixtureSummarizer,
+ *   createMemorySummaryCache,
+ *   resolveAnnotatedPageRender,
+ * } from '@molecule/api-static-site/annotated'
+ *
+ * const hooks = composeBuildSiteHooks<AnnotatablePost>(
+ *   createAnnotatedSiteHooks<AnnotatablePost>({
+ *     cache: createMemorySummaryCache(),
+ *     summarizers: [
+ *       createFixtureSummarizer(['Replicates WAL across zones for failover.'], { model: 'fixture-v1' }),
+ *     ],
+ *     sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, includeLead: false },
+ *     failurePolicy: 'throw-on-provider-error',
+ *   }),
+ *   { extraFiles: () => ({ 'site.css': 'body { margin: 0; }\n' }) },
+ * )
+ * console.log(typeof hooks.extraFiles, typeof resolveAnnotatedPageRender, withBase('posts/a/', '/docs/'))
+ * ```
+ *
+ * @remarks
+ * ### Key Contracts
+ *
+ * - **Strict summaries:** pass `summarizers` (or `[]` for keyless rebuilds), `maxAttempts`, `validateSummary`/`summaryPolicyId`, `requireSummaryMetadata: true` (checked pre-cache), and `failurePolicy` (`'omit' | 'throw-on-provider-error' | 'throw'`). Unavailable items emit `{ available: false, reason }`.
+ * - **Emitted assets:** `createAnnotatedSiteHooks` emits `<postRoute>/{summaries.json,provenance.json,transcripts/*}`, unconditional `margin-notes.css`, and conditional `margin-notes.js` (`hasNotes === true`) via `extraFiles` (defaults `.cache/summaries.json`, `transcripts`).
+ * - **Mounted links:** `published.href(relPath)` and `resolveAnnotatedPageRender()` links are already base-prefixed (never re-wrap with `withBase`); wrap HTML routes with `withBase(routes.postPath(slug), site.basePath)`. Render `page.headStyles` before `site.css`, `page.bodyEndExtra` only when `page.hasNotes`.
+ * - **Sections (`groupBlocksIntoSections`, `DEFAULT_SECTION_POLICY`):** H2 (`headingLevel: 2`), `includeLead: true`, `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `'tldr'`. `includeLead: false` keeps leading blocks in HTML (`eligible: false`); `sectionPolicy` accepts an object or `(post, site) => policy`.
+ * - **Kinds & provenance (`DEFAULT_MARGIN_NOTE_KINDS`):** `'summary'` (`defaultOn: true`) and `'provenance'` (`defaultOn: false`), both `panel: 'follow'`. Summaries stay in `provenance.auxiliary`; `sectionPolicy.focus` steers LLM/cache keys; `summaryPrompt` records metadata; `createFixtureSummarizer` replays verbatim.
+ *
+ * ### Full Fixture Pipeline
+ *
+ * Complete end-to-end fixture build composing transcripts, custom `extraFiles`,
+ * `watchDirs`, and `resolveAnnotatedPageRender`:
+ *
+ * ```typescript
  * import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
  * import { tmpdir } from 'node:os'
  * import { basename, join } from 'node:path'
@@ -95,24 +121,18 @@
  *     render: {
  *       homePage: (s, posts, _p, _t, routes, published) => {
  *         const page = resolveAnnotatedPageRender({ site: s, published })
- *         const siteCssHref = published?.href('site.css')
+ *         const css = published?.href('site.css')
  *         const links = posts
  *           .map((p) => `<a href="${withBase(routes.postPath(p.slug), s.basePath)}">${p.title}</a>`)
  *           .join('')
- *         return `<!doctype html><html><head>${page.headStyles}${siteCssHref ? `<link rel="stylesheet" href="${siteCssHref}" />` : ''}</head><body><h1>Docs</h1>${links}${page.bodyEndExtra}</body></html>`
+ *         return `<!doctype html><html><head>${page.headStyles}${css ? `<link rel="stylesheet" href="${css}" />` : ''}</head><body><h1>Docs</h1>${links}${page.bodyEndExtra}</body></html>`
  *       },
  *       postPage: (s, post, _n, routes, published) => {
- *         // createAnnotatedSiteHooks enriches post.html and post.annotated (summaries, provenance, sections, layout).
  *         const page = resolveAnnotatedPageRender({ site: s, post, routes, published })
- *         const siteCssHref = published?.href('site.css')
- *         const summaryCount = post.annotated?.summaries.length ?? 0
- *         const prov = page.links.provenance
- *           ? `<a href="${page.links.provenance.escapedHref}">Provenance</a>`
- *           : ''
- *         const transcripts = page.links.transcripts
- *           .map((t) => `<a href="${t.escapedHref}">${t.outputName}</a>`)
- *           .join('')
- *         return `<!doctype html><html><head>${page.headStyles}${siteCssHref ? `<link rel="stylesheet" href="${siteCssHref}" />` : ''}</head><body data-summaries="${summaryCount}">${page.switchesHtml}${page.bodyHtml}${prov}${transcripts}${page.bodyEndExtra}</body></html>`
+ *         const css = published?.href('site.css')
+ *         const prov = page.links.provenance ? `<a href="${page.links.provenance.escapedHref}">Provenance</a>` : ''
+ *         const transcripts = page.links.transcripts.map((t) => `<a href="${t.escapedHref}">${t.outputName}</a>`).join('')
+ *         return `<!doctype html><html><head>${page.headStyles}${css ? `<link rel="stylesheet" href="${css}" />` : ''}</head><body>${page.switchesHtml}${page.bodyHtml}${prov}${transcripts}${page.bodyEndExtra}</body></html>`
  *       },
  *     },
  *   })
@@ -1191,15 +1211,9 @@ function findPromptBefore(
 }
 
 /**
- * Creates a chronology-preserving word-overlap provenance provider.
- *
- * Indexes turns in chronological order so that:
- * - Words introduced by a human `user` turn BEFORE an assistant turn remain `'human'`.
- * - Later human `user` turns that quote or paste earlier assistant output NEVER
- *   erase the earlier assistant turn's attribution.
- * - Prompt resolution validates structurally by `turn.role === 'user'` and
- *   non-empty text, never rejecting legitimate prompts starting with words such
- *   as `"AI"` or `"User"`.
+ * Creates a chronology-preserving word-overlap provenance provider: earlier
+ * human `user` words stay `'human'`, later user quotes never erase earlier
+ * assistant credit, and prompts are resolved structurally by `turn.role`.
  *
  * @returns Chronology-preserving {@link AnnotatedProvenanceProvider}.
  */
@@ -1457,15 +1471,12 @@ function assertDirContainedInRoot(
 }
 
 /**
- * Resolve explicitly declared transcript files with two-layer containment:
- * 1. When `rootDir` is provided, verifies `dir` itself stays inside `rootDir`
- *    (lexically and after symlink canonicalization).
- * 2. Anchors all declared `files` strictly to `dir` (`transcriptsDir`), never
- *    widening the containment root to `rootDir`, so relative traversals such as
- *    `../.env` or `../posts/secret.md` are always rejected.
+ * Resolves explicitly declared transcript files with symlink-safe containment:
+ * verifies `dir` stays inside `rootDir` (when given) and anchors all declared
+ * `files` strictly inside `dir` so parent traversals fail.
  *
- * @param input - Declared transcript directory, file list, and optional root/adapter overrides.
- * @returns Loaded normalized sessions and deeply frozen published transcript artifacts.
+ * @param input - Transcript directory, declared file list, and optional overrides.
+ * @returns Normalized sessions and frozen published transcript artifacts.
  */
 export async function resolveDeclaredTranscripts(input: DeclaredTranscriptsInput): Promise<{
   readonly sessions: readonly AnnotatedTranscriptSession[]
@@ -1541,20 +1552,14 @@ function extractOpeningHeadingId(html: string): string | undefined {
 }
 
 /**
- * Groups parsed Markdown blocks into reading sections by heading depth
- * (default H2, `headingLevel: 2`) while preserving any headingless leading
- * blocks as the `'lead'` section (`leadSectionId`).
- *
- * Counts non-heading prose words (`wordCount` / `proseWords`) and marks a
- * section `eligible: true` when `wordCount >= minWords` (default `40`: 39
- * ineligible, 40 eligible) and either `!section.isLead` or `includeLead !== false`.
- * Setting `includeLead: false` never drops leading blocks: they remain in the
- * returned `'lead'` section (with `isLead: true`, `eligible: false`) and in
- * rendered HTML, and are simply excluded from summarization.
+ * Groups parsed Markdown blocks into sections by heading depth (default H2),
+ * keeping leading blocks in `'lead'`. Sections are `eligible` when
+ * `wordCount >= minWords` (default `40`) and `!isLead || includeLead !== false`;
+ * `includeLead: false` preserves leading HTML (`eligible: false`).
  *
  * @param blocks - Parsed Markdown blocks in document order.
- * @param policy - Optional heading level(s), lead section id, `includeLead`, and `minWords` thresholds.
- * @returns Grouped document sections with prose text, word counts, heading IDs, and summary eligibility.
+ * @param policy - Optional heading level(s), lead id, `includeLead`, and `minWords`.
+ * @returns Grouped sections with word counts and eligibility.
  */
 export function groupBlocksIntoSections(
   blocks: readonly AnnotatedMarkdownBlock[],
@@ -1730,19 +1735,13 @@ function enforceSummaryFailurePolicy(
 }
 
 /**
- * Builds strict-CSP asset tags for a reading page layout: `headStyles` loads
- * `margin-notes.css` BEFORE `site.css`, and `bodyEndExtra` loads
- * `margin-notes.js` with `defer` only when `hasNotes` is `true`.
- *
- * When `published` (passed by `buildSite()` to page renderers and `renderPost`)
- * is provided, each tag is emitted ONLY when its target file was actually
- * emitted by the active publication pipeline. Prefer
- * {@link resolveAnnotatedPageRender} when rendering complete pages with
- * switches, provenance, summaries, and transcript links.
+ * Builds strict-CSP asset tags (`margin-notes.css` in `headStyles`; deferred
+ * `margin-notes.js` in `bodyEndExtra` only when `hasNotes` is `true`). Guards
+ * tags against `published` when supplied; prefer {@link resolveAnnotatedPageRender}.
  *
  * @param site - Site config subset containing `basePath`.
- * @param hasNotes - Whether the page contains any placed margin notes.
- * @param published - Optional active build manifest to guard against un-emitted assets.
+ * @param hasNotes - Whether the page has placed margin notes.
+ * @param published - Optional active build manifest.
  * @returns HTML `<link>` and optional `<script defer>` tags.
  */
 export function createAnnotatedAssetTags(
@@ -1775,21 +1774,12 @@ function toPublishedArtifactLink(relPath: string, href: string): AnnotatedPublis
 }
 
 /**
- * Derives a typed {@link AnnotatedPageRenderResult} from the active publication
- * pipeline containing ONLY stylesheets, scripts, switches, and post-scoped data
- * or transcript links backed by actually emitted artifacts.
+ * Derives an {@link AnnotatedPageRenderResult} containing only stylesheets,
+ * scripts, switches, and post-scoped data/transcript links backed by actually
+ * emitted artifacts (`published` manifest when provided, else `post.annotated`).
  *
- * When `published` (supplied by `buildSite()` to every page renderer and
- * `renderPost` hook) is passed, every link and tag resolves strictly against
- * the active build's emitted files so overridden hooks, partial enrichment,
- * empty sites, and seeded offline fixtures never emit dangling links.
- *
- * When `published` is omitted (for example during standalone unit rendering),
- * assets and links derive strictly from `post.annotated` (yielding empty tags
- * and links when `post` is absent or un-enriched).
- *
- * @param input - Site config, optional post, active routes, and optional `published` manifest.
- * @returns Typed {@link AnnotatedPageRenderResult} carrying only available assets and links.
+ * @param input - Site config, optional post, routes, and optional `published` manifest.
+ * @returns Typed {@link AnnotatedPageRenderResult} with available assets and links.
  */
 export function resolveAnnotatedPageRender<TPost extends AnnotatablePost = AnnotatablePost>(
   input: AnnotatedPageRenderInput<TPost>,
@@ -2219,32 +2209,12 @@ function fixtureSatisfiesCaps(summary: string, input: AnnotatedSummarizeInput): 
 }
 
 /**
- * Creates a deterministic fixture summarizer for testing warm cache hits, cold
- * misses, bounded cap/validation retries, and unavailable-summary failures
- * without network calls.
+ * Creates a deterministic fixture summarizer replaying scripted steps verbatim
+ * (array, substring map, or callback) to test warm/cold caches, bounded
+ * retries, and unavailable-summary failures without network calls.
  *
- * Accepts:
- * - an array of scripted steps (consumed sequentially across attempts),
- * - a record mapping input substrings (or `'*'`) to steps or step arrays, or
- * - a function `(input, callIndex) => step`.
- *
- * ### Scripted Retry Semantics
- *
- * `createFixtureSummarizer` replays caller-scripted text verbatim and never
- * shortens or rewrites a response on its own:
- * - **Invalid followed by valid** (for example `['Overlong draft ...', 'Concise valid summary.']`)
- *   exercises successful bounded retry (`attempts > 1`, `withinCap: true`).
- * - **Exhausted invalid responses** (all scripted steps invalid, or a single
- *   invalid response replayed across attempts) exercises unavailable-summary
- *   and cap/validation failure behavior (`withinCap: false`,
- *   `{ available: false, reason: 'cap-exceeded' | 'invalid-output' }`).
- * - **Transport-level cap enforcement** (verifying system constraints and retry
- *   messages sent to an AI provider) requires a real summarizer provider
- *   (`createProvider` from `@molecule/api-ai-summarization-llm`) backed by a
- *   controlled `AIProvider` dependency rather than a scripted fixture.
- *
- * @param responses - Scripted fixture response sequence, substring map, or callback.
- * @param options - Optional provider name, default model id, and retry behavior.
+ * @param responses - Scripted response sequence, substring map, or callback.
+ * @param options - Optional provider name, default model id, and retry flag.
  * @returns Deterministic {@link FixtureSummarizer}.
  */
 export function createFixtureSummarizer(
@@ -2465,34 +2435,14 @@ function isCompositeInnerBlock(block: AnnotatedMarkdownBlock): boolean {
 }
 
 /**
- * Composes cached strict summaries, chronology-preserving strict text
- * provenance over explicitly declared transcripts, and render-time AST margin
- * notes with strict-CSP external assets for one static Markdown document.
+ * Prepares cached strict summaries, chronology-preserving strict provenance
+ * over declared transcripts, and margin-notes layout/assets for one Markdown
+ * document (H2 sections, `includeLead: true`, `minWords: 40`, `maxWords: 25`,
+ * `maxCharacters: 160`, `'tldr'`, `'follow'` panels, unconditional CSS,
+ * conditional JS).
  *
- * Defaults: H2 grouping (`headingLevel: 2`), `includeLead: true` (headingless
- * documents supported as `'lead'`), `minWords: 40` non-heading prose words,
- * `maxWords: 25`, `maxCharacters: 160`, `format: 'tldr'`, and default kinds
- * `'summary'` (`defaultOn: true`, `panel: 'follow'`) + `'provenance'`
- * (`defaultOn: false`, `panel: 'follow'`). Emits `assets['margin-notes.css']`
- * unconditionally and `assets['margin-notes.js']` conditionally only when
- * `layout.hasNotes` is `true`.
- *
- * Reuses pre-parsed `blocks` directly with zero redundant parsing when no
- * composite block requires inner piece attributes, deduplicates provenance
- * margin notes across the entire document by exact `(model, prompt)` tuple
- * while preserving every individual span in `provenance.spans`, validates
- * prompts structurally from turn role, preserves chronology when later human
- * prompts quote earlier assistant paragraphs, and passes `summarizers`
- * straight through (including `[]`) for keyless offline cache reuse.
- *
- * Summary prompt vs metadata: `sectionPolicy.focus` steers the LLM system
- * prompt and participates in cache keys, whereas `summaryPrompt` (default
- * `'section-tldr-v1'`) records provenance metadata for newly generated
- * summaries (warm and keyless cache hits retain the original `prompt` and
- * `model`).
- *
- * @param options - Markdown/blocks, section policy, transcripts/sessions, cache/summarizers, and presentation options.
- * @returns Prepared provenance, summaries, transcript artifacts, margin-notes layout, sections, section summary, and assets.
+ * @param options - Markdown/blocks, policy, transcripts/sessions, cache, and summarizers.
+ * @returns Prepared provenance, summaries, transcripts, layout, and assets.
  */
 export async function prepareAnnotatedDocument(
   options: PrepareAnnotatedDocumentOptions,
@@ -3147,17 +3097,13 @@ function defaultDeclaredTranscripts(post: AnnotatablePost): readonly string[] {
 }
 
 /**
- * Emits `<postRoute>/{summaries.json,provenance.json,transcripts/*}`,
- * `margin-notes.css`, conditional `margin-notes.js` via `extraFiles`
- * (`.cache/summaries.json`, `transcripts`).
- *
- * Verify keyless warm and cold rebuilds directly in fast unit tests by passing
- * `summarizers: []` (warm cache file vs empty temp cache path) without spawning
- * a separate temp harness; use `published.href(relPath)` for emitted files and
- * `withBase(routes.postPath(slug), site.basePath)` for HTML directory routes.
+ * Builds {@link BuildSiteHooks} emitting `<postRoute>/{summaries.json,provenance.json,transcripts/*}`,
+ * `margin-notes.css`, and conditional `margin-notes.js` via `extraFiles`
+ * (defaults `.cache/summaries.json`, `transcripts`). Pass `summarizers: []` for
+ * keyless warm/cold rebuilds.
  *
  * @param options - Cache, transcript, summarizer, section policy, and presentation options.
- * @returns Typed {@link BuildSiteHooks} ready to pass to `buildSite()`.
+ * @returns Typed {@link BuildSiteHooks} for `buildSite()`.
  */
 export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = AnnotatablePost>(
   options: AnnotatedSiteHooksOptions<TPost> = {},

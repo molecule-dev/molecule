@@ -4,7 +4,12 @@
  * @module
  */
 
-import { forwardRef } from 'react'
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import { slot } from '@molecule/app-react/render'
 import { getClassMap } from '@molecule/app-ui'
@@ -23,7 +28,9 @@ import { Spinner } from './Spinner.js'
  * does not queue clicks; an app that must preserve every intent needs its own
  * serial action queue.
  */
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
+export const Button: ForwardRefExoticComponent<
+  PropsWithoutRef<ButtonProps> & RefAttributes<HTMLButtonElement>
+> = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
       children,

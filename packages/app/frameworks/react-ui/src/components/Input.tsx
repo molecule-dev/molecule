@@ -4,7 +4,12 @@
  * @module
  */
 
-import { forwardRef } from 'react'
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
@@ -20,7 +25,9 @@ import { rootProps } from '../utilities/rootProps.js'
 /**
  * Input component.
  */
-export const Input = forwardRef<HTMLInputElement, InputProps>(
+export const Input: ForwardRefExoticComponent<
+  PropsWithoutRef<InputProps> & RefAttributes<HTMLInputElement>
+> = forwardRef<HTMLInputElement, InputProps>(
   (
     {
       type = 'text',

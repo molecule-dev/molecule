@@ -760,11 +760,10 @@ describe('margin-notes-html real browser computed geometry', () => {
         )
         await page.waitForTimeout(100)
         await page.evaluate(() => {
-          const leadProse = document.querySelector<HTMLElement>(
-            '[data-mn-row="lead-p"] [data-mn-prose]',
-          )!
-          // At 800px height, 12vh = 96px -> lead bottom at 88px is behind the 96px reading line.
-          window.scrollBy(0, leadProse.getBoundingClientRect().bottom - 88)
+          const sec1Heading = document.querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
+          // At 800px height, 12vh = 96px -> headingLimit = 236px (sec1 at 216px enters the band).
+          // At 500px height, 12vh = 60px -> headingLimit = 200px (sec1 at 216px falls outside while lead covers 60px).
+          window.scrollBy(0, sec1Heading.getBoundingClientRect().top - 216)
         })
         await page.waitForTimeout(120)
         expect(
@@ -775,8 +774,8 @@ describe('margin-notes-html real browser computed geometry', () => {
           ),
         ).toEqual(['s-1'])
 
-        // Resize viewport height from 800px (12vh = 96px) to 500px (12vh = 60px):
-        // lead bottom at 88px is now BELOW the 60px reading line, so observer rebuilds and tracks s-lead.
+        // Resize viewport height from 800px (12vh = 96px, limit 236px) to 500px (12vh = 60px, limit 200px):
+        // sec1 at 216px is now outside the upper reading band while lead prose crosses 60px -> tracks s-lead.
         await page.setViewportSize({ width: 390, height: 500 })
         await page.waitForTimeout(120)
         expect(
@@ -2391,7 +2390,7 @@ describe('margin-notes-html real browser computed geometry', () => {
   )
 
   it(
-    'preserves the topmost-intersecting-anchor rule for visible leads vs headings across non-sticky and sticky headers, deep jumps, empty sections, and touch contexts',
+    'applies the deterministic upper-heading reading band for leads vs headings across non-sticky and sticky headers, deep jumps, empty sections, and touch contexts',
     { timeout: 25_000 },
     async () => {
       const articleOptions: RenderMarginNotesOptions = {
@@ -2484,21 +2483,19 @@ describe('margin-notes-html real browser computed geometry', () => {
         }))
 
       try {
-        // 1. Non-sticky header (position: relative, 69px) with --mn-sticky-top: 1.5rem (24px).
-        //    Exact Wave 28 disputed scroll position: lead bottom at ~59px (> 24px reading line,
-        //    even though < 69px header height) while Section 1 heading sits at ~119px.
+        // 1. Non-sticky header (position: relative, 69px) with --mn-sticky-top: 1.5rem (24px, headingLimit=164px).
+        //    1a. When Section 1 heading sits at y=110 (inside [24, 164]) while residual lead prose still
+        //        ends below 24px, the real heading takes precedence over residual lead prose -> s-1!
         await page.setContent(buildHeaderVariantHtml('relative', '1.5rem'), { waitUntil: 'load' })
         await page.waitForTimeout(80)
 
         await page.evaluate(() => {
-          const leadProse = document.querySelector<HTMLElement>(
-            '[data-mn-row="lead-p"] [data-mn-prose]',
-          )!
-          window.scrollBy(0, leadProse.getBoundingClientRect().bottom - 59)
+          const h2 = document.querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
+          window.scrollBy(0, h2.getBoundingClientRect().top - 110)
         })
         await page.waitForTimeout(120)
 
-        const disputedNonSticky = await page.evaluate(() => ({
+        const upperBandHeading = await page.evaluate(() => ({
           leadBottom: document
             .querySelector<HTMLElement>('[data-mn-row="lead-p"] [data-mn-prose]')!
             .getBoundingClientRect().bottom,
@@ -2509,11 +2506,32 @@ describe('margin-notes-html real browser computed geometry', () => {
             (n) => n.getAttribute('data-mn-note'),
           ),
         }))
-        expect(disputedNonSticky.leadBottom).toBeGreaterThan(24)
-        expect(disputedNonSticky.leadBottom).toBeLessThan(69)
-        expect(disputedNonSticky.sec1Top).toBeGreaterThan(90)
-        // Visible heading-free lead MUST still win because it intersects below the 24px reading line.
-        expect(disputedNonSticky.notes).toEqual(['s-lead'])
+        expect(upperBandHeading.leadBottom).toBeGreaterThan(24)
+        expect(upperBandHeading.sec1Top).toBeCloseTo(110, 0)
+        expect(upperBandHeading.notes).toEqual(['s-1'])
+
+        //    1b. Outside the upper reading band (sec1 heading at y=185 > 164px while lead prose crosses 24px),
+        //        active lead prose retains ownership -> s-lead!
+        await page.evaluate(() => {
+          const h2 = document.querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
+          window.scrollBy(0, h2.getBoundingClientRect().top - 185)
+        })
+        await page.waitForTimeout(120)
+
+        const outsideBandNonSticky = await page.evaluate(() => ({
+          leadBottom: document
+            .querySelector<HTMLElement>('[data-mn-row="lead-p"] [data-mn-prose]')!
+            .getBoundingClientRect().bottom,
+          sec1Top: document
+            .querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
+            .getBoundingClientRect().top,
+          notes: [...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])')].map(
+            (n) => n.getAttribute('data-mn-note'),
+          ),
+        }))
+        expect(outsideBandNonSticky.leadBottom).toBeGreaterThan(24)
+        expect(outsideBandNonSticky.sec1Top).toBeGreaterThan(164)
+        expect(outsideBandNonSticky.notes).toEqual(['s-lead'])
 
         // Scrolling Section 1 into the active reading position (heading near topPad=24px so lead
         // clears above 24px) activates Section 1 cleanly.
@@ -2553,9 +2571,9 @@ describe('margin-notes-html real browser computed geometry', () => {
         await page.waitForTimeout(100)
         expect(await panelState()).toEqual({ open: true, notes: ['s-1'] })
 
-        // 2. Sticky header (position: sticky, 69px) with --mn-sticky-top: calc(var(--header-height) + 1rem) (85px).
-        //    At the EXACT same lead-bottom position (59px), the lead is now behind the sticky header
-        //    and ABOVE the 85px reading line, so Section 1 wins immediately!
+        // 2. Sticky header (position: sticky, 69px) with --mn-sticky-top: calc(var(--header-height) + 1rem) (85px, headingLimit=225px).
+        //    At the EXACT same sec1 heading position (y=185), the heading is now inside [85, 225]
+        //    so Section 1 wins immediately!
         await page.setContent(
           buildHeaderVariantHtml('sticky', 'calc(var(--header-height) + 1rem)'),
           { waitUntil: 'load' },
@@ -2563,17 +2581,12 @@ describe('margin-notes-html real browser computed geometry', () => {
         await page.waitForTimeout(80)
 
         await page.evaluate(() => {
-          const leadProse = document.querySelector<HTMLElement>(
-            '[data-mn-row="lead-p"] [data-mn-prose]',
-          )!
-          window.scrollBy(0, leadProse.getBoundingClientRect().bottom - 59)
+          const h2 = document.querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
+          window.scrollBy(0, h2.getBoundingClientRect().top - 185)
         })
         await page.waitForTimeout(120)
 
         const stickySamePosition = await page.evaluate(() => ({
-          leadBottom: document
-            .querySelector<HTMLElement>('[data-mn-row="lead-p"] [data-mn-prose]')!
-            .getBoundingClientRect().bottom,
           sec1Top: document
             .querySelector<HTMLElement>('[data-mn-block="sec1-h"] h2')!
             .getBoundingClientRect().top,
@@ -2581,8 +2594,8 @@ describe('margin-notes-html real browser computed geometry', () => {
             (n) => n.getAttribute('data-mn-note'),
           ),
         }))
-        expect(stickySamePosition.leadBottom).toBeLessThan(85)
         expect(stickySamePosition.sec1Top).toBeGreaterThanOrEqual(85)
+        expect(stickySamePosition.sec1Top).toBeLessThanOrEqual(225)
         expect(stickySamePosition.notes).toEqual(['s-1'])
       } finally {
         await page.close()

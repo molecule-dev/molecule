@@ -12,6 +12,9 @@ import {
   checkPackageDocsQuality,
   collectPackageExportNotes,
   createWorkspaceExportResolver,
+  DEFAULT_MAX_AUTHORED_PROSE_BYTES,
+  DEFAULT_MAX_BEHAVIOR_BULLET_BYTES,
+  DEFAULT_MAX_BEHAVIORAL_GUARANTEES_BYTES,
   DEFAULT_MAX_EXAMPLE_BYTES,
   DEFAULT_MAX_EXAMPLE_CHARS,
   DEFAULT_MAX_EXPORT_NOTE_BYTES,
@@ -21,6 +24,7 @@ import {
   discoverAllWorkspacePackages,
   discoverLocalePackages,
   discoverNonLocalePackages,
+  extractDefaultBehavioralGuarantees,
   extractExportNotesFromText,
   extractModuleJsDoc,
   splitRemarksTopics,
@@ -1986,5 +1990,310 @@ export function plainSubpathOversized(): void {}
           p.includes('limit 512 UTF-8 bytes'),
       ),
     ).toBe(true)
+  })
+
+  it(
+    'enforces aggregate behavioral guarantees (1536 B), default authored prose (3072 B), and individual behavior bullet (384 B) with shrink-only monotonicity',
+    { timeout: 20_000 },
+    () => {
+      const bullet300 = `**Contract item:** ${'Verifies deterministic behavior across retries. '.repeat(6).trim()}`
+      expect(Buffer.byteLength(bullet300, 'utf8')).toBeLessThanOrEqual(
+        DEFAULT_MAX_BEHAVIOR_BULLET_BYTES,
+      )
+      const bullet430 = `**Oversized bullet:** ${'Explains excessive runtime detail inline instead of a topic. '.repeat(7).trim()}`
+      expect(Buffer.byteLength(bullet430, 'utf8')).toBeGreaterThan(
+        DEFAULT_MAX_BEHAVIOR_BULLET_BYTES,
+      )
+
+      // 6 bullets * ~300 B = ~1800 B (> 1536 B), each <= 384 B.
+      const combinedOver = Array.from({ length: 6 }, (_, i) => `- ${i + 1}. ${bullet300}`).join(
+        '\n * ',
+      )
+
+      // Topic prose > 2500 B under an opt-in heading MUST NOT count toward defaultAuthoredProseBytes.
+      const optInTopic = 'Extended reference table row documentation. '.repeat(60).trim()
+
+      const cleanWithOptIn = `/**
+ * Concise summary.
+ *
+ * @example
+ * \`\`\`ts
+ * export const ok = true
+ * \`\`\`
+ *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * - **Compact guarantee:** Keeps defaults small and explicit.
+ *
+ * ### Reference Details
+ *
+ * ${optInTopic}
+ *
+ * @module
+ */
+export const ok = true
+`
+      const cleanAnalysis = analyzePackageIndex(cleanWithOptIn, {
+        pkgRel: 'packages/api/core/clean-opt-in',
+      })
+      expect(cleanAnalysis.problems).toEqual([])
+      expect(cleanAnalysis.behavioralGuaranteesBytes).toBeLessThanOrEqual(
+        DEFAULT_MAX_BEHAVIORAL_GUARANTEES_BYTES,
+      )
+      expect(cleanAnalysis.defaultAuthoredProseBytes).toBeLessThanOrEqual(
+        DEFAULT_MAX_AUTHORED_PROSE_BYTES,
+      )
+      expect(cleanAnalysis.maxBehaviorBulletBytes).toBeLessThanOrEqual(
+        DEFAULT_MAX_BEHAVIOR_BULLET_BYTES,
+      )
+
+      // Key Contracts in module description must NOT be double-counted in defaultAuthoredProseBytes.
+      const keyContractsInDesc = `/**
+ * Concise intro.
+ *
+ * ### Key Contracts
+ *
+ * - **Alpha:** Keeps output deterministic.
+ *
+ * @example
+ * \`\`\`ts
+ * export const ok = true
+ * \`\`\`
+ *
+ * @module
+ */
+export const ok = true
+`
+      const keyContractsDoc = extractModuleJsDoc(keyContractsInDesc)
+      const keyContractsGuarantees = extractDefaultBehavioralGuarantees(keyContractsDoc)
+      expect(keyContractsGuarantees.bullets).toHaveLength(1)
+      const keyContractsAnalysis = analyzePackageIndex(keyContractsInDesc, {
+        pkgRel: 'packages/api/core/key-contracts-desc',
+      })
+      expect(keyContractsAnalysis.defaultAuthoredProseBytes).toBe(keyContractsAnalysis.introBytes)
+
+      const overGuaranteesSource = `/**
+ * Summary prose staying under 768 bytes.
+ *
+ * @example
+ * \`\`\`ts
+ * export const ok = true
+ * \`\`\`
+ *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * ${combinedOver}
+ *
+ * @module
+ */
+export const ok = true
+`
+      const overBulletSource = `/**
+ * Summary prose staying under 768 bytes.
+ *
+ * @example
+ * \`\`\`ts
+ * export const ok = true
+ * \`\`\`
+ *
+ * @remarks
+ * ### Behavioral Guarantees
+ *
+ * - ${bullet430}
+ *
+ * @module
+ */
+export const ok = true
+`
+      const overAggregateProseSource = `/**
+ * ${'Moderate summary sentence for aggregate check. '.repeat(14).trim()}
+ *
+ * @example
+ * \`\`\`ts
+ * ${Array.from({ length: 16 }, (_, i) => `const item${i} = 'example-value-${i}-padding'`).join('\n * ')}
+ * \`\`\`
+ *
+ * @remarks
+ * ${'Untitled remarks detail that stays below 4096 intro cap yet pushes aggregate over 3072. '.repeat(14).trim()}
+ *
+ * ### Behavioral Guarantees
+ *
+ * - **One:** ${'Clear guarantee line. '.repeat(10).trim()}
+ * - **Two:** ${'Clear guarantee line. '.repeat(10).trim()}
+ * - **Three:** ${'Clear guarantee line. '.repeat(10).trim()}
+ *
+ * @module
+ */
+export const ok = true
+`
+
+      const root = makeWorkspace([
+        {
+          rel: 'packages/api/core/over-guar',
+          name: '@molecule/api-over-guar',
+          indexSource: overGuaranteesSource,
+        },
+        {
+          rel: 'packages/api/core/over-bullet',
+          name: '@molecule/api-over-bullet',
+          indexSource: overBulletSource,
+        },
+        {
+          rel: 'packages/api/core/over-prose',
+          name: '@molecule/api-over-prose',
+          indexSource: overAggregateProseSource,
+        },
+      ])
+
+      const failRes = checkPackageDocsQuality({ rootDir: root, baseRef: null, registryPath: null })
+      expect(
+        failRes.problems.some((p) =>
+          /over-guar\/src\/index\.ts:\d+: default behavioral guarantees combined is \d+ UTF-8 bytes \(limit 1536 UTF-8 bytes\)/.test(
+            p,
+          ),
+        ),
+      ).toBe(true)
+      expect(
+        failRes.problems.some((p) =>
+          /over-bullet\/src\/index\.ts:\d+: default behavior bullet is \d+ UTF-8 bytes \(limit 384 UTF-8 bytes\)/.test(
+            p,
+          ),
+        ),
+      ).toBe(true)
+      expect(
+        failRes.problems.some((p) =>
+          /over-prose\/src\/index\.ts:\d+: aggregate default authored prose \(including first @example\) is \d+ UTF-8 bytes \(limit 3072 UTF-8 bytes\)/.test(
+            p,
+          ),
+        ),
+      ).toBe(true)
+
+      // Shrink-only monotonicity for the 3 new metrics against git HEAD.
+      const monoRoot = makeWorkspace(
+        [
+          {
+            rel: 'packages/api/core/legacy-agg',
+            name: '@molecule/api-legacy-agg',
+            indexSource: overGuaranteesSource,
+          },
+          {
+            rel: 'packages/api/core/clean-agg',
+            name: '@molecule/api-clean-agg',
+            indexSource: cleanWithOptIn,
+          },
+        ],
+        {
+          sizeAllowlist: {},
+          emDashAllowlist: {},
+          baseline: {
+            'packages/api/core/legacy-agg': analyzePackageIndex(overGuaranteesSource, {
+              pkgRel: 'packages/api/core/legacy-agg',
+            }).computedBaselineEntry,
+          },
+        },
+      )
+      initGitRepo(monoRoot)
+      expect(runGate(monoRoot, ['--check', '--base=HEAD', '--registry=none']).status).toBe(0)
+
+      // Growing behavioralGuaranteesBytes fails vs HEAD.
+      const grownGuar = overGuaranteesSource.replace(
+        '@module',
+        '* - **Extra:** Additional bullet growing combined guarantees.\n *\n * @module',
+      )
+      writeFileSync(join(monoRoot, 'packages/api/core/legacy-agg/src/index.ts'), grownGuar)
+      writeFileSync(
+        join(monoRoot, 'scripts/package-docs-baseline.json'),
+        JSON.stringify(
+          {
+            'packages/api/core/legacy-agg': analyzePackageIndex(grownGuar, {
+              pkgRel: 'packages/api/core/legacy-agg',
+            }).computedBaselineEntry,
+          },
+          null,
+          2,
+        ) + '\n',
+      )
+      const grewAggRes = runGate(monoRoot, ['--check', '--base=HEAD', '--registry=none'])
+      expect(grewAggRes.status).toBe(1)
+      expect(grewAggRes.stderr).toContain('behavioralGuaranteesBytes cap increased')
+
+      // Adding a brand-new baselined key with aggregate metrics fails vs HEAD.
+      writeFileSync(
+        join(monoRoot, 'packages/api/core/legacy-agg/src/index.ts'),
+        overGuaranteesSource,
+      )
+      writeFileSync(join(monoRoot, 'packages/api/core/clean-agg/src/index.ts'), overBulletSource)
+      writeFileSync(
+        join(monoRoot, 'scripts/package-docs-baseline.json'),
+        JSON.stringify(
+          {
+            'packages/api/core/legacy-agg': analyzePackageIndex(overGuaranteesSource, {
+              pkgRel: 'packages/api/core/legacy-agg',
+            }).computedBaselineEntry,
+            'packages/api/core/clean-agg': analyzePackageIndex(overBulletSource, {
+              pkgRel: 'packages/api/core/clean-agg',
+            }).computedBaselineEntry,
+          },
+          null,
+          2,
+        ) + '\n',
+      )
+      const newAggKeyRes = runGate(monoRoot, ['--check', '--base=HEAD', '--registry=none'])
+      expect(newAggKeyRes.status).toBe(1)
+      expect(newAggKeyRes.stderr).toContain(
+        'baseline growth vs HEAD: added "packages/api/core/clean-agg"',
+      )
+    },
+  )
+
+  it('verifies W38-05 remediated packages have zero baseline exceptions and pass all concision limits', () => {
+    const baseline = JSON.parse(
+      readFileSync(join(REPO_ROOT, 'scripts/package-docs-baseline.json'), 'utf8'),
+    )
+    const clearedKeys = [
+      'packages/api/utilities/static-site',
+      'packages/api/utilities/static-site#./annotated',
+      'packages/api/utilities/static-site#./dev',
+      'packages/api/utilities/static-site#./testing',
+      'packages/api/bonds/ai-summarization/llm',
+      'packages/api/core/text-provenance',
+    ]
+    for (const key of clearedKeys) {
+      expect(Object.hasOwn(baseline, key), `${key} should be cleared from baseline`).toBe(false)
+    }
+
+    const res = checkPackageDocsQuality({
+      rootDir: REPO_ROOT,
+      targets: [
+        'packages/api/utilities/static-site',
+        'packages/api/bonds/ai-summarization/llm',
+        'packages/api/core/text-provenance',
+        'packages/api/resources/article',
+        'packages/app/frameworks/react-ui',
+      ],
+      baseRef: null,
+      registryPath: null,
+    })
+    expect(res.problems).toEqual([])
+
+    // Verify tap -> follow contradiction fix in static-site root docs.
+    const staticIndex = readFileSync(
+      join(REPO_ROOT, 'packages/api/utilities/static-site/src/index.ts'),
+      'utf8',
+    )
+    expect(staticIndex).toContain('kinds `summary` (`follow`) + `provenance` (`follow`)')
+    expect(staticIndex).not.toContain('`provenance` (`tap`)')
+
+    // Verify consolidated W38-12 article registration contract appears once.
+    const articleIndex = readFileSync(
+      join(REPO_ROOT, 'packages/api/resources/article/src/index.ts'),
+      'utf8',
+    )
+    expect(articleIndex).toContain(
+      '`createArticleRouter()` and `createArticleHandlers()` register article access, slug-to-UUID resolution and the plural alias by default; standalone service users call `registerArticleResourceAccess()`.',
+    )
+    expect(articleIndex.match(/slug-to-UUID resolv|slug-to-UUID resolution/g)?.length ?? 0).toBe(1)
   })
 })

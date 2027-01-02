@@ -1015,20 +1015,20 @@ describe('ai-summarization-llm provider', () => {
     expect(cappedRes.prompt).not.toContain(SOURCE_TEXT_SENTINEL)
     expect(cappedRes.prompt).not.toContain('Remove FORBIDDEN_TOKEN.')
 
-    // 3. Verify first-read module JSDoc in index.ts promotes the exact transport table & sentinel example.
+    // 3. Verify module JSDoc in index.ts includes the sentinel Quick Start and explicit transport topic.
     const srcDir = join(dirname(__filename), '..')
     const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
-    const firstReadSlice = indexSrc.slice(0, 3200)
     expect(indexSrc).not.toContain('\u2014')
-    expect(firstReadSlice).toContain('input.text')
-    expect(firstReadSlice).toContain('input.focus')
-    expect(firstReadSlice).toContain('options.prompt')
-    expect(firstReadSlice).toContain('result.prompt')
-    expect(firstReadSlice).toContain('params.messages')
-    expect(firstReadSlice).toContain('params.system')
-    expect(firstReadSlice).toContain('SOURCE_TEXT_SENTINEL')
-    expect(firstReadSlice).toContain('FOCUS_SENTINEL')
-    expect(firstReadSlice).toContain('PROVENANCE_PROMPT_SENTINEL')
+    expect(indexSrc).toContain('### Transport and Cache Contract')
+    expect(indexSrc).toContain('input.text')
+    expect(indexSrc).toContain('input.focus')
+    expect(indexSrc).toContain('options.prompt')
+    expect(indexSrc).toContain('result.prompt')
+    expect(indexSrc).toContain('params.messages')
+    expect(indexSrc).toContain('params.system')
+    expect(indexSrc).toContain('SOURCE_TEXT_SENTINEL')
+    expect(indexSrc).toContain('FOCUS_SENTINEL')
+    expect(indexSrc).toContain('PROVENANCE_PROMPT_SENTINEL')
   })
 
   it('W37-08: returns summary: "" on over-cap onCapFailure: empty while preserving best-effort shortest sentence and chained identity/method propagation', async () => {

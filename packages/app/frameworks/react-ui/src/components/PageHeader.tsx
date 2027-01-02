@@ -4,7 +4,12 @@
  * @module
  */
 
-import React, { forwardRef } from 'react'
+import React, {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
@@ -22,7 +27,9 @@ import type { PageHeaderProps } from '../types.js'
  * is omitted and custom `children` are supplied. Includes optional breadcrumb trail
  * (`<nav>`) and `actions` slot. Do not wrap or duplicate a second `<h1>` beside it.
  */
-export const PageHeader = forwardRef<HTMLDivElement, PageHeaderProps>(
+export const PageHeader: ForwardRefExoticComponent<
+  PropsWithoutRef<PageHeaderProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, PageHeaderProps>(
   (
     {
       title,

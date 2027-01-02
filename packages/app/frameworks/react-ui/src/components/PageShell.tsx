@@ -1,10 +1,15 @@
 /**
- * PageShell component — authenticated page wrapper with sidebar and top bar.
+ * PageShell component: authenticated page wrapper with sidebar and top bar.
  *
  * @module
  */
 
-import { forwardRef } from 'react'
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import { useTranslation } from '@molecule/app-react'
 import { slot } from '@molecule/app-react/render'
@@ -19,7 +24,9 @@ import type { PageShellProps } from '../types.js'
  * Provides the top-level layout for authenticated pages with an optional
  * collapsible sidebar, a top bar, and a scrollable main content area.
  */
-export const PageShell = forwardRef<HTMLDivElement, PageShellProps>(
+export const PageShell: ForwardRefExoticComponent<
+  PropsWithoutRef<PageShellProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, PageShellProps>(
   (
     {
       children,

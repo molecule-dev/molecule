@@ -1,21 +1,11 @@
 /**
- * Enhances `[data-mn-root][data-mn-has-notes]` with switch sync, independent hover/focus, 768px mobile follow/tap panel, and desktop alignment; returns disposer.
+ * Enhances `[data-mn-root][data-mn-has-notes]` with switch sync, independent hover/focus emphasis
+ * and tint, desktop row or `first-target` alignment, and `< 768px` phone panel note relocation
+ * with tap-pin/dismiss (`Escape`, second tap, Hide notes). Idempotent and self-contained for
+ * {@link marginNotesScript}.
  *
- * Switches show and hide their kind (desktop and phone switches stay in step),
- * hovering or keyboard-focusing a block emphasizes its notes and hovering or
- * focusing a note tints its blocks independently, notes align beside their
- * section or first target (with collision resolution in `first-target` mode),
- * and on phones (`< 768px`) the bottom panel moves single canonical note nodes
- * for the active section and supports tap pinning, second-tap dismiss, "Hide
- * notes", and Escape. Safe to call more than once.
- *
- * This function is self-contained (no imports, no module state), so
- * {@link marginNotesScript} ships it to the browser as a plain string.
- *
- * @param doc - The document to attach to (default: the global `document`).
- * @returns A disposal callback that removes all listeners (including external
- *   switches), disconnects observers, cancels pending animation frames and
- *   timers, and clears attachment state so the layout can be cleanly reattached.
+ * @param doc - Document to attach to (default `document`).
+ * @returns Disposer removing listeners, observers, frames/timers, and attachment state.
  */
 export function attachMarginNotes(doc: Document = document): () => void {
   const win = doc.defaultView
@@ -1166,11 +1156,13 @@ export function attachMarginNotes(doc: Document = document): () => void {
     }
 
     // Phone: anchor each section by its first heading (or its prose container
-    // for a heading-free lead). Track visible anchors via IntersectionObserver
-    // clipped by the sticky header (`--mn-sticky-top`) and bottom switch strip
-    // (never the expanding panel), picking the first visible anchor in document
-    // order, with live-geometry fallback when a jump skips all anchors and
-    // bottom-of-page handling for short final sections.
+    // for a heading-free lead). A single deterministic geometric snapshot per
+    // animation frame selects the active section using `--mn-sticky-top` and
+    // the bottom switch strip (never the expanding panel): bottom-of-page last
+    // visible row, then first visible real heading in the upper reading band
+    // `[top, Math.min(top + 140, bottom)]`, then prose crossing the reading
+    // line, then last passed anchor, then first visible section, else first
+    // row. IntersectionObserver only schedules geometry evaluation.
     const barStrip = bar?.querySelector<HTMLElement>('[data-mn-switches="bar"]') ?? null
     const anchors = rows.map((row) => {
       const prose = row.querySelector<HTMLElement>('[data-mn-prose]') ?? row
@@ -1185,7 +1177,6 @@ export function attachMarginNotes(doc: Document = document): () => void {
     })
     let cachedStickyRaw = ''
     let cachedStickyPx: number | null = null
-    let observerReady = false
 
     const measureCssLengthPx = (raw: string): number => {
       const trimmed = raw.trim()
@@ -1380,7 +1371,6 @@ export function attachMarginNotes(doc: Document = document): () => void {
       scrollPanelToNote(findActivePanelFocusNote(), force)
     }
 
-    const intersecting = new Set<Element>()
     const read = (): void => {
       frame = 0
       if (cleanupIfDetached()) return
@@ -1388,45 +1378,54 @@ export function attachMarginNotes(doc: Document = document): () => void {
         syncStickyNotes()
         return
       }
-      const topPad = headerOffset()
+      const top = headerOffset()
       const stripH = stripOffset()
       if (observer) {
-        const topPx = Math.round(topPad)
+        const topPx = Math.round(top)
         const expectedMargin = `${topPx > 0 ? `-${topPx}px` : '0px'} 0px ${stripH > 0 ? `-${stripH}px` : '0px'} 0px`
         if (expectedMargin !== observedMargin) ensureObserver()
       }
-      const getBox = (el: HTMLElement): { top: number; bottom: number; valid: boolean } => {
+      const bottom = win.innerHeight - stripH
+      const headingLimit = Math.min(top + 140, bottom)
+
+      type Box = {
+        readonly top: number
+        readonly bottom: number
+        readonly valid: boolean
+        readonly passedTop: number | null
+      }
+      const getBox = (el: HTMLElement): Box => {
         const rect = el.getBoundingClientRect()
-        const top = rect.top
-        const height = Number.isFinite(rect.height) && rect.height > 0 ? rect.height : 0
-        const bottom =
-          Number.isFinite(rect.bottom) && rect.bottom > top ? rect.bottom : top + height
+        const rectTop = rect.top
+        const finiteTop = Number.isFinite(rectTop)
+        const hasFiniteHeight = Number.isFinite(rect.height)
+        const hasFiniteBottom = Number.isFinite(rect.bottom)
+        const height = hasFiniteHeight && rect.height > 0 ? rect.height : 0
+        const rectBottom =
+          hasFiniteBottom && finiteTop && rect.bottom > rectTop
+            ? rect.bottom
+            : finiteTop
+              ? rectTop + height
+              : Number.NaN
+        const valid = finiteTop && Number.isFinite(rectBottom) && rectBottom > rectTop
+        const partialTopOnly = finiteTop && !hasFiniteHeight && !hasFiniteBottom
         return {
-          top,
-          bottom,
-          valid: Number.isFinite(top) && Number.isFinite(bottom) && bottom > top,
+          top: rectTop,
+          bottom: rectBottom,
+          valid,
+          passedTop: valid || partialTopOnly ? rectTop : null,
         }
       }
-      const viewBottom = Math.max(topPad + 120, win.innerHeight - stripH)
-      let current: HTMLElement | null = null
-      for (const { row, anchor, prose } of anchors) {
-        if (anchor === prose) continue
-        const anchorBox = getBox(anchor)
-        const proseBox = getBox(prose)
-        if (
-          anchorBox.valid &&
-          proseBox.valid &&
-          anchorBox.bottom <= topPad + 1 &&
-          proseBox.top <= topPad + 1 &&
-          proseBox.bottom > topPad
-        ) {
-          current = row
-          break
-        }
-      }
-      if (!current) {
-        current = anchors.find(({ anchor }) => intersecting.has(anchor))?.row ?? null
-      }
+
+      const visible = (box: Box): boolean => box.valid && box.bottom > top && box.top < bottom
+
+      const sections = anchors.map(({ row, prose, anchor }) => {
+        const rowBox = getBox(row)
+        const proseBox = prose === row ? rowBox : getBox(prose)
+        const headingBox = anchor === prose ? proseBox : getBox(anchor)
+        return { row, prose, anchor, rowBox, proseBox, headingBox }
+      })
+
       const docEl = doc.documentElement
       const scrollable = rows.length > 0 && docEl.scrollHeight > win.innerHeight
       const reachedBottom = scrollable && win.scrollY + win.innerHeight >= docEl.scrollHeight - 2
@@ -1436,72 +1435,65 @@ export function attachMarginNotes(doc: Document = document): () => void {
         atBottomScrollY = null
       }
       const atBottom = reachedBottom || atBottomScrollY !== null
+
+      let bottomRow: (typeof sections)[number] | undefined
       if (atBottom) {
-        for (let i = rows.length - 1; i >= 0; i--) {
-          const r = rows[i]!.getBoundingClientRect()
-          if (r.top < viewBottom) {
-            current = rows[i]!
+        for (let i = sections.length - 1; i >= 0; i--) {
+          const s = sections[i]!
+          const rowVisible = s.rowBox.valid
+            ? visible(s.rowBox)
+            : visible(s.proseBox) || visible(s.headingBox)
+          if (rowVisible) {
+            bottomRow = s
             break
           }
         }
       }
-      if (!current) {
-        // Mirror IntersectionObserver when IO is unavailable or between frames:
-        // first anchor intersecting [topPad, viewBottom] in document order.
-        if (!observer || !observerReady) {
-          for (const { row, anchor } of anchors) {
-            const rect = anchor.getBoundingClientRect()
-            const top = Number.isFinite(rect.top) ? rect.top : row.getBoundingClientRect().top
-            const height = Number.isFinite(rect.height) && rect.height > 0 ? rect.height : 1
-            const bottom =
-              Number.isFinite(rect.bottom) && rect.bottom > top ? rect.bottom : top + height
-            if (bottom > topPad && top < viewBottom) {
-              current = row
-              break
-            }
-          }
-        }
-        // Deep jump where no anchor is visible: last anchor passed above topPad.
-        if (!current) {
-          const threshold = topPad + 1
-          for (const { row, anchor } of anchors) {
-            const rect = anchor.getBoundingClientRect()
-            const top = Number.isFinite(rect.top) ? rect.top : row.getBoundingClientRect().top
-            if (top > threshold) break
-            current = row
-          }
-        }
+
+      const upperHeading = sections.find(
+        (s) => s.anchor !== s.prose && visible(s.headingBox) && s.headingBox.top <= headingLimit,
+      )
+
+      const activeProse = sections.find(
+        (s) => s.proseBox.valid && s.proseBox.top <= top + 1 && s.proseBox.bottom > top,
+      )
+
+      let lastPassed: (typeof sections)[number] | undefined
+      const threshold = top + 1
+      for (const s of sections) {
+        const anchorTop = s.headingBox.passedTop ?? s.proseBox.passedTop ?? s.rowBox.passedTop
+        if (anchorTop === null) continue
+        if (anchorTop > threshold) break
+        lastPassed = s
       }
-      current ??= rows[0] ?? null
-      setReadingRow(current)
+
+      const firstVisible = sections.find(
+        (s) => visible(s.headingBox) || visible(s.proseBox) || visible(s.rowBox),
+      )
+
+      const current =
+        bottomRow ?? upperHeading ?? activeProse ?? lastPassed ?? firstVisible ?? sections[0]
+
+      setReadingRow(current?.row ?? null)
     }
     const schedule = (): void => {
       if (cleanupIfDetached()) return
       if (!frame) frame = win.requestAnimationFrame(read)
     }
     const ensureObserver = (): void => {
-      if (
-        cleanupIfDetached() ||
-        anchors.length === 0 ||
-        typeof win.IntersectionObserver !== 'function'
-      )
-        return
+      if (cleanupIfDetached()) return
+      // Remeasure viewport-relative sticky offsets (e.g. vh/calc/clamp) on every
+      // viewport, visibility, or font update even when IntersectionObserver is unavailable.
       const topPx = Math.round(headerOffset(true))
+      if (anchors.length === 0 || typeof win.IntersectionObserver !== 'function') return
       const bottomPx = stripOffset()
       const margin = `${topPx > 0 ? `-${topPx}px` : '0px'} 0px ${bottomPx > 0 ? `-${bottomPx}px` : '0px'} 0px`
       if (observer && margin === observedMargin) return
       observer?.disconnect()
-      intersecting.clear()
-      observerReady = false
       observedMargin = margin
       observer = new win.IntersectionObserver(
-        (entries) => {
+        () => {
           if (cleanupIfDetached()) return
-          observerReady = true
-          for (const entry of entries) {
-            if (entry.isIntersecting && entry.intersectionRatio > 0) intersecting.add(entry.target)
-            else intersecting.delete(entry.target)
-          }
           schedule()
         },
         { rootMargin: margin },
@@ -1615,7 +1607,7 @@ function resolveRowAnchor(row: HTMLElement): HTMLElement {
 /**
  * Measures the effective top reading-line offset in pixels from `--mn-sticky-top`
  * on a `[data-mn-root]` element (clamped to `<= 45%` of `window.innerHeight`),
- * matching the exact `IntersectionObserver` top inset used by {@link attachMarginNotes}.
+ * matching the top reading-line offset used by {@link attachMarginNotes}.
  *
  * Supports plain `px`/`rem` lengths as well as CSS `calc()`, `clamp()`, `vh`,
  * and nested custom properties.
@@ -1696,19 +1688,14 @@ export interface ScrollMarginNotesSectionOptions {
 }
 
 /**
- * Scrolls a `[data-mn-row]` (or any descendant element inside a row, such as a
- * section heading) reliably into the active mobile reading position under the
- * topmost-intersecting-anchor rule.
+ * Scrolls a `[data-mn-row]` (or descendant) into the active mobile reading
+ * position: places its anchor in the upper reading band below `--mn-sticky-top`
+ * (`[top, min(top + 140, viewportHeight - stripHeight)]`) and clears the prior
+ * row above `--mn-sticky-top`.
  *
- * Ensures the previous row's anchor (for example a heading-free lead's
- * `[data-mn-prose]` container) clears strictly above `--mn-sticky-top` while
- * keeping the target section's anchor intersecting the reading band. Works
- * identically with both sticky headers (`--mn-sticky-top: calc(var(--header-height) + 1rem)`)
- * and non-sticky headers (`--mn-sticky-top: 1rem`..`1.5rem`).
- *
- * @param target - A `[data-mn-row]` element or any element inside one.
+ * @param target - A `[data-mn-row]` element or descendant.
  * @param options - Optional scroll behavior and breathing margin.
- * @returns The computed vertical scroll position (`scrollY`) scrolled to.
+ * @returns The computed vertical `scrollY` scrolled to.
  */
 export function scrollMarginNotesSectionIntoView(
   target: HTMLElement,

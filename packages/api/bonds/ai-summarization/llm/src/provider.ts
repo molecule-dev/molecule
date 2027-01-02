@@ -142,34 +142,14 @@ export interface LlmSummarizationConfig {
 }
 
 /**
- * Creates an LLM summarization provider.
+ * Creates an LLM summarization provider over `config.aiProvider` or the bonded
+ * `@molecule/api-ai` provider. Capped calls default to `sentences: 1` and
+ * `maxAttempts: 3`, run `cleanSummary()` + `firstSentences()` + `validateSummary`,
+ * send `input.text` as the first user message and `input.focus` in `params.system`,
+ * and return system instructions in `result.prompt`.
  *
- * Composes the `ai` chat provider (`@molecule/api-ai`): an AI provider MUST be
- * bonded first (`bond('ai', <provider>)`), or `summarize()` throws, unless
- * `config.aiProvider` supplies one directly. The module-level `provider` is
- * this factory with no config.
- *
- * Capped defaults: `1` complete sentence (`constraints.sentences ?? 1`), `3`
- * attempts (`constraints.maxAttempts ?? 3`). Runs `cleanSummary()` and
- * `firstSentences()` without mid-sentence slicing, validates caps, and retries.
- * Checks `meetsCap()` and `validateSummary` with measured feedback, throwing on
- * exhaustion unless `onCapFailure: 'empty'`.
- *
- * Transport vs provenance metadata:
- * - `input.text` is sent as the first `user` message in `params.messages`.
- * - `input.focus` is incorporated into `params.system` (`Focus on: ...`) and
- *   hashed into `summaryKey()` / `summaryContentKey()`.
- * - `options.prompt` on `summarizeCachedStrict()` / `createPublishedSummaries()`
- *   is recorded provenance metadata only (never sent in `params.messages` or
- *   `params.system`, and not hashed into cache keys).
- * - `result.prompt` returns the provider's generated system instructions
- *   (from `format`, active caps ~70% word / ~75% char target, `sentences`, and
- *   `input.focus`).
- * - Retry feedback appends additional `assistant` and `user` messages to
- *   `params.messages` while keeping `params.system` intact.
- *
- * @param config - Optional `ai` provider, default model, retry cap, and validator policy.
- * @returns An `AISummarizationProvider` composed over the `ai` bond.
+ * @param config - Optional `aiProvider`, default model, retry cap, and validator policy.
+ * @returns `AISummarizationProvider` backed by the AI provider.
  */
 export function createProvider(config: LlmSummarizationConfig = {}): AISummarizationProvider {
   const resolvedConfig: LlmSummarizationConfig = { ...config }
@@ -615,19 +595,13 @@ export interface SummaryPolicyOptions {
 }
 
 /**
- * Wraps an `AISummarizationProvider` while preserving its underlying LLM config
- * and cache-key identity (`aiProvider`, `model`, `policyId`, `validateSummary`,
- * `maxAttempts`).
- *
- * Transparent decorators (such as logging, telemetry, or adjusting
- * `maxAttempts` without changing `model` or `policyId`) reuse the exact same
- * cache key as `base`. Supplying `model` or `policyId` isolates cached entries
- * under that distinct model or policy. Supplying `validateSummary` enforces the
- * predicate consistently across both fresh retries and cached reads so rejected
- * content is never accepted as `withinCap: true` or cached.
+ * Wraps an `AISummarizationProvider` while preserving its underlying cache
+ * identity (`aiProvider`, `model`, `policyId`, `validateSummary`, `maxAttempts`).
+ * Setting `model` or `policyId` isolates cache keys; `validateSummary` applies
+ * to both fresh retries and cached reads.
  *
  * @param base - Underlying summarization provider to wrap.
- * @param options - Optional overrides, validation policy, retry budget, or call middleware.
+ * @param options - Optional overrides, validator, retry budget, or middleware.
  * @returns Decorated `AISummarizationProvider` preserving cache identity.
  */
 export function decorateSummarizer(
@@ -802,18 +776,13 @@ export function decorateSummarizer(
 }
 
 /**
- * Attaches a bounded retry budget, optional model override, and/or validation
- * policy to an `AISummarizationProvider` while preserving its underlying cache
- * identity.
- *
- * When `id`/`policyId` and `model` are omitted, the wrapped provider reuses the
- * exact same cache key as `base` while revalidating both fresh outputs and
- * cached rows against `validate` / `validateSummary`. When `id`/`policyId` or
- * `model` is set, cached summaries remain isolated under that policy or model.
+ * Attaches a retry budget, optional model override, and/or validation policy
+ * to an `AISummarizationProvider` while preserving cache identity (isolating
+ * cache keys when `id`/`policyId` or `model` is set).
  *
  * @param base - Underlying summarization provider.
- * @param policy - Policy options (`id`/`policyId`, `model`, `maxAttempts`, `validate`/`validateSummary`).
- * @returns Policy-enforcing `AISummarizationProvider` preserving cache identity.
+ * @param policy - Policy options (`id`/`policyId`, `model`, `maxAttempts`, `validate`).
+ * @returns Policy-enforcing `AISummarizationProvider`.
  */
 export function withSummaryPolicy(
   base: AISummarizationProvider,

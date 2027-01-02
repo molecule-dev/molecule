@@ -4,7 +4,12 @@
  * @module
  */
 
-import { forwardRef } from 'react'
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import { getClassMap } from '@molecule/app-ui'
 import { Box, registerInline } from '@molecule/app-ui-react/elements'
@@ -15,7 +20,9 @@ import { rootProps } from '../utilities/rootProps.js'
 /**
  * Badge component.
  */
-export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
+export const Badge: ForwardRefExoticComponent<
+  PropsWithoutRef<BadgeProps> & RefAttributes<HTMLSpanElement>
+> = forwardRef<HTMLSpanElement, BadgeProps>(
   (
     {
       children,

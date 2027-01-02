@@ -4,7 +4,12 @@
  * @module
  */
 
-import { forwardRef } from 'react'
+import {
+  forwardRef,
+  type ForwardRefExoticComponent,
+  type PropsWithoutRef,
+  type RefAttributes,
+} from 'react'
 
 import type { ContainerClassOptions, CSSProperties, Size, SpacerProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
@@ -31,7 +36,9 @@ function isGap(value: unknown): value is Size | 'none' {
 /**
  * Container component.
  */
-export const Container = forwardRef<HTMLDivElement, ContainerProps>(
+export const Container: ForwardRefExoticComponent<
+  PropsWithoutRef<ContainerProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, ContainerProps>(
   (
     {
       children,
@@ -75,7 +82,9 @@ Container.displayName = 'Container'
 /**
  * Flex container component.
  */
-export const Flex = forwardRef<HTMLDivElement, FlexProps>(
+export const Flex: ForwardRefExoticComponent<
+  PropsWithoutRef<FlexProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, FlexProps>(
   (
     { children, direction = 'row', justify, align, wrap, gap, className, style, testId, ...rest },
     ref,
@@ -132,7 +141,9 @@ Flex.displayName = 'Flex'
 /**
  * Grid container component.
  */
-export const Grid = forwardRef<HTMLDivElement, GridProps>(
+export const Grid: ForwardRefExoticComponent<
+  PropsWithoutRef<GridProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, GridProps>(
   ({ children, columns, rows, gap, columnGap, rowGap, className, style, testId, ...rest }, ref) => {
     const cm = getClassMap()
 
@@ -173,7 +184,9 @@ Grid.displayName = 'Grid'
 /**
  * Spacer component.
  */
-export const Spacer = forwardRef<HTMLDivElement, SpacerProps>(
+export const Spacer: ForwardRefExoticComponent<
+  PropsWithoutRef<SpacerProps> & RefAttributes<HTMLDivElement>
+> = forwardRef<HTMLDivElement, SpacerProps>(
   ({ size = 'md', horizontal, className, style, testId, ...rest }, ref) => {
     const cm = getClassMap()
 

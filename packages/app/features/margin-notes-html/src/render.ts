@@ -129,17 +129,12 @@ function isTargetAttrsOptions(
 }
 
 /**
- * Builds a typed {@link MarginNotesTargetAttrMap} for an inner target element inside a
- * `targetsInHtml` block.
+ * Builds an unescaped {@link MarginNotesTargetAttrMap} for an inner target inside a
+ * `targetsInHtml` block, ready for {@link mergeMarginNotesTargetAttrs} and
+ * {@link serializeMarginNotesTargetAttrs}. Include linked `noteIds` on the owning block too.
  *
- * Values are stored unescaped so maps can be merged repeatedly with
- * {@link mergeMarginNotesTargetAttrs} before escaping once in
- * {@link serializeMarginNotesTargetAttrs}. Remember to include every linked inner
- * `noteIds` entry in the owning block's `noteIds` so {@link renderMarginNotes}
- * places those notes in the gutter and wires mobile panel behavior.
- *
- * @param options - Note links and optional margin-mark metadata.
- * @returns A typed attribute map for the inner target element.
+ * @param options - Target note links and optional margin-mark metadata.
+ * @returns Typed attribute map for the inner target.
  */
 export function buildMarginNotesTargetAttrs(
   options: MarginNotesTargetAttrsOptions,
@@ -163,23 +158,13 @@ export function buildMarginNotesTargetAttrs(
 }
 
 /**
- * Idempotently merges any number of {@link MarginNotesTargetAttrMap} objects and/or
- * {@link MarginNotesTargetAttrsOptions} inputs into one {@link MarginNotesTargetAttrMap}.
+ * Idempotently merges attribute maps and option objects into one unescaped
+ * {@link MarginNotesTargetAttrMap}: ordered unions for `data-mn-notes`, `class`,
+ * `aria-describedby`, and `aria-description`; single `data-mn-target`/`data-mn-marked`; explicit
+ * `tabindex` overrides default `'0'`. Escape once via {@link serializeMarginNotesTargetAttrs}.
  *
- * Merge guarantees:
- * - Note IDs combine as an ordered union (deduplicated, preserving first-seen order).
- * - Emits at most one `data-mn-target` and one `data-mn-notes` attribute.
- * - Preserves unrelated attributes (such as `id`, `class`, `data-*`) and explicit
- *   accessibility attributes (`tabindex`, `role`, `aria-label`, `aria-describedby`,
- *   `aria-description`). An explicit `tabindex` always overrides the default `'0'`.
- * - Combines marked state as a union: if any source marks the element, `data-mn-marked`
- *   remains `true` and distinct `aria-description` / `markLabel` segments are preserved
- *   without duplication.
- * - Stores unescaped values so repeated merges never double-escape; call
- *   {@link serializeMarginNotesTargetAttrs} once when rendering HTML.
- *
- * @param sources - Attribute maps and/or target attribute option objects to merge in order.
- * @returns One normalized, merged attribute map.
+ * @param sources - Attribute maps or option objects to merge in order.
+ * @returns Normalized merged attribute map.
  */
 export function mergeMarginNotesTargetAttrs(
   ...sources: readonly MarginNotesTargetAttrsSource[]
@@ -290,16 +275,12 @@ export function mergeMarginNotesTargetAttrs(
 }
 
 /**
- * Serializes a {@link MarginNotesTargetAttrMap} into an HTML attribute string,
- * escaping every attribute value once.
+ * Serializes a {@link MarginNotesTargetAttrMap} into an HTML attribute string, escaping values
+ * once. Boolean `true` (and empty `data-mn-target`/`data-mn-marked`) emit bare attributes;
+ * `false`/`null`/`undefined` are omitted; case-variant duplicates deduplicate; invalid names throw `TypeError`.
  *
- * Boolean `true` values (and empty strings on `data-mn-target` / `data-mn-marked`)
- * serialize as bare boolean attributes; `false`, `null`, and `undefined` values
- * are omitted. Duplicate case-variant keys are deduplicated before serialization,
- * and invalid HTML attribute names throw a `TypeError`.
- *
- * @param attrs - Attribute map produced by {@link buildMarginNotesTargetAttrs} or {@link mergeMarginNotesTargetAttrs}.
- * @returns An HTML attribute string suitable for embedding in an opening tag.
+ * @param attrs - Attribute map to serialize.
+ * @returns HTML attribute string for an opening tag.
  */
 export function serializeMarginNotesTargetAttrs(attrs: MarginNotesTargetAttrMap): string {
   const normalized = mergeMarginNotesTargetAttrs(attrs)
@@ -338,16 +319,12 @@ export function serializeMarginNotesTargetAttrs(attrs: MarginNotesTargetAttrMap)
 }
 
 /**
- * Convenience string-rendering API that formats `data-mn-target`, `data-mn-notes`,
- * `tabindex="0"`, `data-mn-marked`, and `aria-description` attributes for a single
- * inner target element inside a `targetsInHtml` block.
- *
- * When attaching multiple note groups or preserving existing attributes on one
- * element, use {@link buildMarginNotesTargetAttrs}, {@link mergeMarginNotesTargetAttrs},
- * and {@link serializeMarginNotesTargetAttrs} instead of concatenating two strings.
+ * Formats `data-mn-target`, `data-mn-notes`, `tabindex="0"`, `data-mn-marked`, and
+ * `aria-description` as an HTML attribute string for one `targetsInHtml` inner target. Use
+ * {@link buildMarginNotesTargetAttrs} + {@link mergeMarginNotesTargetAttrs} when combining groups.
  *
  * @param options - Note links and optional margin-mark metadata.
- * @returns An HTML attribute string suitable for embedding in an opening tag.
+ * @returns Escaped HTML attribute string.
  */
 export function marginNotesTargetAttrs(options: MarginNotesTargetAttrsOptions): string {
   return serializeMarginNotesTargetAttrs(buildMarginNotesTargetAttrs(options))
@@ -387,18 +364,13 @@ export interface CreateMarginNotesPieceAttributesOptions {
 }
 
 /**
- * Creates a render-time per-piece attribute resolver compatible with
- * `@molecule/app-markdown-marked`'s `parseMarkdownBlocks(markdown, { pieceAttributes })`.
+ * Creates a render-time `pieceAttributes` resolver for `parseMarkdownBlocks()`. Annotates inner
+ * pieces of multi-piece blocks (`pieces.length > 1`, or leaf blocks when `includeLeafBlocks` is
+ * `true`) with target, note, focus, and mark attributes.
  *
- * By default, only annotates inner pieces of multi-piece composite blocks
- * (`block.pieces.length > 1`, such as blockquotes, lists, and tables) so
- * `targetsInHtml: true` blocks attach `data-mn-target`, `data-mn-notes`,
- * `tabindex="0"`, `data-mn-marked`, and `aria-description` directly during
- * rendering without post-hoc HTML string replacement.
- *
- * @param resolve - Returns target options for a piece, or `null`/`undefined` when unannotated.
- * @param options - Optional default `markLabel` and `includeLeafBlocks` flag.
- * @returns A callback returning a {@link MarginNotesTargetAttrMap} (or `undefined`).
+ * @param resolve - Returns target options for a piece, or `null`/`undefined`.
+ * @param options - Optional default `markLabel` and `includeLeafBlocks`.
+ * @returns Per-piece attribute resolver.
  */
 export function createMarginNotesPieceAttributes<
   Piece extends MarginNotesPieceLike = MarginNotesPieceLike,
@@ -576,16 +548,13 @@ function resolveUniqueRootId(
 }
 
 /**
- * Renders single-node HTML (`align: 'row' | 'first-target'`, `collision: 'space-targets' | 'stack'`);
- * accent slots (`data-mn-accent="1".."3"`) follow declared `kinds` order with zero inline `style`,
- * while explicit `kind.accent` hex or slot `> 3` emits inline `--mn-note-accent`.
- *
- * Targets emit space-separated `data-mn-notes="id1 id2"` (match via `[data-mn-notes~="id"]`);
- * phones (`< 768px`) move active `[data-mn-note]` nodes from gutter into `[data-mn-panel][data-mn-open]`
- * (`data-mn-where="panel"`) and restore them to `[data-mn-home]` on dismiss or resize `>= 768px`.
+ * Renders single-node HTML (`align: 'row' | 'first-target'`, `collision: 'space-targets' | 'stack'`).
+ * Slots `1..3` use `data-mn-accent` without inline `style` (custom `kind.accent` or slot `> 3`
+ * adds inline `--mn-note-accent`). Emits space-separated `data-mn-notes` and `< 768px` panel
+ * container (`[data-mn-panel]`).
  *
  * @param options - See {@link RenderMarginNotesOptions}.
- * @returns The layout (`html`, `switchesHtml`, `hasNotes`).
+ * @returns `{ html, switchesHtml, hasNotes }`.
  */
 export function renderMarginNotes(options: RenderMarginNotesOptions): RenderedMarginNotes {
   const {
