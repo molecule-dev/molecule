@@ -11352,7 +11352,7 @@
       "group": "features",
       "source": "packages/app/features/ide-angular",
       "sourceSha256": "a5f314b786cdc8cb797eea26710947f0c1e804cbcb5d78701c42ff814b117a6e",
-      "version": "1.7.5",
+      "version": "1.7.6",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11397,8 +11397,8 @@
     "@molecule/app-ide-panel-logic": {
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
-      "sourceSha256": "1d77982b247e42295dd3157d473e3148641efd1a2190a3bd6967b710a883b0cc",
-      "version": "1.12.3",
+      "sourceSha256": "a28e4b51cc0c40d201e8a69a250caa5f5074649a40a3fae4e80ea22d098a23e1",
+      "version": "1.12.4",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdePanelLogic.kt"
@@ -11422,7 +11422,7 @@
       "group": "features",
       "source": "packages/app/features/ide-react",
       "sourceSha256": "bf8f4fefb5e78518f2855d34874364c1daa92f54e8ef3d6f75684554bb1a920e",
-      "version": "4.11.5",
+      "version": "4.11.6",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11444,7 +11444,7 @@
       "group": "features",
       "source": "packages/app/features/ide-solid",
       "sourceSha256": "679365d7f2b5923bcf3efd32eee4ac25ff2fdd0a6c444c4dadc81ead22a682bb",
-      "version": "1.7.5",
+      "version": "1.7.6",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11466,7 +11466,7 @@
       "group": "features",
       "source": "packages/app/features/ide-svelte",
       "sourceSha256": "ac6f0108c713f07160be2e53af48274bd2c3f398f247737f981ee0e80d45e036",
-      "version": "2.6.5",
+      "version": "2.6.6",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -11488,7 +11488,7 @@
       "group": "features",
       "source": "packages/app/features/ide-vue",
       "sourceSha256": "58d62e449335bb269348f1993085132fcc22ed4cf986d8604ffef0ee9c5db08b",
-      "version": "1.7.5",
+      "version": "1.7.6",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/IdeWorkspace.kt",
@@ -16956,8 +16956,8 @@
     "@molecule/app-margin-notes-html": {
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
-      "sourceSha256": "04bab7ec41fea29f979c3f99d178cac59ccf7e91470ce7738da275f788324a36",
-      "version": "1.9.0",
+      "sourceSha256": "2e32453e3cb6e8881127d29398c9ff27da21aa6e10a08b7b19c10baa2a70c8e4",
+      "version": "1.10.0",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/PlatformWebFeatures.kt"
@@ -17087,8 +17087,8 @@
     "@molecule/app-markdown-marked": {
       "group": "bonds",
       "source": "packages/app/bonds/markdown/marked",
-      "sourceSha256": "a352c08e679ad1ae874fa0b3fa0038caa1c60f0cbad610bdeaaea785d5290ea4",
-      "version": "1.5.1",
+      "sourceSha256": "c8da2629d6f2adea539d42c80976af0016b6f84ab10483d14dfb480b2a91f872",
+      "version": "1.6.0",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/BondsRealtimeDbContent.kt"
@@ -20600,8 +20600,8 @@
     "@molecule/app-query": {
       "group": "core",
       "source": "packages/app/core/query",
-      "sourceSha256": "7c5b31a1231c05ab1fd4ce1b1f8e49f9b0b6aef10f7f784ebcb972d064a76c49",
-      "version": "1.6.0",
+      "sourceSha256": "d94536377ac75bcd90899c636e2858c820638d408323408d07f55e9124c3da56",
+      "version": "1.6.1",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/Foundations.kt",
@@ -20653,7 +20653,7 @@
       "group": "features",
       "source": "packages/app/features/query-angular",
       "sourceSha256": "8b8847275548fef6b88bf0feceb9e03a6b57f560af4effa1693e8a209e6240f9",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -20703,7 +20703,7 @@
       "group": "features",
       "source": "packages/app/features/query-react",
       "sourceSha256": "6ecdb5a9124e2e4ab8466ff96608ef531352489bc1978a14480319a04c8c87c5",
-      "version": "1.11.0",
+      "version": "1.11.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -20719,7 +20719,7 @@
       "group": "features",
       "source": "packages/app/features/query-solid",
       "sourceSha256": "33a6525b1f724956df692d76d651c79c31e94589cfe80346ead3198d49d21f22",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -20735,7 +20735,7 @@
       "group": "features",
       "source": "packages/app/features/query-svelte",
       "sourceSha256": "d061fe14c0fc91264f73c3ff04151c40ee8d97d68d939c1150db27c0e5e37eb3",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -20767,7 +20767,7 @@
       "group": "features",
       "source": "packages/app/features/query-vue",
       "sourceSha256": "27780c9750e5447b633659b9a0627754e4ab5cb96329b2b4bc7f1194db2cc858",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FeatureQuerySettingsRules.kt"
@@ -21769,8 +21769,8 @@
     "@molecule/app-routing": {
       "group": "core",
       "source": "packages/app/core/routing",
-      "sourceSha256": "0a641b483885109c494a14f0df054d648d13788a829295df22a179dfa46d7341",
-      "version": "1.5.4",
+      "sourceSha256": "45da8ed3cd058bba02d828842af3a72d92e14ebb41e7c943e4b82669370374a9",
+      "version": "1.5.5",
       "status": "verified",
       "implementation": [
         "src/commonMain/kotlin/Core.kt",
@@ -25999,8 +25999,8 @@
     "@molecule/app-ui": {
       "group": "core",
       "source": "packages/app/core/ui",
-      "sourceSha256": "2ae888855cd3b3d7427bfe9f98795c471d1cb3608de79215493ed6a113ef63e9",
-      "version": "1.26.3",
+      "sourceSha256": "d6ea84b9a62929e74d9233c6bd3fc0c9cd3a85da53edae45bb3d534704ea45f7",
+      "version": "1.26.4",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/App.kt",
@@ -26033,8 +26033,8 @@
     "@molecule/app-ui-angular": {
       "group": "frameworks",
       "source": "packages/app/frameworks/angular-ui",
-      "sourceSha256": "ef4b6ee35d955536c3632d2c1a2e0cfee3f7f3df83c9de40000eb8159c1a0cb3",
-      "version": "1.18.0",
+      "sourceSha256": "c268543bc1978cac7477bd946426fd13542382ab2c31db42824a50e46cf84927",
+      "version": "1.18.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FrameworkBindingsAndUi.kt"
@@ -26069,8 +26069,8 @@
     "@molecule/app-ui-react": {
       "group": "frameworks",
       "source": "packages/app/frameworks/react-ui",
-      "sourceSha256": "bcd9548b8120366c1d73affcdbcadecbe051f87c2762982f533d454522401caa",
-      "version": "4.20.3",
+      "sourceSha256": "43b252eb50de98803dc2be850782b4697ffc64764e2088c4c98516daa984b8fd",
+      "version": "4.20.4",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FrameworkBindingsAndUi.kt"
@@ -26090,7 +26090,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/react-native-ui",
       "sourceSha256": "e7fd3deff23a81a041ca810ac8f88beb84c2e11ad669c37695bd655826394684",
-      "version": "2.8.5",
+      "version": "2.8.6",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FrameworkBindingsAndUi.kt"
@@ -26129,8 +26129,8 @@
     "@molecule/app-ui-solid": {
       "group": "frameworks",
       "source": "packages/app/frameworks/solid-ui",
-      "sourceSha256": "fa8281e4c84a9ab90143e9721ad4444244827a23a9769cfe7c10246250fb7327",
-      "version": "1.17.0",
+      "sourceSha256": "407f31349a22d327a76cb832a9e4f9b188c3b30b4f9e874329e3a4ec757832f8",
+      "version": "1.17.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FrameworkBindingsAndUi.kt"
@@ -26149,8 +26149,8 @@
     "@molecule/app-ui-svelte": {
       "group": "frameworks",
       "source": "packages/app/frameworks/svelte-ui",
-      "sourceSha256": "2fc8d7595bf39e8981f556fe9ada665d06bf3e4a7ede1af94666afd15496f48e",
-      "version": "1.17.0",
+      "sourceSha256": "131ca9b1db4b6b616072e4f9579c69782013c9a089118c3ed1a488113c716f0c",
+      "version": "1.17.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FrameworkBindingsAndUi.kt"
@@ -26170,7 +26170,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/ui/tailwind",
       "sourceSha256": "fc47296f18ee6657cf3af7f37ca55d86710b7482c448503f8abdb9c662f63be1",
-      "version": "1.9.2",
+      "version": "1.9.3",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/BondsStateStorageThemeUi.kt"
@@ -26201,8 +26201,8 @@
     "@molecule/app-ui-vue": {
       "group": "frameworks",
       "source": "packages/app/frameworks/vue-ui",
-      "sourceSha256": "5ce3db2b9a5b7abb30ad02034c40cfedf3800879c9224cfb37cda74a6e7516fc",
-      "version": "1.16.0",
+      "sourceSha256": "39b736ac293c84faa033949902217fed1652eac73dc4890ee18cad397f196c54",
+      "version": "1.16.1",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/FrameworkBindingsAndUi.kt"
@@ -26630,8 +26630,8 @@
     "@molecule/app-vite-config-default": {
       "group": "features",
       "source": "packages/app/features/vite-config-default",
-      "sourceSha256": "e6642f553b1cb5b220e7d3570c39ef60a17d4ba71f37daee25db1086df3b1cf7",
-      "version": "1.14.5",
+      "sourceSha256": "3258a2ecf282b7d684acb5ab7b014342f28b012473eb5067acf7585f443a9e7e",
+      "version": "1.14.6",
       "status": "partial",
       "implementation": [
         "src/commonMain/kotlin/PlatformWebFeatures.kt"

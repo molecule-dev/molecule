@@ -5831,7 +5831,7 @@
     "group": "resources",
     "source": "packages/api/resources/article",
     "version": "1.12.8",
-    "sha256": "c0a051bc3e5fc9ccc91bfe681e337324ca254421f47b276c8f452ede65b50ddc",
+    "sha256": "9ec0639565cec1c2e6ce6ff6610f3982ceb32fe44d2dea5c66362008a56f7894",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -5887,7 +5887,7 @@
     "group": "resources",
     "source": "packages/api/resources/comment",
     "version": "1.8.7",
-    "sha256": "7873a6d9aacd9fc6174007e4ebfa05f8a15664d54f172671274c94bb733af2c5",
+    "sha256": "c4f8a93c203049b154a001dde53af5dd75dbec84ba52543a407faade416ca20f",
     "dependencies": [
       "@molecule/api-database",
       "@molecule/api-i18n",
@@ -6765,7 +6765,7 @@
     "group": "utilities",
     "source": "packages/api/utilities/static-site",
     "version": "1.3.0",
-    "sha256": "8f91326db8b1b25231c748be3b0f1dcf32b28bdbd5a668f0a9c51de25c4db38c",
+    "sha256": "b446d34daf04220c9c246e00ad7326dedfbd83d1d162396e2223a31a1d71c7be",
     "dependencies": [
       "@molecule/api-agent-transcript-autodetect",
       "@molecule/api-ai-summarization-llm",
