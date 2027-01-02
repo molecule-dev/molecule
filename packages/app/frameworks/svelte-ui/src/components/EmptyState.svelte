@@ -6,6 +6,8 @@
   import { PresentWhileContent } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
 
+  import { reactAttrs, withoutEvents } from '../attrs.js'
+  import { spreadEvents } from '../dom.js'
   import { reactStyle } from '../style.js'
   import type { EmptyStateProps } from '../types.js'
 
@@ -20,17 +22,24 @@
     style,
     testId,
     automationId,
+    disabled: _disabled,
+    ...rest
   }: EmptyStateProps = $props()
 
   const cm = $derived(getClassMap())
+  const attributes = $derived(reactAttrs(withoutEvents(rest)))
+  const resolvedTestId = $derived(testId ?? attributes['data-testid'])
+  const resolvedMolId = $derived(automationId ?? attributes['data-mol-id'])
 </script>
 
 <div
   bind:this={ref}
   class={cm.cn(cm.emptyState, className)}
   use:reactStyle={style}
-  data-testid={testId}
-  data-mol-id={automationId}
+  {...attributes}
+  use:spreadEvents={rest}
+  data-testid={resolvedTestId}
+  data-mol-id={resolvedMolId}
 >
   {#if icon}<PresentWhileContent class={cm.emptyStateIcon}>{@render icon?.()}</PresentWhileContent
     >{/if}

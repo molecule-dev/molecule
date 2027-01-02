@@ -137,6 +137,8 @@ describe('first-read contract documentation and exports', () => {
     expect(beforeFirstH2).toContain('PaginatedResponse<Article>')
     expect(beforeFirstH2).toContain('TagCount[]')
     expect(beforeFirstH2).toContain('preserveSlug')
+    expect(beforeFirstH2).toMatch(/status=draft\\\|all.*viewer/i)
+    expect(doc).toMatch(/status=all.*viewer/i)
 
     // Named validation section listing every real ARTICLE_LIMITS constant and exact value.
     const validationMatch = doc.match(/## Validation Limits\n([\s\S]*?)(?:\n## |\n@module)/)
@@ -365,12 +367,43 @@ describe('documented HTTP and service response shapes, defaults, access, and lim
     expect((await call(`/articles/${draftSlug}`, 'DELETE', 'bob')).status).toBe(404)
     expect((await call(`/articles/${draftSlug}`, 'GET', 'alice')).status).toBe(200)
 
-    // HTTP status=draft listing requires auth (401) and forbids cross-author (403)
+    // HTTP status=draft and status=all require auth (401), forbid cross-author (403),
+    // and scope results strictly to the authenticated viewer's own articles (including own published on status=all).
+    const bobPub = await call('/articles', 'POST', 'bob', {
+      title: 'Bob Public Post',
+      body: 'Bob body',
+    })
+    expect(bobPub.status).toBe(201)
+    const bobSlug = (bobPub.body as { slug: string }).slug
+
     expect((await call('/articles?status=draft')).status).toBe(401)
+    expect((await call('/articles?status=all')).status).toBe(401)
     expect((await call('/articles?status=draft&authorId=alice', 'GET', 'bob')).status).toBe(403)
+    expect((await call('/articles?status=all&authorId=alice', 'GET', 'bob')).status).toBe(403)
+
     const ownDrafts = await call('/articles?status=draft', 'GET', 'alice')
     expect(ownDrafts.status).toBe(200)
     expect((ownDrafts.body as { total: number }).total).toBe(1)
+
+    const aliceAll = await call('/articles?status=all', 'GET', 'alice')
+    expect(aliceAll.status).toBe(200)
+    expect(aliceAll.body).toMatchObject({ total: 2 })
+    expect((aliceAll.body as { data: Array<{ slug: string }> }).data.map((a) => a.slug)).toEqual([
+      draftSlug,
+      pubSlug,
+    ])
+
+    const bobAll = await call('/articles?status=all', 'GET', 'bob')
+    expect(bobAll.status).toBe(200)
+    expect(bobAll.body).toMatchObject({ total: 1 })
+    expect((bobAll.body as { data: Array<{ slug: string }> }).data.map((a) => a.slug)).toEqual([
+      bobSlug,
+    ])
+
+    // Default public listing (status=published) includes both Alice's and Bob's published articles.
+    const publicList = await call('/articles')
+    expect(publicList.status).toBe(200)
+    expect(publicList.body).toMatchObject({ total: 2 })
 
     // Direct listArticles() never throws 401/403
     expect(await listArticles({ status: 'draft' })).toMatchObject({ data: [], total: 0 })

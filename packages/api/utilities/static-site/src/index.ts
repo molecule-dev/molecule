@@ -38,12 +38,61 @@
  * - **Safety & isolation:** `publishStagedBuild()` runs atomic staging, rollback, and secret/link checks; `assertSafeOutDir()` blocks traversal; per-build state, Node-only.
  * - **URLs:** use `published.href(relPath)` for emitted files (`margin-notes.css`, `provenance.json`) and `withBase(routes.postPath(slug), site.basePath)` for HTML routes.
  * - **Conformance (`./testing`):** `createStaticSiteFixtureManager()` + `registerStaticSiteConformanceSuite()` run all 8 engine checks while isolating strict `localhostProsePolicy` and `publicationPolicies`.
- * - **Annotated (`./annotated`):** emits `<postDir>/{provenance.json,summaries.json,transcripts/*}`, unconditional `margin-notes.css`, conditional `margin-notes.js` (`layout.hasNotes === true`).
+ * - **Annotated (`./annotated`):** emits `<postDir>/{provenance.json,summaries.json,transcripts/*}`, `margin-notes.css`, conditional `margin-notes.js` (`hasNotes`). Keep default `.cache/summaries.json` across online and keyless builds; never swap to memory cache without keys.
  * - **Annotated policy:** H2 grouping, `includeLead: true` (`'lead'`), `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `'tldr'`; kinds `summary` (`follow`) + `provenance` (`follow`); summaries in `provenance.auxiliary`.
  *
- * @example
+ * ### Annotated Production Quick Start
+ *
+ * Keep persistent `.cache/summaries.json` active across both online and keyless
+ * (`summarizers: []`) builds; credentials control only `summarizers`:
+ *
  * ```typescript
- * // Executable ./annotated subpath Quick Start with transcript session, fixtures, strict policy, and CSP asset tags:
+ * import { buildSite, resolveSiteConfig } from '@molecule/api-static-site'
+ * import {
+ *   type AnnotatablePost,
+ *   type AnnotatedSummaryProvider,
+ *   createAnnotatedSiteHooks,
+ *   resolveAnnotatedPageRender,
+ * } from '@molecule/api-static-site/annotated'
+ *
+ * const buildAnnotated = async (
+ *   rootDir: string,
+ *   summarizers: readonly AnnotatedSummaryProvider[],
+ * ) =>
+ *   buildSite<AnnotatablePost>({
+ *     site: resolveSiteConfig({ rootDir, title: 'Docs' }),
+ *     hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+ *       summarizers,
+ *       sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160 },
+ *       failurePolicy: 'throw-on-provider-error',
+ *     }),
+ *     loadPosts: () => [
+ *       {
+ *         slug: 'architecture',
+ *         title: 'Architecture',
+ *         description: 'WAL failover.',
+ *         tags: [],
+ *         body: '## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover.',
+ *       },
+ *     ],
+ *     render: {
+ *       homePage: (s, _ps, _p, _t, _r, pub) => {
+ *         const page = resolveAnnotatedPageRender({ site: s, published: pub })
+ *         return `<!doctype html><html><head>${page.headStyles}</head><body><h1>Docs</h1></body></html>`
+ *       },
+ *       postPage: (s, post, _n, routes, pub) => {
+ *         const page = resolveAnnotatedPageRender({ site: s, post, routes, published: pub })
+ *         return `<!doctype html><html><head>${page.headStyles}</head><body>${page.switchesHtml}${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+ *       },
+ *     },
+ *   })
+ * console.log(typeof buildAnnotated)
+ * ```
+ *
+ * ### Annotated Testing Example (In-Memory Cache & Fixture Summarizer)
+ *
+ * ```typescript
+ * // Testing-only ./annotated example using an isolated in-memory cache and scripted fixture summarizer:
  * import {
  *   createAnnotatedAssetTags,
  *   createFixtureSummarizer,
@@ -51,7 +100,7 @@
  *   prepareAnnotatedDocument,
  * } from '@molecule/api-static-site/annotated'
  *
- * const cache = createMemorySummaryCache()
+ * const cache = createMemorySummaryCache({ isolated: true })
  * const summarizer = createFixtureSummarizer(
  *   ['Replicates write-ahead logs across zones for deterministic failover.'],
  *   { model: 'fixture-model-v1' },

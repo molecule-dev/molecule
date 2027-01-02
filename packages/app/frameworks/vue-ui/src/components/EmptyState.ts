@@ -10,7 +10,13 @@ import type { EmptyStateProps } from '@molecule/app-ui'
 import { getClassMap } from '@molecule/app-ui'
 import { toChildArray } from '@molecule/app-vue'
 
-import { childProp, classOf, renderedDefaultChildren, styleOf } from '../utilities/attrs.js'
+import {
+  childProp,
+  classOf,
+  renderedDefaultChildren,
+  restAttrs,
+  styleOf,
+} from '../utilities/attrs.js'
 import { useElementRef } from '../utilities/elementRef.js'
 
 /**
@@ -34,6 +40,7 @@ export const EmptyState = defineComponent({
     style: [String, Object] as PropType<EmptyStateProps['style']>,
     testId: String,
     automationId: String,
+    disabled: Boolean,
   },
   setup(props, { attrs, slots, expose }) {
     const cm = getClassMap()
@@ -56,14 +63,19 @@ export const EmptyState = defineComponent({
       if (description) children.push(h('p', { class: cm.emptyStateDescription }, [description]))
       if (action) children.push(h('div', { class: cm.emptyStateAction }, [action]))
 
+      const rest = restAttrs(attrs)
+      const resolvedTestId = props.testId ?? rest['data-testid']
+      const resolvedMolId = props.automationId ?? rest['data-mol-id']
+
       return h(
         'div',
         {
+          ...rest,
           ref: element,
           class: cm.cn(cm.emptyState, ...classOf(props.className, attrs)),
           style: styleOf(props.style, attrs),
-          'data-testid': props.testId,
-          'data-mol-id': props.automationId,
+          'data-testid': resolvedTestId,
+          'data-mol-id': resolvedMolId,
         },
         [...children, ...(composed ?? [])],
       )

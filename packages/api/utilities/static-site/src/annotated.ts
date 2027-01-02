@@ -1,60 +1,63 @@
 /**
- * Annotated-document publishing pipeline, strict-CSP asset helpers, site hooks,
- * and deterministic summary test fixtures for `@molecule/api-static-site/annotated`.
+ * Annotated-document publishing pipeline, persistent summary cache ownership,
+ * strict provenance, strict-CSP assets, site hooks, and test fixtures for
+ * `@molecule/api-static-site/annotated`.
  *
- * Lazily loads optional `@molecule/*` peers on demand; `AISummarizationProvider`
- * and `SummaryCache` instances are directly assignable without casts.
+ * Lazily loads optional `@molecule/*` companions on demand;
+ * `AISummarizationProvider` and `SummaryCache` instances are directly
+ * assignable without casts.
  *
  * @example
  * ```typescript
  * import { composeBuildSiteHooks, withBase } from '@molecule/api-static-site'
  * import {
  *   type AnnotatablePost,
+ *   type AnnotatedSummaryProvider,
  *   createAnnotatedSiteHooks,
- *   createFixtureSummarizer,
- *   createMemorySummaryCache,
  *   resolveAnnotatedPageRender,
  * } from '@molecule/api-static-site/annotated'
  *
- * const hooks = composeBuildSiteHooks<AnnotatablePost>(
- *   createAnnotatedSiteHooks<AnnotatablePost>({
- *     cache: createMemorySummaryCache(),
- *     summarizers: [
- *       createFixtureSummarizer(['Replicates WAL across zones for failover.'], { model: 'fixture-v1' }),
- *     ],
- *     sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, includeLead: false },
- *     failurePolicy: 'throw-on-provider-error',
- *   }),
- *   { extraFiles: () => ({ 'site.css': 'body { margin: 0; }\n' }) },
- * )
- * console.log(typeof hooks.extraFiles, typeof resolveAnnotatedPageRender, withBase('posts/a/', '/docs/'))
+ * // Keep default `<rootDir>/.cache/summaries.json` across online and keyless builds.
+ * const buildHooks = (
+ *   env: Record<string, string | undefined>,
+ *   summarizers: readonly AnnotatedSummaryProvider[],
+ * ) =>
+ *   composeBuildSiteHooks<AnnotatablePost>(
+ *     createAnnotatedSiteHooks<AnnotatablePost>({
+ *       env,
+ *       summarizers,
+ *       sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, includeLead: false },
+ *       failurePolicy: 'throw-on-provider-error',
+ *     }),
+ *     { extraFiles: () => ({ 'site.css': 'body { margin: 0; }\n' }) },
+ *   )
+ * console.log(typeof buildHooks, typeof resolveAnnotatedPageRender, withBase('posts/a/', '/docs/'))
  * ```
  *
  * @remarks
- * ### Key Contracts
+ * ### Behavioral Guarantees
  *
- * - **Strict summaries:** pass `summarizers` (or `[]` for keyless rebuilds), `maxAttempts`, `validateSummary`/`summaryPolicyId`, `requireSummaryMetadata: true` (checked pre-cache), and `failurePolicy` (`'omit' | 'throw-on-provider-error' | 'throw'`). Unavailable items emit `{ available: false, reason }`.
- * - **Emitted assets:** `createAnnotatedSiteHooks` emits `<postRoute>/{summaries.json,provenance.json,transcripts/*}`, unconditional `margin-notes.css`, and conditional `margin-notes.js` (`hasNotes === true`) via `extraFiles` (defaults `.cache/summaries.json`, `transcripts`).
- * - **Mounted links:** `published.href(relPath)` and `resolveAnnotatedPageRender()` links are already base-prefixed (never re-wrap with `withBase`); wrap HTML routes with `withBase(routes.postPath(slug), site.basePath)`. Render `page.headStyles` before `site.css`, `page.bodyEndExtra` only when `page.hasNotes`.
- * - **Sections (`groupBlocksIntoSections`, `DEFAULT_SECTION_POLICY`):** H2 (`headingLevel: 2`), `includeLead: true`, `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `'tldr'`. `includeLead: false` keeps leading blocks in HTML (`eligible: false`); `sectionPolicy` accepts an object or `(post, site) => policy`.
- * - **Kinds & provenance (`DEFAULT_MARGIN_NOTE_KINDS`):** `'summary'` (`defaultOn: true`) and `'provenance'` (`defaultOn: false`), both `panel: 'follow'`. Summaries stay in `provenance.auxiliary`; `sectionPolicy.focus` steers LLM/cache keys; `summaryPrompt` records metadata; `createFixtureSummarizer` replays verbatim.
+ * - **Persistent cache:** keep `cacheFilePath` (default `<rootDir>/.cache/summaries.json`) across online and keyless/`offline: true` builds; never swap `cache` to `createMemorySummaryCache()` without keys (keys control only `summarizers`). `cache`/`cacheFilePath` are exclusive; disk-masking memory caches need `{ isolated: true }`.
+ * - **Summaries & provenance:** `summarizers: []` reuses warm cache and marks misses `{ available: false, reason }` (`failurePolicy`, `requireSummaryMetadata: true`). Unavailable summaries never suppress provenance notes/gutters: test note kinds individually; summaries stay in `provenance.auxiliary`.
+ * - **Assets & links:** emits `<postRoute>/{summaries.json,provenance.json,transcripts/*}`, `margin-notes.css`, conditional `margin-notes.js` (`hasNotes`). `published.href()`/`resolveAnnotatedPageRender()` are base-prefixed; wrap routes with `withBase()`.
+ * - **Sections & kinds:** `groupBlocksIntoSections` reuses parsed heading IDs (`headingId`/`<h* id>`), never synthesizing competing IDs; `sectionPolicy` (object or `(post, site) => ...`) sets `headingLevel` to each post's shallowest heading (H2 default, `includeLead: true`, `minWords: 40`, `maxWords: 25`, `maxCharacters: 160`, `'tldr'`; `focus` keys cache).
+ * - **Transcripts:** `transcriptsDir` (inside `site.rootDir`) loads only declared root-relative filenames (`frontMatter.transcripts`/`files`); root escapes throw. `DEFAULT_MARGIN_NOTE_KINDS`: `'summary'` + `'provenance'` (`panel: 'follow'`).
  *
- * ### Full Fixture Pipeline
+ * ### Optional Companions
  *
- * Complete end-to-end fixture build composing transcripts, custom `extraFiles`,
- * `watchDirs`, and `resolveAnnotatedPageRender`:
+ * Lazy-loaded optional peers: `@molecule/api-ai-summarization-llm`, `@molecule/app-margin-notes-html`, `@molecule/api-agent-transcript-autodetect`, `@molecule/app-markdown-marked`, `@molecule/api-text-provenance`.
+ *
+ * ### Full Fixture Pipeline (Testing Only)
+ *
+ * Testing-only fixture build using `createMemorySummaryCache({ isolated: true })`
+ * and `createFixtureSummarizer()` (verbatim replay) with transcripts and `watchDirs`:
  *
  * ```typescript
  * import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
  * import { tmpdir } from 'node:os'
  * import { basename, join } from 'node:path'
  *
- * import {
- *   buildSite,
- *   composeBuildSiteHooks,
- *   resolveSiteConfig,
- *   withBase,
- * } from '@molecule/api-static-site'
+ * import { buildSite, composeBuildSiteHooks, resolveSiteConfig, withBase } from '@molecule/api-static-site'
  * import {
  *   type AnnotatablePost,
  *   createAnnotatedSiteHooks,
@@ -72,7 +75,7 @@
  *   )
  *   const hooks = composeBuildSiteHooks<AnnotatablePost>(
  *     createAnnotatedSiteHooks<AnnotatablePost>({
- *       cache: createMemorySummaryCache(),
+ *       cache: createMemorySummaryCache({ isolated: true }),
  *       summarizers: [
  *         createFixtureSummarizer(
  *           ['Replicates write-ahead logs across three zones for deterministic failover.'],
@@ -110,13 +113,7 @@
  *         frontMatter: { transcripts: ['wal-session.md'] },
  *         body: 'Short lead preserved in HTML.\n\n## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover.',
  *       },
- *       {
- *         slug: 'plain-note',
- *         title: 'Plain Note',
- *         description: 'No margin notes.',
- *         tags: [],
- *         body: 'Brief unannotated release note.',
- *       },
+ *       { slug: 'plain-note', title: 'Plain Note', description: 'No notes.', tags: [], body: 'Brief note.' },
  *     ],
  *     render: {
  *       homePage: (s, posts, _p, _t, routes, published) => {
@@ -810,8 +807,8 @@ export interface DocumentSectionSummary {
   readonly totalWordCount: number
 }
 
-/** Options for {@link prepareAnnotatedDocument}. */
-export interface PrepareAnnotatedDocumentOptions {
+/** Base options for {@link prepareAnnotatedDocument} excluding mutually exclusive cache selection. */
+export interface PrepareAnnotatedDocumentBaseOptions {
   /** Raw Markdown body (required when `blocks` is omitted or when composite blocks need inner piece annotation). */
   readonly markdown?: string
   /** Pre-parsed Markdown blocks (for example `post.blocks` from `loadPosts`) reused without redundant parsing. */
@@ -824,10 +821,6 @@ export interface PrepareAnnotatedDocumentOptions {
   readonly sessions?: readonly AnnotatedTranscriptSession[]
   /** Explicitly declared transcript files loaded with strict `transcriptsDir` containment. */
   readonly transcripts?: DeclaredTranscriptsInput
-  /** Shared summary cache instance (preferred across multi-post builds). */
-  readonly cache?: AnnotatedSummaryCache
-  /** File path used to open a file summary cache when `cache` is omitted. */
-  readonly cacheFilePath?: string
   /** Optional single summarizer provider override. */
   readonly summarizer?: AnnotatedSummaryProvider
   /** Ordered summarizer providers (pass `[]` in keyless builds so offline cache hits still resolve). */
@@ -877,6 +870,27 @@ export interface PrepareAnnotatedDocumentOptions {
   /** Optional collaborator adapters (defaults to lazy dynamic imports of installed `@molecule/*` packages). */
   readonly adapters?: AnnotatedPipelineAdapters
 }
+
+/**
+ * Options for {@link prepareAnnotatedDocument}. Has no site root: pass either
+ * `cache` or `cacheFilePath` (mutually exclusive) for persistent storage across
+ * builds; omitting both uses ephemeral per-call in-memory storage.
+ */
+export type PrepareAnnotatedDocumentOptions = PrepareAnnotatedDocumentBaseOptions &
+  (
+    | {
+        /** Open summary cache instance (preferred across multi-post builds). Mutually exclusive with `cacheFilePath`. */
+        readonly cache?: AnnotatedSummaryCache
+        /** Disallowed when `cache` is provided. */
+        readonly cacheFilePath?: never
+      }
+    | {
+        /** Disallowed when `cacheFilePath` is provided. */
+        readonly cache?: never
+        /** Persistent JSON cache path opened on demand. Mutually exclusive with `cache`. */
+        readonly cacheFilePath?: string
+      }
+  )
 
 /** Prepared output returned by {@link prepareAnnotatedDocument}. */
 export interface PreparedAnnotatedDocument {
@@ -980,23 +994,13 @@ export interface AnnotatedPageRenderResult {
   readonly bodyEndExtra: string
 }
 
-/** Options for {@link createAnnotatedSiteHooks}. */
-export interface AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = AnnotatablePost> {
+/** Base options for {@link createAnnotatedSiteHooks} excluding mutually exclusive cache selection. */
+export interface AnnotatedSiteHooksBaseOptions<TPost extends AnnotatablePost = AnnotatablePost> {
   /**
    * Isolated environment map consulted by hook configuration resolvers (defaults
    * to `{}`; never reads `process.env` implicitly).
    */
   readonly env?: Readonly<Record<string, string | undefined>>
-  /** Shared summary cache instance or factory (defaults to file cache at `cacheFilePath`). */
-  readonly cache?:
-    | AnnotatedSummaryCache
-    | ((
-        site: SiteConfig,
-        env: Readonly<Record<string, string | undefined>>,
-      ) => AnnotatedSummaryCache)
-  /** Summary cache JSON path (defaults to `<site.rootDir>/.cache/summaries.json`). */
-  readonly cacheFilePath?:
-    string | ((site: SiteConfig, env: Readonly<Record<string, string | undefined>>) => string)
   /** Directory containing declared transcript files (must remain inside `site.rootDir`; defaults to `<site.rootDir>/transcripts`). */
   readonly transcriptsDir?:
     string | ((site: SiteConfig, env: Readonly<Record<string, string | undefined>>) => string)
@@ -1046,7 +1050,7 @@ export interface AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = Annot
   readonly validateSummary?: AnnotatedSummaryValidator | AnnotatedSummaryValidationPolicy
   /** Optional stable policy identifier hashed into summary cache keys for `validateSummary`. */
   readonly summaryPolicyId?: string
-  /** Persist summary cache once after enriching all posts (defaults to `true` when summarizers are non-empty). */
+  /** Persist summary cache once after enriching all posts (defaults to `true` when online summarizers are non-empty). */
   readonly saveCache?: boolean
   /** Optional transcript reader override. */
   readonly transcriptReader?: AnnotatedTranscriptReader
@@ -1059,8 +1063,50 @@ export interface AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = Annot
   readonly adapters?: AnnotatedPipelineAdapters
 }
 
+/**
+ * Options for {@link createAnnotatedSiteHooks}. Omit both `cache` and
+ * `cacheFilePath` to share the default `<site.rootDir>/.cache/summaries.json`
+ * across online and keyless builds; `cache` and `cacheFilePath` are mutually
+ * exclusive.
+ */
+export type AnnotatedSiteHooksOptions<TPost extends AnnotatablePost = AnnotatablePost> =
+  AnnotatedSiteHooksBaseOptions<TPost> &
+    (
+      | {
+          /** Custom summary cache instance or factory (mutually exclusive with `cacheFilePath`). */
+          readonly cache?:
+            | AnnotatedSummaryCache
+            | ((
+                site: SiteConfig,
+                env: Readonly<Record<string, string | undefined>>,
+              ) => AnnotatedSummaryCache)
+          /** Disallowed when `cache` is provided. */
+          readonly cacheFilePath?: never
+        }
+      | {
+          /** Disallowed when `cacheFilePath` is provided. */
+          readonly cache?: never
+          /** Persistent summary cache JSON path (defaults to `<site.rootDir>/.cache/summaries.json`; mutually exclusive with `cache`). */
+          readonly cacheFilePath?:
+            | string
+            | ((site: SiteConfig, env: Readonly<Record<string, string | undefined>>) => string)
+        }
+    )
+
+/** Options for {@link createMemorySummaryCache}. */
+export interface CreateMemorySummaryCacheOptions {
+  /**
+   * Explicitly opt into isolated in-memory storage even when a persistent
+   * `<site.rootDir>/.cache/summaries.json` exists on disk. Use only in tests or
+   * intentionally ephemeral runs.
+   */
+  readonly isolated?: boolean
+}
+
 /** In-memory summary cache returned by {@link createMemorySummaryCache}. */
 export interface AnnotatedMemorySummaryCache extends AnnotatedSummaryCache {
+  /** Whether this cache explicitly opted into isolated memory storage over disk caches. */
+  readonly isolated: boolean
   /** Number of times `save()` was called. */
   readonly saveCount: number
   /** Current number of cached entries. */
@@ -1552,13 +1598,13 @@ function extractOpeningHeadingId(html: string): string | undefined {
 }
 
 /**
- * Groups parsed Markdown blocks into sections by heading depth (default H2),
- * keeping leading blocks in `'lead'`. Sections are `eligible` when
- * `wordCount >= minWords` (default `40`) and `!isLead || includeLead !== false`;
- * `includeLead: false` preserves leading HTML (`eligible: false`).
+ * Groups Markdown blocks by heading depth (default H2), reusing parsed heading
+ * IDs (`block.headingId` / `<h1..h6 id>`) rather than synthesizing competing
+ * IDs, and placing leading prose in `'lead'`. Eligible when
+ * `wordCount >= minWords` (`40`) and `!isLead || includeLead !== false`.
  *
  * @param blocks - Parsed Markdown blocks in document order.
- * @param policy - Optional heading level(s), lead id, `includeLead`, and `minWords`.
+ * @param policy - Optional heading level(s), lead id, `includeLead`, `minWords`.
  * @returns Grouped sections with word counts and eligibility.
  */
 export function groupBlocksIntoSections(
@@ -1893,18 +1939,68 @@ export function createTranscriptHref(
   return escapeHtml(withBase(relPath, basePath))
 }
 
+const MEMORY_SUMMARY_CACHE_MARKER = Symbol.for('molecule.api-static-site.memory-summary-cache')
+
+/** Distinguishes `{ isolated }` options from an initial cache-entry map. */
+function isMemoryCacheOptions(value: unknown): value is CreateMemorySummaryCacheOptions {
+  if (!value || typeof value !== 'object' || value instanceof Map || Array.isArray(value)) {
+    return false
+  }
+  const keys = Object.keys(value)
+  return (
+    keys.length > 0 &&
+    keys.every((k) => k === 'isolated') &&
+    typeof (value as { isolated?: unknown }).isolated === 'boolean'
+  )
+}
+
+/** Validates a configured filesystem `cacheFilePath` value. */
+function assertValidCacheFilePath(raw: unknown, callerName: string): string {
+  const trimmed = typeof raw === 'string' ? raw.trim() : ''
+  if (!trimmed) {
+    throw new RangeError(`${callerName} "cacheFilePath" must be a non-empty file path.`)
+  }
+  if (trimmed === ':memory:') {
+    throw new RangeError(
+      `${callerName} "cacheFilePath" must be a filesystem path, not ":memory:". Use createMemorySummaryCache({ isolated: true }) with "cache" for intentional in-memory storage.`,
+    )
+  }
+  return trimmed
+}
+
 /**
- * Creates a deterministic in-memory summary cache compatible with
- * `@molecule/api-ai-summarization-llm`'s `SummaryCache` for unit and
- * integration tests.
+ * Creates a deterministic in-memory summary cache for tests and intentionally
+ * ephemeral runs. Production builds should keep the default file-backed cache
+ * (`cacheFilePath`); pass `{ isolated: true }` when intentionally masking an
+ * existing on-disk `.cache/summaries.json`.
  *
- * @param initial - Optional initial cache entries to seed warm cache hits.
+ * @param initial - Optional initial cache entries or `{ isolated }` options.
+ * @param options - Optional `{ isolated }` opt-in when passing initial entries.
  * @returns In-memory {@link AnnotatedMemorySummaryCache}.
  */
 export function createMemorySummaryCache(
-  initial?:
+  options?: CreateMemorySummaryCacheOptions,
+): AnnotatedMemorySummaryCache
+export function createMemorySummaryCache(
+  initial:
     Readonly<Record<string, AnnotatedCachedSummary>> | ReadonlyMap<string, AnnotatedCachedSummary>,
+  options?: CreateMemorySummaryCacheOptions,
+): AnnotatedMemorySummaryCache
+export function createMemorySummaryCache(
+  initialOrOptions?:
+    | Readonly<Record<string, AnnotatedCachedSummary>>
+    | ReadonlyMap<string, AnnotatedCachedSummary>
+    | CreateMemorySummaryCacheOptions,
+  maybeOptions?: CreateMemorySummaryCacheOptions,
 ): AnnotatedMemorySummaryCache {
+  const isOptsOnly = maybeOptions === undefined && isMemoryCacheOptions(initialOrOptions)
+  const initial = isOptsOnly
+    ? undefined
+    : (initialOrOptions as
+        | Readonly<Record<string, AnnotatedCachedSummary>>
+        | ReadonlyMap<string, AnnotatedCachedSummary>
+        | undefined)
+  const isolated = (isOptsOnly ? initialOrOptions.isolated : maybeOptions?.isolated) === true
   const store = new Map<string, AnnotatedCachedSummary>()
   if (initial instanceof Map) {
     for (const [k, v] of initial.entries()) {
@@ -1916,8 +2012,9 @@ export function createMemorySummaryCache(
     }
   }
   let saves = 0
-  return {
+  const cache: AnnotatedMemorySummaryCache = {
     file: ':memory:',
+    isolated,
     get: (key) => {
       const hit = store.get(key)
       return hit ? { ...hit } : undefined
@@ -1943,6 +2040,13 @@ export function createMemorySummaryCache(
       store.clear()
     },
   }
+  Object.defineProperty(cache, MEMORY_SUMMARY_CACHE_MARKER, {
+    value: Object.freeze({ isolated }),
+    configurable: false,
+    enumerable: false,
+    writable: false,
+  })
+  return cache
 }
 
 /** Evaluates an optional caller validation predicate without throwing. */
@@ -2435,11 +2539,11 @@ function isCompositeInnerBlock(block: AnnotatedMarkdownBlock): boolean {
 }
 
 /**
- * Prepares cached strict summaries, chronology-preserving strict provenance
- * over declared transcripts, and margin-notes layout/assets for one Markdown
- * document (H2 sections, `includeLead: true`, `minWords: 40`, `maxWords: 25`,
- * `maxCharacters: 160`, `'tldr'`, `'follow'` panels, unconditional CSS,
- * conditional JS).
+ * Low-level single-document preparation for cached strict summaries, strict
+ * provenance, and margin-notes assets (H2, `includeLead: true`, `minWords: 40`,
+ * `maxWords: 25`, `maxCharacters: 160`, `'tldr'`). Has no `site.rootDir`: pass
+ * `cacheFilePath` or a file-backed `cache` (mutually exclusive) for cross-build
+ * persistence.
  *
  * @param options - Markdown/blocks, policy, transcripts/sessions, cache, and summarizers.
  * @returns Prepared provenance, summaries, transcripts, layout, and assets.
@@ -2450,6 +2554,15 @@ export async function prepareAnnotatedDocument(
   if (options.markdown === undefined && options.blocks === undefined) {
     throw new Error('prepareAnnotatedDocument requires markdown source or pre-parsed blocks')
   }
+  if (options.cache !== undefined && options.cacheFilePath !== undefined) {
+    throw new RangeError(
+      'prepareAnnotatedDocument accepts either "cache" or "cacheFilePath", not both.',
+    )
+  }
+  const validatedCacheFilePath =
+    options.cacheFilePath !== undefined
+      ? assertValidCacheFilePath(options.cacheFilePath, 'prepareAnnotatedDocument')
+      : undefined
 
   const adapters = options.adapters
   const trimmedBase = options.basePath?.trim()
@@ -2559,18 +2672,20 @@ export async function prepareAnnotatedDocument(
   let summaryItems: readonly AnnotatedPublishedSummary[] = []
   const diagnosticSummaryErrors = new Map<string, string>()
   if (summaryCandidates.length > 0) {
-    const explicitlyEmptySummarizers =
-      options.summarizer === undefined &&
-      Array.isArray(options.summarizers) &&
-      options.summarizers.length === 0
+    const noConfiguredSummarizers =
+      options.summarizer === undefined && (options.summarizers?.length ?? 0) === 0
     const hasWarmCacheInput = Boolean(
       (options.cache && Object.keys(options.cache.entries()).length > 0) ||
-      (options.cacheFilePath && existsSync(options.cacheFilePath)),
+      (validatedCacheFilePath && existsSync(validatedCacheFilePath)),
     )
 
-    if (explicitlyEmptySummarizers && !hasWarmCacheInput && !adapters?.createPublishedSummaries) {
-      // No summarization providers and no cached entries to consult: skip importing
-      // the optional @molecule/api-ai-summarization-llm peer completely.
+    if (
+      (noConfiguredSummarizers || options.offline === true) &&
+      !hasWarmCacheInput &&
+      !adapters?.createPublishedSummaries
+    ) {
+      // No summarization providers (or offline) with no cached entries to consult:
+      // skip importing the optional @molecule/api-ai-summarization-llm peer and never write an empty cache file.
       summaryItems = Object.freeze(
         summaryCandidates.map((candidate) => {
           const contentKey = computeSummaryContentKey(candidate.input)
@@ -2599,7 +2714,7 @@ export async function prepareAnnotatedDocument(
     } else {
       let publishSummaries = adapters?.createPublishedSummaries
       let openFileCache = adapters?.createFileSummaryCache
-      if (!publishSummaries || (!options.cache && options.cacheFilePath && !openFileCache)) {
+      if (!publishSummaries || (!options.cache && validatedCacheFilePath && !openFileCache)) {
         const mod = await loadOptionalPackage<{
           createPublishedSummaries: NonNullable<
             AnnotatedPipelineAdapters['createPublishedSummaries']
@@ -2617,7 +2732,9 @@ export async function prepareAnnotatedDocument(
 
       const rawCache: AnnotatedSummaryCache =
         options.cache ??
-        (options.cacheFilePath ? openFileCache!(options.cacheFilePath) : createMemorySummaryCache())
+        (validatedCacheFilePath
+          ? openFileCache!(validatedCacheFilePath)
+          : createMemorySummaryCache({ isolated: true }))
       const requireSummaryMetadata = options.requireSummaryMetadata ?? true
       const capSpec = {
         format,
@@ -2630,6 +2747,7 @@ export async function prepareAnnotatedDocument(
         summaryCandidates.map((entry) => [computeSummaryContentKey(entry.input), entry.input]),
       )
 
+      let admittedFreshEntry = false
       // Guard cache admission so custom createPublishedSummaries adapters cannot
       // persist over-cap, fragment, validator-rejected, or placeholder-metadata rows.
       const guardedCache: AnnotatedSummaryCache = {
@@ -2638,7 +2756,9 @@ export async function prepareAnnotatedDocument(
         },
         get: (key) => rawCache.get(key),
         entries: () => rawCache.entries(),
-        save: () => rawCache.save(),
+        save: () => {
+          if (admittedFreshEntry) rawCache.save()
+        },
         set: (key, value) => {
           const normalized =
             typeof value?.summary === 'string' ? value.summary.trim().replace(/\s+/g, ' ') : ''
@@ -2681,6 +2801,7 @@ export async function prepareAnnotatedDocument(
             delete (nextEntry as { model?: string }).model
           }
           rawCache.set(key, nextEntry)
+          admittedFreshEntry = true
         },
       }
 
@@ -2691,6 +2812,8 @@ export async function prepareAnnotatedDocument(
           ? ensureNamedSummaryProvider(options.summarizer)
           : undefined
       const reportedFailureIds = new Set<string>()
+      const canPersistFreshEntries =
+        options.offline !== true && (namedSummarizer !== undefined || namedSummarizers.length > 0)
 
       const bundle = await publishSummaries(summaryCandidates, {
         cache: guardedCache,
@@ -2700,7 +2823,9 @@ export async function prepareAnnotatedDocument(
         ...(options.concurrency !== undefined ? { concurrency: options.concurrency } : {}),
         prompt: summaryPrompt,
         requireMetadata: requireSummaryMetadata,
-        saveCache: options.saveCache ?? Boolean(options.cacheFilePath && !options.cache),
+        saveCache:
+          options.saveCache ??
+          Boolean(validatedCacheFilePath && !options.cache && canPersistFreshEntries),
         onFailure: (failure) => {
           reportedFailureIds.add(failure.id)
           const err = normalizeOptionalAnnotatedText(failure.error)
@@ -3099,8 +3224,8 @@ function defaultDeclaredTranscripts(post: AnnotatablePost): readonly string[] {
 /**
  * Builds {@link BuildSiteHooks} emitting `<postRoute>/{summaries.json,provenance.json,transcripts/*}`,
  * `margin-notes.css`, and conditional `margin-notes.js` via `extraFiles`
- * (defaults `.cache/summaries.json`, `transcripts`). Pass `summarizers: []` for
- * keyless warm/cold rebuilds.
+ * (defaults `.cache/summaries.json`, `transcripts`). Keep default persistent
+ * cache across online and keyless builds; pass `summarizers: []` without keys.
  *
  * @param options - Cache, transcript, summarizer, section policy, and presentation options.
  * @returns Typed {@link BuildSiteHooks} for `buildSite()`.
@@ -3108,16 +3233,29 @@ function defaultDeclaredTranscripts(post: AnnotatablePost): readonly string[] {
 export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = AnnotatablePost>(
   options: AnnotatedSiteHooksOptions<TPost> = {},
 ): BuildSiteHooks<TPost> {
+  if (options.cache !== undefined && options.cacheFilePath !== undefined) {
+    throw new RangeError(
+      'createAnnotatedSiteHooks accepts either "cache" or "cacheFilePath", not both. Omit both to use the default persistent cache at <site.rootDir>/.cache/summaries.json.',
+    )
+  }
+  if (typeof options.cacheFilePath === 'string') {
+    assertValidCacheFilePath(options.cacheFilePath, 'createAnnotatedSiteHooks')
+  }
+
   const isolatedEnv: Readonly<Record<string, string | undefined>> = Object.freeze({
     ...(options.env ?? {}),
   })
 
   const resolveCachePath = (site: SiteConfig): string => {
+    if (options.cacheFilePath === undefined) {
+      return resolve(site.rootDir, '.cache', 'summaries.json')
+    }
     const raw =
       typeof options.cacheFilePath === 'function'
         ? options.cacheFilePath(site, isolatedEnv)
-        : (options.cacheFilePath ?? join(site.rootDir, '.cache', 'summaries.json'))
-    return resolve(site.rootDir, raw)
+        : options.cacheFilePath
+    const validated = assertValidCacheFilePath(raw, 'createAnnotatedSiteHooks')
+    return resolve(site.rootDir, validated)
   }
 
   const resolveContainedTranscriptsDir = (site: SiteConfig): string => {
@@ -3141,13 +3279,32 @@ export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = Annotat
           : (options.summarizers ?? [])
       const offline =
         typeof options.offline === 'function' ? options.offline(site, isolatedEnv) : options.offline
-      const shouldSave = options.saveCache ?? summarizers.length > 0
+      const shouldSave = options.saveCache ?? (summarizers.length > 0 && offline !== true)
 
       let cache: AnnotatedSummaryCache | undefined
       if (typeof options.cache === 'function') {
         cache = options.cache(site, isolatedEnv)
       } else if (options.cache) {
         cache = options.cache
+      }
+
+      if (cache !== undefined) {
+        const marker = Reflect.get(cache, MEMORY_SUMMARY_CACHE_MARKER) as
+          { readonly isolated?: boolean } | undefined
+        const isMemoryCache =
+          marker !== undefined ||
+          (typeof cache.file === 'string' && cache.file.trim() === ':memory:')
+        const isExplicitlyIsolated =
+          marker?.isolated === true ||
+          (cache as Partial<AnnotatedMemorySummaryCache>).isolated === true
+        const defaultCachePath = resolve(site.rootDir, '.cache', 'summaries.json')
+        if (isMemoryCache && !isExplicitlyIsolated && existsSync(defaultCachePath)) {
+          throw new Error(
+            `Memory summary cache (":memory:") masks an existing persistent cache at "${defaultCachePath}". ` +
+              'Omit "cache" (or pass "cacheFilePath") so online and keyless/offline builds share persistent disk storage, ' +
+              'or pass createMemorySummaryCache({ isolated: true }) to explicitly opt into isolated in-memory storage.',
+          )
+        }
       }
 
       const openFileCacheIfNeeded = async (): Promise<AnnotatedSummaryCache> => {
@@ -3173,7 +3330,8 @@ export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = Annotat
         const declaredFiles = getDeclaredTranscripts(post)
         const activeCache =
           cache ??
-          (posts.length > 0 && (summarizers.length > 0 || existsSync(cachePath))
+          (posts.length > 0 &&
+          ((summarizers.length > 0 && offline !== true) || existsSync(cachePath))
             ? await openFileCacheIfNeeded()
             : undefined)
         const markdownSource = post.body ?? post.rawMarkdown
@@ -3224,7 +3382,10 @@ export function createAnnotatedSiteHooks<TPost extends AnnotatablePost = Annotat
         })
       }
 
-      if (shouldSave && cache) {
+      const wroteFreshSummary = enriched.some((post) =>
+        post.annotated?.summaries.some((row) => row.available && !row.cached),
+      )
+      if (shouldSave && cache && wroteFreshSummary) {
         cache.save()
       }
       return enriched

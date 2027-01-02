@@ -828,7 +828,7 @@ export interface UIClassMapPrimitives {
 
   // ---- Layout ----
 
-  /** The kind of box an element forms. `hidden` takes no room. */
+  /** The kind of box an element forms (e.g. `cm.display('hidden')`, `'flex'`, `'block'`, `'grid'`). `'hidden'` takes no room. */
   display(value: DisplayBox): string
   /** A block box: on a line of its own. */
   displayBlock: string
@@ -982,9 +982,9 @@ export interface UIClassMapPrimitives {
 
   // ---- Size ----
 
-  /** The element's width. A bare number is a step of the spacing scale. */
+  /** The element's width (e.g. `'full'`, `'auto'`, `'fit'`, `'1/2'`, spacing step, or `{ px }` / `{ rem }`). */
   w(value: WidthValue | Length | number): string
-  /** The element's height. A bare number is a step of the spacing scale. */
+  /** The element's height (e.g. `'full'`, `'auto'`, `'screen'`, spacing step, or `{ px }` / `{ rem }`). */
   h(value: HeightValue | Length | number): string
   /** The smallest height the element may take (a number is a spacing step). */
   minH(value: HeightValue | Length | number): string
@@ -1049,11 +1049,11 @@ export interface UIClassMapPrimitives {
   decorationThickness(value: number | Measure): string
   /** How spaces and line breaks in text are kept. */
   whiteSpace(value: WhiteSpace): string
-  /** Where a long word may be cut to fit its line. */
+  /** Where a long word may be cut to fit its line (use `cm.wordBreak('words')` to wrap long words). */
   wordBreak(value: WordBreak): string
   /** The most lines of text shown, from 1 to 12; the last gets an ellipsis. */
   lineClamp(lines: number): string
-  /** One line of text, cut with an ellipsis when it overflows. */
+  /** Static string token (`cm.textTruncate`): one line of text cut with an ellipsis on overflow. */
   textTruncate: string
   /** Digits as wide as each other, so columns of numbers line up. */
   tabularNumbers: string
@@ -1114,9 +1114,8 @@ export interface UIClassMapPrimitives {
   /** Lines between the children of a column or a row, the theme's width (1 px) or `width` pixels. Colour comes from {@link dividerColor}. Web only; a platform without them shows no lines. */
   divider(axis: 'x' | 'y', width?: number): string
   /**
-   * The shadow under the element: a step of the shadow scale, a length (its blur), or a shadow
-   * described exactly: where it falls, how far it blurs and spreads, and its colour; several
-   * cast one above the other, the first on top.
+   * The shadow under the element: scale (`'none'`, `'xs'..'2xl'`, `'inner'`; use `cm.shadow('none')`
+   * to remove shadow), blur length, or explicit {@link BoxShadow}(s).
    */
   shadow(value?: ShadowSize | Measure | BoxShadow | readonly BoxShadow[]): string
   /** A shadow behind the element's own shape (its letters, an icon). Web only. */

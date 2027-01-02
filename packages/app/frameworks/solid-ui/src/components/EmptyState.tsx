@@ -10,7 +10,7 @@ import { PresentWhileNode, rendersNode, resolveNode } from '@molecule/app-solid'
 import { getClassMap } from '@molecule/app-ui'
 
 import type { EmptyStateProps } from '../types.js'
-import { toStyleProps, type WithRef } from '../utilities/dom.js'
+import { reactDomProps, toStyleProps, type WithRef } from '../utilities/dom.js'
 
 /**
  * Renders the EmptyState component.
@@ -22,21 +22,24 @@ import { toStyleProps, type WithRef } from '../utilities/dom.js'
  * @returns The rendered empty-state JSX.
  */
 export const EmptyState: Component<WithRef<EmptyStateProps, HTMLDivElement>> = (props) => {
-  const [local] = splitProps(props, [
+  const [local, rest] = splitProps(props, [
     'icon',
     'title',
     'description',
     'action',
+    'children',
     'className',
     'style',
     'testId',
     'automationId',
+    'disabled',
     'ref',
   ])
 
   const cm = getClassMap()
-  const composed = resolveNode(() => props.children)
+  const composed = resolveNode(() => local.children)
   const showTitle = (): boolean => local.title != null || !rendersNode(composed())
+  const restMap = rest as Record<string, unknown>
 
   // React's `slot(...)`: an icon or action that renders nothing adds no element.
   return (
@@ -46,8 +49,9 @@ export const EmptyState: Component<WithRef<EmptyStateProps, HTMLDivElement>> = (
       }}
       class={cm.cn(cm.emptyState, local.className)}
       style={toStyleProps(local.style)}
-      data-testid={local.testId}
-      data-mol-id={local.automationId}
+      {...reactDomProps(rest)}
+      data-testid={(local.testId ?? restMap['data-testid']) as string | undefined}
+      data-mol-id={(local.automationId ?? restMap['data-mol-id']) as string | undefined}
     >
       <PresentWhileNode node={local.icon}>
         {(icon) => <div class={cm.emptyStateIcon}>{icon()}</div>}

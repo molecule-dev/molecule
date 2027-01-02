@@ -26,6 +26,7 @@
  * - **Fixtures (`createStaticSiteFixtureManager`, `createStaticSiteFixture`):** creates isolated temp dirs (`root`, `postsDir`, `publicDir`, `outDir`) with `site.css`, `writePost`/`writePublic`/`writeFile`, and `cleanup()`.
  * - **Engine checks (`registerStaticSiteConformanceSuite`, `createStaticSiteConformanceChecks`):** runs all 8 groups covering feeds/drafts, subpath `basePath` isolation, broken links/secrets, subtree URLs, dates, localhost policy, XSS/XML escaping, and metadata/offline hooks.
  * - **Project policies (`localhostProsePolicy`, `publicationPolicies`):** set `localhostProsePolicy: { mode: 'forbid', rejectError: /Loopback hostname/i }` or `publicationPolicies` when custom `validateDist` bans loopback prose, without weakening engine safety checks.
+ * - **Cache roundtrip (`assertAnnotatedSummaryCacheRoundtrip`):** verifies real-filesystem online seeding, warm keyless recovery, optional mixed warm/cold keyless builds, pristine cold keyless unavailability with zero provider calls, and independent provenance-note survival.
  *
  * @module
  */
@@ -1371,4 +1372,481 @@ export function registerStaticSiteConformanceSuite<TPost extends StaticSitePost 
       runner.it(policy.name, () => assertStaticSitePublicationPolicy(target, policy))
     }
   })
+}
+
+/** Phase identifier passed to {@link AnnotatedSummaryCacheRoundtripTarget.buildAnnotatedSite}. */
+export type AnnotatedCacheRoundtripPhase =
+  'online-seed' | 'warm-keyless' | 'mixed-keyless' | 'cold-keyless'
+
+/** Context supplied to {@link AnnotatedSummaryCacheRoundtripTarget.buildAnnotatedSite} for each real-filesystem build. */
+export interface AnnotatedCacheRoundtripBuildContext {
+  readonly phase: AnnotatedCacheRoundtripPhase
+  readonly fixture: StaticSiteFixture
+  readonly outDir: string
+  readonly cacheFilePath: string
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly online: boolean
+}
+
+/** Configuration for {@link assertAnnotatedSummaryCacheRoundtrip}. */
+export interface AnnotatedSummaryCacheRoundtripTarget {
+  /** Builds the annotated site inside a real temp fixture for each roundtrip phase. */
+  readonly buildAnnotatedSite: (
+    context: AnnotatedCacheRoundtripBuildContext,
+  ) => Promise<BuildSummary>
+  /** Markdown posts written into `postsDir` for online, warm-keyless, and cold-keyless builds. */
+  readonly posts: Readonly<Record<string, string>>
+  /** Optional extra posts added in the `'mixed-keyless'` phase to verify warm hits beside cold misses. */
+  readonly mixedExtraPosts?: Readonly<Record<string, string>>
+  /** Optional extra files relative to fixture `root` (such as declared `transcripts/*`). */
+  readonly extraFiles?: Readonly<Record<string, string | Uint8Array>>
+  /** Optional public files merged into `publicDir` (defaults to `{ 'site.css': 'body { margin: 0; }\n' }`). */
+  readonly publicFiles?: Readonly<Record<string, string | Uint8Array>>
+  /** Slugs to inspect (defaults to `posts` filenames without `.md`). */
+  readonly slugs?: readonly string[]
+  /** Optional route resolver for post directories (defaults to `DEFAULT_SITE_ROUTES`). */
+  readonly routes?: SiteRoutePolicy | (() => SiteRoutePolicy)
+  /** Relative persistent cache file path inside each fixture root (defaults to `'.cache/summaries.json'`). */
+  readonly cacheRelPath?: string
+  /** Environment passed during `'online-seed'` (defaults to `{}`). */
+  readonly onlineEnv?: Readonly<Record<string, string | undefined>>
+  /** Environment passed during keyless phases (defaults to `{}`). */
+  readonly keylessEnv?: Readonly<Record<string, string | undefined>>
+  /** Optional hook asserting zero upstream provider calls occurred during keyless phases. */
+  readonly assertZeroProviderCalls?: (
+    phase: Exclude<AnnotatedCacheRoundtripPhase, 'online-seed'>,
+  ) => void
+  /** Require provenance notes and AI spans to survive cold keyless builds where summaries are unavailable. */
+  readonly expectProvenanceInColdKeyless?: boolean
+  /** Minimum eligible summaries expected per post in online and warm-keyless phases (defaults to `1`). */
+  readonly minExpectedSummaries?: number
+  /** Margin-note kind id used for summaries (defaults to `'summary'`). */
+  readonly summaryKindId?: string
+  /** Margin-note kind id used for provenance (defaults to `'provenance'`). */
+  readonly provenanceKindId?: string
+  /** Prefix for temporary fixture directories (defaults to `'annotated-cache-roundtrip-'`). */
+  readonly fixturePrefix?: string
+}
+
+/** Observed summary and provenance counts for one post during a cache roundtrip phase. */
+export interface AnnotatedCacheRoundtripPostReport {
+  readonly slug: string
+  readonly totalSummaries: number
+  readonly availableSummaries: number
+  readonly unavailableSummaries: number
+  readonly cachedSummaries: number
+  readonly summaryReasons: readonly string[]
+  readonly summaryNoteCount: number
+  readonly provenanceNoteCount: number
+  readonly aiSpanCount: number
+}
+
+/** Structured report returned by {@link assertAnnotatedSummaryCacheRoundtrip}. */
+export interface AnnotatedSummaryCacheRoundtripResult {
+  readonly onlineSeed: readonly AnnotatedCacheRoundtripPostReport[]
+  readonly warmKeyless: readonly AnnotatedCacheRoundtripPostReport[]
+  readonly coldKeyless: readonly AnnotatedCacheRoundtripPostReport[]
+  readonly mixedKeyless?: readonly AnnotatedCacheRoundtripPostReport[]
+  readonly cacheEntryCount: number
+}
+
+interface EmittedSummaryRecord {
+  readonly id?: string
+  readonly available?: boolean
+  readonly cached?: boolean
+  readonly summary?: string
+  readonly model?: string
+  readonly prompt?: string
+  readonly reason?: string
+}
+
+interface EmittedProvenanceRecord {
+  readonly spans?: ReadonlyArray<{ readonly origin?: string }>
+}
+
+/** Counts rendered `[data-mn-note]` elements matching `kindId` without counting switches. */
+function countRenderedNotesByKind(html: string, kindId: string): number {
+  const escaped = escapeRegExp(kindId)
+  const noteFirst = new RegExp(
+    `<[^>]*\\bdata-mn-note="[^"]*"[^>]*\\bdata-mn-kind="${escaped}"[^>]*>`,
+    'g',
+  )
+  const kindFirst = new RegExp(
+    `<[^>]*\\bdata-mn-kind="${escaped}"[^>]*\\bdata-mn-note="[^"]*"[^>]*>`,
+    'g',
+  )
+  return (html.match(noteFirst)?.length ?? 0) + (html.match(kindFirst)?.length ?? 0)
+}
+
+/** Infers post slugs from fixture Markdown filenames when `slugs` is omitted. */
+function inferSlugsFromPosts(posts: Readonly<Record<string, string>>): string[] {
+  return Object.keys(posts)
+    .map((name) => name.replace(/^.*[\\/]/, '').replace(/\.md$/i, ''))
+    .filter(Boolean)
+}
+
+/** Inspects emitted summaries, provenance, and rendered HTML notes for one post slug. */
+function inspectAnnotatedPostOutput(
+  emitRoot: string,
+  routes: SiteRoutePolicy,
+  slug: string,
+  summaryKindId: string,
+  provenanceKindId: string,
+): {
+  readonly report: AnnotatedCacheRoundtripPostReport
+  readonly summaries: readonly EmittedSummaryRecord[]
+} {
+  const postDir = normalizeRelPath(routes.postPath(slug))
+  const prefix = postDir ? join(emitRoot, postDir) : emitRoot
+  const summariesPath = join(prefix, 'summaries.json')
+  const provenancePath = join(prefix, 'provenance.json')
+  const htmlPath = join(prefix, 'index.html')
+
+  assert.equal(
+    existsSync(summariesPath),
+    true,
+    `Expected emitted summaries.json at ${summariesPath}`,
+  )
+  assert.equal(
+    existsSync(provenancePath),
+    true,
+    `Expected emitted provenance.json at ${provenancePath}`,
+  )
+  assert.equal(existsSync(htmlPath), true, `Expected emitted post HTML at ${htmlPath}`)
+
+  const summaries = JSON.parse(readFileSync(summariesPath, 'utf8')) as EmittedSummaryRecord[]
+  assert.equal(Array.isArray(summaries), true, `${summariesPath} must be a JSON array`)
+  const provenance = JSON.parse(readFileSync(provenancePath, 'utf8')) as EmittedProvenanceRecord
+  const html = readFileSync(htmlPath, 'utf8')
+
+  const availableRows = summaries.filter((row) => row.available === true)
+  const unavailableRows = summaries.filter((row) => row.available === false)
+  const cachedRows = availableRows.filter((row) => row.cached === true)
+  const summaryReasons = unavailableRows.map((row) => String(row.reason ?? ''))
+  const aiSpanCount = (provenance.spans ?? []).filter((span) => span.origin === 'ai').length
+
+  return {
+    summaries,
+    report: {
+      slug,
+      totalSummaries: summaries.length,
+      availableSummaries: availableRows.length,
+      unavailableSummaries: unavailableRows.length,
+      cachedSummaries: cachedRows.length,
+      summaryReasons,
+      summaryNoteCount: countRenderedNotesByKind(html, summaryKindId),
+      provenanceNoteCount: countRenderedNotesByKind(html, provenanceKindId),
+      aiSpanCount,
+    },
+  }
+}
+
+/**
+ * Verifies real-filesystem summary cache persistence across online seeding,
+ * warm keyless recovery, optional mixed warm/cold keyless rebuilds, and
+ * pristine cold keyless builds while confirming provenance notes survive
+ * independently when summaries are unavailable.
+ *
+ * @param target - Real-filesystem annotated build harness and fixtures.
+ * @returns Per-phase summary, cache, and provenance counts.
+ */
+export async function assertAnnotatedSummaryCacheRoundtrip(
+  target: AnnotatedSummaryCacheRoundtripTarget,
+): Promise<AnnotatedSummaryCacheRoundtripResult> {
+  const routes: SiteRoutePolicy =
+    typeof target.routes === 'function' ? target.routes() : (target.routes ?? DEFAULT_SITE_ROUTES)
+  const slugs = target.slugs ? [...target.slugs] : inferSlugsFromPosts(target.posts)
+  assert.ok(slugs.length > 0, 'assertAnnotatedSummaryCacheRoundtrip requires at least one post')
+  const cacheRelPath = target.cacheRelPath ?? join('.cache', 'summaries.json')
+  const onlineEnv = Object.freeze({ ...(target.onlineEnv ?? {}) })
+  const keylessEnv = Object.freeze({ ...(target.keylessEnv ?? {}) })
+  const minExpected = target.minExpectedSummaries ?? 1
+  const summaryKindId = target.summaryKindId ?? 'summary'
+  const provenanceKindId = target.provenanceKindId ?? 'provenance'
+  const prefix = target.fixturePrefix ?? 'annotated-cache-roundtrip-'
+  const publicFiles = target.publicFiles ?? DEFAULT_FIXTURE_PUBLIC_FILES
+
+  const warmFixture = createStaticSiteFixture(target.posts, {
+    prefix,
+    publicFiles,
+    extraFiles: target.extraFiles,
+  })
+  const coldFixture = createStaticSiteFixture(target.posts, {
+    prefix: `${prefix}cold-`,
+    publicFiles,
+    extraFiles: target.extraFiles,
+  })
+
+  try {
+    const warmCachePath = join(warmFixture.root, cacheRelPath)
+    const coldCachePath = join(coldFixture.root, cacheRelPath)
+
+    // 1. Online seed build writes real persistent cache entries on disk.
+    const onlineOutDir = join(warmFixture.root, 'dist-online-seed')
+    const onlineSummary = await target.buildAnnotatedSite({
+      phase: 'online-seed',
+      fixture: warmFixture,
+      outDir: onlineOutDir,
+      cacheFilePath: warmCachePath,
+      env: onlineEnv,
+      online: true,
+    })
+    assert.ok(onlineSummary.emitRoot, 'online-seed buildSite summary must include emitRoot')
+    assert.equal(
+      existsSync(warmCachePath),
+      true,
+      `online-seed build must persist summary cache file at ${warmCachePath}`,
+    )
+    const persisted = JSON.parse(readFileSync(warmCachePath, 'utf8')) as {
+      entries?: Record<string, unknown>
+    }
+    const cacheEntryCount = Object.keys(persisted.entries ?? {}).length
+    assert.ok(
+      cacheEntryCount > 0,
+      `Persisted cache at ${warmCachePath} must contain at least one cached summary entry`,
+    )
+
+    const onlineInspected = slugs.map((slug) =>
+      inspectAnnotatedPostOutput(
+        onlineSummary.emitRoot,
+        routes,
+        slug,
+        summaryKindId,
+        provenanceKindId,
+      ),
+    )
+    for (const item of onlineInspected) {
+      assert.ok(
+        item.report.availableSummaries >= minExpected,
+        `online-seed "${item.report.slug}" produced ${item.report.availableSummaries} available summaries (expected >= ${minExpected})`,
+      )
+      assert.equal(
+        item.report.summaryNoteCount,
+        item.report.availableSummaries,
+        `online-seed "${item.report.slug}" must render one "${summaryKindId}" margin note per available summary`,
+      )
+    }
+
+    // 2. Warm keyless rebuild recovers every eligible entry from disk with zero provider calls.
+    const warmOutDir = join(warmFixture.root, 'dist-warm-keyless')
+    const warmSummary = await target.buildAnnotatedSite({
+      phase: 'warm-keyless',
+      fixture: warmFixture,
+      outDir: warmOutDir,
+      cacheFilePath: warmCachePath,
+      env: keylessEnv,
+      online: false,
+    })
+    target.assertZeroProviderCalls?.('warm-keyless')
+    assert.ok(warmSummary.emitRoot, 'warm-keyless buildSite summary must include emitRoot')
+
+    const warmInspected = slugs.map((slug) =>
+      inspectAnnotatedPostOutput(
+        warmSummary.emitRoot,
+        routes,
+        slug,
+        summaryKindId,
+        provenanceKindId,
+      ),
+    )
+    for (let i = 0; i < slugs.length; i += 1) {
+      const online = onlineInspected[i]!
+      const warm = warmInspected[i]!
+      assert.equal(
+        warm.report.availableSummaries,
+        online.report.availableSummaries,
+        `warm-keyless "${warm.report.slug}" must recover all ${online.report.availableSummaries} seeded summaries (got ${warm.report.availableSummaries})`,
+      )
+      assert.equal(
+        warm.report.unavailableSummaries,
+        0,
+        `warm-keyless "${warm.report.slug}" had unexpected unavailable summaries: ${JSON.stringify(warm.report.summaryReasons)}`,
+      )
+      assert.equal(
+        warm.report.cachedSummaries,
+        online.report.availableSummaries,
+        `warm-keyless "${warm.report.slug}" must serve every recovered summary from cache`,
+      )
+      assert.deepEqual(
+        warm.summaries.map((r) => ({
+          id: r.id,
+          summary: r.summary,
+          model: r.model,
+          prompt: r.prompt,
+        })),
+        online.summaries.map((r) => ({
+          id: r.id,
+          summary: r.summary,
+          model: r.model,
+          prompt: r.prompt,
+        })),
+        `warm-keyless "${warm.report.slug}" must preserve seeded summary text, model, and prompt metadata`,
+      )
+      assert.equal(
+        warm.report.summaryNoteCount,
+        online.report.summaryNoteCount,
+        `warm-keyless "${warm.report.slug}" must preserve rendered "${summaryKindId}" notes`,
+      )
+      assert.equal(
+        warm.report.provenanceNoteCount,
+        online.report.provenanceNoteCount,
+        `warm-keyless "${warm.report.slug}" must preserve rendered "${provenanceKindId}" notes`,
+      )
+    }
+
+    // 3. Optional mixed keyless build: seeded slugs stay warm while new uncached posts report unavailable.
+    let mixedReport: AnnotatedCacheRoundtripPostReport[] | undefined
+    if (target.mixedExtraPosts && Object.keys(target.mixedExtraPosts).length > 0) {
+      for (const [name, content] of Object.entries(target.mixedExtraPosts)) {
+        warmFixture.writePost(name, content)
+      }
+      const extraSlugs = inferSlugsFromPosts(target.mixedExtraPosts)
+      const mixedOutDir = join(warmFixture.root, 'dist-mixed-keyless')
+      const mixedSummary = await target.buildAnnotatedSite({
+        phase: 'mixed-keyless',
+        fixture: warmFixture,
+        outDir: mixedOutDir,
+        cacheFilePath: warmCachePath,
+        env: keylessEnv,
+        online: false,
+      })
+      target.assertZeroProviderCalls?.('mixed-keyless')
+      assert.ok(mixedSummary.emitRoot, 'mixed-keyless buildSite summary must include emitRoot')
+
+      const allMixedSlugs = [...slugs, ...extraSlugs]
+      const mixedInspected = allMixedSlugs.map((slug) =>
+        inspectAnnotatedPostOutput(
+          mixedSummary.emitRoot,
+          routes,
+          slug,
+          summaryKindId,
+          provenanceKindId,
+        ),
+      )
+      for (let i = 0; i < slugs.length; i += 1) {
+        const online = onlineInspected[i]!
+        const mixed = mixedInspected[i]!
+        assert.equal(
+          mixed.report.cachedSummaries,
+          online.report.availableSummaries,
+          `mixed-keyless must keep seeded slug "${mixed.report.slug}" cached`,
+        )
+      }
+      for (let i = slugs.length; i < allMixedSlugs.length; i += 1) {
+        const added = mixedInspected[i]!
+        assert.equal(
+          added.report.availableSummaries,
+          0,
+          `mixed-keyless new uncached slug "${added.report.slug}" must have 0 available summaries`,
+        )
+        assert.ok(
+          added.report.unavailableSummaries >= minExpected,
+          `mixed-keyless new uncached slug "${added.report.slug}" must record unavailable summaries`,
+        )
+        for (const reason of added.report.summaryReasons) {
+          assert.ok(
+            reason === 'provider-missing' || reason === 'offline-cache-miss',
+            `mixed-keyless "${added.report.slug}" unexpected unavailability reason "${reason}"`,
+          )
+        }
+      }
+      mixedReport = mixedInspected.map((entry) => entry.report)
+    }
+
+    // 4. Pristine cold keyless build publishes unavailable summaries without network calls,
+    //    while provenance notes survive independently.
+    assert.equal(
+      existsSync(coldCachePath),
+      false,
+      `Pristine cold fixture must start without cache file at ${coldCachePath}`,
+    )
+    const coldOutDir = join(coldFixture.root, 'dist-cold-keyless')
+    const coldSummary = await target.buildAnnotatedSite({
+      phase: 'cold-keyless',
+      fixture: coldFixture,
+      outDir: coldOutDir,
+      cacheFilePath: coldCachePath,
+      env: keylessEnv,
+      online: false,
+    })
+    target.assertZeroProviderCalls?.('cold-keyless')
+    assert.ok(coldSummary.emitRoot, 'cold-keyless buildSite summary must include emitRoot')
+
+    assert.equal(
+      existsSync(coldCachePath),
+      false,
+      `cold-keyless build must not create a summary cache file at ${coldCachePath}`,
+    )
+
+    const coldInspected = slugs.map((slug) =>
+      inspectAnnotatedPostOutput(
+        coldSummary.emitRoot,
+        routes,
+        slug,
+        summaryKindId,
+        provenanceKindId,
+      ),
+    )
+    for (let i = 0; i < slugs.length; i += 1) {
+      const online = onlineInspected[i]!
+      const cold = coldInspected[i]!
+      assert.equal(
+        cold.report.availableSummaries,
+        0,
+        `cold-keyless "${cold.report.slug}" must publish 0 available summaries`,
+      )
+      assert.ok(
+        cold.report.unavailableSummaries >= minExpected,
+        `cold-keyless "${cold.report.slug}" must record >= ${minExpected} unavailable summaries`,
+      )
+      for (const row of cold.summaries) {
+        assert.equal(
+          row.available,
+          false,
+          `cold-keyless row "${row.id}" must have available: false`,
+        )
+        assert.ok(
+          row.reason === 'provider-missing' || row.reason === 'offline-cache-miss',
+          `cold-keyless row "${row.id}" unexpected reason "${String(row.reason)}"`,
+        )
+        assert.equal('summary' in row, false, `cold-keyless row "${row.id}" must omit summary`)
+        assert.equal('model' in row, false, `cold-keyless row "${row.id}" must omit model`)
+        assert.equal('prompt' in row, false, `cold-keyless row "${row.id}" must omit prompt`)
+      }
+      assert.equal(
+        cold.report.summaryNoteCount,
+        0,
+        `cold-keyless "${cold.report.slug}" must render 0 "${summaryKindId}" notes`,
+      )
+      if (target.expectProvenanceInColdKeyless || online.report.provenanceNoteCount > 0) {
+        assert.equal(
+          cold.report.aiSpanCount,
+          online.report.aiSpanCount,
+          `cold-keyless "${cold.report.slug}" must preserve provenance AI spans independently of summaries`,
+        )
+        assert.equal(
+          cold.report.provenanceNoteCount,
+          online.report.provenanceNoteCount,
+          `cold-keyless "${cold.report.slug}" must preserve "${provenanceKindId}" notes independently of unavailable summaries`,
+        )
+        if (target.expectProvenanceInColdKeyless) {
+          assert.ok(
+            cold.report.provenanceNoteCount > 0,
+            `cold-keyless "${cold.report.slug}" expected > 0 surviving "${provenanceKindId}" notes`,
+          )
+        }
+      }
+    }
+
+    return {
+      onlineSeed: onlineInspected.map((entry) => entry.report),
+      warmKeyless: warmInspected.map((entry) => entry.report),
+      coldKeyless: coldInspected.map((entry) => entry.report),
+      ...(mixedReport !== undefined ? { mixedKeyless: mixedReport } : {}),
+      cacheEntryCount,
+    }
+  } finally {
+    warmFixture.cleanup()
+    coldFixture.cleanup()
+  }
 }

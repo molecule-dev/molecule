@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -551,5 +559,123 @@ describe('summary cache', () => {
     }
     expect(offlineOut).toEqual(onlineOut)
     expect(calls).toBe(2)
+  })
+
+  it('W39-01: supports mutually exclusive cacheFilePath in summarizeCached and rejects invalid cache paths', async () => {
+    expect(() => createFileSummaryCache('')).toThrow(RangeError)
+    expect(() => createFileSummaryCache('   ')).toThrow(RangeError)
+    expect(() => createFileSummaryCache(':memory:')).toThrow(RangeError)
+
+    const cacheFilePath = file()
+    const summarize = vi.fn(async () => ({
+      summary: 'Persisted via cacheFilePath.',
+      withinCap: true,
+      model: 'path-model-v1',
+    }))
+    const summarizer: AISummarizationProvider = { name: 'path-ai', summarize }
+
+    // Mutually exclusive validation: both cache + cacheFilePath, neither, or ':memory:' reject loudly.
+    await expect(
+      summarizeCached({ text: 'Prose.' }, {
+        cache: createFileSummaryCache(cacheFilePath),
+        cacheFilePath,
+        summarizer,
+      } as unknown as Parameters<typeof summarizeCached>[1]),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      summarizeCached({ text: 'Prose.' }, {
+        summarizer,
+      } as unknown as Parameters<typeof summarizeCached>[1]),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      summarizeCached({ text: 'Prose.' }, { cacheFilePath: ':memory:', summarizer }),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      summarizeCached({ text: 'Prose.' }, { cacheFilePath: '   ', summarizer }),
+    ).rejects.toThrow(RangeError)
+
+    // Cold offline read via cacheFilePath does not create an empty file on disk.
+    const coldMiss = await summarizeCached(
+      { text: 'Persistent file path prose.', maxWords: 12 },
+      { cacheFilePath, offline: true, strictCap: true },
+    )
+    expect(coldMiss).toMatchObject({ summary: '', withinCap: false, cached: false })
+    expect(existsSync(cacheFilePath)).toBe(false)
+
+    // Online call via cacheFilePath persists atomically to disk automatically.
+    const seeded = await summarizeCached(
+      { text: 'Persistent file path prose.', maxWords: 12 },
+      { cacheFilePath, summarizer, strictCap: true },
+    )
+    expect(seeded).toMatchObject({
+      summary: 'Persisted via cacheFilePath.',
+      model: 'path-model-v1',
+      cached: false,
+    })
+    expect(existsSync(cacheFilePath)).toBe(true)
+
+    // Warm offline replay via cacheFilePath recovers from disk with zero provider calls.
+    const warm = await summarizeCached(
+      { text: 'Persistent file path prose.', maxWords: 12 },
+      { cacheFilePath, offline: true, strictCap: true },
+    )
+    expect(warm).toMatchObject({
+      summary: 'Persisted via cacheFilePath.',
+      model: 'path-model-v1',
+      cached: true,
+    })
+    expect(summarize).toHaveBeenCalledTimes(1)
+  })
+
+  it('W39-01: serializes and merges 12 concurrent cacheFilePath summarizeCached writes without losing entries', async () => {
+    const cacheFilePath = file()
+    const items = Array.from({ length: 12 }, (_, idx) => ({
+      text: `Concurrent section ${idx + 1} explains durable quorum replication step ${idx + 1}.`,
+      summary: `Durable quorum step ${idx + 1}.`,
+    }))
+    let providerCalls = 0
+    const summarizer: AISummarizationProvider = {
+      name: 'concurrent-cached-ai',
+      summarize: async (input) => {
+        providerCalls += 1
+        const match = items.find((item) => item.text === input.text)
+        // Stagger completions slightly so concurrent snapshots overlap in flight.
+        await new Promise((resolve) => setTimeout(resolve, (providerCalls % 4) * 5))
+        return {
+          summary: match?.summary ?? 'Fallback summary.',
+          withinCap: true,
+          model: 'concurrent-model-v1',
+        }
+      },
+    }
+
+    const published = await Promise.all(
+      items.map((item) =>
+        summarizeCached(
+          { text: item.text, maxWords: 10 },
+          { cacheFilePath, summarizer, strictCap: true },
+        ),
+      ),
+    )
+    expect(published).toHaveLength(12)
+    expect(published.every((row) => row.cached === false && row.withinCap === true)).toBe(true)
+    expect(providerCalls).toBe(12)
+
+    const disk = JSON.parse(readFileSync(cacheFilePath, 'utf8')) as {
+      entries: Record<string, { summary: string }>
+    }
+    expect(Object.keys(disk.entries)).toHaveLength(12)
+
+    const recovered = await Promise.all(
+      items.map((item) =>
+        summarizeCached(
+          { text: item.text, maxWords: 10 },
+          { cacheFilePath, offline: true, strictCap: true },
+        ),
+      ),
+    )
+    expect(recovered.map((row) => row.summary)).toEqual(items.map((item) => item.summary))
+    expect(recovered.every((row) => row.cached === true)).toBe(true)
+    expect(providerCalls).toBe(12)
   })
 })

@@ -157,8 +157,11 @@ export type DropdownProps<T = string> = Omit<
   items?: DropdownItem<T>[]
 }
 
-/** Empty state props, with its icon and action typed as Solid nodes. */
-export type EmptyStateProps = WithNodes<CoreEmptyStateProps, 'icon' | 'action' | 'children'>
+/** Empty state props, with its icon and action typed as Solid nodes and root DOM attributes forwarded. */
+export type EmptyStateProps = WithNodes<CoreEmptyStateProps, 'icon' | 'action' | 'children'> &
+  Omit<JSX.HTMLAttributes<HTMLDivElement>, 'title' | 'children' | 'style'> & {
+    [key: `data-${string}`]: string | number | boolean | undefined
+  }
 
 /** Flex props, with its children typed as Solid nodes. */
 export type FlexProps = WithNodes<CoreFlexProps, 'children'>

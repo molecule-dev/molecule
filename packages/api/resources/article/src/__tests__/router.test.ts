@@ -717,11 +717,13 @@ describe('createArticleRouter', () => {
 
     const alicePubRec = alicePub.body as { id: string; slug: string }
     const aliceDraftRec = aliceDraft.body as { id: string; slug: string }
+    const bobPubRec = bobPub.body as { id: string; slug: string }
 
     // Router: invalid status -> 400.
     expect((await call('/articles?status=archived', 'GET', 'alice')).status).toBe(400)
 
-    // Router: signed-in author status=draft returns only own drafts; status=all returns own drafts + published.
+    // Router: signed-in author status=draft returns only own drafts; status=all scopes strictly to
+    // the authenticated viewer's own articles (drafts + own published, excluding other authors' published).
     const ownDrafts = await call('/articles?status=draft', 'GET', 'alice')
     expect(ownDrafts.status).toBe(200)
     expect(ownDrafts.body).toMatchObject({ total: 1, limit: 20, offset: 0 })
@@ -735,6 +737,20 @@ describe('createArticleRouter', () => {
     expect((ownAll.body as { data: Array<{ slug: string }> }).data.map((a) => a.slug)).toEqual([
       aliceDraftRec.slug,
       alicePubRec.slug,
+    ])
+
+    const ownAllExplicitSelf = await call('/articles?status=all&authorId=alice', 'GET', 'alice')
+    expect(ownAllExplicitSelf.status).toBe(200)
+    expect(
+      (ownAllExplicitSelf.body as { data: Array<{ slug: string }> }).data.map((a) => a.slug),
+    ).toEqual([aliceDraftRec.slug, alicePubRec.slug])
+
+    // Bob's status=all returns only Bob's own published article (never Alice's published or draft).
+    const bobAll = await call('/articles?status=all', 'GET', 'bob')
+    expect(bobAll.status).toBe(200)
+    expect(bobAll.body).toMatchObject({ total: 1, limit: 20, offset: 0 })
+    expect((bobAll.body as { data: Array<{ slug: string }> }).data.map((a) => a.slug)).toEqual([
+      bobPubRec.slug,
     ])
 
     // Router: combined q, tag, authorId, limit, offset pagination envelope.

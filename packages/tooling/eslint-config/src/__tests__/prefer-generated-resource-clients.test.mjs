@@ -335,3 +335,387 @@ test('prefer-generated-client exposes pagination hook alternatives (use*Page) fo
   assert.match(discoveredRows[2].message, /`usePage` \(GET\)/)
   assert.doesNotMatch(discoveredRows[2].message, /paginated/)
 })
+
+function lintGenericResourceClient(code, filename = 'src/Navigation.tsx') {
+  const root = mkdtempSync(join(tmpdir(), 'mol-eslint-gen-nav-pred-'))
+  tempDirs.push(root)
+  mkdirSync(join(root, 'src/resources'), { recursive: true })
+  writeFileSync(join(root, 'src/resources/projects.ts'), 'export {}\n')
+  writeFileSync(join(root, 'src/resources/invoices.ts'), 'export {}\n')
+
+  const registrations = [
+    {
+      args: ['project'],
+      clients: [
+        {
+          path: './src/resources/projects.ts',
+          routes: [
+            { path: '/projects', exportName: 'useProjects', methods: 'GET' },
+            { path: '/projects/:id', exportName: 'useProject', methods: 'GET/PUT/DELETE' },
+          ],
+        },
+      ],
+      uncovered: [],
+    },
+    {
+      args: ['invoice'],
+      clients: [
+        {
+          path: './src/resources/invoices.ts',
+          routes: [
+            { path: '/invoices', exportName: 'useInvoices', methods: 'GET' },
+            { path: '/invoices/:id', exportName: 'useInvoice', methods: 'GET/PUT/DELETE' },
+          ],
+        },
+      ],
+      uncovered: [],
+    },
+  ]
+
+  const configUrl = pathToFileURL(join(root, 'eslint.config.mjs'))
+  const [ruleBlock] = generatedResourceClientConfig(registrations, configUrl, '/api')
+  const linter = new Linter()
+  return linter.verify(
+    code,
+    [
+      {
+        files: ['**/*.tsx'],
+        languageOptions: { parser: tseslint.parser },
+        plugins: ruleBlock.plugins,
+        rules: ruleBlock.rules,
+      },
+    ],
+    { filename },
+  )
+}
+
+test('prefer-generated-client allows scoped pathname predicates across browser locations, router hooks, nav isActive, typed predicates, aliases, and proven helpers', () => {
+  const rows = lintGenericResourceClient(
+    `import { Link, useLocation } from 'react-router'
+import { useLocation as useMolLocation, useRouter } from '@molecule/app-react'
+import { getRouter } from '@molecule/app-routing'
+import { usePathname } from 'next/navigation'
+import { useLocation as useWouterLocation } from 'wouter'
+
+interface AppNavItem {
+  to: string
+  label: string
+  isActive?: (pathname: string) => boolean
+}
+
+type RoutePredicate = (pathname: string) => boolean
+
+const isInvoicesRoute: RoutePredicate = (p) => p === '/invoices' || p.startsWith('/invoices/')
+const isProjectsNav: AppNavItem['isActive'] = (p) => '/projects' === p || p !== '/invoices'
+
+function isProjectSection(path: string): boolean {
+  return path === '/projects' || path.startsWith('/projects/')
+}
+
+function isInvoiceSection(path: string): boolean {
+  return path == '/invoices' || path != '/projects'
+}
+
+export function getNavItems(): AppNavItem[] {
+  return [
+    {
+      to: '/projects',
+      label: 'Projects',
+      isActive: (pathname) => pathname === '/projects' || pathname.startsWith('/projects/'),
+    },
+    {
+      to: '/invoices',
+      label: 'Invoices',
+      isActive: isInvoiceSection,
+    },
+  ]
+}
+
+export function NavigationBar({ id }: { id: string }) {
+  const routerLocation = useLocation()
+  const { pathname } = useLocation()
+  const { pathname: molPathname } = useMolLocation()
+  const { location: routerLoc } = useRouter()
+  const nextPathname = usePathname()
+  const [wouterPath] = useWouterLocation()
+  const currentBrowserPath = window.location.pathname
+  const { pathname: unshadowedBrowserPath } = location
+  const globalPath = globalThis.location.pathname as string
+  const safePath = pathname ?? '/'
+  const projectsPath = '/projects' as const
+
+  const checks = [
+    routerLocation.pathname === '/projects',
+    '/projects' === routerLocation.pathname,
+    pathname !== '/invoices',
+    pathname.startsWith('/projects/'),
+    pathname.startsWith(\`/projects/\${id}\`),
+    (molPathname as string).startsWith('/invoices' as const),
+    routerLoc.pathname === '/projects',
+    getRouter().getLocation().pathname === '/invoices',
+    nextPathname === '/projects',
+    wouterPath.startsWith('/invoices'),
+    window.location.pathname === '/projects',
+    location.pathname.startsWith('/invoices'),
+    currentBrowserPath === '/projects',
+    unshadowedBrowserPath !== '/projects',
+    globalPath.startsWith('/projects'),
+    safePath === '/projects',
+    pathname === projectsPath,
+    isProjectSection(pathname),
+    isProjectSection(window.location.pathname),
+    isInvoicesRoute(pathname),
+    isProjectsNav?.(pathname),
+  ]
+
+  return (
+    <nav data-count={checks.length}>
+      <Link to={projectsPath}>Projects</Link>
+    </nav>
+  )
+}
+`,
+  )
+  assert.deepEqual(rows, [])
+})
+
+test('prefer-generated-client continues flagging HTTP sinks, API-prefixed predicates, shadowed locations, request URLs, arbitrary pathname variables, and mixed constants', () => {
+  const rows = lintGenericResourceClient(
+    `import { useLocation } from 'react-router'
+
+declare const api: { get(u: string): unknown }
+declare const axios: (cfg: unknown) => unknown
+
+// 1. Direct HTTP calls and Axios config
+export async function rawHttp(id: string) {
+  await fetch('/projects')
+  await api.get('/projects')
+  await axios({ url: '/invoices', method: 'GET' })
+  await fetch(\`/api/projects/\${id}\`)
+}
+
+// 2. API-prefixed pathname predicates must still fail
+export function apiPrefixedPredicates() {
+  return [
+    window.location.pathname === '/api/projects',
+    location.pathname.startsWith('/api/invoices'),
+  ]
+}
+
+// 3. Variable merely named pathname (exported/unproven) and request-derived pathnames
+export function unprovenPathnames(pathname: string, req: { url: string; pathname: string }) {
+  const parsed = new URL(req.url)
+  return [
+    pathname === '/projects',
+    pathname.startsWith('/invoices'),
+    req.url === '/projects',
+    req.pathname === '/invoices',
+    parsed.pathname.startsWith('/projects'),
+  ]
+}
+
+// 4. Shadowed location/window variables and mutable let bindings
+export function shadowedLocations(location: { pathname: string }) {
+  const window = { location: { pathname: '/other' } }
+  let mutablePath = globalThis.location.pathname
+  mutablePath = '/other'
+  return [
+    location.pathname === '/projects',
+    window.location.pathname === '/invoices',
+    mutablePath === '/projects',
+  ]
+}
+
+// 5. Wrong startsWith argument index and non-navigation object isActive
+export function wrongStartsWithAndNonNavObject() {
+  const badObj = { url: '/projects', method: 'GET', isActive: (p: string) => p === '/invoices' }
+  return [
+    window.location.pathname.startsWith('/other', '/projects' as unknown as number),
+    badObj.isActive('/invoices'),
+  ]
+}
+
+// 6. Helper called with both proven navigation pathname and unproven request pathname
+function mixedHelper(path: string): boolean {
+  return path === '/projects'
+}
+
+// 7. Constant shared between navigation predicate and HTTP fetch
+export function mixedSharedConstant(req: { path: string }) {
+  const { pathname } = useLocation()
+  const shared = '/invoices'
+  const active = pathname === shared
+  void fetch(shared)
+  return active && mixedHelper(pathname) && mixedHelper(req.path)
+}
+`,
+  )
+  // Expect all 19 adversarial occurrences to be reported:
+  // 1: 4 (fetch, api.get, axios url, template fetch)
+  // 2: 2 (/api/projects, /api/invoices)
+  // 3: 5 (pathname ===, pathname.startsWith, req.url, req.pathname, parsed.pathname)
+  // 4: 3 (shadowed location, shadowed window, mutable let)
+  // 5: 3 (badObj url, badObj isActive '/invoices', wrong startsWith arg1 '/projects'; note badObj.isActive('/invoices') also flags -> 4 total in #5!)
+  // 6: 1 (mixedHelper '/projects')
+  // 7: 1 (shared '/invoices')
+  assert.equal(rows.length, 20)
+  assert.ok(rows.every((r) => r.ruleId === 'molecule-resources/prefer-generated-client'))
+})
+
+test('prefer-generated-client flags mixed object-property HTTP config, destructured HTTP bindings, useResolvedPath(req.url), and contradictory typed/isActive callers', () => {
+  // 1. Mixed constant via object property into HTTP config object: axios({ url: o.to })
+  const rows1 = lintGenericResourceClient(
+    `declare const axios: (cfg: unknown) => unknown
+export function run() {
+  const p = '/projects'
+  const o = { to: p }
+  if (window.location.pathname === p) axios({ url: o.to })
+}
+`,
+  )
+  assert.equal(rows1.length, 1)
+  assert.equal(rows1[0].ruleId, 'molecule-resources/prefer-generated-client')
+
+  // 2. Mixed constant via object destructuring into fetch: const { href } = o; fetch(href)
+  const rows2 = lintGenericResourceClient(
+    `export function run() {
+  const p = '/projects'
+  const o = { href: p }
+  const { href } = o
+  if (window.location.pathname === p) fetch(href)
+}
+`,
+  )
+  assert.equal(rows2.length, 1)
+  assert.equal(rows2[0].ruleId, 'molecule-resources/prefer-generated-client')
+
+  // 2b. Renamed destructuring and spread copy into HTTP config
+  const rows2b = lintGenericResourceClient(
+    `declare const axios: (cfg: unknown) => unknown
+export function run() {
+  const p1 = '/projects'
+  const o1 = { href: p1 }
+  const { href: endpoint } = o1
+  if (window.location.pathname === p1) axios({ url: endpoint })
+
+  const p2 = '/invoices'
+  const o2 = { to: p2 }
+  const copy = { ...o2 }
+  if (window.location.pathname === p2) fetch(copy.to)
+}
+`,
+  )
+  assert.equal(rows2b.length, 2)
+
+  // 3. Unproven useResolvedPath(req.url) must NOT qualify as navigation provenance
+  const rows3 = lintGenericResourceClient(
+    `import { useResolvedPath } from 'react-router'
+export function run(req: { url: string }) {
+  return useResolvedPath(req.url).pathname === '/projects'
+}
+`,
+  )
+  assert.equal(rows3.length, 1)
+  assert.equal(rows3[0].ruleId, 'molecule-resources/prefer-generated-client')
+
+  // 4. Typed predicate called with request-derived pathname (ApiPathMatcher AND RoutePredicate)
+  const rows4a = lintGenericResourceClient(
+    `type ApiPathMatcher = (s: string) => boolean
+export function run(req: { pathname: string }) {
+  const matches: ApiPathMatcher = (p) => p.startsWith('/projects')
+  return matches(req.pathname)
+}
+`,
+  )
+  assert.equal(rows4a.length, 1)
+  assert.equal(rows4a[0].ruleId, 'molecule-resources/prefer-generated-client')
+
+  const rows4b = lintGenericResourceClient(
+    `type RoutePredicate = (s: string) => boolean
+export function run(req: { pathname: string }) {
+  const matches: RoutePredicate = (p) => p.startsWith('/projects')
+  return matches(req.pathname)
+}
+`,
+  )
+  assert.equal(rows4b.length, 1)
+  assert.equal(rows4b[0].ruleId, 'molecule-resources/prefer-generated-client')
+
+  // 5. Nav item isActive property invoked with request-derived pathname (direct and destructured)
+  const rows5a = lintGenericResourceClient(
+    `export function run(req: { pathname: string }) {
+  const item = { to: '/', isActive: (p: string) => p === '/projects' }
+  return item.isActive(req.pathname)
+}
+`,
+  )
+  assert.equal(rows5a.length, 1)
+  assert.equal(rows5a[0].ruleId, 'molecule-resources/prefer-generated-client')
+
+  const rows5b = lintGenericResourceClient(
+    `export function run(req: { pathname: string }) {
+  const item = { to: '/', isActive: (p: string) => p === '/projects' }
+  const { isActive } = item
+  return isActive(req.pathname)
+}
+`,
+  )
+  assert.equal(rows5b.length, 1)
+  assert.equal(rows5b[0].ruleId, 'molecule-resources/prefer-generated-client')
+})
+
+test('prefer-generated-client follows immutable helper aliases recursively while enforcing all-caller provenance and valid useResolvedPath arguments', () => {
+  const allowedRows = lintGenericResourceClient(
+    `import { Link, useLocation, useResolvedPath } from 'react-router'
+
+export function NavHelperAlias() {
+  function active(path: string) {
+    return path === '/projects'
+  }
+  const other = active
+  const nested = other
+
+  const loc = useLocation()
+  const resolvedFromLoc = useResolvedPath(loc)
+  const resolvedFromPathname = useResolvedPath(location.pathname)
+  const navObj = { to: '/projects' }
+  const { to } = navObj
+  const activeItem = { to: '/', isActive: (p: string) => p === '/invoices' }
+
+  const checks = [
+    other(location.pathname),
+    nested(loc.pathname),
+    resolvedFromLoc.pathname === '/projects',
+    resolvedFromPathname.pathname === '/invoices',
+    activeItem.isActive(loc.pathname),
+  ]
+  return <Link to={to} data-count={checks.length}>Projects</Link>
+}
+`,
+  )
+  assert.deepEqual(allowedRows, [])
+
+  // Contradictory caller or mutable/exported alias must still fail.
+  const rejectedRows = lintGenericResourceClient(
+    `export function BadAliases(req: { pathname: string }) {
+  function activeMixed(path: string) {
+    return path === '/projects'
+  }
+  const otherMixed = activeMixed
+
+  function activeMutable(path: string) {
+    return path === '/invoices'
+  }
+  let mutableAlias = activeMutable
+
+  return [
+    otherMixed(location.pathname),
+    otherMixed(req.pathname),
+    mutableAlias(location.pathname),
+  ]
+}
+`,
+  )
+  assert.equal(rejectedRows.length, 2)
+  assert.ok(rejectedRows.every((r) => r.ruleId === 'molecule-resources/prefer-generated-client'))
+})

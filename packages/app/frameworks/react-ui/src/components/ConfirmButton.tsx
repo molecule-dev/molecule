@@ -89,15 +89,13 @@ export interface ConfirmButtonProps extends Omit<
 }
 
 /**
- * Two-step destructive-action button: the first click ARMS it ("Confirm?"),
- * the second commits. Auto-disarms after {@link ConfirmButtonProps.disarmSeconds}
- * (default 4s) so an armed-then-abandoned row can't surprise anyone later.
+ * Two-step destructive-action button: first click arms ("Confirm?"), second
+ * commits, auto-disarms after {@link ConfirmButtonProps.disarmSeconds} (default
+ * 4s), announces state via `aria-live`, and disarms on Escape.
  *
- * Replaces the fleet's hand-rolled arm-confirm pattern (previously
- * reimplemented per app — button flips, dialogs, `window.confirm`, or worse,
- * nothing at all) with one accessible, touch-friendly implementation:
- * the whole button is the target (≥36px via the button CVA), the armed
- * state is announced through `aria-live`, and Escape disarms.
+ * After a successful delete (e.g. HTTP 204 empty body), verify the settled
+ * list or `<EmptyState data-mol-id="...">` rather than asserting negative text
+ * against a list container that unmounts when the last item is removed.
  *
  * @example
  * ```tsx

@@ -1938,4 +1938,78 @@ describe('@molecule/app-margin-notes-html/testing structural helpers', () => {
       /window\.scrollY could not advance/,
     )
   })
+
+  it('W39-04: compiles concrete Observation, Scroll & Measurement Examples in testing.ts and aligns short-section scroll helpers without hardcoded -142 workarounds', () => {
+    const srcDir = join(dirname(__filename), '..')
+    const testingSrc = readFileSync(join(srcDir, 'testing.ts'), 'utf8')
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+
+    expect(testingSrc).not.toContain('\u2014')
+    expect(indexSrc).not.toContain('\u2014')
+
+    // Hardcoded `- 142` phone heading-band workaround was replaced with live readingBand geometry.
+    expect(testingSrc).not.toContain('- 142')
+    expect(testingSrc).toContain('isShortHeadedRow')
+    expect(testingSrc).toContain('readingBandPx')
+
+    // Module JSDoc includes concrete Observation, Scroll & Measurement Examples covering all helpers.
+    const docEnd = testingSrc.indexOf('*/')
+    expect(docEnd).toBeGreaterThan(0)
+    const testingDoc = testingSrc.slice(0, docEnd)
+    expect(testingDoc).toContain('### Observation, Scroll & Measurement Examples')
+    const topicMatch = testingDoc.match(
+      /### Observation, Scroll & Measurement Examples[\s\S]*?```typescript\n([\s\S]*?)```/,
+    )
+    expect(topicMatch).not.toBeNull()
+    const rawExample = topicMatch![1]!
+      .split('\n')
+      .map((line) => line.replace(/^\s*\*\s?/, ''))
+      .join('\n')
+      .trim()
+
+    for (const sym of [
+      'observeMarginNotesState',
+      'assertMarginNotesRelationships',
+      'assertMarginNotesScrollBehavior',
+      'verifyMarginNotesPhonePage',
+      'formatMarginNotesMeasurement',
+      'formatMarginNotesCheckLine',
+      'toMarginNotesAnnotation',
+      'recordMarginNotesMeasurement',
+    ]) {
+      expect(rawExample, sym).toContain(sym)
+    }
+
+    // Strict TypeScript compile check of the concrete example against local testing.ts.
+    const tempDir = mkdtempSync(join(tmpdir(), 'mn-testing-jsdoc-'))
+    try {
+      const testingTsPath = join(srcDir, 'testing.ts').replace(/\.ts$/, '.js')
+      const rewritten = rawExample.replace(
+        "'@molecule/app-margin-notes-html/testing'",
+        JSON.stringify(testingTsPath),
+      )
+      const exampleFile = join(tempDir, 'testing-example.mts')
+      writeFileSync(exampleFile, `${rewritten}\nexport {}\n`, 'utf8')
+      const nodeModulesRoot = join(srcDir, '..', '..', '..', '..', '..', 'node_modules')
+      const program = ts.createProgram([exampleFile], {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        typeRoots: [join(nodeModulesRoot, '@types')],
+        baseUrl: nodeModulesRoot,
+        paths: { '@playwright/test': [join(nodeModulesRoot, '@playwright/test/index.d.ts')] },
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+      })
+      const diagnostics = ts
+        .getPreEmitDiagnostics(program)
+        .filter((d) => d.file?.fileName === exampleFile)
+      expect(diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual(
+        [],
+      )
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+  })
 })

@@ -1,14 +1,9 @@
 /**
  * Safe, realpath-contained file loader for explicitly declared transcript files.
  *
- * Parses declared files via `reader.detect(input)` and `reader.read(input)`
- * (defaults to the autodetect provider), resolving each declared relative path
- * independently against one or more explicit permitted roots without ever
- * mutating a shared directory across sibling entries. Use
- * {@link prepareTranscriptArtifacts} with optional `outputName` mapping to
- * produce collision-free, deeply frozen publication artifacts. Rejects path
- * traversal, symlink escapes, duplicate names, and (by default) missing or
- * unrecognized declared files.
+ * Resolves each declared relative path independently against `transcriptsDir`
+ * (or ordered permitted roots), parses via `reader.detect()` / `reader.read()`,
+ * and freezes publication outputs via {@link prepareTranscriptArtifacts}.
  *
  * @module
  */
@@ -231,18 +226,15 @@ function resolveAgainstPreparedRoots(
 }
 
 /**
- * Independently resolves one declared relative transcript path against one or
- * more explicit permitted root directories.
+ * Resolves one declared relative transcript path against `transcriptsDir` or
+ * ordered permitted roots (such as `[join(transcriptsDir, slug), transcriptsDir]`).
  *
- * Supports mixed bare filenames (such as `'session.txt'`) and prefixed relative
- * paths (such as `'post-slug/session.txt'`) across ordered permitted roots (for
- * example `[postTranscriptDir, sharedTranscriptsRoot]`) without mutating any
- * root state. Rejects `..`, `.`, empty segments, backslashes, leading `/`,
- * drive prefixes, NUL bytes, broken symlinks, symlink escapes outside the
- * matching root, and non-regular files.
+ * Supports mixed bare and prefixed relative paths without mutating root state.
+ * Rejects traversal, absolute/backslash/NUL paths, broken or escaping symlinks,
+ * and non-regular files.
  *
- * @param permittedRoots - Single permitted directory or ordered list of explicit permitted roots.
- * @param fileName - Declared relative path for one transcript file.
+ * @param permittedRoots - Single `transcriptsDir` or ordered permitted roots.
+ * @param fileName - Declared relative path inside the permitted root(s).
  * @returns Deeply frozen {@link ResolvedTranscriptFilePath}.
  * @throws {Error} On invalid path syntax, missing roots/files, symlink escape, or non-regular file.
  */
@@ -256,25 +248,18 @@ export function resolveTranscriptFilePath(
 }
 
 /**
- * Safely reads and parses an explicit list of transcript files located inside
- * one or more explicit permitted root directories, resolving EVERY declared
- * path independently without mutating a shared root across sibling entries.
+ * Safely reads and parses explicitly declared transcript files relative to
+ * `transcriptsDir` (or ordered permitted roots such as
+ * `[join(transcriptsDir, slug), transcriptsDir]`) without scanning directories.
  *
- * Supports mixed bare filenames (`'session.txt'`) and prefixed relative paths
- * (`'post-slug/session.txt'`) when callers pass explicit ordered roots such as
- * `[join(transcriptsRoot, slug), transcriptsRoot]`. Enforces per-root
- * symlink-safe realpath containment and rejects traversal, duplicate names,
- * duplicate resolved files, missing files, and (unless `strict: false`)
- * unrecognized formats.
+ * Enforces per-root realpath containment and rejects traversal, duplicate names
+ * or resolved paths, missing files, and (unless `strict: false`) unrecognized formats.
  *
- * Never sweeps unlisted files from disk: callers pass the exact filenames
- * declared by the document (e.g. post front matter).
- *
- * @param transcriptDir - Trusted base directory or ordered list of explicit permitted root directories.
- * @param fileNames - Explicit list of declared relative filenames inside the permitted root(s).
+ * @param transcriptDir - Base `transcriptsDir` or ordered list of permitted roots.
+ * @param fileNames - Explicitly declared relative paths inside the permitted root(s).
  * @param options - Optional reader override and strictness setting.
- * @returns The validated and parsed transcript files, in declaration order.
- * @throws {Error} On traversal, symlink escape, duplicates, missing files, or unrecognized transcripts.
+ * @returns Validated, parsed transcript files in declaration order.
+ * @throws {Error} On traversal, symlink escape, duplicates, missing files, or unrecognized formats.
  */
 export function readTranscriptFiles(
   transcriptDir: string | readonly string[],
@@ -361,17 +346,13 @@ function freezeAgentSession(session: AgentSession): AgentSession {
 }
 
 /**
- * Prepares explicitly loaded transcript files (from {@link readTranscriptFiles})
- * for static publication without ever sweeping undeclared files from disk.
+ * Freezes loaded transcripts from {@link readTranscriptFiles} for static
+ * publication. Validates each `outputName` (defaults to `file.fileName`),
+ * rejects traversal and exact/case-insensitive collisions, and deep-freezes
+ * returned artifacts and cloned `session` objects.
  *
- * Validates every derived `outputName` against traversal, absolute paths,
- * backslashes, NUL bytes, and `.`/`..` segments, and rejects duplicate output
- * names (both exact and case-insensitive collisions) loudly so two declared
- * transcripts can never silently overwrite one another. Returns deeply frozen
- * immutable artifacts (including frozen `session` clones).
- *
- * @param files - Explicitly declared transcripts returned by {@link readTranscriptFiles}.
- * @param options - Optional output-name mapper (defaults to preserving `file.fileName`).
+ * @param files - Explicitly declared transcripts from {@link readTranscriptFiles}.
+ * @param options - Optional `outputName` mapper.
  * @returns Deeply frozen publication artifacts in declaration order.
  * @throws {Error} On invalid or colliding output names.
  */

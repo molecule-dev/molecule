@@ -5082,4 +5082,246 @@ describe('margin-notes-html real browser computed geometry', () => {
       }
     },
   )
+
+  it(
+    'W39-04: real Chromium short headed sections keep phone reading-line ownership across exact -40..88/124 and -20..109/145 geometries, empty short sections close panel, tall sections keep heading anticipation, and resize/font/tap/switch/desktop sticky all pass',
+    { timeout: 35_000 },
+    async () => {
+      if (!browser) return
+      const rendered = renderMarginNotes({
+        align: 'first-target',
+        blocks: [
+          {
+            id: 'lead-0',
+            section: 'lead',
+            html: '<p style="height:260px;margin:0">Opening unheaded lead prose above the first section.</p>',
+            noteIds: ['s-lead'],
+          },
+          {
+            id: 'short-a',
+            section: 'short-a',
+            html: '<h2 style="height:30px;margin:0;line-height:30px">Short Section A</h2><p style="height:98px;margin:0">Concise 128px short headed section with both summary and prompt notes.</p>',
+            noteIds: ['s-a', 'p-a'],
+            marked: true,
+          },
+          {
+            id: 'short-empty',
+            section: 'short-empty',
+            html: '<h2 style="height:30px;margin:0;line-height:30px">Short Empty Section</h2><p style="height:98px;margin:0">Short 128px section intentionally carrying zero notes.</p>',
+          },
+          {
+            id: 'tall-b',
+            section: 'tall-b',
+            html: '<h2 style="height:36px;margin:0;line-height:36px">Tall Section B</h2><p style="height:460px;margin:0">Tall 496px section verifying heading anticipation over residual prose.</p>',
+            noteIds: ['s-b'],
+          },
+          {
+            id: 'final-c',
+            section: 'final-c',
+            html: '<h2 style="height:36px;margin:0;line-height:36px">Final Section C</h2><p style="height:280px;margin:0">Final closing section at the end of the article.</p>',
+            noteIds: ['s-c'],
+          },
+        ],
+        notes: [
+          { id: 's-lead', kind: 'summary', label: 'TL;DR', html: '<p>Lead summary.</p>' },
+          { id: 's-a', kind: 'summary', label: 'TL;DR', html: '<p>Short section A summary.</p>' },
+          {
+            id: 'p-a',
+            kind: 'prompt',
+            label: 'Prompt',
+            html: '<p>Short section A provenance prompt.</p>',
+          },
+          { id: 's-b', kind: 'summary', label: 'TL;DR', html: '<p>Tall section B summary.</p>' },
+          { id: 's-c', kind: 'summary', label: 'TL;DR', html: '<p>Final section C summary.</p>' },
+        ],
+        kinds: [
+          {
+            id: 'summary',
+            label: 'Summaries',
+            barLabel: 'Summary',
+            defaultOn: true,
+            panel: 'follow',
+          },
+          {
+            id: 'prompt',
+            label: 'Prompts',
+            barLabel: 'Prompt',
+            defaultOn: false,
+            panel: 'tap',
+          },
+        ],
+        markLabel: 'Drafted with AI assistance',
+      })
+
+      const pageHtml =
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+        `${marginNotesStyleTag()}` +
+        '<style>' +
+        '*{box-sizing:border-box;}body{margin:0;font-family:system-ui,sans-serif;}' +
+        ':root{--mn-sticky-top:16px;}' +
+        '[data-mn-row]{margin:0 0 36px;}' +
+        '[data-mn-block]{margin:0;}' +
+        '</style></head><body>' +
+        `<header style="padding:12px 16px">${rendered.switchesHtml}</header>` +
+        `<main style="padding:0 16px">${rendered.html}</main>` +
+        `${marginNotesScriptTag()}</body></html>`
+
+      const phoneCtx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      })
+      const phone = await phoneCtx.newPage()
+      try {
+        await phone.setContent(pageHtml, { waitUntil: 'load' })
+        await phone.locator('[data-mn-root][data-mn-attached]').waitFor()
+
+        const readPanelNotes = () =>
+          phone.evaluate(() => ({
+            open: document.querySelector('[data-mn-panel]')!.hasAttribute('data-mn-open'),
+            notes: [
+              ...document.querySelectorAll('[data-mn-panel] [data-mn-note]:not([hidden])'),
+            ].map((n) => n.getAttribute('data-mn-note')),
+          }))
+
+        // 1. Exact -40..88 / next heading ~124 geometry on short-a (128px tall) keeps s-a active!
+        const geom1 = await phone.evaluate(async () => {
+          const prose = document.querySelector<HTMLElement>(
+            '[data-mn-row="short-a"] [data-mn-prose]',
+          )!
+          const nextH2 = document.querySelector<HTMLElement>('[data-mn-row="short-empty"] h2')!
+          const targetY = Math.round(window.scrollY + prose.getBoundingClientRect().top + 40)
+          window.scrollTo(0, targetY)
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          )
+          return {
+            proseTop: Math.round(prose.getBoundingClientRect().top),
+            proseBottom: Math.round(prose.getBoundingClientRect().bottom),
+            nextHeadingTop: Math.round(nextH2.getBoundingClientRect().top),
+          }
+        })
+        expect(geom1.proseTop).toBe(-40)
+        expect(geom1.proseBottom).toBe(88)
+        expect(geom1.nextHeadingTop).toBe(124)
+        expect(await readPanelNotes()).toEqual({ open: true, notes: ['s-a'] })
+
+        // 2. Exact -20..108 / next heading ~144 geometry on short-a keeps s-a active!
+        const geom2 = await phone.evaluate(async () => {
+          const prose = document.querySelector<HTMLElement>(
+            '[data-mn-row="short-a"] [data-mn-prose]',
+          )!
+          const nextH2 = document.querySelector<HTMLElement>('[data-mn-row="short-empty"] h2')!
+          const targetY = Math.round(window.scrollY + prose.getBoundingClientRect().top + 20)
+          window.scrollTo(0, targetY)
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          )
+          return {
+            proseTop: Math.round(prose.getBoundingClientRect().top),
+            proseBottom: Math.round(prose.getBoundingClientRect().bottom),
+            nextHeadingTop: Math.round(nextH2.getBoundingClientRect().top),
+          }
+        })
+        expect(geom2.proseTop).toBe(-20)
+        expect(geom2.proseBottom).toBe(108)
+        expect(geom2.nextHeadingTop).toBe(144)
+        expect(await readPanelNotes()).toEqual({ open: true, notes: ['s-a'] })
+
+        // 3. Exact -40..88 / next heading 124 on short EMPTY section closes panel (does NOT prematurely show s-b)!
+        await phone.evaluate(async () => {
+          const prose = document.querySelector<HTMLElement>(
+            '[data-mn-row="short-empty"] [data-mn-prose]',
+          )!
+          window.scrollTo(0, Math.round(window.scrollY + prose.getBoundingClientRect().top + 40))
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          )
+        })
+        expect(await readPanelNotes()).toEqual({ open: false, notes: [] })
+
+        // 4. Advance prose bottom exactly to reading line (top=16): ownership advances to tall-b (s-b)!
+        await phone.evaluate(async () => {
+          const prose = document.querySelector<HTMLElement>(
+            '[data-mn-row="short-empty"] [data-mn-prose]',
+          )!
+          const delta = Math.round(prose.getBoundingClientRect().bottom - 16)
+          window.scrollBy(0, delta)
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          )
+        })
+        expect(await readPanelNotes()).toEqual({ open: true, notes: ['s-b'] })
+
+        // 5. Tall section B scrolled so residual prose ends at 74px and Final Section C heading sits at 110px -> s-c wins!
+        await phone.evaluate(async () => {
+          const nextH2 = document.querySelector<HTMLElement>('[data-mn-row="final-c"] h2')!
+          window.scrollBy(0, Math.round(nextH2.getBoundingClientRect().top - 110))
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          )
+        })
+        expect(await readPanelNotes()).toEqual({ open: true, notes: ['s-c'] })
+
+        // 6. Sticky offset change (0px -> 16px -> 85px) + font-size change + tap + switches + composed phone verifier!
+        await phone.evaluate(async () => {
+          const prose = document.querySelector<HTMLElement>(
+            '[data-mn-row="short-a"] [data-mn-prose]',
+          )!
+          window.scrollTo(0, Math.round(window.scrollY + prose.getBoundingClientRect().top + 56))
+          document.documentElement.style.setProperty('--mn-sticky-top', '0px')
+          window.dispatchEvent(new Event('resize'))
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          )
+        })
+        expect(await readPanelNotes()).toEqual({ open: true, notes: ['s-a'] })
+
+        await phone.evaluate(async () => {
+          document.documentElement.style.setProperty('--mn-sticky-top', '85px')
+          window.dispatchEvent(new Event('resize'))
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          )
+        })
+        // short-a prose bottom is now at 72px <= 85px sticky offset -> advances to short-empty (panel closes)!
+        expect(await readPanelNotes()).toEqual({ open: false, notes: [] })
+
+        // Restore sticky top and verify font-size shift + composed phone panel + natural scroll behavior!
+        await phone.evaluate(async () => {
+          document.documentElement.style.setProperty('--mn-sticky-top', '16px')
+          document.documentElement.style.setProperty('--mn-prose-size-phone', '1.2rem')
+          window.dispatchEvent(new Event('resize'))
+          await new Promise<void>((r) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => r())),
+          )
+        })
+        const phoneVerification = await verifyMarginNotesPhonePage(phone, {
+          panel: { requireTapKind: true },
+          assets: false,
+          scroll: { requireScrollable: true, requireSectionTransition: true },
+        })
+        expect(phoneVerification.panel.dismissVerified).toEqual({
+          secondTap: true,
+          escape: true,
+          dismissButton: true,
+        })
+        expect(phoneVerification.scroll?.sectionTransitionsVerified).toBeGreaterThanOrEqual(2)
+        expect(phoneVerification.scroll?.bottomSectionActivated).toBe(true)
+
+        // 7. Resize from phone back to desktop (1280x900) and verify desktop sticky geometry passes cleanly!
+        await phone.setViewportSize({ width: 1280, height: 900 })
+        await phone.waitForTimeout(80)
+        const desktopScroll = await assertMarginNotesScrollBehavior(phone, {
+          requireScrollable: true,
+        })
+        expect(desktopScroll.placement).toBe('desktop')
+        expect(desktopScroll.maxScrolledAlignmentDriftPx).toBeLessThanOrEqual(4)
+      } finally {
+        await phone.close()
+        await phoneCtx.close()
+      }
+    },
+  )
 })

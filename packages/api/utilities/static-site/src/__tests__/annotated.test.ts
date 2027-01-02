@@ -683,6 +683,7 @@ describe('@molecule/api-static-site/annotated', () => {
     await expect(
       prepareAnnotatedDocument({
         blocks,
+        summarizers: [createFixtureSummarizer(['Summary.'])],
         sectionPolicy: { minWords: 1 },
         adapters: { loadModule: missingLoader },
       }),
@@ -1363,19 +1364,32 @@ describe('@molecule/api-static-site/annotated', () => {
     expect(annotatedSrc).not.toContain('\u2014')
     expect(indexSrc).not.toContain('\u2014')
 
-    // Extract the module JSDoc, its minimal intro @example, and its titled Full Fixture Pipeline topic.
+    // Extract the module JSDoc, its minimal intro @example, and its titled testing fixture topic.
     const docEnd = annotatedSrc.indexOf('*/')
     expect(docEnd).toBeGreaterThan(0)
     const moduleDoc = annotatedSrc.slice(0, docEnd)
-    expect(moduleDoc).not.toContain('### Behavioral Guarantees')
+    expect(moduleDoc).toContain('### Behavioral Guarantees')
+    expect(moduleDoc).not.toContain('### Key Contracts')
     expect(moduleDoc).toContain('groupBlocksIntoSections')
     expect(moduleDoc).toContain('includeLead: false')
     expect(moduleDoc).toContain('createFixtureSummarizer')
-    expect(moduleDoc).toContain('### Full Fixture Pipeline')
+    expect(moduleDoc).toContain('### Full Fixture Pipeline (Testing Only)')
+    for (const companion of [
+      '@molecule/api-ai-summarization-llm',
+      '@molecule/app-margin-notes-html',
+      '@molecule/api-agent-transcript-autodetect',
+      '@molecule/app-markdown-marked',
+      '@molecule/api-text-provenance',
+    ]) {
+      expect(moduleDoc, companion).toContain(companion)
+    }
 
-    // Root index.ts must agree with annotated.ts: both summary and provenance use panel 'follow' (not 'tap').
+    // Root index.ts must agree with annotated.ts: both summary and provenance use panel 'follow' (not 'tap'),
+    // and persistent storage is the primary production example while memory/fixture helpers are testing-only.
     expect(indexSrc).toContain('kinds `summary` (`follow`) + `provenance` (`follow`)')
     expect(indexSrc).not.toContain('`provenance` (`tap`)')
+    expect(indexSrc).toContain('### Annotated Production Quick Start')
+    expect(indexSrc).toContain('### Annotated Testing Example')
 
     const exampleMatches = [...moduleDoc.matchAll(/@example[\s\S]*?```typescript\n([\s\S]*?)```/g)]
     expect(exampleMatches).toHaveLength(1)
@@ -1393,9 +1407,11 @@ describe('@molecule/api-static-site/annotated', () => {
     expect(rawIntroExample).toContain('createAnnotatedSiteHooks')
     expect(rawIntroExample).toContain('resolveAnnotatedPageRender')
     expect(rawIntroExample).toContain('withBase')
+    expect(rawIntroExample).not.toContain('createMemorySummaryCache')
+    expect(rawIntroExample).not.toContain('createFixtureSummarizer')
 
     const topicMatch = moduleDoc.match(
-      /### Full Fixture Pipeline[\s\S]*?```typescript\n([\s\S]*?)```/,
+      /### Full Fixture Pipeline \(Testing Only\)[\s\S]*?```typescript\n([\s\S]*?)```/,
     )
     expect(topicMatch).not.toBeNull()
     const rawExample = topicMatch![1]!
@@ -3237,5 +3253,423 @@ describe('@molecule/api-static-site/annotated', () => {
     }
     expect(diagFailures.length).toBeGreaterThan(0)
     expect(diagFailures.some((f) => f.error?.includes(SENTINEL))).toBe(true)
+  })
+
+  it('W39-01: enforces mutually exclusive cache vs cacheFilePath, blocks accidental :memory: overrides masking disk caches, honors { isolated: true }, and preserves optional-peer laziness and provenance', async () => {
+    const dir = makeTempDir()
+    const publicDir = join(dir, 'public')
+    const transcriptsDir = join(dir, 'transcripts')
+    mkdirSync(publicDir, { recursive: true })
+    mkdirSync(transcriptsDir, { recursive: true })
+    writeFileSync(join(publicDir, 'site.css'), 'body { margin: 0; }\n', 'utf8')
+    writeFileSync(
+      join(transcriptsDir, 'session.md'),
+      [
+        '# Codex conversation',
+        'Model: author-gpt-w39',
+        '',
+        '## User',
+        'Write the WAL replication section.',
+        '',
+        '## Assistant',
+        'Storage nodes replicate write-ahead logs across three availability zones using deterministic quorum epochs so readers can verify consistency even during partial network partitions and planned maintenance windows.',
+      ].join('\n'),
+      'utf8',
+    )
+
+    const defaultCachePath = join(dir, '.cache', 'summaries.json')
+    const makePost = (): AnnotatablePost => ({
+      slug: 'wal-cache',
+      title: 'WAL Cache',
+      description: 'Persistent cache ownership test.',
+      tags: ['storage'],
+      frontMatter: { transcripts: ['session.md'] },
+      body: GUIDE_MD,
+    })
+    const renderCfg = {
+      homePage: (
+        s: ReturnType<typeof resolveSiteConfig>,
+        _ps: AnnotatablePost[],
+        _p: unknown,
+        _t: unknown,
+        _r: SiteRoutePolicy,
+        pub?: PublishedSiteAssets,
+      ) => {
+        const page = resolveAnnotatedPageRender({ site: s, published: pub })
+        return `<!doctype html><html><head>${page.headStyles}</head><body><h1>Home</h1></body></html>`
+      },
+      postPage: (
+        s: ReturnType<typeof resolveSiteConfig>,
+        post: AnnotatablePost,
+        _n: unknown,
+        routes: SiteRoutePolicy,
+        pub?: PublishedSiteAssets,
+      ) => {
+        const page = resolveAnnotatedPageRender({ site: s, post, routes, published: pub })
+        return `<!doctype html><html><head>${page.headStyles}</head><body>${page.switchesHtml}${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+      },
+    }
+
+    // 1. Mutually exclusive cache vs cacheFilePath in prepareAnnotatedDocument and createAnnotatedSiteHooks.
+    await expect(
+      prepareAnnotatedDocument({
+        markdown: GUIDE_MD,
+        cache: createMemorySummaryCache(),
+        cacheFilePath: defaultCachePath,
+        summarizers: [],
+      } as unknown as Parameters<typeof prepareAnnotatedDocument>[0]),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      prepareAnnotatedDocument({
+        markdown: GUIDE_MD,
+        cacheFilePath: ':memory:',
+        summarizers: [],
+      }),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      prepareAnnotatedDocument({
+        markdown: GUIDE_MD,
+        cacheFilePath: '  ',
+        summarizers: [],
+      }),
+    ).rejects.toThrow(RangeError)
+
+    expect(() =>
+      createAnnotatedSiteHooks({
+        cache: createMemorySummaryCache(),
+        cacheFilePath: defaultCachePath,
+      } as unknown as Parameters<typeof createAnnotatedSiteHooks>[0]),
+    ).toThrow(RangeError)
+    expect(() => createAnnotatedSiteHooks({ cacheFilePath: ':memory:' })).toThrow(RangeError)
+    expect(() => createAnnotatedSiteHooks({ cacheFilePath: '' })).toThrow(RangeError)
+
+    // 2. Cold keyless build (no .cache/summaries.json on disk, summarizers: []):
+    //    preserves optional-peer laziness (never loads @molecule/api-ai-summarization-llm),
+    //    emits available: false summaries, creates NO cache file, and preserves provenance notes!
+    const loadedSpecifiers: string[] = []
+    const coldOutDir = join(dir, 'dist-cold')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: dir,
+        publicDir,
+        outDir: coldOutDir,
+        siteUrl: 'https://w39.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        summarizers: [],
+        sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+        failurePolicy: 'throw-on-provider-error',
+        adapters: {
+          loadModule: async (specifier) => {
+            loadedSpecifiers.push(specifier)
+            return import(specifier)
+          },
+        },
+      }),
+      loadPosts: () => [makePost()],
+      render: renderCfg,
+    })
+    expect(loadedSpecifiers).not.toContain('@molecule/api-ai-summarization-llm')
+    expect(existsSync(defaultCachePath)).toBe(false)
+    const coldHtml = readFileSync(join(coldOutDir, 'posts', 'wal-cache', 'index.html'), 'utf8')
+    expect(coldHtml).not.toMatch(/data-mn-note="[^"]*"[^>]*data-mn-kind="summary"/)
+    expect(coldHtml).toMatch(/data-mn-note="[^"]*"[^>]*data-mn-kind="provenance"/)
+
+    // 3. Online seed build using default persistent cache (<rootDir>/.cache/summaries.json).
+    const seeder = createFixtureSummarizer(
+      ['Replicates write-ahead logs across three zones for deterministic quorum consistency.'],
+      { model: 'w39-seed-model-v1' },
+    )
+    const seedOutDir = join(dir, 'dist-seed')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: dir,
+        publicDir,
+        outDir: seedOutDir,
+        siteUrl: 'https://w39.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        summarizers: [seeder],
+        sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+        failurePolicy: 'throw-on-provider-error',
+      }),
+      loadPosts: () => [makePost()],
+      render: renderCfg,
+    })
+    expect(seeder.calls).toHaveLength(1)
+    expect(existsSync(defaultCachePath)).toBe(true)
+
+    // 4a. Warm keyless rebuild (`summarizers: []`, omitting `cache`) recovers 100% from `<rootDir>/.cache/summaries.json`.
+    const warmKeylessOutDir = join(dir, 'dist-warm-keyless')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: dir,
+        publicDir,
+        outDir: warmKeylessOutDir,
+        siteUrl: 'https://w39.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        summarizers: [],
+        sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+        failurePolicy: 'throw-on-provider-error',
+      }),
+      loadPosts: () => [makePost()],
+      render: renderCfg,
+    })
+    const warmKeylessSummaries = JSON.parse(
+      readFileSync(join(warmKeylessOutDir, 'posts', 'wal-cache', 'summaries.json'), 'utf8'),
+    ) as Array<{ available: boolean; cached: boolean; model?: string }>
+    expect(warmKeylessSummaries).toHaveLength(1)
+    expect(warmKeylessSummaries[0]).toMatchObject({
+      available: true,
+      cached: true,
+      model: 'w39-seed-model-v1',
+    })
+
+    // 4b. `offline: true` with a matching configured provider recovers from disk and never invokes the provider.
+    const neverCallProvider = createFixtureSummarizer([{ error: 'Must not run offline' }], {
+      model: 'w39-seed-model-v1',
+    })
+    const warmOutDir = join(dir, 'dist-warm')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: dir,
+        publicDir,
+        outDir: warmOutDir,
+        siteUrl: 'https://w39.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        summarizers: [neverCallProvider],
+        offline: true,
+        sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+        failurePolicy: 'throw-on-provider-error',
+      }),
+      loadPosts: () => [makePost()],
+      render: renderCfg,
+    })
+    expect(neverCallProvider.calls).toHaveLength(0)
+    const warmSummaries = JSON.parse(
+      readFileSync(join(warmOutDir, 'posts', 'wal-cache', 'summaries.json'), 'utf8'),
+    ) as Array<{ available: boolean; cached: boolean; model?: string }>
+    expect(warmSummaries).toHaveLength(1)
+    expect(warmSummaries[0]).toMatchObject({
+      available: true,
+      cached: true,
+      model: 'w39-seed-model-v1',
+    })
+
+    // 5. Accidental :memory: cache override masking an existing .cache/summaries.json FAILS LOUDLY
+    //    both for direct createMemorySummaryCache() and for conditional factory swaps!
+    const accidentalFactoryHooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      env: {},
+      cache: (s, env) =>
+        env.AI_KEY
+          ? createFileSummaryCache(join(s.rootDir, '.cache', 'summaries.json'))
+          : createMemorySummaryCache(),
+      summarizers: [],
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+    })
+    await expect(
+      buildSite<AnnotatablePost>({
+        site: {
+          rootDir: dir,
+          publicDir,
+          outDir: join(dir, 'dist-masked'),
+          siteUrl: 'https://w39.example.org',
+          basePath: '/',
+          loadDotEnv: false,
+          env: {},
+        },
+        hooks: accidentalFactoryHooks,
+        loadPosts: () => [makePost()],
+        render: renderCfg,
+      }),
+    ).rejects.toThrow(/masks an existing persistent cache.*isolated: true/i)
+
+    // Raw custom ':memory:' cache without isolated opt-in also fails loudly.
+    const rawMemoryCache = {
+      file: ':memory:',
+      get: () => undefined,
+      set: () => {},
+      entries: () => ({}),
+      save: () => {},
+    }
+    await expect(
+      buildSite<AnnotatablePost>({
+        site: {
+          rootDir: dir,
+          publicDir,
+          outDir: join(dir, 'dist-raw-masked'),
+          siteUrl: 'https://w39.example.org',
+          basePath: '/',
+          loadDotEnv: false,
+          env: {},
+        },
+        hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+          cache: rawMemoryCache,
+          summarizers: [],
+          sectionPolicy: { minWords: 20 },
+        }),
+        loadPosts: () => [makePost()],
+        render: renderCfg,
+      }),
+    ).rejects.toThrow(/masks an existing persistent cache/i)
+
+    // 6. Explicit opt-in createMemorySummaryCache({ isolated: true }) and intentional custom file
+    //    storage both succeed cleanly even while default .cache/summaries.json exists on disk.
+    const isolatedCache = createMemorySummaryCache({ isolated: true })
+    expect(isolatedCache.isolated).toBe(true)
+    const seededIsolatedCache = createMemorySummaryCache(
+      { sample: { summary: 'Seeded.', withinCap: true } },
+      { isolated: true },
+    )
+    expect(seededIsolatedCache.isolated).toBe(true)
+    expect(seededIsolatedCache.size).toBe(1)
+
+    const isolatedOutDir = join(dir, 'dist-isolated')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: dir,
+        publicDir,
+        outDir: isolatedOutDir,
+        siteUrl: 'https://w39.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        cache: isolatedCache,
+        summarizers: [],
+        sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+      }),
+      loadPosts: () => [makePost()],
+      render: renderCfg,
+    })
+    const isolatedSummaries = JSON.parse(
+      readFileSync(join(isolatedOutDir, 'posts', 'wal-cache', 'summaries.json'), 'utf8'),
+    ) as Array<{ available: boolean; reason?: string }>
+    expect(isolatedSummaries[0]).toMatchObject({ available: false, reason: 'provider-missing' })
+
+    const customCacheFile = join(dir, '.cache', 'custom-summaries.json')
+    await buildSite<AnnotatablePost>({
+      site: {
+        rootDir: dir,
+        publicDir,
+        outDir: join(dir, 'dist-custom-file'),
+        siteUrl: 'https://w39.example.org',
+        basePath: '/',
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        cache: createFileSummaryCache(customCacheFile),
+        summarizers: [],
+        sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+      }),
+      loadPosts: () => [makePost()],
+      render: renderCfg,
+    })
+
+    // 7. Compile-time TypeScript mutual exclusion check on PrepareAnnotatedDocumentOptions and AnnotatedSiteHooksOptions.
+    const typeCheckDir = makeTempDir()
+    const annotatedPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'annotated.js')
+    const probePath = join(typeCheckDir, 'exclusive-cache-probe.mts')
+    writeFileSync(
+      probePath,
+      [
+        `import { createAnnotatedSiteHooks, createMemorySummaryCache, prepareAnnotatedDocument } from ${JSON.stringify(annotatedPath)}`,
+        'const mem = createMemorySummaryCache({ isolated: true })',
+        'export const badHooks = createAnnotatedSiteHooks({ cache: mem, cacheFilePath: ".cache/a.json" })',
+        'export const badDoc = prepareAnnotatedDocument({ markdown: "# Hi", cache: mem, cacheFilePath: ".cache/a.json" })',
+      ].join('\n'),
+      'utf8',
+    )
+    const program = ts.createProgram([probePath], {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+    })
+    const probeDiagnostics = ts
+      .getPreEmitDiagnostics(program)
+      .filter((d) => d.file?.fileName === probePath)
+    expect(probeDiagnostics.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('W39-01: cold offline prepareAnnotatedDocument with omitted summarizers writes zero cache file and stays peer-lazy', async () => {
+    const dir = makeTempDir()
+    const coldOfflineCache = join(dir, '.cache', 'omitted-summarizers-offline.json')
+    const loadedSpecifiers: string[] = []
+
+    const offlinePrepared = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      offline: true,
+      cacheFilePath: coldOfflineCache,
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+      adapters: {
+        loadModule: async (specifier) => {
+          loadedSpecifiers.push(specifier)
+          return import(specifier)
+        },
+      },
+    })
+
+    expect(existsSync(coldOfflineCache)).toBe(false)
+    expect(loadedSpecifiers).not.toContain('@molecule/api-ai-summarization-llm')
+    expect(offlinePrepared.summaries).toHaveLength(1)
+    expect(offlinePrepared.summaries[0]).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'offline-cache-miss',
+    })
+
+    // Omitting both `offline` and `summarizers` behaves identically to `summarizers: []`.
+    const coldKeylessCache = join(dir, '.cache', 'omitted-summarizers-keyless.json')
+    const keylessPrepared = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      cacheFilePath: coldKeylessCache,
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+    })
+    expect(existsSync(coldKeylessCache)).toBe(false)
+    expect(keylessPrepared.summaries).toHaveLength(1)
+    expect(keylessPrepared.summaries[0]).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'provider-missing',
+    })
+
+    // Even when a provider is configured, cold `offline: true` never creates an empty cache file.
+    const coldProviderOfflineCache = join(dir, '.cache', 'provider-offline-cold.json')
+    const unusedProvider = createFixtureSummarizer(['Should not execute offline.'], {
+      model: 'unused-v1',
+    })
+    const offlineWithProvider = await prepareAnnotatedDocument({
+      markdown: GUIDE_MD,
+      offline: true,
+      cacheFilePath: coldProviderOfflineCache,
+      summarizers: [unusedProvider],
+      sectionPolicy: { minWords: 20, maxWords: 20, maxCharacters: 140 },
+    })
+    expect(unusedProvider.calls).toHaveLength(0)
+    expect(existsSync(coldProviderOfflineCache)).toBe(false)
+    expect(offlineWithProvider.summaries[0]).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'offline-cache-miss',
+    })
   })
 })

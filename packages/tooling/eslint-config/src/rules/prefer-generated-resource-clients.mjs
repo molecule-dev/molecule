@@ -46,6 +46,10 @@ function matchRoutes(value, routes, apiBase) {
 
 const routerPackage =
   /^(?:@molecule\/app-routing(?:-[\w-]+)?|react-router(?:-dom)?|vue-router|@tanstack\/(?:react-|vue-|solid-)?router|@solidjs\/router|wouter|next\/(?:navigation|router))$/
+const routerLocationPackage =
+  /^(?:@molecule\/app-(?:routing(?:-[\w-]+)?|react(?:-native)?|vue|solid|svelte|angular)|react-router(?:-dom)?|vue-router|@tanstack\/(?:react-|vue-|solid-)?router|@solidjs\/router|wouter|next\/(?:navigation|router))$/
+const locationHooks = new Set(['useLocation'])
+const pathnameHooks = new Set(['usePathname'])
 const navigationFunctions = new Set([
   'navigate',
   'defineRoute',
@@ -176,6 +180,12 @@ const httpMethodNames = new Set([
 const httpReceiverNames = /^(?:http|api|client|httpClient|apiClient|axios|ky|got|request|fetcher)$/i
 
 const routeTypeNamePattern = /Route(?:Object|Definition|Config|Record|Entry)?$/
+const routePredicateTypePattern =
+  /(?:Route|Pathname|Path|Nav(?:igation)?)(?:Predicate|Matcher|Active(?:Fn|Matcher|Predicate)?)$/
+const apiPredicateTypePrefix = /(?:^|[^a-z])(?:Api|Http|Request|Req|Endpoint|Fetch|Url)(?=[A-Z]|$)/
+const navItemTypePattern =
+  /(?:Nav(?:igation)?(?:Item|Link|Entry|Config|Tab)|Route(?:Object|Definition|Config|Record|Entry))$/
+const pathnameRouterFactories = new Set([...routerFactories, 'useRouterInstance'])
 
 const wrappers = new Set([
   'ChainExpression',
@@ -185,6 +195,12 @@ const wrappers = new Set([
   'TSSatisfiesExpression',
   'TSTypeAssertion',
 ])
+
+const unwrapExpression = (node) => {
+  let current = node
+  while (wrappers.has(current?.type)) current = current.expression
+  return current
+}
 
 const propertyName = (node) => (node.computed ? node.property.value : node.property.name)
 
@@ -230,15 +246,15 @@ function hasRouteObjectKeys(obj) {
   )
 }
 
-/** Returns whether a TypeScript type annotation references a route type. */
-function typeAnnotationMentionsRoute(tsNode) {
+/** Returns whether a TypeScript type annotation matches a naming pattern. */
+function typeAnnotationMatchesPattern(tsNode, pattern) {
   if (!tsNode) return false
   switch (tsNode.type) {
     case 'TSTypeAnnotation':
-      return typeAnnotationMentionsRoute(tsNode.typeAnnotation)
+      return typeAnnotationMatchesPattern(tsNode.typeAnnotation, pattern)
     case 'TSArrayType':
     case 'TSTypeOperator':
-      return typeAnnotationMentionsRoute(tsNode.typeAnnotation ?? tsNode.elementType)
+      return typeAnnotationMatchesPattern(tsNode.typeAnnotation ?? tsNode.elementType, pattern)
     case 'TSTypeReference': {
       const name =
         tsNode.typeName?.type === 'Identifier'
@@ -246,15 +262,55 @@ function typeAnnotationMentionsRoute(tsNode) {
           : tsNode.typeName?.type === 'TSQualifiedName'
             ? tsNode.typeName.right?.name
             : undefined
-      if (name && routeTypeNamePattern.test(name)) return true
+      if (name && pattern.test(name)) return true
       const typeArgs = tsNode.typeArguments?.params ?? tsNode.typeParameters?.params ?? []
-      return typeArgs.some((param) => typeAnnotationMentionsRoute(param))
+      return typeArgs.some((param) => typeAnnotationMatchesPattern(param, pattern))
     }
     case 'TSUnionType':
     case 'TSIntersectionType':
-      return tsNode.types.some((member) => typeAnnotationMentionsRoute(member))
+      return tsNode.types.some((member) => typeAnnotationMatchesPattern(member, pattern))
     default:
       return false
+  }
+}
+
+/** Returns whether a TypeScript type annotation references a route type. */
+function typeAnnotationMentionsRoute(tsNode) {
+  return typeAnnotationMatchesPattern(tsNode, routeTypeNamePattern)
+}
+
+/** Returns whether a TypeScript type annotation names a typed route or navigation active predicate. */
+function typeAnnotationIsRoutePredicate(tsNode) {
+  if (!tsNode) return false
+  switch (tsNode.type) {
+    case 'TSTypeAnnotation':
+    case 'TSTypeOperator':
+      return typeAnnotationIsRoutePredicate(tsNode.typeAnnotation)
+    case 'TSIndexedAccessType': {
+      const indexType = tsNode.indexType
+      const key =
+        indexType?.type === 'TSLiteralType' && indexType.literal?.type === 'Literal'
+          ? indexType.literal.value
+          : undefined
+      return (
+        key === 'isActive' && typeAnnotationMatchesPattern(tsNode.objectType, navItemTypePattern)
+      )
+    }
+    case 'TSUnionType':
+    case 'TSIntersectionType':
+      return tsNode.types.some((member) => typeAnnotationIsRoutePredicate(member))
+    case 'TSTypeReference': {
+      const name =
+        tsNode.typeName?.type === 'Identifier'
+          ? tsNode.typeName.name
+          : tsNode.typeName?.type === 'TSQualifiedName'
+            ? tsNode.typeName.right?.name
+            : undefined
+      if (name && apiPredicateTypePrefix.test(name)) return false
+      return typeAnnotationMatchesPattern(tsNode, routePredicateTypePattern)
+    }
+    default:
+      return typeAnnotationMatchesPattern(tsNode, routePredicateTypePattern)
   }
 }
 
@@ -438,7 +494,80 @@ function navigationTargets(source, base) {
     return null
   }
 
-  /** Returns whether references to a value or object property flow into an HTTP sink. */
+  /** Resolves a local in-file function node for a callee identifier, if any. */
+  function resolveLocalFunction(calleeNode) {
+    const target = unwrapExpression(calleeNode)
+    if (target?.type !== 'Identifier') return null
+    const variable = binding(target)
+    if (!variable || variable.defs.length !== 1) return null
+    const [def] = variable.defs
+    if (def?.type === 'FunctionName' && def.node?.type === 'FunctionDeclaration') {
+      return def.node
+    }
+    if (def?.type === 'Variable' && def.node?.init) {
+      const init = unwrapExpression(def.node.init)
+      if (init?.type === 'ArrowFunctionExpression' || init?.type === 'FunctionExpression') {
+        return init
+      }
+    }
+    return null
+  }
+
+  /** Returns whether a binding pattern exposes `targetPropName` to any non-navigational use. */
+  function patternHasNonNavigationPropertyUse(pattern, targetPropName, seen) {
+    if (!pattern || seen.has(pattern)) return false
+    seen.add(pattern)
+    if (pattern.type === 'AssignmentPattern') {
+      return patternHasNonNavigationPropertyUse(pattern.left, targetPropName, seen)
+    }
+    if (pattern.type === 'Identifier') {
+      const reads = binding(pattern)?.references.filter((r) => r.isRead()) ?? []
+      return reads.some(({ identifier }) =>
+        referenceFlowsToHttpSink(identifier, targetPropName, seen),
+      )
+    }
+    if (pattern.type === 'ArrayPattern') {
+      for (const el of pattern.elements) {
+        if (!el) continue
+        const inner = el.type === 'RestElement' ? el.argument : el
+        if (patternHasNonNavigationPropertyUse(inner, targetPropName, seen)) return true
+      }
+      return false
+    }
+    if (pattern.type === 'ObjectPattern') {
+      let matchedProp = false
+      for (const prop of pattern.properties) {
+        if (prop.type === 'Property') {
+          const key = propertyKeyName(prop)
+          if (!targetPropName || key === targetPropName) {
+            matchedProp = true
+            let val = prop.value
+            if (val.type === 'AssignmentPattern') val = val.left
+            if (val.type === 'Identifier') {
+              const reads = binding(val)?.references.filter((r) => r.isRead()) ?? []
+              if (
+                reads.some(
+                  ({ identifier }) => !isNavigationOnlyValue(identifier, false, new Set(seen)),
+                )
+              ) {
+                return true
+              }
+            } else {
+              return true
+            }
+          }
+        } else if (prop.type === 'RestElement' && !matchedProp) {
+          if (patternHasNonNavigationPropertyUse(prop.argument, targetPropName, seen)) {
+            return true
+          }
+        }
+      }
+      return false
+    }
+    return false
+  }
+
+  /** Returns whether any reachable use of a value or object property is non-navigational. */
   function referenceFlowsToHttpSink(refNode, targetPropName, seen) {
     if (!refNode || seen.has(refNode)) return false
     seen.add(refNode)
@@ -451,73 +580,112 @@ function navigationTargets(source, base) {
         (parent.type === 'ConditionalExpression' && parent.test !== current) ||
         (parent.type === 'LogicalExpression' &&
           (parent.operator === '??' || parent.operator === '||' || parent.right === current)) ||
-        (parent.type === 'ArrayExpression' && parent.elements.includes(current)) ||
-        (parent.type === 'SpreadElement' && parent.argument === current))
+        (parent.type === 'ArrayExpression' && parent.elements.includes(current)))
     ) {
       current = parent
       parent = current.parent
     }
     if (!parent) return false
 
-    // Reading the path/to/href property off the object (e.g. `item.href`, `route.path`).
-    if (
-      parent.type === 'MemberExpression' &&
-      parent.object === current &&
-      (!targetPropName || propertyName(parent) === targetPropName)
-    ) {
-      if (isNavigationOnlyValue(parent, false, new Set(seen))) return false
-      const { current: expr, parent: exprParent } = unwrapValue(parent)
-      if (exprParent?.type === 'CallExpression' && exprParent.arguments.includes(expr)) {
-        return true
+    // Spread into another array or object literal (e.g. `axios({ ...o })` or `const copy = { ...o }`).
+    if (parent.type === 'SpreadElement' && parent.argument === current) {
+      const spreadParent = parent.parent
+      if (spreadParent?.type === 'ArrayExpression') {
+        return referenceFlowsToHttpSink(spreadParent, targetPropName, seen)
       }
+      if (spreadParent?.type === 'ObjectExpression') {
+        const spreadIdx = spreadParent.properties.indexOf(parent)
+        const overriddenLater =
+          Boolean(targetPropName) &&
+          spreadParent.properties
+            .slice(spreadIdx + 1)
+            .some((p) => p.type === 'Property' && propertyKeyName(p) === targetPropName)
+        if (!overriddenLater) {
+          if (hasHttpConfigKeys(spreadParent)) return true
+          return referenceFlowsToHttpSink(spreadParent, targetPropName, seen)
+        }
+      }
+      return false
+    }
+
+    // Reading the path/to/href property off the object (e.g. `item.href`, `o.to`, `route.path`).
+    if (parent.type === 'MemberExpression' && parent.object === current) {
+      if (!targetPropName || propertyName(parent) === targetPropName) {
+        return !isNavigationOnlyValue(parent, false, new Set(seen))
+      }
+      // Collection iteration such as `items.forEach((item) => fetch(item.href))` or `items.map(({ href }) => ...)`.
       if (
-        exprParent?.type === 'VariableDeclarator' &&
-        exprParent.init === expr &&
-        exprParent.id.type === 'Identifier'
-      ) {
-        const reads = binding(exprParent.id)?.references.filter((r) => r.isRead()) ?? []
-        return reads.some(
-          ({ identifier }) => !isNavigationOnlyValue(identifier, false, new Set(seen)),
+        parent.parent?.type === 'CallExpression' &&
+        parent.parent.callee === parent &&
+        ['map', 'forEach', 'flatMap', 'filter', 'find', 'some', 'every', 'reduce'].includes(
+          propertyName(parent),
         )
+      ) {
+        const methodName = propertyName(parent)
+        const callback = parent.parent.arguments[0]
+        if (
+          callback &&
+          (callback.type === 'ArrowFunctionExpression' || callback.type === 'FunctionExpression')
+        ) {
+          const param = callback.params[methodName === 'reduce' ? 1 : 0]
+          if (param && patternHasNonNavigationPropertyUse(param, targetPropName, seen)) {
+            return true
+          }
+        }
+        if (['filter', 'find'].includes(methodName)) {
+          return referenceFlowsToHttpSink(parent.parent, targetPropName, seen)
+        }
+        return false
+      }
+      if (parent.computed) {
+        return referenceFlowsToHttpSink(parent, targetPropName, seen)
       }
       return false
     }
 
     if (parent.type === 'CallExpression' && parent.arguments.includes(current)) {
       if (isHttpCall(parent)) return true
+      const localFn = resolveLocalFunction(parent.callee)
+      if (localFn) {
+        for (let i = 0; i < parent.arguments.length; i++) {
+          if (parent.arguments[i] !== current) continue
+          const param = localFn.params[i]
+          if (param && patternHasNonNavigationPropertyUse(param, targetPropName, seen)) {
+            return true
+          }
+        }
+      }
       return false
     }
 
-    // Collection iteration such as `items.forEach((item) => fetch(item.href))`.
-    if (
-      parent.type === 'MemberExpression' &&
-      parent.object === current &&
-      parent.parent?.type === 'CallExpression' &&
-      parent.parent.callee === parent &&
-      ['map', 'forEach', 'flatMap', 'filter', 'find'].includes(propertyName(parent))
-    ) {
-      const callback = parent.parent.arguments[0]
+    if (parent.type === 'VariableDeclarator' && parent.init === current) {
+      return patternHasNonNavigationPropertyUse(parent.id, targetPropName, seen)
+    }
+
+    if (parent.type === 'ForOfStatement' && parent.right === current) {
+      const leftPattern =
+        parent.left.type === 'VariableDeclaration' ? parent.left.declarations[0]?.id : parent.left
+      return patternHasNonNavigationPropertyUse(leftPattern, targetPropName, seen)
+    }
+
+    if (parent.type === 'AssignmentExpression' && parent.right === current) {
       if (
-        callback &&
-        (callback.type === 'ArrowFunctionExpression' || callback.type === 'FunctionExpression') &&
-        callback.params[0]?.type === 'Identifier'
+        parent.left.type === 'Identifier' ||
+        parent.left.type === 'ObjectPattern' ||
+        parent.left.type === 'ArrayPattern'
       ) {
-        const paramReads = binding(callback.params[0])?.references.filter((r) => r.isRead()) ?? []
-        return paramReads.some(({ identifier }) =>
-          referenceFlowsToHttpSink(identifier, targetPropName, seen),
-        )
+        return patternHasNonNavigationPropertyUse(parent.left, targetPropName, seen)
       }
+      return true
     }
 
     if (
-      parent.type === 'VariableDeclarator' &&
-      parent.init === current &&
-      parent.id.type === 'Identifier'
+      parent.type === 'Property' &&
+      parent.value === current &&
+      parent.parent?.type === 'ObjectExpression' &&
+      hasHttpConfigKeys(parent.parent)
     ) {
-      const reads = binding(parent.id)?.references.filter((r) => r.isRead()) ?? []
-      return reads.some(({ identifier }) =>
-        referenceFlowsToHttpSink(identifier, targetPropName, seen),
-      )
+      return true
     }
 
     const helper = enclosingNamedFunction(current)
@@ -627,12 +795,694 @@ function navigationTargets(source, base) {
     return false
   }
 
+  /** Returns whether `ident` resolves to an unshadowed global of `name`. */
+  function isUnshadowedGlobal(ident, name) {
+    if (ident?.type !== 'Identifier' || ident.name !== name) return false
+    const variable = binding(ident)
+    return !variable || variable.defs.length === 0
+  }
+
+  /** Resolves router location hook/factory import metadata from a recognized router or framework binding. */
+  function locationImportOrigin(rawNode, seen = new Set()) {
+    const node = unwrapExpression(rawNode)
+    if (!node || seen.has(node)) return null
+    seen.add(node)
+    if (node.type === 'MemberExpression') {
+      const recv = locationImportOrigin(node.object, seen)
+      const prop = propertyName(node)
+      if (recv?.name === '*' && typeof prop === 'string') {
+        return { source: recv.source, name: prop }
+      }
+      return null
+    }
+    if (node.type !== 'Identifier') return null
+    const variable = binding(node)
+    if (!variable || variable.defs.length !== 1) return null
+    const [def] = variable.defs
+    if (
+      def?.type === 'ImportBinding' &&
+      routerLocationPackage.test(def.parent?.source?.value ?? '')
+    ) {
+      const importSource = def.parent.source.value
+      if (def.node.type === 'ImportNamespaceSpecifier') return { source: importSource, name: '*' }
+      if (def.node.type === 'ImportSpecifier') {
+        return { source: importSource, name: def.node.imported?.name ?? def.node.local?.name }
+      }
+      return null
+    }
+    if (
+      def?.type === 'Variable' &&
+      def.parent?.kind === 'const' &&
+      def.node.id === def.name &&
+      def.node.init
+    ) {
+      return locationImportOrigin(def.node.init, seen)
+    }
+    return null
+  }
+
+  /** Walks from a destructured identifier up to its `const` VariableDeclarator id, returning access steps. */
+  function patternAccessChain(def) {
+    const steps = []
+    let cursor = def.name
+    while (cursor && cursor !== def.node.id) {
+      const parent = cursor.parent
+      if (!parent) return null
+      if (parent.type === 'AssignmentPattern' && parent.left === cursor) {
+        if (parent.right?.type !== 'Literal' || typeof parent.right.value !== 'string') return null
+        cursor = parent
+        continue
+      }
+      if (parent.type === 'Property' && parent.value === cursor) {
+        const key = propertyKeyName(parent)
+        if (!key || parent.parent?.type !== 'ObjectPattern') return null
+        steps.unshift({ kind: 'prop', key })
+        cursor = parent.parent
+        continue
+      }
+      if (parent.type === 'ArrayPattern') {
+        const index = parent.elements.indexOf(cursor)
+        if (index < 0) return null
+        steps.unshift({ kind: 'index', index })
+        cursor = parent
+        continue
+      }
+      return null
+    }
+    return cursor === def.node.id ? steps : null
+  }
+
+  /** Advances a classified navigation value kind through one property or tuple index access. */
+  function stepNavigationKind(kind, step) {
+    if (!kind) return null
+    if (step.kind === 'prop') {
+      const key = step.key
+      if (kind === 'window' && key === 'location') return 'location'
+      if (kind === 'location' && key === 'pathname') return 'pathname'
+      if (kind === 'vue-route' && (key === 'path' || key === 'fullPath')) return 'pathname'
+      if (kind === 'next-router' && (key === 'pathname' || key === 'asPath')) return 'pathname'
+      if (kind === 'router' && key === 'location') return 'location'
+      if (kind === 'router' && key === 'state') return 'router-state'
+      if (kind === 'router-state' && key === 'location') return 'location'
+      if (kind === 'wouter-tuple' && key === '0') return 'pathname'
+      return null
+    }
+    if (step.kind === 'index') {
+      if (kind === 'wouter-tuple' && step.index === 0) return 'pathname'
+      return null
+    }
+    return null
+  }
+
+  /** Returns whether `node` sits inside a navigation item or route-typed context. */
+  function hasNavItemTypeContext(node) {
+    let current = node
+    let parent = current?.parent
+    while (parent) {
+      if (
+        (parent.type === 'TSAsExpression' || parent.type === 'TSSatisfiesExpression') &&
+        parent.expression === current &&
+        typeAnnotationMatchesPattern(parent.typeAnnotation, navItemTypePattern)
+      ) {
+        return true
+      }
+      if (
+        parent.type === 'VariableDeclarator' &&
+        parent.init === current &&
+        parent.id?.type === 'Identifier' &&
+        typeAnnotationMatchesPattern(parent.id.typeAnnotation, navItemTypePattern)
+      ) {
+        return true
+      }
+      if (parent.type === 'ReturnStatement' && parent.argument === current) {
+        let cursor = parent.parent
+        while (
+          cursor &&
+          cursor.type !== 'FunctionDeclaration' &&
+          cursor.type !== 'FunctionExpression' &&
+          cursor.type !== 'ArrowFunctionExpression'
+        ) {
+          cursor = cursor.parent
+        }
+        if (
+          cursor?.returnType &&
+          typeAnnotationMatchesPattern(cursor.returnType, navItemTypePattern)
+        ) {
+          return true
+        }
+      }
+      if (
+        (parent.type === 'ArrayExpression' && parent.elements.includes(current)) ||
+        (parent.type === 'Property' &&
+          parent.value === current &&
+          ['items', 'links', 'routes', 'children', 'userMenuActions', 'navItems'].includes(
+            propertyKeyName(parent),
+          )) ||
+        (wrappers.has(parent.type) && parent.expression === current) ||
+        (parent.type === 'ObjectExpression' && parent.properties.includes(current))
+      ) {
+        current = parent
+        parent = current.parent
+        continue
+      }
+      break
+    }
+    return false
+  }
+
+  /** Returns whether an object expression is a proven navigation item or route owner for `isActive`. */
+  function isNavigationActiveOwnerObject(obj) {
+    if (obj?.type !== 'ObjectExpression') return false
+    if (hasHttpConfigKeys(obj)) return false
+    const linkProp = obj.properties.find(
+      (prop) =>
+        prop.type === 'Property' &&
+        (propertyKeyName(prop) === 'to' || propertyKeyName(prop) === 'href'),
+    )
+    if (linkProp) {
+      return !referenceFlowsToHttpSink(obj, propertyKeyName(linkProp), new Set())
+    }
+    if (isProvenRouteObject(obj, false)) return true
+    return hasNavItemTypeContext(obj)
+  }
+
+  /**
+   * Returns whether any reachable in-file call to `idNode` (following aliases and `isActive`
+   * object properties) passes an argument at `paramIndex` that is not a proven navigation pathname.
+   */
+  function callableHasContradictoryCall(idNode, paramIndex, seen, navSeen) {
+    const variable = binding(idNode)
+    if (!variable || seen.has(variable)) return false
+    seen.add(variable)
+    const reads = variable.references.filter((r) => r.isRead())
+    for (const { identifier } of reads) {
+      let current = identifier
+      let parent = current.parent
+      while (parent && wrappers.has(parent.type) && parent.expression === current) {
+        current = parent
+        parent = current.parent
+      }
+      if (parent?.type === 'CallExpression' && parent.callee === current) {
+        const arg = parent.arguments[paramIndex]
+        if (!arg || arg.type === 'SpreadElement') return true
+        if (classifyNavigationValue(arg, new Set(navSeen)) !== 'pathname') return true
+        continue
+      }
+      if (
+        parent?.type === 'VariableDeclarator' &&
+        parent.init === current &&
+        parent.id?.type === 'Identifier'
+      ) {
+        if (callableHasContradictoryCall(parent.id, paramIndex, seen, navSeen)) return true
+        continue
+      }
+      if (
+        parent?.type === 'Property' &&
+        parent.value === current &&
+        propertyKeyName(parent) === 'isActive' &&
+        parent.parent?.type === 'ObjectExpression'
+      ) {
+        if (
+          objectPropertyCallableHasContradictoryCall(
+            parent.parent,
+            'isActive',
+            paramIndex,
+            new Set(),
+            navSeen,
+          )
+        ) {
+          return true
+        }
+      }
+    }
+    return false
+  }
+
+  /**
+   * Returns whether a binding pattern exposes a callback property (`isActive`) to any
+   * in-file call with a non-proven pathname argument.
+   */
+  function patternCallableHasContradictoryCall(pattern, propName, paramIndex, seen, navSeen) {
+    if (!pattern || seen.has(pattern)) return false
+    seen.add(pattern)
+    if (pattern.type === 'AssignmentPattern') {
+      return patternCallableHasContradictoryCall(pattern.left, propName, paramIndex, seen, navSeen)
+    }
+    if (pattern.type === 'Identifier') {
+      const reads = binding(pattern)?.references.filter((r) => r.isRead()) ?? []
+      return reads.some(({ identifier }) =>
+        objectPropertyCallableHasContradictoryCall(identifier, propName, paramIndex, seen, navSeen),
+      )
+    }
+    if (pattern.type === 'ArrayPattern') {
+      for (const el of pattern.elements) {
+        if (!el) continue
+        const inner = el.type === 'RestElement' ? el.argument : el
+        if (patternCallableHasContradictoryCall(inner, propName, paramIndex, seen, navSeen)) {
+          return true
+        }
+      }
+      return false
+    }
+    if (pattern.type === 'ObjectPattern') {
+      let matched = false
+      for (const prop of pattern.properties) {
+        if (prop.type === 'Property' && propertyKeyName(prop) === propName) {
+          matched = true
+          let val = prop.value
+          if (val.type === 'AssignmentPattern') val = val.left
+          if (
+            val.type === 'Identifier' &&
+            callableHasContradictoryCall(val, paramIndex, new Set(), navSeen)
+          ) {
+            return true
+          }
+        } else if (prop.type === 'RestElement' && !matched) {
+          if (
+            patternCallableHasContradictoryCall(prop.argument, propName, paramIndex, seen, navSeen)
+          ) {
+            return true
+          }
+        }
+      }
+    }
+    return false
+  }
+
+  /**
+   * Returns whether a callback property (`isActive`) on `refNode` is ever invoked in-file
+   * with an argument at `paramIndex` that is not a proven navigation pathname.
+   */
+  function objectPropertyCallableHasContradictoryCall(
+    refNode,
+    propName,
+    paramIndex,
+    seen,
+    navSeen,
+  ) {
+    if (!refNode || seen.has(refNode)) return false
+    seen.add(refNode)
+    let current = refNode
+    let parent = current.parent
+    while (
+      parent &&
+      ((parent.expression === current &&
+        (wrappers.has(parent.type) || parent.type === 'JSXExpressionContainer')) ||
+        (parent.type === 'ConditionalExpression' && parent.test !== current) ||
+        (parent.type === 'LogicalExpression' &&
+          (parent.operator === '??' || parent.operator === '||' || parent.right === current)) ||
+        (parent.type === 'ArrayExpression' && parent.elements.includes(current)) ||
+        (parent.type === 'SpreadElement' && parent.argument === current))
+    ) {
+      current = parent
+      parent = current.parent
+    }
+    if (!parent) return false
+
+    if (parent.type === 'ObjectExpression') {
+      return objectPropertyCallableHasContradictoryCall(parent, propName, paramIndex, seen, navSeen)
+    }
+
+    if (parent.type === 'MemberExpression' && parent.object === current) {
+      if (propertyName(parent) === propName) {
+        let callCur = parent
+        let callParent = callCur.parent
+        while (callParent && wrappers.has(callParent.type) && callParent.expression === callCur) {
+          callCur = callParent
+          callParent = callCur.parent
+        }
+        if (callParent?.type === 'CallExpression' && callParent.callee === callCur) {
+          const arg = callParent.arguments[paramIndex]
+          if (!arg || arg.type === 'SpreadElement') return true
+          return classifyNavigationValue(arg, new Set(navSeen)) !== 'pathname'
+        }
+        if (
+          callParent?.type === 'VariableDeclarator' &&
+          callParent.init === callCur &&
+          callParent.id?.type === 'Identifier'
+        ) {
+          return callableHasContradictoryCall(callParent.id, paramIndex, new Set(), navSeen)
+        }
+        return false
+      }
+      if (
+        parent.parent?.type === 'CallExpression' &&
+        parent.parent.callee === parent &&
+        ['map', 'forEach', 'flatMap', 'filter', 'find', 'some', 'every', 'reduce'].includes(
+          propertyName(parent),
+        )
+      ) {
+        const callback = parent.parent.arguments[0]
+        if (
+          callback &&
+          (callback.type === 'ArrowFunctionExpression' || callback.type === 'FunctionExpression')
+        ) {
+          const param = callback.params[propertyName(parent) === 'reduce' ? 1 : 0]
+          if (
+            param &&
+            patternCallableHasContradictoryCall(param, propName, paramIndex, seen, navSeen)
+          ) {
+            return true
+          }
+        }
+      }
+      if (parent.computed) {
+        return objectPropertyCallableHasContradictoryCall(
+          parent,
+          propName,
+          paramIndex,
+          seen,
+          navSeen,
+        )
+      }
+      return false
+    }
+
+    if (parent.type === 'VariableDeclarator' && parent.init === current) {
+      return patternCallableHasContradictoryCall(parent.id, propName, paramIndex, seen, navSeen)
+    }
+
+    if (parent.type === 'ForOfStatement' && parent.right === current) {
+      const leftPattern =
+        parent.left.type === 'VariableDeclaration' ? parent.left.declarations[0]?.id : parent.left
+      return patternCallableHasContradictoryCall(leftPattern, propName, paramIndex, seen, navSeen)
+    }
+
+    if (parent.type === 'CallExpression' && parent.arguments.includes(current)) {
+      const localFn = resolveLocalFunction(parent.callee)
+      if (localFn) {
+        for (let i = 0; i < parent.arguments.length; i++) {
+          if (parent.arguments[i] !== current) continue
+          const param = localFn.params[i]
+          if (
+            param &&
+            patternCallableHasContradictoryCall(param, propName, paramIndex, seen, navSeen)
+          ) {
+            return true
+          }
+        }
+      }
+    }
+
+    const helper = enclosingNamedFunction(current)
+    if (helper) {
+      const reads = binding(helper.id)?.references.filter((r) => r.isRead()) ?? []
+      return reads.some(({ identifier }) => {
+        const call = identifier.parent
+        return (
+          call?.type === 'CallExpression' &&
+          call.callee === identifier &&
+          objectPropertyCallableHasContradictoryCall(call, propName, paramIndex, seen, navSeen)
+        )
+      })
+    }
+
+    return false
+  }
+
+  /** Returns whether `expr` is directly consumed as a navigation `isActive` callback property. */
+  function isDirectNavIsActiveSink(expr, navSeen = new Set()) {
+    let current = expr
+    let parent = current?.parent
+    while (parent && wrappers.has(parent.type) && parent.expression === current) {
+      current = parent
+      parent = current.parent
+    }
+    if (
+      parent?.type === 'Property' &&
+      parent.value === current &&
+      propertyKeyName(parent) === 'isActive' &&
+      isNavigationActiveOwnerObject(parent.parent)
+    ) {
+      return !objectPropertyCallableHasContradictoryCall(
+        parent.parent,
+        'isActive',
+        0,
+        new Set(),
+        navSeen,
+      )
+    }
+    if (
+      parent?.type === 'JSXExpressionContainer' &&
+      parent.expression === current &&
+      parent.parent?.type === 'JSXAttribute' &&
+      parent.parent.name?.name === 'isActive' &&
+      parent.parent.parent?.type === 'JSXOpeningElement'
+    ) {
+      return parent.parent.parent.attributes.some(
+        (attr) =>
+          attr.type === 'JSXAttribute' && (attr.name?.name === 'to' || attr.name?.name === 'href'),
+      )
+    }
+    return false
+  }
+
+  /** Returns whether a function expression/arrow carries an explicit route/nav predicate type. */
+  function hasTypedRoutePredicateAnnotation(fn) {
+    let current = fn
+    let parent = current?.parent
+    while (parent && wrappers.has(parent.type) && parent.expression === current) {
+      if (
+        (parent.type === 'TSAsExpression' || parent.type === 'TSSatisfiesExpression') &&
+        typeAnnotationIsRoutePredicate(parent.typeAnnotation)
+      ) {
+        return true
+      }
+      current = parent
+      parent = current.parent
+    }
+    if (
+      parent?.type === 'VariableDeclarator' &&
+      parent.init === current &&
+      parent.id?.type === 'Identifier' &&
+      typeAnnotationIsRoutePredicate(parent.id.typeAnnotation)
+    ) {
+      return true
+    }
+    return false
+  }
+
+  /** Finds the parameter index of `ident` in `fn.params` (supporting string-literal defaults). */
+  function findParamIndex(fn, ident) {
+    if (!fn?.params) return -1
+    for (let i = 0; i < fn.params.length; i++) {
+      const param = fn.params[i]
+      if (param === ident) return i
+      if (
+        param?.type === 'AssignmentPattern' &&
+        param.left === ident &&
+        param.right?.type === 'Literal' &&
+        typeof param.right.value === 'string'
+      ) {
+        return i
+      }
+    }
+    return -1
+  }
+
+  /**
+   * Follows immutable non-exported helper aliases recursively and verifies every
+   * reachable invocation receives a proven navigation pathname at `paramIndex`.
+   */
+  function allHelperAliasesReceiveProvenPathname(idNode, paramIndex, seen) {
+    const variable = binding(idNode)
+    if (!variable || seen.has(variable)) return false
+    if (variable.references.some((ref) => ref.isWrite() && ref.identifier !== idNode)) {
+      return false
+    }
+    seen.add(variable)
+    const reads = variable.references.filter((r) => r.isRead())
+    if (reads.length === 0) return false
+    return reads.every(({ identifier }) => {
+      if (paramIndex === 0 && isDirectNavIsActiveSink(identifier, seen)) return true
+      let current = identifier
+      let parent = current.parent
+      while (parent && wrappers.has(parent.type) && parent.expression === current) {
+        current = parent
+        parent = current.parent
+      }
+      if (parent?.type === 'CallExpression' && parent.callee === current) {
+        const arg = parent.arguments[paramIndex]
+        if (!arg || arg.type === 'SpreadElement') return false
+        return classifyNavigationValue(arg, new Set(seen)) === 'pathname'
+      }
+      if (
+        parent?.type === 'VariableDeclarator' &&
+        parent.init === current &&
+        parent.id?.type === 'Identifier' &&
+        parent.parent?.kind === 'const' &&
+        parent.parent.parent?.type !== 'ExportNamedDeclaration'
+      ) {
+        return allHelperAliasesReceiveProvenPathname(parent.id, paramIndex, new Set(seen))
+      }
+      return false
+    })
+  }
+
+  /** Returns whether a function parameter has proven navigation-pathname provenance. */
+  function isProvenPathnameParam(def, seen) {
+    const fn = def.node
+    if (!fn || seen.has(fn)) return false
+    const paramIndex = findParamIndex(fn, def.name)
+    if (paramIndex < 0) return false
+    seen.add(fn)
+
+    let fnCursor = fn
+    while (
+      fnCursor.parent &&
+      wrappers.has(fnCursor.parent.type) &&
+      fnCursor.parent.expression === fnCursor
+    ) {
+      fnCursor = fnCursor.parent
+    }
+
+    let boundId = null
+    let isExportedHelper = false
+    if (fn.type === 'FunctionDeclaration' && fn.id) {
+      boundId = fn.id
+      isExportedHelper =
+        fn.parent?.type === 'ExportNamedDeclaration' ||
+        fn.parent?.type === 'ExportDefaultDeclaration'
+    } else if (
+      fnCursor.parent?.type === 'VariableDeclarator' &&
+      fnCursor.parent.init === fnCursor &&
+      fnCursor.parent.id?.type === 'Identifier' &&
+      fnCursor.parent.parent?.kind === 'const'
+    ) {
+      boundId = fnCursor.parent.id
+      isExportedHelper = fnCursor.parent.parent.parent?.type === 'ExportNamedDeclaration'
+    }
+
+    if (paramIndex === 0 && isDirectNavIsActiveSink(fn, seen)) {
+      return true
+    }
+
+    if (paramIndex === 0 && hasTypedRoutePredicateAnnotation(fn)) {
+      if (boundId && callableHasContradictoryCall(boundId, 0, new Set(), seen)) {
+        return false
+      }
+      return true
+    }
+
+    if (!boundId || isExportedHelper) return false
+    return allHelperAliasesReceiveProvenPathname(boundId, paramIndex, seen)
+  }
+
+  /** Classifies an expression's proven browser/router navigation origin via ESLint scope bindings. */
+  function classifyNavigationValue(rawNode, seen = new Set()) {
+    const node = unwrapExpression(rawNode)
+    if (!node || seen.has(node)) return null
+    seen.add(node)
+
+    if (node.type === 'MemberExpression') {
+      const objKind = classifyNavigationValue(node.object, seen)
+      if (!objKind) return null
+      if (
+        node.computed &&
+        node.property?.type === 'Literal' &&
+        typeof node.property.value === 'number'
+      ) {
+        return stepNavigationKind(objKind, { kind: 'index', index: node.property.value })
+      }
+      const prop = propertyName(node)
+      if (typeof prop !== 'string') return null
+      return stepNavigationKind(objKind, { kind: 'prop', key: prop })
+    }
+
+    if (node.type === 'CallExpression') {
+      const callee = unwrapExpression(node.callee)
+      if (callee?.type === 'MemberExpression') {
+        const method = propertyName(callee)
+        if (method === 'getLocation' && classifyNavigationValue(callee.object, seen) === 'router') {
+          return 'location'
+        }
+      }
+      const hook = locationImportOrigin(callee)
+      if (!hook) return null
+      if (pathnameHooks.has(hook.name)) return 'pathname'
+      if (hook.name === 'useResolvedPath') {
+        const arg = node.arguments[0]
+        if (!arg || arg.type === 'SpreadElement') return null
+        const argKind = classifyNavigationValue(arg, seen)
+        return argKind === 'pathname' || argKind === 'location' ? 'location' : null
+      }
+      if (hook.name === 'useLocation' && hook.source === 'wouter') return 'wouter-tuple'
+      if (locationHooks.has(hook.name)) return 'location'
+      if (hook.name === 'useRoute' && hook.source === 'vue-router') return 'vue-route'
+      if (hook.name === 'useRouter' && hook.source === 'next/router') return 'next-router'
+      if (hook.name === 'useRouterState' && /^@tanstack\//.test(hook.source)) return 'router-state'
+      if (pathnameRouterFactories.has(hook.name)) return 'router'
+      return null
+    }
+
+    if (node.type === 'LogicalExpression' && (node.operator === '??' || node.operator === '||')) {
+      const leftKind = classifyNavigationValue(node.left, seen)
+      if (leftKind === 'pathname') {
+        if (node.right?.type === 'Literal' && typeof node.right.value === 'string')
+          return 'pathname'
+        if (classifyNavigationValue(node.right, seen) === 'pathname') return 'pathname'
+      }
+      return null
+    }
+
+    if (node.type === 'Identifier') {
+      if (isUnshadowedGlobal(node, 'window') || isUnshadowedGlobal(node, 'globalThis')) {
+        return 'window'
+      }
+      if (isUnshadowedGlobal(node, 'location')) return 'location'
+      const variable = binding(node)
+      if (!variable || variable.defs.length !== 1) return null
+      const [def] = variable.defs
+      if (def?.type === 'Variable' && def.parent?.kind === 'const' && def.node.init) {
+        const chain = patternAccessChain(def)
+        if (!chain) return null
+        let kind = classifyNavigationValue(def.node.init, seen)
+        for (const step of chain) kind = stepNavigationKind(kind, step)
+        return kind
+      }
+      if (def?.type === 'Parameter') {
+        if (variable.references.some((ref) => ref.isWrite() && ref.identifier !== def.name)) {
+          return null
+        }
+        return isProvenPathnameParam(def, seen) ? 'pathname' : null
+      }
+    }
+
+    return null
+  }
+
+  /** Returns whether `current` is compared against or matched with `.startsWith(...)` on a proven navigation pathname. */
+  function isPathnamePredicate(current, parent) {
+    if (
+      parent?.type === 'BinaryExpression' &&
+      (parent.operator === '===' ||
+        parent.operator === '!==' ||
+        parent.operator === '==' ||
+        parent.operator === '!=')
+    ) {
+      const other =
+        parent.left === current ? parent.right : parent.right === current ? parent.left : null
+      return Boolean(other && classifyNavigationValue(other) === 'pathname')
+    }
+    if (parent?.type === 'CallExpression' && parent.arguments[0] === current) {
+      const callee = unwrapExpression(parent.callee)
+      if (callee?.type === 'MemberExpression' && propertyName(callee) === 'startsWith') {
+        return classifyNavigationValue(callee.object) === 'pathname'
+      }
+    }
+    return false
+  }
+
   /** Whether a value reaches only proven navigation/routing sinks. */
   function isNavigationOnlyValue(node, apiPrefixed, seen = new Set()) {
     if (!node || seen.has(node)) return false
     seen.add(node)
 
     const { current, parent } = unwrapValue(node)
+
+    if (!apiPrefixed && isPathnamePredicate(current, parent)) {
+      return true
+    }
 
     if (parent?.type === 'JSXAttribute') {
       const attrName = parent.name?.name
@@ -675,7 +1525,9 @@ function navigationTargets(source, base) {
       const reads = binding(parent.id)?.references.filter((reference) => reference.isRead())
       return Boolean(
         reads?.length &&
-        reads.every(({ identifier }) => isNavigationOnlyValue(identifier, apiPrefixed, seen)),
+        reads.every(({ identifier }) =>
+          isNavigationOnlyValue(identifier, apiPrefixed, new Set(seen)),
+        ),
       )
     }
 

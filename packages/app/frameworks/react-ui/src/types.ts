@@ -64,8 +64,14 @@ export type CardProps = WithNodes<Core.CardProps, 'children'>
 export type CardSectionProps = WithNodes<Core.CardSectionProps, 'children'>
 /** Width-constrained container with React children. */
 export type ContainerProps = WithNodes<Core.ContainerProps, 'children'>
-/** Empty state with a React illustration and action. */
-export type EmptyStateProps = WithNodes<Core.EmptyStateProps, 'icon' | 'action' | 'children'>
+/** Empty state with a React illustration, action, and forwarded root DOM attributes. */
+export interface EmptyStateProps
+  extends
+    Omit<OverlayRootProps, 'title'>,
+    Omit<
+      WithNodes<Core.EmptyStateProps, 'icon' | 'action' | 'children'>,
+      'className' | 'style' | 'testId' | 'automationId'
+    > {}
 /** Dropdown with additional React content inside the menu. */
 export type DropdownProps<T = string> = WithNodes<Core.DropdownProps<T>, 'children'>
 /** Flex layout with React children. */

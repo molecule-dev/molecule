@@ -1159,10 +1159,11 @@ export function attachMarginNotes(doc: Document = document): () => void {
     // for a heading-free lead). A single deterministic geometric snapshot per
     // animation frame selects the active section using `--mn-sticky-top` and
     // the bottom switch strip (never the expanding panel): bottom-of-page last
-    // visible row, then first visible real heading in the upper reading band
-    // `[top, Math.min(top + 140, bottom)]`, then prose crossing the reading
-    // line, then last passed anchor, then first visible section, else first
-    // row. IntersectionObserver only schedules geometry evaluation.
+    // visible row, then keeping a short headed section (height <= band) whose
+    // heading passed `top + 1` until its prose ends or the next heading hits
+    // `top + 1`, else first visible real heading in `[top, Math.min(top + 140, bottom)]`,
+    // then prose crossing `top`, then last passed anchor, then first visible
+    // section, else first row. IntersectionObserver only schedules geometry evaluation.
     const barStrip = bar?.querySelector<HTMLElement>('[data-mn-switches="bar"]') ?? null
     const anchors = rows.map((row) => {
       const prose = row.querySelector<HTMLElement>('[data-mn-prose]') ?? row
@@ -1419,11 +1420,11 @@ export function attachMarginNotes(doc: Document = document): () => void {
 
       const visible = (box: Box): boolean => box.valid && box.bottom > top && box.top < bottom
 
-      const sections = anchors.map(({ row, prose, anchor }) => {
+      const sections = anchors.map(({ row, prose, anchor }, index) => {
         const rowBox = getBox(row)
         const proseBox = prose === row ? rowBox : getBox(prose)
         const headingBox = anchor === prose ? proseBox : getBox(anchor)
-        return { row, prose, anchor, rowBox, proseBox, headingBox }
+        return { index, row, prose, anchor, rowBox, proseBox, headingBox }
       })
 
       const docEl = doc.documentElement
@@ -1458,6 +1459,17 @@ export function attachMarginNotes(doc: Document = document): () => void {
         (s) => s.proseBox.valid && s.proseBox.top <= top + 1 && s.proseBox.bottom > top,
       )
 
+      const band = headingLimit - top
+      const keepShortSection =
+        activeProse !== undefined &&
+        upperHeading !== undefined &&
+        activeProse.anchor !== activeProse.prose &&
+        activeProse.headingBox.valid &&
+        activeProse.headingBox.top <= top + 1 &&
+        activeProse.proseBox.bottom - activeProse.proseBox.top <= band &&
+        upperHeading.index > activeProse.index &&
+        upperHeading.headingBox.top > top + 1
+
       let lastPassed: (typeof sections)[number] | undefined
       const threshold = top + 1
       for (const s of sections) {
@@ -1472,7 +1484,12 @@ export function attachMarginNotes(doc: Document = document): () => void {
       )
 
       const current =
-        bottomRow ?? upperHeading ?? activeProse ?? lastPassed ?? firstVisible ?? sections[0]
+        bottomRow ??
+        (keepShortSection ? activeProse : upperHeading) ??
+        activeProse ??
+        lastPassed ??
+        firstVisible ??
+        sections[0]
 
       setReadingRow(current?.row ?? null)
     }

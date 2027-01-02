@@ -2638,4 +2638,304 @@ describe('W38-06 deterministic phone active-section geometry', () => {
     expect(await runResizeCheck(true)).toEqual(expected)
     expect(await runResizeCheck(false)).toEqual(expected)
   })
+
+  it('W39-04: preserves short headed section ownership across all 11 reading-line regressions, resize, tap selection, switch toggles, and standalone script', async () => {
+    const richDoc = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        { id: 'lead', section: 'lead', html: '<p>Lead prose.</p>', noteIds: ['s0'] },
+        {
+          id: 'sec1',
+          section: 'sec-1',
+          html: '<h2>Short Annotated Section</h2><p>Short annotated body.</p>',
+          noteIds: ['s1', 'p1'],
+          marked: true,
+        },
+        {
+          id: 'sec2',
+          section: 'sec-2',
+          html: '<h2>Second Section</h2><p>Second section prose.</p>',
+          noteIds: ['s2'],
+        },
+        {
+          id: 'sec3',
+          section: 'sec-3',
+          html: '<h2>Short Empty Section</h2><p>No notes here.</p>',
+        },
+        {
+          id: 'sec4',
+          section: 'sec-4',
+          html: '<h2>Final Section</h2><p>Final prose.</p>',
+          noteIds: ['s4'],
+        },
+      ],
+      notes: [
+        { id: 's0', kind: 'summary', label: 'TL;DR', html: '<p>Lead summary.</p>' },
+        { id: 's1', kind: 'summary', label: 'TL;DR', html: '<p>Section 1 summary.</p>' },
+        { id: 'p1', kind: 'prompt', label: 'Prompt', html: '<p>Section 1 prompt.</p>' },
+        { id: 's2', kind: 'summary', label: 'TL;DR', html: '<p>Section 2 summary.</p>' },
+        { id: 's4', kind: 'summary', label: 'TL;DR', html: '<p>Final summary.</p>' },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
+        { id: 'prompt', label: 'Prompts', defaultOn: false, panel: 'tap' },
+      ],
+    })
+
+    const mountRichPhone = (stickyTop = '16px', scrollHeight = 2400) => {
+      document.body.innerHTML = `<header>${richDoc.switchesHtml}</header>${richDoc.html}`
+      vi.stubGlobal('innerHeight', 844)
+      vi.stubGlobal('scrollY', 0)
+      setViewportWidth(390)
+      Object.defineProperty(document.documentElement, 'scrollHeight', {
+        configurable: true,
+        value: scrollHeight,
+      })
+      const root = $<HTMLElement>('[data-mn-root]')
+      root.style.setProperty('--mn-sticky-top', stickyTop)
+      const bar = $<HTMLElement>('[data-mn-bar]')
+      const strip = $<HTMLElement>('[data-mn-switches="bar"]')
+      strip.getBoundingClientRect = () => new DOMRect(0, 792, 390, 52)
+      bar.getBoundingClientRect = () => new DOMRect(0, 792, 390, 52)
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
+      const setRects = (rects: Record<string, SectionRects>): void => {
+        for (const row of rows) {
+          const id = row.getAttribute('data-mn-row') ?? ''
+          const spec = rects[id]
+          if (!spec) continue
+          row.getBoundingClientRect = () => spec.row
+          const prose = row.querySelector<HTMLElement>('[data-mn-prose]')!
+          prose.getBoundingClientRect = () => spec.prose
+          const h2 = row.querySelector<HTMLElement>('h2')
+          if (h2 && spec.heading) h2.getBoundingClientRect = () => spec.heading!
+        }
+      }
+      return { root, bar, strip, rows, setRects }
+    }
+
+    const { root, bar, setRects } = mountRichPhone('16px', 2400)
+    const dispose = attachMarginNotes(document)
+    try {
+      // Case 1 & 4: Prose -40..88 (height 128 <= band 140), heading -40..-10, next heading 124 -> keeps short section s1.
+      setRects({
+        lead: { row: box(-400, -100), prose: box(-400, -100) },
+        sec1: { row: box(-40, 88), prose: box(-40, 88), heading: box(-40, -10) },
+        sec2: { row: box(124, 520), prose: box(124, 520), heading: box(124, 185) },
+        sec3: { row: box(560, 688), prose: box(560, 688), heading: box(560, 590) },
+        sec4: { row: box(724, 1100), prose: box(724, 1100), heading: box(724, 756) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+      expect($('[data-mn-panel]').hasAttribute('data-mn-open')).toBe(true)
+
+      // Tap selection & switch toggle while short section owns reading line:
+      $('[data-mn-block="sec1"]').click()
+      expect(panelVisible()).toEqual(['s1', 'p1'])
+      $('[data-mn-block="sec1"]').click()
+      expect(panelVisible()).toEqual(['s1'])
+      $('[data-mn-switches="bar"] [data-mn-kind="prompt"]').click()
+      expect(panelVisible()).toEqual(['s1', 'p1'])
+      $('[data-mn-switches="bar"] [data-mn-kind="prompt"]').click()
+      expect(panelVisible()).toEqual(['s1'])
+
+      // Case 2: Prose -20..109 (height 129 <= band 140), heading -20..10, next heading 145 -> keeps short section s1.
+      setRects({
+        lead: { row: box(-380, -80), prose: box(-380, -80) },
+        sec1: { row: box(-20, 109), prose: box(-20, 109), heading: box(-20, 10) },
+        sec2: { row: box(145, 540), prose: box(145, 540), heading: box(145, 181) },
+        sec3: { row: box(580, 708), prose: box(580, 708), heading: box(580, 610) },
+        sec4: { row: box(744, 1100), prose: box(744, 1100), heading: box(744, 776) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      // Case 3: Short section with NO notes (sec3 prose -40..88, heading -40..-10, next annotated sec4 at 124) -> panel closes!
+      setRects({
+        lead: { row: box(-1200, -900), prose: box(-1200, -900) },
+        sec1: { row: box(-860, -500), prose: box(-860, -500), heading: box(-860, -824) },
+        sec2: { row: box(-460, -80), prose: box(-460, -80), heading: box(-460, -424) },
+        sec3: { row: box(-40, 88), prose: box(-40, 88), heading: box(-40, -10) },
+        sec4: { row: box(124, 520), prose: box(124, 520), heading: box(124, 185) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual([])
+      expect($('[data-mn-panel]').hasAttribute('data-mn-open')).toBe(false)
+
+      // Case 5: Tall prose -400..95 (height 495 > band 140), heading 110, top 16 -> following heading s2 wins!
+      setRects({
+        lead: { row: box(-800, -450), prose: box(-800, -450) },
+        sec1: { row: box(-400, 95), prose: box(-400, 95), heading: box(-400, -364) },
+        sec2: { row: box(110, 600), prose: box(110, 600), heading: box(110, 146) },
+        sec3: { row: box(640, 800), prose: box(640, 800), heading: box(640, 676) },
+        sec4: { row: box(840, 1200), prose: box(840, 1200), heading: box(840, 876) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      // Case 6: Heading 156 versus 157 at top=16 preserves inclusive boundary over tall section prose.
+      setRects({
+        lead: { row: box(-800, -450), prose: box(-800, -450) },
+        sec1: { row: box(-350, 140), prose: box(-350, 140), heading: box(-350, -314) },
+        sec2: { row: box(156, 650), prose: box(156, 650), heading: box(156, 192) },
+        sec3: { row: box(690, 900), prose: box(690, 900), heading: box(690, 726) },
+        sec4: { row: box(940, 1300), prose: box(940, 1300), heading: box(940, 976) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      setRects({
+        lead: { row: box(-800, -450), prose: box(-800, -450) },
+        sec1: { row: box(-350, 140), prose: box(-350, 140), heading: box(-350, -314) },
+        sec2: { row: box(157, 650), prose: box(157, 650), heading: box(157, 193) },
+        sec3: { row: box(690, 900), prose: box(690, 900), heading: box(690, 726) },
+        sec4: { row: box(940, 1300), prose: box(940, 1300), heading: box(940, 976) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      // Case 7: Sticky offsets 0, 16, and 85 recompute ownership cleanly.
+      // Short sec1 prose -40..80 (height 120 <= 140), next heading sec2 at 110:
+      // - At stickyTop=0: 80 > 0 -> keeps s1.
+      // - At stickyTop=16: 80 > 16 -> keeps s1.
+      // - At stickyTop=85: 80 <= 85 (sec1 prose ended above reading line!) -> advances to s2!
+      setRects({
+        lead: { row: box(-400, -100), prose: box(-400, -100) },
+        sec1: { row: box(-40, 80), prose: box(-40, 80), heading: box(-40, -10) },
+        sec2: { row: box(110, 520), prose: box(110, 520), heading: box(110, 146) },
+        sec3: { row: box(560, 700), prose: box(560, 700), heading: box(560, 596) },
+        sec4: { row: box(740, 1100), prose: box(740, 1100), heading: box(740, 776) },
+      })
+      root.style.setProperty('--mn-sticky-top', '0px')
+      window.dispatchEvent(new Event('resize'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      root.style.setProperty('--mn-sticky-top', '16px')
+      window.dispatchEvent(new Event('resize'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      root.style.setProperty('--mn-sticky-top', '85px')
+      window.dispatchEvent(new Event('resize'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      root.style.setProperty('--mn-sticky-top', '16px')
+      window.dispatchEvent(new Event('resize'))
+      await flushFrames()
+
+      // Case 8: Prose bottom exactly at reading line (bottom === top === 16) -> ownership advances to s2.
+      setRects({
+        lead: { row: box(-400, -150), prose: box(-400, -150) },
+        sec1: { row: box(-112, 16), prose: box(-112, 16), heading: box(-112, -82) },
+        sec2: { row: box(52, 520), prose: box(52, 520), heading: box(52, 88) },
+        sec3: { row: box(560, 700), prose: box(560, 700), heading: box(560, 596) },
+        sec4: { row: box(740, 1100), prose: box(740, 1100), heading: box(740, 776) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      // Also advances as soon as next heading reaches top + 1 (17 when top=16), even if short prose slightly overlaps.
+      setRects({
+        lead: { row: box(-400, -150), prose: box(-400, -150) },
+        sec1: { row: box(-90, 20), prose: box(-90, 20), heading: box(-90, -60) },
+        sec2: { row: box(17, 520), prose: box(17, 520), heading: box(17, 53) },
+        sec3: { row: box(560, 700), prose: box(560, 700), heading: box(560, 596) },
+        sec4: { row: box(740, 1100), prose: box(740, 1100), heading: box(740, 776) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+
+      // Case 9: Multiple short headings visible inside [16, 156] -> first qualifying heading wins (s1).
+      setRects({
+        lead: { row: box(-300, -20), prose: box(-300, -20) },
+        sec1: { row: box(24, 78), prose: box(24, 78), heading: box(24, 54) },
+        sec2: { row: box(88, 140), prose: box(88, 140), heading: box(88, 118) },
+        sec3: { row: box(150, 210), prose: box(150, 210), heading: box(150, 180) },
+        sec4: { row: box(250, 600), prose: box(250, 600), heading: box(250, 286) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      // Case 10: Bottom expansion and upward scroll preserve 2px hysteresis even above a short headed row.
+      vi.stubGlobal('scrollY', 1556) // 1556 + 844 === 2400 (at bottom)
+      bar.getBoundingClientRect = () => new DOMRect(0, 520, 390, 324) // expanded panel
+      setRects({
+        lead: { row: box(-1800, -1500), prose: box(-1800, -1500) },
+        sec1: { row: box(-1400, -900), prose: box(-1400, -900), heading: box(-1400, -1364) },
+        sec2: { row: box(-860, -200), prose: box(-860, -200), heading: box(-860, -824) },
+        sec3: { row: box(-40, 88), prose: box(-40, 88), heading: box(-40, -10) },
+        sec4: { row: box(124, 520), prose: box(124, 520), heading: box(124, 185) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s4'])
+
+      // Panel expansion grows scrollHeight while scrollY stays pinned -> hysteresis keeps s4.
+      Object.defineProperty(document.documentElement, 'scrollHeight', {
+        configurable: true,
+        value: 2620,
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s4'])
+
+      // Upward scroll clears hysteresis -> short empty sec3 (-40..88) now closes panel!
+      vi.stubGlobal('scrollY', 1400)
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual([])
+
+      // Case 11: Invalid rectangles and strip-only layouts (expanded bar height does not shrink band).
+      const invalidNaN = { top: Number.NaN, bottom: Number.NaN, height: Number.NaN } as DOMRect
+      const invalidInverted = { top: 40, bottom: -10, height: -50 } as DOMRect
+      // Bar is tall (expanded panel), strip is still 52px, so band remains 140px and sec1 (-40..88) stays active.
+      setRects({
+        lead: { row: invalidNaN, prose: invalidNaN },
+        sec1: { row: box(-40, 88), prose: box(-40, 88), heading: box(-40, -10) },
+        sec2: { row: box(124, 520), prose: box(124, 520), heading: box(124, 185) },
+        sec3: { row: invalidInverted, prose: invalidInverted, heading: invalidInverted },
+        sec4: { row: box(560, 900), prose: box(560, 900), heading: box(560, 596) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s1'])
+
+      // Invalid heading rect on activeProse disables keepShortSection safely -> yields to valid upperHeading s2.
+      setRects({
+        lead: { row: invalidNaN, prose: invalidNaN },
+        sec1: { row: box(-40, 88), prose: box(-40, 88), heading: invalidInverted },
+        sec2: { row: box(124, 520), prose: box(124, 520), heading: box(124, 185) },
+        sec3: { row: invalidNaN, prose: invalidNaN, heading: invalidNaN },
+        sec4: { row: box(560, 900), prose: box(560, 900), heading: box(560, 596) },
+      })
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['s2'])
+    } finally {
+      dispose()
+    }
+
+    // Standalone serialized marginNotesScript matches short-section prose -40..88 / next heading 124.
+    vi.unstubAllGlobals()
+    const standalone = mountRichPhone('16px', 2400)
+    standalone.setRects({
+      lead: { row: box(-400, -100), prose: box(-400, -100) },
+      sec1: { row: box(-40, 88), prose: box(-40, 88), heading: box(-40, -10) },
+      sec2: { row: box(124, 520), prose: box(124, 520), heading: box(124, 185) },
+      sec3: { row: box(560, 688), prose: box(560, 688), heading: box(560, 590) },
+      sec4: { row: box(724, 1100), prose: box(724, 1100), heading: box(724, 756) },
+    })
+    new Function('document', marginNotesScript)(document)
+    expect(panelVisible()).toEqual(['s1'])
+  })
 })

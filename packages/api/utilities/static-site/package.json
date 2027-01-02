@@ -55,6 +55,84 @@
   "publishConfig": {
     "access": "public"
   },
+  "molecule": {
+    "contracts": {
+      "./annotated": {
+        "symbols": [
+          "createAnnotatedSiteHooks",
+          "prepareAnnotatedDocument",
+          "resolveAnnotatedPageRender",
+          "groupBlocksIntoSections",
+          "resolveDeclaredTranscripts",
+          "createAnnotatedAssetTags"
+        ],
+        "orchestrationSymbols": [
+          "createAnnotatedSiteHooks",
+          "prepareAnnotatedDocument",
+          "resolveAnnotatedPageRender"
+        ],
+        "leafSymbols": [
+          "groupBlocksIntoSections",
+          "createMemorySummaryCache",
+          "createFixtureSummarizer",
+          "summarizeDocumentSections",
+          "summaryToAuxiliaryProvenance"
+        ],
+        "relatedTypes": [
+          "AnnotatedSiteHooksOptions",
+          "PrepareAnnotatedDocumentOptions",
+          "PreparedAnnotatedDocument",
+          "DocumentSectionPolicy",
+          "AnnotatedPageRenderResult"
+        ],
+        "companions": [
+          {
+            "package": "@molecule/api-ai-summarization-llm",
+            "when": "Strict summary publication, LLM providers, and persistent warm-cache reads",
+            "forSymbols": [
+              "createAnnotatedSiteHooks",
+              "prepareAnnotatedDocument"
+            ]
+          },
+          {
+            "package": "@molecule/app-margin-notes-html",
+            "when": "Margin-note rendering, client behavior, and /testing helpers",
+            "forSymbols": [
+              "createAnnotatedSiteHooks",
+              "prepareAnnotatedDocument",
+              "resolveAnnotatedPageRender",
+              "createAnnotatedAssetTags"
+            ]
+          },
+          {
+            "package": "@molecule/api-agent-transcript-autodetect",
+            "when": "Declared transcript file ingestion and safe publication",
+            "forSymbols": [
+              "createAnnotatedSiteHooks",
+              "prepareAnnotatedDocument",
+              "resolveDeclaredTranscripts"
+            ]
+          },
+          {
+            "package": "@molecule/app-markdown-marked",
+            "when": "Markdown block parsing when parsed blocks are absent",
+            "forSymbols": [
+              "createAnnotatedSiteHooks",
+              "prepareAnnotatedDocument"
+            ]
+          },
+          {
+            "package": "@molecule/api-text-provenance",
+            "when": "Strict provenance publication over article prose and auxiliary summaries",
+            "forSymbols": [
+              "createAnnotatedSiteHooks",
+              "prepareAnnotatedDocument"
+            ]
+          }
+        ]
+      }
+    }
+  },
   "dependencies": {
     "@molecule/api-sitemap-xml": "1.1.1",
     "@molecule/api-static-verify": "1.1.2"

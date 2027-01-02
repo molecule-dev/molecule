@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -1615,5 +1622,117 @@ describe('published summaries helper (M1)', () => {
       expect(directSanitized.error).toBe('Summarization provider failed to generate a summary.')
       expect(directSanitized.error).not.toContain(SENTINEL)
     }
+  })
+
+  it('W39-01: enforces mutually exclusive cache vs cacheFilePath in createPublishedSummaries and preserves warm/cold/corrupt/policy roundtrips on disk', async () => {
+    const file = tempCacheFile()
+    const defaults = { format: 'tldr' as const, maxWords: 16, maxCharacters: 120 }
+
+    // 1. Both cache + cacheFilePath, neither, blank path, or ':memory:' reject immediately (even on empty items).
+    await expect(
+      createPublishedSummaries([], {
+        cache: createFileSummaryCache(file),
+        cacheFilePath: file,
+        summarizers: [],
+      } as unknown as Parameters<typeof createPublishedSummaries>[1]),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      createPublishedSummaries([], {
+        summarizers: [],
+      } as unknown as Parameters<typeof createPublishedSummaries>[1]),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      createPublishedSummaries([{ id: 's1', input: { text: 'Prose.' } }], {
+        cacheFilePath: ':memory:',
+        summarizers: [],
+      }),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      createPublishedSummaries([{ id: 's1', input: { text: 'Prose.' } }], {
+        cacheFilePath: '  ',
+        summarizers: [],
+      }),
+    ).rejects.toThrow(RangeError)
+
+    // 2. Cold keyless build via cacheFilePath marks items unavailable without creating an empty cache file.
+    const cold = await createPublishedSummaries(
+      [{ id: 'arch', input: { text: 'Nodes replicate write-ahead logs across zones.' } }],
+      { cacheFilePath: file, summarizers: [], defaults, requireMetadata: true },
+    )
+    expect(cold.stats).toEqual({ total: 1, available: 0, unavailable: 1, cached: 0 })
+    expect(cold.byId.arch).toMatchObject({ available: false, reason: 'provider-missing' })
+    expect(existsSync(file)).toBe(false)
+
+    // 3. Online seed via cacheFilePath writes atomically to disk automatically.
+    const seedAi = makeAiProvider(
+      ['Replicates write-ahead logs across availability zones.'],
+      'pub-file-v1',
+      'file-vendor',
+    )
+    const seeded = await createPublishedSummaries(
+      [{ id: 'arch', input: { text: 'Nodes replicate write-ahead logs across zones.' } }],
+      {
+        cacheFilePath: file,
+        summarizers: [createProvider({ aiProvider: seedAi.ai, model: 'pub-file-v1' })],
+        defaults,
+        prompt: 'section-tldr-v1',
+        policyId: 'pol-a',
+        requireMetadata: true,
+      },
+    )
+    expect(seeded.stats).toEqual({ total: 1, available: 1, unavailable: 0, cached: 0 })
+    expect(existsSync(file)).toBe(true)
+
+    // 4. Warm keyless rebuild via cacheFilePath recovers 100% from disk with zero provider calls,
+    //    while changed text or changed policyId safely misses.
+    const warm = await createPublishedSummaries(
+      [
+        { id: 'arch', input: { text: 'Nodes replicate write-ahead logs across zones.' } },
+        { id: 'changed', input: { text: 'Different section prose not yet summarized.' } },
+      ],
+      {
+        cacheFilePath: file,
+        summarizers: [],
+        defaults,
+        policyId: 'pol-a',
+        requireMetadata: true,
+      },
+    )
+    expect(seedAi.calls).toBe(1)
+    expect(warm.stats).toEqual({ total: 2, available: 1, unavailable: 1, cached: 1 })
+    expect(warm.byId.arch).toMatchObject({
+      available: true,
+      cached: true,
+      summary: 'Replicates write-ahead logs across availability zones.',
+      model: 'pub-file-v1',
+      prompt: 'section-tldr-v1',
+    })
+    expect(warm.byId.changed).toMatchObject({ available: false, reason: 'provider-missing' })
+
+    const policyChanged = await createPublishedSummaries(
+      [{ id: 'arch', input: { text: 'Nodes replicate write-ahead logs across zones.' } }],
+      {
+        cacheFilePath: file,
+        offline: true,
+        defaults,
+        policyId: 'pol-b',
+        requireMetadata: true,
+      },
+    )
+    expect(policyChanged.byId.arch).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+    })
+
+    // 5. Corrupt JSON on disk remains safe via cacheFilePath.
+    writeFileSync(file, '{corrupt json', 'utf8')
+    const corruptRead = await createPublishedSummaries(
+      [{ id: 'arch', input: { text: 'Nodes replicate write-ahead logs across zones.' } }],
+      { cacheFilePath: file, offline: true, defaults, policyId: 'pol-a', requireMetadata: true },
+    )
+    expect(corruptRead.byId.arch).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+    })
   })
 })

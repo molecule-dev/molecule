@@ -57,7 +57,7 @@
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **Offline & keyless cache:** `summarizers: []` (`offline !== false`) or `offline: true` reads cached entries without global fallback, revalidates caps/`validateSummary`, keeps stored `model`/`prompt`, and marks misses `'provider-missing' | 'offline-cache-miss'`. File caches write atomically (`0o600`) and recover from corrupt JSON.
+ * - **Persistent & offline cache:** keep `cache` or exclusive `cacheFilePath` across online and keyless/`offline: true` builds (keys control only `summarizers`). `summarizers: []` revalidates caps/`validateSummary`, keeps `model`/`prompt`, marks misses `'provider-missing' | 'offline-cache-miss'`, writes `0o600` atomically, and handles corrupt JSON.
  * - **Identity & wrappers:** `summaryKey()`/`summaryContentKey()` hash `text`, `focus`, caps, `format`, `model`, `provider`, and `policyId` (not `options.prompt`). Keyless reads require exact `policyId` when set, else unambiguous hits. `decorateSummarizer()`, `withSummaryPolicy()`, and `inheritSummarizerIdentity()` preserve identity.
  * - **Cleaning & retries:** `createProvider()` defaults capped calls to `sentences: 1`, `maxAttempts: 3`, strips `<think>`/`TL;DR:`, selects whole sentences via `firstSentences()`, and validates caps + `validateSummary` on retries/cache reads. Invalid outputs are never cached.
  * - **Publication & failures:** `createPublishedSummaries()` returns frozen `{ available: true | false }` rows. `requireMetadata: true` checks non-placeholder `model`/`prompt` before caching (`'missing-metadata'`); `onProviderError: 'throw'` throws `PublishedSummaryProviderError` on provider errors while allowing keyless misses.
@@ -67,6 +67,7 @@
  *
  * | API / Field | Behavior |
  * | --- | --- |
+ * | `cache` vs `cacheFilePath` | Mutually exclusive persistent storage options; credentials control only `summarizers` (never swap to in-memory cache on keyless builds) |
  * | `input.text` | First `user` message in `params.messages` |
  * | `input.focus` | Added to `params.system` (`Focus on: ...`) and hashed into `summaryKey()` / `summaryContentKey()` |
  * | `options.prompt` | Provenance metadata only (never in `params.messages` or `params.system`; not hashed; recorded on fresh rows only) |

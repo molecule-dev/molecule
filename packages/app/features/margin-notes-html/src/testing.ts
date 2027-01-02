@@ -101,6 +101,69 @@
  * })
  * ```
  *
+ * ### Observation, Scroll & Measurement Examples
+ *
+ * Inspect canonical DOM relationships, verify desktop/phone scroll ownership,
+ * and record structured `mol-check` annotations directly onto Playwright
+ * `testInfo`:
+ *
+ * ```typescript
+ * import { expect, test } from '@playwright/test'
+ * import {
+ *   assertMarginNotesRelationships,
+ *   assertMarginNotesScrollBehavior,
+ *   formatMarginNotesCheckLine,
+ *   formatMarginNotesMeasurement,
+ *   observeMarginNotesState,
+ *   recordMarginNotesMeasurement,
+ *   toMarginNotesAnnotation,
+ *   verifyMarginNotesPhonePage,
+ * } from '@molecule/app-margin-notes-html/testing'
+ *
+ * test('observes relationships, scroll ownership, and structured measurements', async ({ browser }, testInfo) => {
+ *   const phoneCtx = await browser.newContext({
+ *     viewport: { width: 390, height: 844 },
+ *     hasTouch: true,
+ *     isMobile: true,
+ *   })
+ *   try {
+ *     const page = await phoneCtx.newPage()
+ *     await page.goto('/posts/annotated/', { waitUntil: 'load' })
+ *     await page.locator('[data-mn-root][data-mn-attached]').waitFor()
+ *
+ *     const state = await observeMarginNotesState(page)
+ *     expect(state.duplicateNoteIds).toEqual([])
+ *
+ *     const rel = await assertMarginNotesRelationships(page, {
+ *       expectPanelOpen: true,
+ *       requirePanelNotes: true,
+ *       testInfo,
+ *       checkId: 'CHECK 1',
+ *     })
+ *     const scroll = await assertMarginNotesScrollBehavior(page, {
+ *       requireScrollable: true,
+ *       requireSectionTransition: true,
+ *     })
+ *     const phone = await verifyMarginNotesPhonePage(page, {
+ *       testInfo,
+ *       panel: { requireTapKind: true },
+ *       scroll: true,
+ *       checkIds: { panel: 'CHECK 2', scroll: 'CHECK 3' },
+ *     })
+ *
+ *     const record = formatMarginNotesMeasurement('CHECK 4', scroll)
+ *     const line = formatMarginNotesCheckLine(record)
+ *     const annotation = toMarginNotesAnnotation(record)
+ *     recordMarginNotesMeasurement(testInfo, 'CHECK 5', rel)
+ *     expect(line).toContain('PASS')
+ *     expect(annotation.type).toBe('mol-check')
+ *     expect(phone.panel.canonicalNoteCount).toBe(state.canonicalNoteCount)
+ *   } finally {
+ *     await phoneCtx.close()
+ *   }
+ * })
+ * ```
+ *
  * @module
  */
 
@@ -2466,13 +2529,24 @@ export async function assertMarginNotesPhonePanel(
         const prevRow = rowIndex > 0 ? rows[rowIndex - 1] : null
         const prevProse = prevRow?.querySelector<HTMLElement>('[data-mn-prose]') ?? prevRow
         const nextRow = rowIndex >= 0 && rowIndex + 1 < rows.length ? rows[rowIndex + 1] : null
+        const rowProse = row?.querySelector<HTMLElement>('[data-mn-prose]') ?? row
         const rowHeading = row?.querySelector<HTMLElement>(
           '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
         )
         const nextHeading = nextRow?.querySelector<HTMLElement>(
           '[data-mn-prose] > [data-mn-block]:first-child > :is(h1,h2,h3,h4,h5,h6)',
         )
+        const barStrip = r.querySelector<HTMLElement>('[data-mn-switches="bar"]')
+        const rawStripH = barStrip ? barStrip.getBoundingClientRect().height : 0
+        const stripH =
+          Number.isFinite(rawStripH) && rawStripH > 0
+            ? Math.min(Math.round(rawStripH), Math.round(window.innerHeight * 0.35))
+            : 0
         const topPad = arg.readingLineTopPx
+        const readingBand = Math.max(
+          0,
+          Math.min(topPad + 140, window.innerHeight - stripH) - topPad,
+        )
         const scrollY = window.scrollY || 0
         const elDocTop = scrollY + el.getBoundingClientRect().top
         let desiredY = Math.max(0, elDocTop - topPad - 8)
@@ -2486,16 +2560,35 @@ export async function assertMarginNotesPhonePanel(
         }
         if (nextHeading) {
           const nextHeadingDocTop = scrollY + nextHeading.getBoundingClientRect().top
+          const rowProseRect = rowProse?.getBoundingClientRect()
+          const rowProseHeight =
+            rowProseRect && rowProseRect.bottom > rowProseRect.top
+              ? rowProseRect.bottom - rowProseRect.top
+              : 0
+          const isShortHeadedRow =
+            rowHeading !== null && rowProseHeight > 0 && rowProseHeight <= readingBand
           const rowHeadingDocBottom = rowHeading
             ? scrollY + rowHeading.getBoundingClientRect().bottom
             : null
-          // Avoid pulling the following section's real heading into the upper
-          // reading band `[topPad, topPad + 140]` when our own row has no
-          // visible heading to take precedence in document order.
           const ownHeadingStillVisible =
             rowHeadingDocBottom !== null && rowHeadingDocBottom - desiredY > topPad + 1
-          if (!ownHeadingStillVisible) {
-            const maxYBeforeNextHeading = Math.max(0, Math.floor(nextHeadingDocTop - topPad - 142))
+          if (isShortHeadedRow) {
+            // Short headed sections retain reading-line ownership naturally until
+            // their prose ends or the next heading reaches `top + 1`.
+            const maxYBeforeNextHeadingLine = Math.max(
+              0,
+              Math.floor(nextHeadingDocTop - topPad - 2),
+            )
+            if (desiredY > maxYBeforeNextHeadingLine) {
+              desiredY = Math.max(minClearPrevY, maxYBeforeNextHeadingLine)
+            }
+          } else if (!ownHeadingStillVisible) {
+            // Unheaded leads and tall sections yield to a following heading
+            // entering `[topPad, topPad + readingBand]`.
+            const maxYBeforeNextHeading = Math.max(
+              0,
+              Math.floor(nextHeadingDocTop - topPad - readingBand - 2),
+            )
             if (desiredY > maxYBeforeNextHeading) {
               desiredY = Math.max(minClearPrevY, maxYBeforeNextHeading)
             }
@@ -3771,6 +3864,16 @@ export async function assertMarginNotesScrollBehavior(
     const scrollHeightPx = Math.round(document.documentElement.scrollHeight)
     const maxReachableScrollY = Math.max(0, scrollHeightPx - viewportHeight)
     const readingLineTopPx = resolveStickyTopPx(root)
+    const barStrip = root.querySelector<HTMLElement>('[data-mn-switches="bar"]')
+    const rawStripH = barStrip ? barStrip.getBoundingClientRect().height : 0
+    const stripH =
+      Number.isFinite(rawStripH) && rawStripH > 0
+        ? Math.min(Math.round(rawStripH), Math.round(viewportHeight * 0.35))
+        : 0
+    const readingBandPx = Math.max(
+      0,
+      Math.min(readingLineTopPx + 140, viewportHeight - stripH) - readingLineTopPx,
+    )
     const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-mn-row]'))
     const canonicalNoteCount = root.querySelectorAll('[data-mn-note]').length
 
@@ -3847,6 +3950,7 @@ export async function assertMarginNotesScrollBehavior(
       scrollHeightPx,
       maxReachableScrollY,
       readingLineTopPx,
+      readingBandPx,
       canonicalNoteCount,
       rowInfos,
     }
@@ -4011,7 +4115,7 @@ export async function assertMarginNotesScrollBehavior(
         if (!info.hasHeading && info.nextHeadingDocTop !== null) {
           const maxYBeforeNextHeading = Math.max(
             0,
-            info.nextHeadingDocTop - Math.round(plan.readingLineTopPx) - 142,
+            Math.floor(info.nextHeadingDocTop - plan.readingLineTopPx - plan.readingBandPx - 2),
           )
           if (desiredY > maxYBeforeNextHeading) {
             desiredY = Math.max(minClearPrev, maxYBeforeNextHeading)

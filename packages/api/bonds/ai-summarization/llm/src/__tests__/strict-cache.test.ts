@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -2741,5 +2741,183 @@ describe('summarizeCachedStrict', () => {
       cached: true,
       summary: 'Policy tagged cached summary.',
     })
+  })
+
+  it('W39-01: supports mutually exclusive cacheFilePath in summarizeCachedStrict and summarizeBatchStrict without creating empty files offline', async () => {
+    const file = tempCacheFile()
+    const defaults = { format: 'tldr' as const, maxWords: 12, maxCharacters: 90 }
+    const { ai } = makeAiProvider(['Batch summary persisted cleanly.'], 'strict-file-v1', 'file-ai')
+    const summarizer = createProvider({ aiProvider: ai, model: 'strict-file-v1' })
+
+    // 1. Both cache + cacheFilePath, neither, or ':memory:' reject with RangeError.
+    await expect(
+      summarizeCachedStrict({ text: 'Prose.', ...defaults }, {
+        cache: createFileSummaryCache(file),
+        cacheFilePath: file,
+        summarizers: [],
+      } as unknown as Parameters<typeof summarizeCachedStrict>[1]),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      summarizeBatchStrict([{ id: 'a', input: { text: 'Prose.' } }], {
+        cache: createFileSummaryCache(file),
+        cacheFilePath: file,
+        summarizers: [],
+      } as unknown as Parameters<typeof summarizeBatchStrict>[1]),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      summarizeBatchStrict([{ id: 'a', input: { text: 'Prose.' } }], {
+        summarizers: [],
+      } as unknown as Parameters<typeof summarizeBatchStrict>[1]),
+    ).rejects.toThrow(RangeError)
+    await expect(
+      summarizeBatchStrict([{ id: 'a', input: { text: 'Prose.' } }], {
+        cacheFilePath: ':memory:',
+        summarizers: [],
+      }),
+    ).rejects.toThrow(RangeError)
+
+    // 2. Pristine cold keyless batch via cacheFilePath does not touch disk.
+    const cold = await summarizeBatchStrict(
+      [{ id: 'sec-1', input: { text: 'Cold persistent file prose.' } }],
+      { cacheFilePath: file, summarizers: [], defaults },
+    )
+    expect(cold['sec-1']).toMatchObject({ available: false, reason: 'provider-missing' })
+    expect(existsSync(file)).toBe(false)
+
+    // 3. Online batch via cacheFilePath writes atomically once at batch end.
+    const seeded = await summarizeBatchStrict(
+      [{ id: 'sec-1', input: { text: 'Cold persistent file prose.' } }],
+      {
+        cacheFilePath: file,
+        summarizers: [summarizer],
+        defaults,
+        prompt: 'section-tldr-v1',
+        requireMetadata: true,
+      },
+    )
+    expect(seeded['sec-1']).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Batch summary persisted cleanly.',
+      model: 'strict-file-v1',
+      prompt: 'section-tldr-v1',
+    })
+    expect(existsSync(file)).toBe(true)
+
+    // 4. Warm keyless single + batch reads via cacheFilePath recover from disk with zero provider calls.
+    const warmSingle = await summarizeCachedStrict(
+      { text: 'Cold persistent file prose.', ...defaults },
+      { cacheFilePath: file, summarizers: [], requireMetadata: true },
+    )
+    expect(warmSingle).toMatchObject({
+      available: true,
+      cached: true,
+      summary: 'Batch summary persisted cleanly.',
+      model: 'strict-file-v1',
+      prompt: 'section-tldr-v1',
+    })
+
+    const warmBatch = await summarizeBatchStrict(
+      [{ id: 'sec-1', input: { text: 'Cold persistent file prose.' } }],
+      { cacheFilePath: file, offline: true, defaults, requireMetadata: true },
+    )
+    expect(warmBatch['sec-1']).toMatchObject({
+      available: true,
+      cached: true,
+      summary: 'Batch summary persisted cleanly.',
+    })
+
+    // 5. Cold offline batch with explicit saveCache: true and zero fresh admissions writes no file.
+    const coldExplicitSaveFile = tempCacheFile()
+    const coldExplicit = await summarizeBatchStrict(
+      [{ id: 'cold-only', input: { text: 'Uncached cold offline prose.' } }],
+      {
+        cacheFilePath: coldExplicitSaveFile,
+        offline: true,
+        defaults,
+        saveCache: true,
+      },
+    )
+    expect(coldExplicit['cold-only']).toMatchObject({
+      available: false,
+      reason: 'offline-cache-miss',
+    })
+    expect(existsSync(coldExplicitSaveFile)).toBe(false)
+  })
+
+  it('W39-01: preserves all 12 concurrent cacheFilePath publications on disk and recovers 12/12 offline', async () => {
+    const cacheFilePath = tempCacheFile()
+    const defaults = { format: 'tldr' as const, maxWords: 12, maxCharacters: 90 }
+    const docs = Array.from({ length: 12 }, (_, idx) => ({
+      id: `doc-${idx + 1}`,
+      text: `Concurrent architecture guide section ${idx + 1} covering zone quorum step ${idx + 1}.`,
+      summary: `Covers zone quorum step ${idx + 1} cleanly.`,
+    }))
+
+    let providerCalls = 0
+    const concurrentAi: AIProvider = {
+      name: 'concurrent-pub-ai',
+      async *chat(params) {
+        providerCalls += 1
+        const userText = String(params.messages[0]?.content ?? '')
+        const matched = docs.find((doc) => doc.text === userText)
+        await new Promise((resolve) => setTimeout(resolve, (providerCalls % 5) * 4))
+        yield { type: 'text' as const, content: matched?.summary ?? 'Fallback summary.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 12, outputTokens: 6 },
+          provider: { model: 'concurrent-pub-v1' },
+        }
+      },
+    }
+    const summarizer = createProvider({ aiProvider: concurrentAi, model: 'concurrent-pub-v1' })
+
+    // Run 12 independent concurrent cacheFilePath publications targeting the same file.
+    const bundles = await Promise.all(
+      docs.map((doc) =>
+        createPublishedSummaries([{ id: doc.id, input: { text: doc.text } }], {
+          cacheFilePath,
+          summarizers: [summarizer],
+          defaults,
+          prompt: 'concurrent-tldr-v1',
+          requireMetadata: true,
+        }),
+      ),
+    )
+    expect(providerCalls).toBe(12)
+    expect(bundles.every((b) => b.stats.available === 1 && b.stats.cached === 0)).toBe(true)
+
+    const disk = JSON.parse(readFileSync(cacheFilePath, 'utf8')) as {
+      entries: Record<string, { summary: string; model?: string; prompt?: string }>
+    }
+    expect(Object.keys(disk.entries)).toHaveLength(12)
+
+    // Recover all 12 entries offline with summarizers: [] and offline: true (zero extra provider calls).
+    const recovered = await createPublishedSummaries(
+      docs.map((doc) => ({ id: doc.id, input: { text: doc.text } })),
+      {
+        cacheFilePath,
+        summarizers: [],
+        offline: true,
+        defaults,
+        requireMetadata: true,
+      },
+    )
+    expect(providerCalls).toBe(12)
+    expect(recovered.stats).toEqual({
+      total: 12,
+      available: 12,
+      unavailable: 0,
+      cached: 12,
+    })
+    for (const doc of docs) {
+      expect(recovered.byId[doc.id]).toMatchObject({
+        available: true,
+        cached: true,
+        summary: doc.summary,
+        model: 'concurrent-pub-v1',
+        prompt: 'concurrent-tldr-v1',
+      })
+    }
   })
 })

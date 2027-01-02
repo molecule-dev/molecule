@@ -44,16 +44,20 @@ import { MolTemplateOutlet } from './template-outlet.directive.js'
     'className',
     'style',
     'testId',
+    'dataTestId: data-testid',
     'automationId',
+    'dataMolId: data-mol-id',
+    'disabled',
   ],
   host: {
     // `title` is this component's heading, which React renders as text; Angular would also keep a
     // static `title="…"` on the host, where the browser shows it as a tooltip.
     '[attr.title]': 'null',
+    '[attr.disabled]': 'null',
     '[class]': 'classes()',
     '[style]': 'hostStyle()',
-    '[attr.data-testid]': 'testId',
-    '[attr.data-mol-id]': 'automationId',
+    '[attr.data-testid]': 'resolvedTestId()',
+    '[attr.data-mol-id]': 'resolvedMolId()',
   },
   template: `<div [class]="cm().emptyStateIcon" #iconSlot>
       <ng-content select="[slot=icon]">
@@ -106,8 +110,14 @@ export class EmptyState implements HasElement<HTMLDivElement> {
   style?: Record<string, unknown>
   /** `data-testid`. */
   testId?: string
+  /** Raw `data-testid` host attribute (`testId` takes precedence). */
+  dataTestId?: string
   /** `data-mol-id`. */
   automationId?: string
+  /** Raw `data-mol-id` host attribute (`automationId` takes precedence). */
+  dataMolId?: string
+  /** Ignored on non-control containers (`BaseProps`). */
+  disabled?: boolean
 
   /** The icon wrapper (detached unless the slot captured nodes). */
   @ViewChild('iconSlot') iconSlot?: ElementRef<HTMLDivElement>
@@ -120,6 +130,8 @@ export class EmptyState implements HasElement<HTMLDivElement> {
 
   private hasIcon = false
   private hasAction = false
+  private readonly initialTestId: string | undefined
+  private readonly initialMolId: string | undefined
 
   private readonly host: ElementRef<HTMLDivElement> = inject(ElementRef)
   /** The element a caller's ref receives: the host `<div>`. */
@@ -127,6 +139,8 @@ export class EmptyState implements HasElement<HTMLDivElement> {
 
   /** Detaches the icon and action wrappers React would not render. */
   constructor() {
+    this.initialTestId = this.host.nativeElement.getAttribute('data-testid') ?? undefined
+    this.initialMolId = this.host.nativeElement.getAttribute('data-mol-id') ?? undefined
     usePlacement((hasContent) => this.syncWrappers(hasContent))
   }
 
@@ -144,6 +158,22 @@ export class EmptyState implements HasElement<HTMLDivElement> {
    */
   classes(): string {
     return this.cm().cn(this.cm().emptyState, this.className)
+  }
+
+  /**
+   * Computes the `data-testid` attribute (`testId` wins over raw `data-testid`).
+   * @returns The attribute value.
+   */
+  resolvedTestId(): string | undefined {
+    return this.testId ?? this.dataTestId ?? this.initialTestId
+  }
+
+  /**
+   * Computes the `data-mol-id` attribute (`automationId` wins over raw `data-mol-id`).
+   * @returns The attribute value.
+   */
+  resolvedMolId(): string | undefined {
+    return this.automationId ?? this.dataMolId ?? this.initialMolId
   }
 
   /**

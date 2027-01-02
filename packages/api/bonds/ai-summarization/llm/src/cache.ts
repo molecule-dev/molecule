@@ -11,7 +11,7 @@
 
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 
 import {
   getAllProviders as getAllAIProviders,
@@ -80,9 +80,28 @@ export interface BatchSummaryFailure extends SummaryFailureInfo {
   id: string
 }
 
-/** Options for {@link summarizeBatchStrict}. */
-export interface SummarizeBatchStrictOptions extends Omit<
-  SummarizeCachedStrictOptions,
+/**
+ * Mutually exclusive summary cache storage configuration: pass either an
+ * already-open {@link SummaryCache} (`cache`) or a persistent JSON path
+ * (`cacheFilePath`).
+ */
+export type SummaryCacheTargetOptions =
+  | {
+      /** Open summary cache to read and populate. Mutually exclusive with `cacheFilePath`. */
+      cache: SummaryCache
+      /** Disallowed when `cache` is provided. */
+      cacheFilePath?: never
+    }
+  | {
+      /** Disallowed when `cacheFilePath` is provided. */
+      cache?: never
+      /** Persistent JSON cache path opened via {@link createFileSummaryCache}. Mutually exclusive with `cache`. */
+      cacheFilePath: string
+    }
+
+/** Base options for {@link summarizeBatchStrict} excluding mutually exclusive cache selection. */
+export interface SummarizeBatchStrictBaseOptions extends Omit<
+  SummarizeCachedStrictBaseOptions,
   'onFailure'
 > {
   /**
@@ -109,11 +128,16 @@ export interface SummarizeBatchStrictOptions extends Omit<
    */
   onFailure?: (failure: BatchSummaryFailure) => void
   /**
-   * When `true`, automatically persists `cache.save()` after all batch items
-   * finish without cancellation (default `false`).
+   * Persist the cache atomically after all batch items finish without
+   * cancellation. Defaults to `false` when passing an open `cache`, or persists
+   * fresh writes automatically when passing `cacheFilePath`.
    */
   saveCache?: boolean
 }
+
+/** Options for {@link summarizeBatchStrict}. Pass either `cache` or `cacheFilePath` (mutually exclusive). */
+export type SummarizeBatchStrictOptions = SummarizeBatchStrictBaseOptions &
+  SummaryCacheTargetOptions
 
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -335,10 +359,8 @@ export interface SummaryCache {
   save(): void
 }
 
-/** Options for {@link summarizeCached}. */
-export interface SummarizeCachedOptions {
-  /** The cache to read and populate. */
-  cache: SummaryCache
+/** Base options for {@link summarizeCached} excluding mutually exclusive cache selection. */
+export interface SummarizeCachedBaseOptions {
   /** Optional provider instance to use instead of the bonded default. */
   summarizer?: AISummarizationProvider
   /**
@@ -395,7 +417,15 @@ export interface SummarizeCachedOptions {
    * Defaults to `false`.
    */
   requireMetadata?: boolean
+  /**
+   * Persist the cache atomically after admitting a fresh summary. Defaults to
+   * `false` when passing an open `cache`, or `true` when passing `cacheFilePath`.
+   */
+  saveCache?: boolean
 }
+
+/** Options for {@link summarizeCached}. Pass either `cache` or `cacheFilePath` (mutually exclusive). */
+export type SummarizeCachedOptions = SummarizeCachedBaseOptions & SummaryCacheTargetOptions
 
 /** Result returned by {@link summarizeCached}. */
 export interface SummarizeCachedResult extends SummarizeResult {
@@ -667,6 +697,118 @@ export function summaryKey(input: SummarizeInput): string {
   return createHash('sha256').update(JSON.stringify(tuple)).digest('hex')
 }
 
+/** Validates mutually exclusive `cache` vs `cacheFilePath` and opens a persistent file cache when needed. */
+function resolveSummaryCacheTarget(
+  options: { cache?: SummaryCache; cacheFilePath?: string },
+  callerName: string,
+): { readonly cache: SummaryCache; readonly openedFromFilePath: boolean } {
+  const hasCache = options.cache !== undefined
+  const hasFilePath = options.cacheFilePath !== undefined
+  if (hasCache && hasFilePath) {
+    throw new RangeError(`${callerName} accepts either "cache" or "cacheFilePath", not both.`)
+  }
+  if (!hasCache && !hasFilePath) {
+    throw new RangeError(`${callerName} requires either "cache" or "cacheFilePath".`)
+  }
+  if (hasFilePath) {
+    const raw = options.cacheFilePath
+    const trimmed = typeof raw === 'string' ? raw.trim() : ''
+    if (!trimmed) {
+      throw new RangeError(`${callerName} "cacheFilePath" must be a non-empty file path.`)
+    }
+    if (trimmed === ':memory:') {
+      throw new RangeError(
+        `${callerName} "cacheFilePath" must be a filesystem path, not ":memory:".`,
+      )
+    }
+    return { cache: createFileSummaryCache(trimmed), openedFromFilePath: true }
+  }
+  return { cache: options.cache!, openedFromFilePath: false }
+}
+
+const fileSaveQueues = new Map<string, Promise<void>>()
+let globalTmpSeq = 0
+
+/** Normalizes a filesystem cache path for per-file write serialization. */
+function normalizeCacheFilePath(filePath: string): string {
+  return resolve(filePath.trim())
+}
+
+/** Serializes cache persistence per normalized file path across concurrent callers. */
+async function enqueueFileSave(filePath: string, persist: () => void): Promise<void> {
+  const queueKey = normalizeCacheFilePath(filePath)
+  const previous = fileSaveQueues.get(queueKey) ?? Promise.resolve()
+  const current: Promise<void> = previous
+    .catch((_error) => {
+      // Intentional noop: isolate prior persistence failures so subsequent writers on the same path still serialize.
+    })
+    .then(() => {
+      persist()
+    })
+    .finally(() => {
+      if (fileSaveQueues.get(queueKey) === current) {
+        fileSaveQueues.delete(queueKey)
+      }
+    })
+  fileSaveQueues.set(queueKey, current)
+  await current
+}
+
+/** Persists a summary cache through the per-path write queue when file-backed. */
+async function persistCache(cache: SummaryCache): Promise<void> {
+  const trimmed = typeof cache.file === 'string' ? cache.file.trim() : ''
+  if (!trimmed || trimmed === ':memory:') {
+    cache.save()
+    return
+  }
+  await enqueueFileSave(trimmed, () => {
+    cache.save()
+  })
+}
+
+/** Reads and validates existing summary entries from a cache JSON file on disk. */
+function readDiskCacheEntries(filePath: string): {
+  readonly exists: boolean
+  readonly entries: Record<string, CachedSummary>
+  readonly malformed: boolean
+} {
+  if (!existsSync(filePath)) {
+    return { exists: false, entries: {}, malformed: false }
+  }
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { exists: true, entries: {}, malformed: true }
+    }
+    const rawEntries = (parsed as { entries?: unknown }).entries
+    if (!rawEntries || typeof rawEntries !== 'object' || Array.isArray(rawEntries)) {
+      return { exists: true, entries: {}, malformed: true }
+    }
+    const entries: Record<string, CachedSummary> = {}
+    let droppedMalformed = false
+    for (const [entryKey, rawEntry] of Object.entries(rawEntries as Record<string, unknown>)) {
+      if (UNSAFE_OBJECT_KEYS.has(entryKey)) {
+        droppedMalformed = true
+        continue
+      }
+      if (
+        rawEntry &&
+        typeof rawEntry === 'object' &&
+        !Array.isArray(rawEntry) &&
+        typeof (rawEntry as { summary?: unknown }).summary === 'string'
+      ) {
+        entries[entryKey] = rawEntry as CachedSummary
+      } else {
+        droppedMalformed = true
+      }
+    }
+    return { exists: true, entries, malformed: droppedMalformed }
+  } catch (_error) {
+    // A corrupt cache file is a cold cache: every text is summarized again and save() rewrites it.
+    return { exists: true, entries: {}, malformed: true }
+  }
+}
+
 /**
  * Opens (or starts) a summary cache stored at `file`.
  *
@@ -674,68 +816,68 @@ export function summaryKey(input: SummarizeInput): string {
  * @returns The cache.
  */
 export function createFileSummaryCache(file: string): SummaryCache {
-  let data: Record<string, CachedSummary> = {}
-  let lastSavedJson: string | null = null
-  let tmpSeq = 0
-  const serialize = (): string => JSON.stringify({ version: 1, entries: data }, null, 2) + '\n'
-  if (existsSync(file)) {
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const rawEntries = (parsed as { entries?: unknown }).entries
-        if (rawEntries && typeof rawEntries === 'object' && !Array.isArray(rawEntries)) {
-          let droppedMalformed = false
-          for (const [entryKey, rawEntry] of Object.entries(
-            rawEntries as Record<string, unknown>,
-          )) {
-            if (UNSAFE_OBJECT_KEYS.has(entryKey)) {
-              droppedMalformed = true
-              continue
-            }
-            if (
-              rawEntry &&
-              typeof rawEntry === 'object' &&
-              !Array.isArray(rawEntry) &&
-              typeof (rawEntry as { summary?: unknown }).summary === 'string'
-            ) {
-              data[entryKey] = rawEntry as CachedSummary
-            } else {
-              droppedMalformed = true
-            }
-          }
-          lastSavedJson = droppedMalformed ? null : serialize()
-        } else {
-          data = {}
-          lastSavedJson = null
-        }
-      } else {
-        data = {}
-        lastSavedJson = null
-      }
-    } catch (_error) {
-      // A corrupt cache file is a cold cache: every text is summarized again and save() rewrites it.
-      data = {}
-      lastSavedJson = null
-    }
+  const trimmedFile = typeof file === 'string' ? file.trim() : ''
+  if (!trimmedFile) {
+    throw new RangeError('createFileSummaryCache requires a non-empty file path.')
   }
+  if (trimmedFile === ':memory:') {
+    throw new RangeError('createFileSummaryCache requires a filesystem path, not ":memory:".')
+  }
+  const serialize = (entries: Record<string, CachedSummary>): string =>
+    JSON.stringify({ version: 1, entries }, null, 2) + '\n'
+  const initial = readDiskCacheEntries(file)
+  let data: Record<string, CachedSummary> = { ...initial.entries }
+  const dirtyEntries = new Map<string, CachedSummary>()
+  let hadMalformedDiskContent = initial.malformed
+  let lastSavedJson: string | null = initial.exists && !initial.malformed ? serialize(data) : null
   return {
     file,
     get: (key) => data[key],
     set: (key, value) => {
+      if (UNSAFE_OBJECT_KEYS.has(key)) return
       data[key] = value
+      dirtyEntries.set(key, value)
     },
     entries: () => ({ ...data }),
     save: () => {
-      const serialized = serialize()
-      if (serialized === lastSavedJson && existsSync(file)) return
+      if (
+        dirtyEntries.size === 0 &&
+        !hadMalformedDiskContent &&
+        lastSavedJson !== null &&
+        existsSync(file)
+      ) {
+        return
+      }
+      const latestDisk = readDiskCacheEntries(file)
+      const merged: Record<string, CachedSummary> = latestDisk.exists
+        ? { ...latestDisk.entries }
+        : { ...data }
+      for (const [dirtyKey, dirtyValue] of dirtyEntries) {
+        merged[dirtyKey] = dirtyValue
+      }
+      const serialized = serialize(merged)
+      if (
+        latestDisk.exists &&
+        !latestDisk.malformed &&
+        !hadMalformedDiskContent &&
+        serialized === serialize(latestDisk.entries)
+      ) {
+        data = merged
+        dirtyEntries.clear()
+        lastSavedJson = serialized
+        return
+      }
       mkdirSync(dirname(file), { recursive: true })
-      tmpSeq += 1
-      const tmp = `${file}.${process.pid}.${Date.now()}.${tmpSeq}.tmp`
+      globalTmpSeq += 1
+      const tmp = `${file}.${process.pid}.${Date.now()}.${globalTmpSeq}.tmp`
       try {
         writeFileSync(tmp, serialized, {
           mode: 0o600,
         })
         renameSync(tmp, file)
+        data = merged
+        dirtyEntries.clear()
+        hadMalformedDiskContent = false
         lastSavedJson = serialized
       } catch (error) {
         try {
@@ -763,6 +905,7 @@ export async function summarizeCached(
   input: SummarizeInput,
   options: SummarizeCachedOptions,
 ): Promise<SummarizeCachedResult> {
+  const { cache, openedFromFilePath } = resolveSummaryCacheTarget(options, 'summarizeCached')
   throwIfAborted(input.signal)
 
   const hasExplicit = options.summarizer !== undefined || options.summarizers !== undefined
@@ -902,17 +1045,11 @@ export async function summarizeCached(
       const isUsable = makeIsUsable(validateSummary, cacheModel, cachePolicyId)
       if (!fallbackKey) fallbackKey = key
       if (!cacheModel || !cacheProvider) {
-        const matched = findOfflineCachedEntry(
-          cacheKeyInput,
-          key,
-          contentKey,
-          options.cache,
-          isUsable,
-        )
+        const matched = findOfflineCachedEntry(cacheKeyInput, key, contentKey, cache, isUsable)
         if (matched) return hitResult(matched[1], matched[0], cacheModel)
         continue
       }
-      const hit = options.cache.get(key)
+      const hit = cache.get(key)
       if (isUsable(hit)) return hitResult(hit, key, cacheModel)
     }
     if (options.offline) {
@@ -937,7 +1074,7 @@ export async function summarizeCached(
     if (!hasExplicit) {
       const { cacheModel, cachePolicyId, validateSummary, key } = buildIdentityFor(undefined, false)
       const isUsable = makeIsUsable(validateSummary, cacheModel, cachePolicyId)
-      const hit = options.cache.get(key)
+      const hit = cache.get(key)
       if (isUsable(hit)) return hitResult(hit, key, cacheModel)
       // Preserve requireProvider() error semantics when unbonded and cache misses.
       requireProvider()
@@ -970,7 +1107,7 @@ export async function summarizeCached(
       key,
     } = buildIdentityFor(candidate, false)
     const isUsable = makeIsUsable(validateSummary, cacheModel, cachePolicyId)
-    const hit = options.cache.get(key)
+    const hit = cache.get(key)
     if (isUsable(hit)) return hitResult(hit, key, cacheModel)
 
     const summarizeInput: SummarizeInput = {
@@ -1051,7 +1188,7 @@ export async function summarizeCached(
       const admittedModel =
         options.requireMetadata === true ? validEffectiveModel : rawEffectiveModel
       const effectiveMethod = normalizeMethod(result.method)
-      options.cache.set(key, {
+      cache.set(key, {
         summary: result.summary,
         withinCap: effectiveWithinCap,
         ...(admittedModel ? { model: admittedModel } : {}),
@@ -1061,6 +1198,9 @@ export async function summarizeCached(
         ...(effectiveMethod ? { method: effectiveMethod } : {}),
         contentKey,
       })
+      if (options.saveCache === true || (options.saveCache === undefined && openedFromFilePath)) {
+        await persistCache(cache)
+      }
       const accepted: SummarizeCachedResult = {
         ...result,
         withinCap: effectiveWithinCap,
@@ -1147,10 +1287,8 @@ export async function summarizeCached(
   }
 }
 
-/** Options for {@link summarizeCachedStrict}. */
-export interface SummarizeCachedStrictOptions {
-  /** The cache to read and populate. */
-  cache: SummaryCache
+/** Base options for {@link summarizeCachedStrict} excluding mutually exclusive cache selection. */
+export interface SummarizeCachedStrictBaseOptions {
   /** Optional provider instance to use instead of the bonded default. */
   summarizer?: AISummarizationProvider
   /**
@@ -1215,7 +1353,16 @@ export interface SummarizeCachedStrictOptions {
    * Defaults to `false`.
    */
   requireMetadata?: boolean
+  /**
+   * Persist the cache atomically after admitting a fresh summary. Defaults to
+   * `false` when passing an open `cache`, or `true` when passing `cacheFilePath`.
+   */
+  saveCache?: boolean
 }
+
+/** Options for {@link summarizeCachedStrict}. Pass either `cache` or `cacheFilePath` (mutually exclusive). */
+export type SummarizeCachedStrictOptions = SummarizeCachedStrictBaseOptions &
+  SummaryCacheTargetOptions
 
 /**
  * Finds a unique strictly usable cached summary matching `contentKey` (or
@@ -1347,6 +1494,7 @@ export async function summarizeCachedStrict(
   input: SummarizeInput,
   options: SummarizeCachedStrictOptions,
 ): Promise<StrictSummary> {
+  const { cache, openedFromFilePath } = resolveSummaryCacheTarget(options, 'summarizeCachedStrict')
   throwIfAborted(input.signal)
 
   const hasExplicit = options.summarizer !== undefined || options.summarizers !== undefined
@@ -1518,13 +1666,13 @@ export async function summarizeCachedStrict(
           cacheKeyInput,
           key,
           contentKey,
-          options.cache,
+          cache,
           isStrictlyUsable,
         )
         if (matched) return strictHitResult(matched[1], matched[0], cacheModel)
         continue
       }
-      const hit = options.cache.get(key)
+      const hit = cache.get(key)
       if (isStrictlyUsable(hit)) return strictHitResult(hit, key, cacheModel)
     }
 
@@ -1554,7 +1702,7 @@ export async function summarizeCachedStrict(
         primaryIdentity.cacheModel,
         primaryIdentity.cachePolicyId,
       )
-      const hit = options.cache.get(primaryIdentity.key)
+      const hit = cache.get(primaryIdentity.key)
       if (isStrictlyUsable(hit)) {
         return strictHitResult(hit, primaryIdentity.key, primaryIdentity.cacheModel)
       }
@@ -1578,14 +1726,14 @@ export async function summarizeCachedStrict(
     firstCandidateIdentity.cacheModel,
     firstCandidateIdentity.cachePolicyId,
   )
-  const firstHit = options.cache.get(firstCandidateIdentity.key)
+  const firstHit = cache.get(firstCandidateIdentity.key)
   if (firstIsStrictlyUsable(firstHit)) {
     return strictHitResult(firstHit, firstCandidateIdentity.key, firstCandidateIdentity.cacheModel)
   }
 
   // Deduplicate identical concurrent online requests per cache instance while
   // preserving per-caller AbortSignal isolation via a ref-counted controller.
-  const inFlightMap = getInFlightStrictMap(options.cache)
+  const inFlightMap = getInFlightStrictMap(cache)
   const candidateIds = candidates.map((candidate) => getProviderInstanceId(candidate))
   const dedupKey = JSON.stringify([
     candidateIds,
@@ -1634,7 +1782,7 @@ export async function summarizeCachedStrict(
         key,
       } = buildIdentityFor(candidate, false)
       const isStrictlyUsable = makeIsStrictlyUsable(validateSummary, cacheModel, cachePolicyId)
-      const hit = options.cache.get(key)
+      const hit = cache.get(key)
       if (isStrictlyUsable(hit)) return strictHitResult(hit, key, cacheModel)
 
       const strictResult = await summarizeStrict(
@@ -1734,7 +1882,7 @@ export async function summarizeCachedStrict(
 
         const admittedModel =
           options.requireMetadata === true ? validEffectiveModel : rawEffectiveModel
-        options.cache.set(key, {
+        cache.set(key, {
           summary: normalizedSummary,
           withinCap: true,
           ...(admittedModel ? { model: admittedModel } : {}),
@@ -1744,6 +1892,9 @@ export async function summarizeCachedStrict(
           ...(effectiveMethod ? { method: effectiveMethod } : {}),
           contentKey,
         })
+        if (options.saveCache === true || (options.saveCache === undefined && openedFromFilePath)) {
+          await persistCache(cache)
+        }
         return {
           ...strictResult,
           summary: normalizedSummary,
@@ -1814,6 +1965,7 @@ export async function summarizeBatchStrict(
   items: readonly BatchSummaryItem[],
   options: SummarizeBatchStrictOptions,
 ): Promise<Record<string, StrictSummary>> {
+  const { cache, openedFromFilePath } = resolveSummaryCacheTarget(options, 'summarizeBatchStrict')
   throwIfAborted(options.signal)
 
   const rawConcurrency = options.concurrency ?? 4
@@ -1850,7 +2002,6 @@ export async function summarizeBatchStrict(
   }
 
   if (normalizedItems.length === 0) {
-    if (options.saveCache) options.cache.save()
     return {}
   }
 
@@ -1886,8 +2037,9 @@ export async function summarizeBatchStrict(
   }
 
   const perIdResults = new Map<string, StrictSummary>()
+  let wroteFreshEntry = false
   const innerOptions: SummarizeCachedStrictOptions = {
-    cache: options.cache,
+    cache,
     ...(options.summarizer !== undefined ? { summarizer: options.summarizer } : {}),
     ...(options.summarizers !== undefined ? { summarizers: options.summarizers } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),
@@ -1913,6 +2065,9 @@ export async function summarizeBatchStrict(
       const task = tasks[idx]!
       try {
         const result = await summarizeCachedStrict(task.leader.input, innerOptions)
+        if (result.available && !result.cached) {
+          wroteFreshEntry = true
+        }
         perIdResults.set(task.leader.id, result)
         if (!result.available && options.onFailure) {
           options.onFailure({
@@ -1960,8 +2115,11 @@ export async function summarizeBatchStrict(
   for (const entry of normalizedItems) {
     ordered[entry.id] = perIdResults.get(entry.id)!
   }
-  if (options.saveCache) {
-    options.cache.save()
+  if (
+    wroteFreshEntry &&
+    (options.saveCache === true || (options.saveCache === undefined && openedFromFilePath))
+  ) {
+    await persistCache(cache)
   }
   return ordered
 }

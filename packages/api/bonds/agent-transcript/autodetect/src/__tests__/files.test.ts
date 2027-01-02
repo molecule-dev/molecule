@@ -350,13 +350,24 @@ describe('readTranscriptFiles', () => {
     })
     expect(flattened.map((a) => a.outputName)).toEqual(['session-a.md'])
 
-    // Top-level JSDoc documents detect/read + outputName with zero em-dashes.
+    // Top-level JSDoc stays concise (no 6 KB example bloat) and documents detect/read,
+    // transcriptsDir relative resolution, and outputName with zero em-dashes.
     const srcDir = join(dirname(__filename), '..')
     for (const file of ['index.ts', 'files.ts']) {
       const src = readFileSync(join(srcDir, file), 'utf8')
       expect(src, file).not.toContain('\u2014')
       expect(src, file).toContain('detect')
       expect(src, file).toContain('outputName')
+      expect(src, file).toContain('transcriptsDir')
     }
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    const exampleMatches = [
+      ...indexSrc.matchAll(/@example\s*\n\s*\*\s*```(?:typescript|ts)\n([\s\S]*?)```/g),
+    ]
+    const totalExampleChars = exampleMatches.reduce(
+      (sum, m) => sum + (m[1]?.replace(/^\s*\*\s?/gm, '').trim().length ?? 0),
+      0,
+    )
+    expect(totalExampleChars).toBeLessThan(3_200)
   })
 })

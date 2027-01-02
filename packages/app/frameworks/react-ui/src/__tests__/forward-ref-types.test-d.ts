@@ -2,6 +2,7 @@ import {
   type ComponentProps,
   createRef,
   type ForwardRefExoticComponent,
+  type LabelHTMLAttributes,
   type PropsWithoutRef,
   type Ref,
   type RefAttributes,
@@ -9,6 +10,8 @@ import {
 import { expectTypeOf } from 'vitest'
 
 import type {
+  AriaBoolean,
+  ElementRole,
   FloatingInputProps,
   ModalProps,
   SkeletonProps,
@@ -44,7 +47,6 @@ import type {
   Input,
   InputProps,
   Label,
-  LabelProps,
   Modal,
   OptimisticToggleButton,
   OptimisticToggleButtonProps,
@@ -59,9 +61,7 @@ import type {
   SeparatorProps,
   Skeleton,
   SkeletonCircle,
-  SkeletonCircleProps,
   SkeletonText,
-  SkeletonTextProps,
   Spacer,
 } from '../index.js'
 
@@ -114,7 +114,16 @@ expectTypeOf<typeof FormField>().toEqualTypeOf<
   ForwardRefExoticComponent<PropsWithoutRef<FormFieldProps> & RefAttributes<HTMLDivElement>>
 >()
 expectTypeOf<typeof Label>().toEqualTypeOf<
-  ForwardRefExoticComponent<PropsWithoutRef<LabelProps> & RefAttributes<HTMLLabelElement>>
+  ForwardRefExoticComponent<
+    PropsWithoutRef<
+      Omit<LabelHTMLAttributes<HTMLLabelElement>, 'role' | 'aria-invalid'> & {
+        role?: ElementRole
+        'aria-invalid'?: AriaBoolean
+        required?: boolean
+      }
+    > &
+      RefAttributes<HTMLLabelElement>
+  >
 >()
 expectTypeOf<typeof PageHeader>().toEqualTypeOf<
   ForwardRefExoticComponent<PropsWithoutRef<PageHeaderProps> & RefAttributes<HTMLDivElement>>
@@ -151,10 +160,14 @@ expectTypeOf<typeof Skeleton>().toEqualTypeOf<
   ForwardRefExoticComponent<PropsWithoutRef<SkeletonProps> & RefAttributes<HTMLDivElement>>
 >()
 expectTypeOf<typeof SkeletonText>().toEqualTypeOf<
-  ForwardRefExoticComponent<PropsWithoutRef<SkeletonTextProps> & RefAttributes<HTMLDivElement>>
+  ForwardRefExoticComponent<
+    PropsWithoutRef<{ lines?: number; className?: string }> & RefAttributes<HTMLDivElement>
+  >
 >()
 expectTypeOf<typeof SkeletonCircle>().toEqualTypeOf<
-  ForwardRefExoticComponent<PropsWithoutRef<SkeletonCircleProps> & RefAttributes<HTMLDivElement>>
+  ForwardRefExoticComponent<
+    PropsWithoutRef<{ size?: number; className?: string }> & RefAttributes<HTMLDivElement>
+  >
 >()
 
 // Verify ref target types and Card's explicit data-mol-id intersection.

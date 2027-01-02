@@ -27,7 +27,9 @@ import {
 import {
   type BatchSummaryItem,
   summarizeBatchStrict,
+  type SummarizeBatchStrictBaseOptions,
   type SummarizeBatchStrictOptions,
+  type SummaryCacheTargetOptions,
   summaryContentKey,
 } from './cache.js'
 import { normalizeValidSummaryModel, sanitizePublicSummaryError } from './metadata.js'
@@ -244,9 +246,9 @@ export interface PublishedSummariesStats {
   readonly cached: number
 }
 
-/** Options for {@link createPublishedSummaries}. */
-export interface CreatePublishedSummariesOptions
-  extends Omit<SummarizeBatchStrictOptions, 'onFailure'>, PublishedSummaryOptions {
+/** Base options for {@link createPublishedSummaries} excluding mutually exclusive cache selection. */
+export interface CreatePublishedSummariesBaseOptions
+  extends Omit<SummarizeBatchStrictBaseOptions, 'onFailure'>, PublishedSummaryOptions {
   /**
    * Terminal failure policy or per-item failure observer:
    * - `'unavailable'` (default): return `{ available: false, reason, error? }`
@@ -273,6 +275,10 @@ export interface CreatePublishedSummariesOptions
    */
   onProviderError?: PublishedSummaryFailurePolicy | ((failure: PublishedSummaryFailure) => void)
 }
+
+/** Options for {@link createPublishedSummaries}. Pass either `cache` or `cacheFilePath` (mutually exclusive). */
+export type CreatePublishedSummariesOptions = CreatePublishedSummariesBaseOptions &
+  SummaryCacheTargetOptions
 
 /** Immutable publication bundle returned by {@link createPublishedSummaries}. */
 export interface PublishedSummariesResult<TEntry extends PublishedSummary = PublishedSummary> {
@@ -519,6 +525,17 @@ export async function createPublishedSummaries(
   items: readonly BatchSummaryItem[],
   options: CreatePublishedSummariesOptions,
 ): Promise<PublishedSummariesResult> {
+  const hasCache = options.cache !== undefined
+  const hasFilePath = options.cacheFilePath !== undefined
+  if (hasCache && hasFilePath) {
+    throw new RangeError(
+      'createPublishedSummaries accepts either "cache" or "cacheFilePath", not both.',
+    )
+  }
+  if (!hasCache && !hasFilePath) {
+    throw new RangeError('createPublishedSummaries requires either "cache" or "cacheFilePath".')
+  }
+
   const { policy, onFailureCallback, onProviderErrorCallback } =
     resolveTerminalFailureHandling(options)
 
@@ -538,7 +555,9 @@ export async function createPublishedSummaries(
   }
 
   const batchOptions: SummarizeBatchStrictOptions = {
-    cache: options.cache,
+    ...(options.cache !== undefined
+      ? { cache: options.cache }
+      : { cacheFilePath: options.cacheFilePath! }),
     ...(options.summarizer !== undefined ? { summarizer: options.summarizer } : {}),
     ...(options.summarizers !== undefined ? { summarizers: options.summarizers } : {}),
     ...(options.prompt !== undefined ? { prompt: options.prompt } : {}),

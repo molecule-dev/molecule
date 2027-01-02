@@ -20,8 +20,10 @@ import type { EmptyStateProps } from '../types.js'
 /**
  * EmptyState component.
  *
- * Displays a centered placeholder with an optional icon, title, description,
- * and a primary action when a list or section has no content.
+ * Centered placeholder with optional icon, `<h2>` title, description, and
+ * action. Forwards root DOM attributes (`data-*`, `aria-*`, `id`, `role`) onto
+ * the root `<div>`; explicit `automationId` (`data-mol-id`) and `testId`
+ * (`data-testid`) take precedence over raw attributes.
  */
 export const EmptyState: ForwardRefExoticComponent<
   PropsWithoutRef<EmptyStateProps> & RefAttributes<HTMLDivElement>
@@ -37,6 +39,10 @@ export const EmptyState: ForwardRefExoticComponent<
       style,
       testId,
       automationId,
+      'data-testid': rawTestId,
+      'data-mol-id': rawMolId,
+      disabled: _disabled,
+      ...rest
     },
     ref,
   ) => {
@@ -51,8 +57,9 @@ export const EmptyState: ForwardRefExoticComponent<
         ref={ref}
         className={cm.cn(cm.emptyState, className)}
         webStyle={style}
-        data-testid={testId}
-        data-mol-id={automationId}
+        {...rest}
+        data-testid={testId ?? rawTestId}
+        data-mol-id={automationId ?? rawMolId}
       >
         {icon ? (
           <Box as="div" className={cm.emptyStateIcon}>

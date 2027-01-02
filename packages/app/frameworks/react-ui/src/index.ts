@@ -160,26 +160,16 @@
  *
  * A11y contracts:
  *
- * - **`Modal`** implements the WAI-ARIA APG dialog pattern: opening moves
- *   focus to the first focusable element inside the dialog (or the dialog
- *   itself when it has none); Tab/Shift+Tab are trapped inside; closing
- *   restores focus to whatever opened it. Stacked dialogs (a confirm above a
- *   drawer) register on a module-level stack: Escape and the Tab trap only
- *   act for the TOPMOST dialog, and the body scroll lock is
- *   reference-counted, so closing one of several open dialogs never unlocks
- *   scroll behind the ones still open. `centered={false}` top-anchors the
- *   dialog instead of vertically centering it (an inline-style exception:
- *   `UIClassMap` has no `dialogWrapper({ centered })` resolver yet).
- * - **`Dropdown`** implements the WAI-ARIA APG menu-button pattern: the
- *   `trigger` is made a real, keyboard-operable control (cloned with
- *   `aria-haspopup`/`aria-expanded`/`aria-controls` when it's a single
- *   element; wrapped in a `role="button" tabIndex={0}` container otherwise).
- *   Enter/Space/ArrowDown open the menu and focus the first item (ArrowUp
- *   opens to the last); once open, ArrowUp/Down/Home/End roving-navigate the
- *   `menuitem`s, Escape closes and returns focus to the trigger, and Tab
- *   closes the menu in sync with focus leaving it (native menus don't trap
- *   Tab). `width="trigger"` never renders literal `width: 'trigger'` CSS on
- *   the not-yet-measurable first-open frame (it renders unset instead).
+ * - **`Modal`** implements the WAI-ARIA APG dialog pattern: opening focuses the
+ *   first focusable descendant (or dialog), Tab/Shift+Tab stay trapped, and closing
+ *   restores focus. Stacked dialogs register on a module stack so Escape/Tab act only
+ *   on the topmost dialog and body scroll lock is reference-counted. `centered={false}`
+ *   top-anchors the dialog.
+ * - **`Dropdown`** implements the WAI-ARIA APG menu-button pattern: single-element
+ *   `trigger` gets `aria-haspopup`/`aria-expanded`/`aria-controls` (non-elements wrap
+ *   in `role="button" tabIndex={0}`). Arrow/Home/End rove `menuitem`s; Escape returns
+ *   focus to the trigger; Tab closes with focus movement. `width="trigger"` stays
+ *   unset until measured.
  * - **`Tooltip`** requires a single element as `children` for its content to
  *   be programmatically associated (`aria-describedby`, injected via
  *   `cloneElement`) with the actually-focused/hovered control; a non-element
@@ -224,6 +214,7 @@
  *
  * - **DOM attributes (`Card`, `Button`, `Input`):** `Card`, `Button` and `Input` forward `automationId` as `data-mol-id`, `testId` as `data-testid`, and `id` as the DOM id (`Input` places these on the native input).
  * - **`PageHeader` heading:** `PageHeader` `title` renders an `h1`; custom children without a title suppress the default heading (avoid adding a duplicate `<h1>`).
+ * - **`EmptyState` & `ConfirmButton`:** `EmptyState` forwards root `data-*`, `aria-*`, `id`, `role`, and ref (`automationId`/`testId` take precedence over raw `data-mol-id`/`data-testid`). After a 204 delete via `ConfirmButton`, assert the settled list or `<EmptyState>` rather than negative text on an unmounted list.
  *
  * @module
  */

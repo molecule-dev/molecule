@@ -1,8 +1,15 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import {
+  type AnnotatablePost,
+  createAnnotatedSiteHooks,
+  createFixtureSummarizer,
+  createMemorySummaryCache,
+  resolveAnnotatedPageRender,
+} from '../annotated.js'
 import {
   buildSite as engineBuildSite,
   composeBuildSiteHooks,
@@ -11,6 +18,7 @@ import {
 } from '../build.js'
 import { absoluteUrl, DEFAULT_SITE_ROUTES, normalizeBasePath, withBase } from '../config.js'
 import {
+  assertAnnotatedSummaryCacheRoundtrip,
   assertStaticSiteFrontMatterDateValidation,
   assertStaticSiteLocalhostUrlPolicy,
   assertStaticSiteMetadataValidationAndOfflineHookComposition,
@@ -789,5 +797,224 @@ describe('@molecule/api-static-site/testing', () => {
     expect(existsSync(join(summary.emitRoot, 'sitemap.xml'))).toBe(true)
     expect(existsSync(join(summary.emitRoot, 'llms.txt'))).toBe(true)
     expect(existsSync(join(summary.emitRoot, 'posts.json'))).toBe(true)
+  })
+
+  it('W39-01: assertAnnotatedSummaryCacheRoundtrip verifies real-filesystem online, warm-keyless, mixed-keyless, and cold-keyless builds with surviving provenance', async () => {
+    const aiParagraph =
+      'Storage nodes replicate write-ahead logs across three availability zones using deterministic quorum epochs so readers can verify consistency across failover maintenance windows.'
+    const transcriptMd = [
+      '# Codex conversation',
+      'Model: author-roundtrip-v1',
+      '',
+      '## User',
+      'Explain how WAL replication preserves deterministic failover.',
+      '',
+      '## Assistant',
+      aiParagraph,
+    ].join('\n')
+
+    const posts = {
+      'wal-guide.md': [
+        '---',
+        'title: WAL Guide',
+        'date: 2026-07-10',
+        'description: Durable replication guide.',
+        'tags: [storage]',
+        'transcripts: [session.md]',
+        '---',
+        '',
+        '## Architecture',
+        '',
+        aiParagraph,
+        '',
+      ].join('\n'),
+    }
+    const mixedExtraPosts = {
+      'new-cold-post.md': [
+        '---',
+        'title: New Uncached Post',
+        'date: 2026-07-11',
+        'description: Added after online seed.',
+        'tags: [storage]',
+        '---',
+        '',
+        '## Consensus',
+        '',
+        'Consensus leaders exchange lease heartbeats and monotonically increasing epoch numbers across every availability zone so partitioned replicas never serve stale reads.',
+        '',
+      ].join('\n'),
+    }
+
+    const loadAnnotatedPosts = (postsDir: string): AnnotatablePost[] =>
+      readdirSync(postsDir)
+        .filter((f) => f.endsWith('.md'))
+        .sort()
+        .map((file) => {
+          const raw = readFileSync(join(postsDir, file), 'utf8')
+          const { meta, body } = parseFrontMatter(raw)
+          return {
+            slug: file.replace(/\.md$/, ''),
+            title: String(meta.title ?? file),
+            date: String(meta.date ?? '2026-07-10'),
+            description: String(meta.description ?? 'Post'),
+            tags: Array.isArray(meta.tags) ? meta.tags.map(String) : [],
+            frontMatter: meta,
+            body,
+            rawMarkdown: raw,
+          }
+        })
+
+    let providerCallsInRun = 0
+    const buildWithOption = (
+      mode: 'normal' | 'broken-memory-swap' | 'broken-keyless-call' | 'broken-cold-empty-cache',
+    ) => {
+      return async (ctx: {
+        phase: 'online-seed' | 'warm-keyless' | 'mixed-keyless' | 'cold-keyless'
+        fixture: ReturnType<typeof createStaticSiteFixture>
+        outDir: string
+        cacheFilePath: string
+        env: Readonly<Record<string, string | undefined>>
+        online: boolean
+      }) => {
+        if (mode === 'broken-cold-empty-cache' && ctx.phase === 'cold-keyless') {
+          mkdirSync(dirname(ctx.cacheFilePath), { recursive: true })
+          writeFileSync(ctx.cacheFilePath, '{"version":1,"entries":{}}\n', 'utf8')
+        }
+        const fixtureSummarizer = createFixtureSummarizer(
+          ['Replicates write-ahead logs across three zones for deterministic failover.'],
+          { model: 'roundtrip-summary-v1' },
+        )
+        const trackedSummarizer = {
+          name: fixtureSummarizer.name,
+          model: fixtureSummarizer.model,
+          summarize: async (input: Parameters<typeof fixtureSummarizer.summarize>[0]) => {
+            providerCallsInRun += 1
+            return fixtureSummarizer.summarize(input)
+          },
+        }
+        const summarizers = ctx.online || mode === 'broken-keyless-call' ? [trackedSummarizer] : []
+        const hooks = createAnnotatedSiteHooks<AnnotatablePost>({
+          env: ctx.env,
+          ...(mode === 'broken-memory-swap' && !ctx.online
+            ? { cache: createMemorySummaryCache({ isolated: true }) }
+            : { cacheFilePath: ctx.cacheFilePath }),
+          summarizers,
+          sectionPolicy: { minWords: 15, maxWords: 20, maxCharacters: 140 },
+          failurePolicy: 'throw-on-provider-error',
+        })
+        return engineBuildSite<AnnotatablePost>({
+          site: {
+            rootDir: ctx.fixture.root,
+            postsDir: ctx.fixture.postsDir,
+            publicDir: ctx.fixture.publicDir,
+            outDir: ctx.outDir,
+            siteUrl: 'https://roundtrip.example.org',
+            basePath: '/',
+            loadDotEnv: false,
+            env: ctx.env,
+          },
+          hooks,
+          loadPosts: (s) => loadAnnotatedPosts(s.postsDir),
+          render: {
+            homePage: (s, ps, _p, _t, routes, pub) => {
+              const page = resolveAnnotatedPageRender({ site: s, published: pub })
+              const links = ps
+                .map(
+                  (p) =>
+                    `<a href="${escapeHtml(withBase(routes.postPath(p.slug), s.basePath))}">${escapeHtml(p.title)}</a>`,
+                )
+                .join('')
+              return `<!doctype html><html><head>${page.headStyles}</head><body>${links}${page.bodyEndExtra}</body></html>`
+            },
+            postPage: (s, post, _n, routes, pub) => {
+              const page = resolveAnnotatedPageRender({ site: s, post, routes, published: pub })
+              return `<!doctype html><html><head>${page.headStyles}</head><body>${page.switchesHtml}${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+            },
+          },
+        })
+      }
+    }
+
+    // 1. Passing real-filesystem roundtrip (online -> warm keyless -> mixed keyless -> cold keyless + provenance survival).
+    providerCallsInRun = 0
+    const report = await assertAnnotatedSummaryCacheRoundtrip({
+      posts,
+      mixedExtraPosts,
+      extraFiles: { 'transcripts/session.md': transcriptMd },
+      expectProvenanceInColdKeyless: true,
+      buildAnnotatedSite: buildWithOption('normal'),
+      assertZeroProviderCalls: () => {
+        expect(providerCallsInRun).toBe(1)
+      },
+    })
+    expect(report.cacheEntryCount).toBe(1)
+    expect(report.onlineSeed[0]).toMatchObject({
+      slug: 'wal-guide',
+      availableSummaries: 1,
+      cachedSummaries: 0,
+      summaryNoteCount: 1,
+      provenanceNoteCount: 1,
+      aiSpanCount: 1,
+    })
+    expect(report.warmKeyless[0]).toMatchObject({
+      slug: 'wal-guide',
+      availableSummaries: 1,
+      cachedSummaries: 1,
+      summaryNoteCount: 1,
+      provenanceNoteCount: 1,
+      aiSpanCount: 1,
+    })
+    expect(report.mixedKeyless).toHaveLength(2)
+    expect(report.mixedKeyless?.[0]).toMatchObject({
+      slug: 'wal-guide',
+      availableSummaries: 1,
+      cachedSummaries: 1,
+    })
+    expect(report.mixedKeyless?.[1]).toMatchObject({
+      slug: 'new-cold-post',
+      availableSummaries: 0,
+      unavailableSummaries: 1,
+    })
+    expect(report.coldKeyless[0]).toMatchObject({
+      slug: 'wal-guide',
+      availableSummaries: 0,
+      unavailableSummaries: 1,
+      summaryNoteCount: 0,
+      provenanceNoteCount: 1,
+      aiSpanCount: 1,
+    })
+
+    // 2. Negative control: swapping cache to empty memory cache on keyless builds fails warm-keyless loudly.
+    providerCallsInRun = 0
+    await expect(
+      assertAnnotatedSummaryCacheRoundtrip({
+        posts,
+        extraFiles: { 'transcripts/session.md': transcriptMd },
+        buildAnnotatedSite: buildWithOption('broken-memory-swap'),
+      }),
+    ).rejects.toThrow(/warm-keyless.*recover all 1 seeded summaries/i)
+
+    // 3. Negative control: calling provider during keyless phase fails assertZeroProviderCalls loudly.
+    providerCallsInRun = 0
+    await expect(
+      assertAnnotatedSummaryCacheRoundtrip({
+        posts,
+        extraFiles: { 'transcripts/session.md': transcriptMd },
+        buildAnnotatedSite: buildWithOption('broken-keyless-call'),
+        assertZeroProviderCalls: () => {
+          if (providerCallsInRun > 1) throw new Error('Unexpected provider call in keyless phase')
+        },
+      }),
+    ).rejects.toThrow(/Unexpected provider call in keyless phase/)
+
+    // 4. Negative control: writing an empty cache file during cold-keyless fails loudly.
+    providerCallsInRun = 0
+    await expect(
+      assertAnnotatedSummaryCacheRoundtrip({
+        posts,
+        extraFiles: { 'transcripts/session.md': transcriptMd },
+        buildAnnotatedSite: buildWithOption('broken-cold-empty-cache'),
+      }),
+    ).rejects.toThrow(/cold-keyless build must not create a summary cache file/i)
   })
 })
