@@ -174,6 +174,7 @@
  *
  * ### Additional Usage Notes
  *
+ * - `createArticleRouter()` and `createArticleHandlers()` register article access, slug-to-UUID resolution and the plural alias by default; standalone service users call `registerArticleResourceAccess()`.
  * - Use `createArticleHandlers({ mapRequest, mapResponse })` for distinct wire projections; return `{ response: { statusCode: 200, body: { data: [], total: 0, limit, offset } } }` from `mapRequest` when an external handle cannot be resolved.
  * - Need only a lookup in a custom route? Call `findArticleRow(slug)` (`ArticleRow | null`) or `getArticleBySlug(slug, viewerId?)` (`Article | null`); use `uniqueSlugInTable` from `@molecule/api-slug` for other tables.
  * - Article bodies are stored as given; render markdown with `@molecule/app-markdown` + a sanitized provider on the client. For integer comment IDs, use `createNumberedComment` / `getCommentByNumber` in `@molecule/api-resource-comment`.

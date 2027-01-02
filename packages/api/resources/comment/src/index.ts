@@ -32,13 +32,11 @@
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **Express mutation matrix (`createCommentRouter`):**
- *   - Unauthenticated: `PUT`/`DELETE` `401`; `POST` `401` unless `allowGuestComments: true`.
- *   - Hidden draft / closed or denied parent / missing comment / unlisted `allowedResourceTypes` on single routes: `404` (`GET`/`POST`/`PUT`/`DELETE`, no draft oracle). Invalid/unlisted `:resourceType` on collection routes returns `400` before access policy.
- *   - Comment author (visible parent): `PUT` `200`, `DELETE` `204`.
- *   - Parent moderator (`registerResourceAccessPolicy` `action: 'moderate'`, e.g. article author under `registerArticleResourceAccess()`): `PUT` `403`, `DELETE` `204` (member and guest comments).
- *   - Signed-in bystander (visible thread): `PUT` `403`, `DELETE` `403`.
- *   - Guest comments (`userId: null`, `allowGuestComments: true`): `PUT` `403` for any signed-in user; `DELETE` `204` moderator, `403` bystander, `401` signed out.
+ * - **HTTP status precedence & Express mutation matrix (`createCommentRouter`):**
+ *   - `POST /:resourceType/:resourceId/comments` returns `401` unless `allowGuestComments: true`; invalid/unlisted `:resourceType` (`allowedResourceTypes`) is checked BEFORE access policy (`400` on collection routes, `404` on single `/comments/:commentId` routes).
+ *   - Unauthenticated `PUT`/`DELETE`: `401`. Hidden draft / closed or denied parent / missing comment: `404` (`GET`/`POST`/`PUT`/`DELETE`, no draft oracle).
+ *   - Comment author (visible parent): `PUT` `200`, `DELETE` `204`. Parent moderator (`registerResourceAccessPolicy` `action: 'moderate'`, e.g. article author under `registerArticleResourceAccess()`): `PUT` `403`, `DELETE` `204` (member and guest comments).
+ *   - Signed-in bystander (visible thread): `PUT` `403`, `DELETE` `403`. Guest comments (`userId: null`, `allowGuestComments: true`): `PUT` `403` for any signed-in user; `DELETE` `204` moderator, `403` bystander, `401` signed out.
  * - **Express router options (`/express`):** `createCommentRouter(options?)` accepts `allowGuestComments` (`false`), `allowedResourceTypes`, `resourceTypePattern` (`/^[a-z][a-z0-9_-]{0,63}$/i`), `defaultLimit` (`1..100`, default `20`, else `RangeError`), `requireAccessPolicy` (`false`), `rateLimit` (`true`: `'comment:create'`/`'comment:mutate'`, `false`, or `RequestHandler`), and `createSchema`/`updateSchema` (body, guest `authorName`, and UUID `parentId` invariants still run).
  * - **Guest policy, limits & portable handlers (`COMMENT_LIMITS`):** `body` trimmed `1..10_000` (`bodyMax`); guest `authorName` required `1..120` (`authorNameMax`) when enabled and stripped for signed-in callers; `maxDefaultLimit` `100`. Direct `createComment(..., null, data)` enforces guest `authorName`. Portable `requestHandlerMap.create` requires auth (`401`, no guests); portable `update`/`del` collapse bystander/unauthorized mutations to `404`, while portable `del` still permits a parent moderator (`204`).
  * - **Routes & envelopes:** `GET /:resourceType/:resourceId/comments`, `GET /comments/:commentId/replies`, `getCommentsByResource()`, and `getReplies()` return `PaginatedResult<Comment>` (`{ data: Comment[], total, limit, offset }`). `GET .../comments/count` returns `{ count: number }` including replies. `Comment` shape: `{ id, number?, resourceType, resourceId, userId, authorName?, author?, parentId, body, editedAt, createdAt, updatedAt }`.

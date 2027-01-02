@@ -35,7 +35,7 @@
  *
  * - **Lifecycle & links:** `buildSite()` drops drafts, chains `enrichPosts` left-to-right, stages `publicDir`/`.md`/`extraFiles` (later writers win in composed `extraFiles`; cross-stage collisions throw), renders HTML with `published.href()` for files and `withBase(routes.postPath(slug), site.basePath)` for routes, emits feeds/sitemap/`llms.txt`/`posts.json`, validates, swaps `outDir`.
  * - **Config, dev & safety:** `resolveSiteConfig()` reads `SITE_URL`/`BASE_PATH`/`POSTS_PER_PAGE=10`; `assertSafeOutDir()` blocks traversal; Node-only. `./dev`: `startStaticDevServer()` (`liveReload: true`), `createStaticPreviewServer()` (`liveReload: false`), subpath `redirectRoot` 302.
- * - **Subpaths:** `./annotated` (`createAnnotatedSiteHooks`, `resolveAnnotatedPageRender`) defaults H2/`minWords: 40`/`includeLead: true` (generated `10`/`false`), `summary` (`defaultOn: true`) + `provenance` (`defaultOn: false`), both `panel: 'follow'` (tap via `presentation.kinds`); `./testing` checks conformance/cache.
+ * - **Subpaths:** `./annotated` (`createAnnotatedSiteHooks`, `resolveAnnotatedPageRender`) defaults H2/`minWords: 40`/`includeLead: true` (generated `10`/`false`), kinds `summary` (`follow`) + `provenance` (`follow`) (`defaultOn: true`/`false`; tap via `presentation.kinds`); `./testing` checks conformance/cache.
  *
  * @module
  */
