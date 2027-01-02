@@ -1330,11 +1330,14 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     }
 
     // Phone: anchor each section by its first heading (or its prose container
-    // for a heading-free lead). Track visible anchors via IntersectionObserver
-    // clipped by the sticky header (`--mn-sticky-top`) and bottom switch strip
-    // (never the expanding panel), picking the first visible anchor in document
-    // order, with live-geometry fallback when a jump skips all anchors and
-    // bottom-of-page handling for short final sections.
+    // for a heading-free lead). A single deterministic geometric snapshot per
+    // animation frame selects the active section using `--mn-sticky-top` and
+    // the bottom switch strip (never the expanding panel): bottom-of-page last
+    // visible row, then keeping a short headed section (height <= band) whose
+    // heading passed `top + 1` until its prose ends or the next heading hits
+    // `top + 1`, else first visible real heading in `[top, Math.min(top + 140, bottom)]`,
+    // then prose crossing `top`, then last passed anchor, then first visible
+    // section, else first row. IntersectionObserver only schedules geometry evaluation.
     const barStrip = bar?.querySelector             ('[data-mn-switches="bar"]') ?? null
     const anchors = rows.map((row) => {
       const prose = row.querySelector             ('[data-mn-prose]') ?? row
@@ -1349,7 +1352,6 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
     })
     let cachedStickyRaw = ''
     let cachedStickyPx                = null
-    let observerReady = false
 
     const measureCssLengthPx = (raw        )         => {
       const trimmed = raw.trim()
@@ -1544,7 +1546,6 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
       scrollPanelToNote(findActivePanelFocusNote(), force)
     }
 
-    const intersecting = new Set         ()
     const read = ()       => {
       frame = 0
       if (cleanupIfDetached()) return
@@ -1552,45 +1553,54 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         syncStickyNotes()
         return
       }
-      const topPad = headerOffset()
+      const top = headerOffset()
       const stripH = stripOffset()
       if (observer) {
-        const topPx = Math.round(topPad)
+        const topPx = Math.round(top)
         const expectedMargin = `${topPx > 0 ? `-${topPx}px` : '0px'} 0px ${stripH > 0 ? `-${stripH}px` : '0px'} 0px`
         if (expectedMargin !== observedMargin) ensureObserver()
       }
-      const getBox = (el             )                                                  => {
+      const bottom = win.innerHeight - stripH
+      const headingLimit = Math.min(top + 140, bottom)
+
+
+
+
+
+
+
+      const getBox = (el             )      => {
         const rect = el.getBoundingClientRect()
-        const top = rect.top
-        const height = Number.isFinite(rect.height) && rect.height > 0 ? rect.height : 0
-        const bottom =
-          Number.isFinite(rect.bottom) && rect.bottom > top ? rect.bottom : top + height
+        const rectTop = rect.top
+        const finiteTop = Number.isFinite(rectTop)
+        const hasFiniteHeight = Number.isFinite(rect.height)
+        const hasFiniteBottom = Number.isFinite(rect.bottom)
+        const height = hasFiniteHeight && rect.height > 0 ? rect.height : 0
+        const rectBottom =
+          hasFiniteBottom && finiteTop && rect.bottom > rectTop
+            ? rect.bottom
+            : finiteTop
+              ? rectTop + height
+              : Number.NaN
+        const valid = finiteTop && Number.isFinite(rectBottom) && rectBottom > rectTop
+        const partialTopOnly = finiteTop && !hasFiniteHeight && !hasFiniteBottom
         return {
-          top,
-          bottom,
-          valid: Number.isFinite(top) && Number.isFinite(bottom) && bottom > top,
+          top: rectTop,
+          bottom: rectBottom,
+          valid,
+          passedTop: valid || partialTopOnly ? rectTop : null,
         }
       }
-      const viewBottom = Math.max(topPad + 120, win.innerHeight - stripH)
-      let current                     = null
-      for (const { row, anchor, prose } of anchors) {
-        if (anchor === prose) continue
-        const anchorBox = getBox(anchor)
-        const proseBox = getBox(prose)
-        if (
-          anchorBox.valid &&
-          proseBox.valid &&
-          anchorBox.bottom <= topPad + 1 &&
-          proseBox.top <= topPad + 1 &&
-          proseBox.bottom > topPad
-        ) {
-          current = row
-          break
-        }
-      }
-      if (!current) {
-        current = anchors.find(({ anchor }) => intersecting.has(anchor))?.row ?? null
-      }
+
+      const visible = (box     )          => box.valid && box.bottom > top && box.top < bottom
+
+      const sections = anchors.map(({ row, prose, anchor }, index) => {
+        const rowBox = getBox(row)
+        const proseBox = prose === row ? rowBox : getBox(prose)
+        const headingBox = anchor === prose ? proseBox : getBox(anchor)
+        return { index, row, prose, anchor, rowBox, proseBox, headingBox }
+      })
+
       const docEl = doc.documentElement
       const scrollable = rows.length > 0 && docEl.scrollHeight > win.innerHeight
       const reachedBottom = scrollable && win.scrollY + win.innerHeight >= docEl.scrollHeight - 2
@@ -1600,72 +1610,81 @@ const marginNotesScriptTag = r'''<script data-mn-script>(function attachMarginNo
         atBottomScrollY = null
       }
       const atBottom = reachedBottom || atBottomScrollY !== null
+
+      let bottomRow
       if (atBottom) {
-        for (let i = rows.length - 1; i >= 0; i--) {
-          const r = rows[i] .getBoundingClientRect()
-          if (r.top < viewBottom) {
-            current = rows[i]
+        for (let i = sections.length - 1; i >= 0; i--) {
+          const s = sections[i]
+          const rowVisible = s.rowBox.valid
+            ? visible(s.rowBox)
+            : visible(s.proseBox) || visible(s.headingBox)
+          if (rowVisible) {
+            bottomRow = s
             break
           }
         }
       }
-      if (!current) {
-        // Mirror IntersectionObserver when IO is unavailable or between frames:
-        // first anchor intersecting [topPad, viewBottom] in document order.
-        if (!observer || !observerReady) {
-          for (const { row, anchor } of anchors) {
-            const rect = anchor.getBoundingClientRect()
-            const top = Number.isFinite(rect.top) ? rect.top : row.getBoundingClientRect().top
-            const height = Number.isFinite(rect.height) && rect.height > 0 ? rect.height : 1
-            const bottom =
-              Number.isFinite(rect.bottom) && rect.bottom > top ? rect.bottom : top + height
-            if (bottom > topPad && top < viewBottom) {
-              current = row
-              break
-            }
-          }
-        }
-        // Deep jump where no anchor is visible: last anchor passed above topPad.
-        if (!current) {
-          const threshold = topPad + 1
-          for (const { row, anchor } of anchors) {
-            const rect = anchor.getBoundingClientRect()
-            const top = Number.isFinite(rect.top) ? rect.top : row.getBoundingClientRect().top
-            if (top > threshold) break
-            current = row
-          }
-        }
+
+      const upperHeading = sections.find(
+        (s) => s.anchor !== s.prose && visible(s.headingBox) && s.headingBox.top <= headingLimit,
+      )
+
+      const activeProse = sections.find(
+        (s) => s.proseBox.valid && s.proseBox.top <= top + 1 && s.proseBox.bottom > top,
+      )
+
+      const band = headingLimit - top
+      const keepShortSection =
+        activeProse !== undefined &&
+        upperHeading !== undefined &&
+        activeProse.anchor !== activeProse.prose &&
+        activeProse.headingBox.valid &&
+        activeProse.headingBox.top <= top + 1 &&
+        activeProse.proseBox.bottom - activeProse.proseBox.top <= band &&
+        upperHeading.index > activeProse.index &&
+        upperHeading.headingBox.top > top + 1
+
+      let lastPassed
+      const threshold = top + 1
+      for (const s of sections) {
+        const anchorTop = s.headingBox.passedTop ?? s.proseBox.passedTop ?? s.rowBox.passedTop
+        if (anchorTop === null) continue
+        if (anchorTop > threshold) break
+        lastPassed = s
       }
-      current ??= rows[0] ?? null
-      setReadingRow(current)
+
+      const firstVisible = sections.find(
+        (s) => visible(s.headingBox) || visible(s.proseBox) || visible(s.rowBox),
+      )
+
+      const current =
+        bottomRow ??
+        (keepShortSection ? activeProse : upperHeading) ??
+        activeProse ??
+        lastPassed ??
+        firstVisible ??
+        sections[0]
+
+      setReadingRow(current?.row ?? null)
     }
     const schedule = ()       => {
       if (cleanupIfDetached()) return
       if (!frame) frame = win.requestAnimationFrame(read)
     }
     const ensureObserver = ()       => {
-      if (
-        cleanupIfDetached() ||
-        anchors.length === 0 ||
-        typeof win.IntersectionObserver !== 'function'
-      )
-        return
+      if (cleanupIfDetached()) return
+      // Remeasure viewport-relative sticky offsets (e.g. vh/calc/clamp) on every
+      // viewport, visibility, or font update even when IntersectionObserver is unavailable.
       const topPx = Math.round(headerOffset(true))
+      if (anchors.length === 0 || typeof win.IntersectionObserver !== 'function') return
       const bottomPx = stripOffset()
       const margin = `${topPx > 0 ? `-${topPx}px` : '0px'} 0px ${bottomPx > 0 ? `-${bottomPx}px` : '0px'} 0px`
       if (observer && margin === observedMargin) return
       observer?.disconnect()
-      intersecting.clear()
-      observerReady = false
       observedMargin = margin
       observer = new win.IntersectionObserver(
-        (entries) => {
+        () => {
           if (cleanupIfDetached()) return
-          observerReady = true
-          for (const entry of entries) {
-            if (entry.isIntersecting && entry.intersectionRatio > 0) intersecting.add(entry.target)
-            else intersecting.delete(entry.target)
-          }
           schedule()
         },
         { rootMargin: margin },
