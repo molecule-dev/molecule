@@ -250,6 +250,60 @@ export default {
             ')'
         : 'unknown'
     }
+    const lookupInScope = (node, name) => {
+      for (let scope = source.getScope(node); scope; scope = scope.upper)
+        if (scope.set.has(name)) return scope.set.get(name)
+      return null
+    }
+    const provenJsxImport = (opening, sourceModule, exportName, allowDefaultNamespace = false) => {
+      const tag = opening?.name
+      if (!tag) return false
+      const member = tag.type === 'JSXMemberExpression'
+      if (member) {
+        if (tag.object.type !== 'JSXIdentifier' || tag.property.type !== 'JSXIdentifier')
+          return false
+        if (tag.property.name !== exportName) return false
+      } else if (
+        tag.type !== 'JSXIdentifier' ||
+        /^[a-z]/.test(tag.name) ||
+        tag.name.includes('-')
+      ) {
+        return false
+      }
+      const binding = lookupInScope(opening, member ? tag.object.name : tag.name)
+      if (!binding || binding.defs.length !== 1) return false
+      const d = binding.defs[0]
+      if (
+        d?.type !== 'ImportBinding' ||
+        d.parent?.type !== 'ImportDeclaration' ||
+        d.parent.importKind === 'type' ||
+        d.node.importKind === 'type' ||
+        d.parent.source.value !== sourceModule
+      )
+        return false
+      if (member) {
+        return allowDefaultNamespace
+          ? ['ImportNamespaceSpecifier', 'ImportDefaultSpecifier'].includes(d.node.type)
+          : d.node.type === 'ImportNamespaceSpecifier'
+      }
+      return (
+        d.node.type === 'ImportSpecifier' &&
+        (d.node.imported.name ?? d.node.imported.value) === exportName
+      )
+    }
+    const moleculeReactUiComponent = (opening, name) =>
+      provenJsxImport(opening, '@molecule/app-ui-react', name)
+    const reactFragmentComponent = (opening) => provenJsxImport(opening, 'react', 'Fragment', true)
+    const isStable = (node) => {
+      let stable = true
+      walk(node, (p) => {
+        if (p.type === 'Identifier') {
+          const v = variable(p)
+          if (v?.references.some((r) => r.isWrite() && !r.init)) stable = false
+        }
+      })
+      return stable
+    }
     const reactHook = (n, name) => {
       const member = n?.type === 'MemberExpression',
         d = variable(member ? n.object : n)?.defs[0]
@@ -522,14 +576,36 @@ export default {
       if (n.optional) return n.type === 'MemberExpression' ? n.object : n.callee
       return optionalBase(n.type === 'MemberExpression' ? n.object : n.callee)
     }
-    const primitiveType = (n, seen = new Set()) => {
-      n = unwrap(n)
-      if (!n || seen.has(n)) return null
-      const next = new Set(seen).add(n)
-      if (n.type === 'Literal') return n.value === null ? 'null' : typeof n.value
+    const PRIMITIVE_MEMBER_NAMES = new Set([
+      'length',
+      'trim',
+      'trimStart',
+      'trimEnd',
+      'toString',
+      'valueOf',
+      'toLowerCase',
+      'toUpperCase',
+      'includes',
+      'startsWith',
+      'endsWith',
+      'slice',
+      'split',
+      'replace',
+      'replaceAll',
+      'match',
+      'charAt',
+      'indexOf',
+      'lastIndexOf',
+      'toFixed',
+      'toPrecision',
+      'toExponential',
+      'toLocaleString',
+      'hasOwnProperty',
+    ])
+    const typeAnnotationOf = (n) => {
       const definition = variable(n)?.defs[0]
       let annotation =
-        n.typeAnnotation?.typeAnnotation ?? definition?.name.typeAnnotation?.typeAnnotation
+        n.typeAnnotation?.typeAnnotation ?? definition?.name.typeAnnotation?.typeAnnotation ?? null
       if (!annotation && definition?.type === 'Parameter') {
         for (const param of definition.node.params) {
           const pattern = param.type === 'AssignmentPattern' ? param.left : param
@@ -540,18 +616,127 @@ export default {
               (p.value === definition.name || p.value.left === definition.name),
           )
           if (property && pattern.typeAnnotation?.typeAnnotation.type === 'TSTypeLiteral')
-            annotation = pattern.typeAnnotation.typeAnnotation.members.find(
-              (member) =>
-                member.type === 'TSPropertySignature' &&
-                (member.key.name ?? member.key.value) === (property.key.name ?? property.key.value),
-            )?.typeAnnotation?.typeAnnotation
+            annotation =
+              pattern.typeAnnotation.typeAnnotation.members.find(
+                (member) =>
+                  member.type === 'TSPropertySignature' &&
+                  (member.key.name ?? member.key.value) ===
+                    (property.key.name ?? property.key.value),
+              )?.typeAnnotation?.typeAnnotation ?? null
         }
       }
+      if (
+        !annotation &&
+        definition?.node.id?.type === 'ArrayPattern' &&
+        reactHook(definition.node.init?.callee, 'useState') &&
+        definition.node.id.elements[0] === definition.name
+      ) {
+        annotation =
+          (definition.node.init.typeArguments ?? definition.node.init.typeParameters)
+            ?.params?.[0] ?? null
+      }
+      return annotation
+    }
+    const isObjectTypeNode = (t) => {
+      if (!t) return false
+      if (t.type === 'TSParenthesizedType') return isObjectTypeNode(t.typeAnnotation)
+      if (t.type === 'TSUnionType') {
+        let hasObject = false
+        for (const member of t.types) {
+          if (member.type === 'TSNullKeyword' || member.type === 'TSUndefinedKeyword') continue
+          if (isObjectTypeNode(member)) {
+            hasObject = true
+            continue
+          }
+          return false
+        }
+        return hasObject
+      }
+      if (t.type === 'TSTypeLiteral' || t.type === 'TSArrayType' || t.type === 'TSTupleType')
+        return true
+      if (t.type === 'TSTypeReference') {
+        const name = t.typeName?.type === 'Identifier' ? t.typeName.name : null
+        return !['Boolean', 'String', 'Number', 'BigInt', 'Symbol'].includes(name)
+      }
+      return false
+    }
+    const isNullableObject = (n, seen = new Set()) => {
+      n = unwrap(n)
+      if (!n || seen.has(n)) return false
+      const next = new Set(seen).add(n)
+      if (n.type !== 'Identifier') return false
+      const value = init(n)
+      if (value) {
+        if (value.type === 'ConditionalExpression')
+          return (
+            (value.consequent.type === 'ObjectExpression' ||
+              (value.consequent.type === 'Literal' && value.consequent.value === null)) &&
+            (value.alternate.type === 'ObjectExpression' ||
+              (value.alternate.type === 'Literal' && value.alternate.value === null))
+          )
+        return isNullableObject(value, next)
+      }
+      const annotation = typeAnnotationOf(n)
+      if (annotation) return isObjectTypeNode(annotation)
+      const binding = variable(n)
+      if (!binding) return false
+      const decl = binding.defs[0]?.node
+      if (
+        decl?.id?.type === 'ArrayPattern' &&
+        reactHook(decl.init?.callee, 'useState') &&
+        decl.id.elements[0] === binding.defs[0].name
+      ) {
+        const arg = unwrap(decl.init.arguments[0])
+        if (arg && arg.type === 'Literal' && arg.value !== null) return false
+        const setter = variable(decl.id.elements[1])
+        if (
+          setter?.references.some((ref) => {
+            if (ref.init || ref.identifier.parent?.type !== 'CallExpression') return false
+            if (ref.identifier.parent.callee !== ref.identifier) return false
+            const passed = unwrap(ref.identifier.parent.arguments[0])
+            return passed?.type === 'Literal' && passed.value !== null
+          })
+        )
+          return false
+      }
+      return binding.references.some((ref) => {
+        const parent = ref.identifier.parent
+        return (
+          parent?.type === 'MemberExpression' &&
+          parent.object === ref.identifier &&
+          !parent.computed &&
+          parent.property.type === 'Identifier' &&
+          !PRIMITIVE_MEMBER_NAMES.has(parent.property.name)
+        )
+      })
+    }
+    const isLengthExpression = (n, seen = new Set()) => {
+      n = unwrap(n)
+      if (!n || seen.has(n)) return false
+      const next = new Set(seen).add(n)
+      if (n.type === 'MemberExpression' && !n.computed && n.property.name === 'length') return true
+      const value = init(n)
+      return value ? isLengthExpression(value, next) : false
+    }
+    const primitiveType = (n, seen = new Set()) => {
+      n = unwrap(n)
+      if (!n || seen.has(n)) return null
+      const next = new Set(seen).add(n)
+      if (n.type === 'Literal') return n.value === null ? 'null' : typeof n.value
+      const annotation = typeAnnotationOf(n)
       if (annotation?.type === 'TSBooleanKeyword') return 'boolean'
+      if (annotation?.type === 'TSStringKeyword') return 'string'
+      if (annotation?.type === 'TSNumberKeyword') return 'number'
       if (
         (n.type === 'UnaryExpression' && n.operator === '!') ||
         (n.type === 'BinaryExpression' &&
-          ['===', '==', '!==', '!=', '<', '<=', '>', '>=', 'in', 'instanceof'].includes(n.operator))
+          ['===', '==', '!==', '!=', '<', '<=', '>', '>=', 'in', 'instanceof'].includes(
+            n.operator,
+          )) ||
+        (n.type === 'CallExpression' &&
+          n.callee.type === 'Identifier' &&
+          n.callee.name === 'Boolean' &&
+          !variable(n.callee)?.defs.length)
       )
         return 'boolean'
       if (
@@ -564,9 +749,36 @@ export default {
       const value = init(n)
       if (value) return primitiveType(value, next)
       const d = variable(n)?.defs[0]
-      return d?.node.id?.type === 'ArrayPattern' && reactHook(d.node.init?.callee, 'useState')
-        ? primitiveType(d.node.init.arguments[0], next)
-        : null
+      if (
+        d?.node.id?.type === 'ArrayPattern' &&
+        reactHook(d.node.init?.callee, 'useState') &&
+        d.node.id.elements[0] === d.name
+      ) {
+        const typeParam = (d.node.init.typeArguments ?? d.node.init.typeParameters)?.params?.[0]
+        if (typeParam) return typeParam.type === 'TSBooleanKeyword' ? 'boolean' : null
+        const rawArg = d.node.init.arguments[0]
+        if (rawArg?.type === 'TSAsExpression' || rawArg?.type === 'TSTypeAssertion')
+          return rawArg.typeAnnotation?.type === 'TSBooleanKeyword' ? 'boolean' : null
+        const inferred = primitiveType(rawArg, next)
+        if (inferred === 'boolean') {
+          const setter = variable(d.node.id.elements[1])
+          if (
+            setter?.references.some((ref) => {
+              if (ref.init || ref.identifier.parent?.type !== 'CallExpression') return false
+              if (ref.identifier.parent.callee !== ref.identifier) return false
+              const arg = ref.identifier.parent.arguments[0]
+              if (!arg) return true
+              const unwrapped = unwrap(arg)
+              if (isFunction(unwrapped))
+                return !(unwrapped.expression && primitiveType(unwrapped.body, next) === 'boolean')
+              return primitiveType(arg, next) !== 'boolean'
+            })
+          )
+            return null
+        }
+        return inferred
+      }
+      return null
     }
     const formula = (n, seen = new Set()) => {
       n = unwrap(n)
@@ -631,9 +843,13 @@ export default {
         const literal = (p) =>
           p.type === 'Literal' ||
           (p.type === 'Identifier' && p.name === 'undefined' && !variable(p)?.defs.length)
-        let a = n.left,
-          b = n.right
+        let a = unwrap(n.left),
+          b = unwrap(n.right)
         if (literal(a) && !literal(b)) [a, b] = [b, a]
+        const strictOp = n.operator === '===' || n.operator === '!=='
+        const negated = n.operator.includes('!')
+        const eqAtom = (expr, target, op = '===') =>
+          key({ type: 'BinaryExpression', operator: op, left: expr, right: target })
         if (literal(b)) {
           if (literal(a)) {
             const av = a.value,
@@ -647,21 +863,15 @@ export default {
                   : av != bv
           }
           const kind = primitiveType(a)
-          if (b.value == null && kind && kind !== 'null') return n.operator.includes('!')
-          if (
-            typeof b.value === 'boolean' &&
-            kind &&
-            kind !== 'boolean' &&
-            ['===', '!=='].includes(n.operator)
-          )
-            return n.operator.includes('!')
-          const value = b.value,
-            empty = value == null || value === '' || value === 0
-          if (empty || typeof value === 'boolean') {
+          const value = b.value
+          if (value == null && kind && kind !== 'null') return negated
+          if (typeof value === 'boolean' && kind && kind !== 'boolean' && strictOp) return negated
+          if (isStable(a)) {
             // Constant/predicate values cannot equal null. Do not turn such a
             // comparison into a presence gate for an unrelated data value.
             const av = init(a),
               booleanValue =
+                kind === 'boolean' ||
                 (av?.type === 'UnaryExpression' && av.operator === '!') ||
                 (a.type === 'UnaryExpression' && a.operator === '!') ||
                 a.type === 'BinaryExpression' ||
@@ -669,26 +879,73 @@ export default {
                   a.callee.name === 'Boolean' &&
                   !variable(a.callee)?.defs.length) ||
                 (av?.type === 'Literal' && typeof av.value === 'boolean')
-            if (value == null && (booleanValue || av?.type === 'Literal'))
-              return n.operator.includes('!')
-            const base = optionalBase(unwrap(a))
-            if (value === false && base) {
-              const eq = and(f(base), key({ ...n, operator: '===' }))
-              return n.operator.includes('!') ? not(eq) : eq
+            if (value == null && (booleanValue || (av?.type === 'Literal' && av.value != null)))
+              return negated
+            const base = optionalBase(a)
+            if (typeof value === 'boolean') {
+              if (kind === 'boolean') {
+                return (value === true) !== negated ? f(a) : not(f(a))
+              }
+              if (strictOp) {
+                let eq = value
+                  ? and(f(a), eqAtom(a, b, '==='))
+                  : and(not(f(a)), eqAtom(a, b, '==='))
+                if (!value && base) eq = and(f(base), eq)
+                return negated ? not(eq) : eq
+              }
+              // Loose equality to true implies truthiness, while x == false can hold for truthy values.
+              let eq = value ? and(f(a), eqAtom(a, b, '==')) : eqAtom(a, b, '==')
+              if (!value && base) eq = and(f(base), eq)
+              return negated ? not(eq) : eq
             }
-            const test = f(a),
-              negative = (empty || value === false) !== n.operator.includes('!')
-            return negative ? not(test) : test
+            if (value == null) {
+              if (base && strictOp && value === null) {
+                const eqNull = and(f(base), not(f(a)))
+                return negated ? not(eqNull) : eqNull
+              }
+              if (!base && isNullableObject(a)) {
+                return negated ? f(a) : not(f(a))
+              }
+              const nullLit = { type: 'Literal', value: null }
+              const undefLit = { type: 'Identifier', name: 'undefined' }
+              const eqNull = base
+                ? and(f(base), and(not(f(a)), eqAtom(a, nullLit, '===')))
+                : and(not(f(a)), eqAtom(a, nullLit, '==='))
+              const eqUndef = base
+                ? or(not(f(base)), and(not(f(a)), eqAtom(a, undefLit, '===')))
+                : and(not(f(a)), eqAtom(a, undefLit, '==='))
+              const eq = !strictOp ? or(eqNull, eqUndef) : value === null ? eqNull : eqUndef
+              return negated ? not(eq) : eq
+            }
+            if (value === '' || value === 0) {
+              if (
+                strictOp &&
+                ((value === '' && kind === 'string') || (value === 0 && isLengthExpression(a)))
+              ) {
+                return negated ? f(a) : not(f(a))
+              }
+              if (strictOp) {
+                let eq = and(not(f(a)), eqAtom(a, b, '==='))
+                if (base) eq = and(f(base), eq)
+                return negated ? not(eq) : eq
+              }
+              let eq = eqAtom(a, b, '==')
+              if (base) eq = and(f(base), eq)
+              return negated ? not(eq) : eq
+            }
           }
         }
         const normalized = {
           ...n,
-          operator: n.operator.includes('!') ? '===' : n.operator === '==' ? '===' : n.operator,
+          left: a,
+          right: b,
+          operator: strictOp ? '===' : '==',
         }
         let test = key(normalized)
-        const base = optionalBase(unwrap(n.left))
+        const base = optionalBase(a)
         if (base) test = and(f(base), test)
-        return n.operator.includes('!') ? not(test) : test
+        if (literal(b) && strictOp && Boolean(b.value) && isStable(a)) test = and(f(a), test)
+        return negated ? not(test) : test
       }
       // Continuous optional access is falsy when its base is absent.
       if (n.type === 'MemberExpression' && optionalBase(n)) return and(f(optionalBase(n)), key(n))
@@ -1219,6 +1476,90 @@ export default {
       }
       return null
     }
+    const hasAttribute = (n, name) =>
+      n.attributes.some((a) => a.type === 'JSXAttribute' && a.name?.name === name)
+    const immutableSpreadObject = (expr) => {
+      expr = unwrap(expr)
+      if (!expr) return null
+      if (expr.type === 'ObjectExpression') return expr
+      if (expr.type === 'Identifier') {
+        const binding = variable(expr)
+        const value = init(expr)
+        if (
+          value?.type === 'ObjectExpression' &&
+          binding &&
+          binding.references.every(
+            (ref) => ref.init || ref.identifier.parent?.type === 'JSXSpreadAttribute',
+          )
+        )
+          return value
+      }
+      return null
+    }
+    const spreadObjectProp = (objectExpr, name) => {
+      for (const prop of objectExpr.properties.toReversed()) {
+        if (prop.type === 'SpreadElement') return null
+        if (
+          prop.type === 'Property' &&
+          !prop.computed &&
+          prop.kind === 'init' &&
+          (prop.key.name ?? prop.key.value) === name
+        )
+          return prop.value
+      }
+      return null
+    }
+    const eventAttrDefinitelyOverridden = (opening, index, name) => {
+      for (let i = index + 1; i < opening.attributes.length; i++) {
+        const later = opening.attributes[i]
+        if (later.type === 'JSXAttribute' && later.name?.name === name) return true
+        if (later.type === 'JSXSpreadAttribute') {
+          const obj = immutableSpreadObject(later.argument)
+          if (obj && spreadObjectProp(obj, name) !== null) return true
+        }
+      }
+      return false
+    }
+    const effectiveEventAttributes = (opening) => {
+      const results = []
+      for (let i = 0; i < opening.attributes.length; i++) {
+        const attr = opening.attributes[i]
+        if (attr.type === 'JSXAttribute') {
+          const name = attr.name?.name
+          if (
+            typeof name !== 'string' ||
+            !/^on[A-Z]/.test(name) ||
+            attr.value?.type !== 'JSXExpressionContainer' ||
+            eventAttrDefinitelyOverridden(opening, i, name)
+          )
+            continue
+          results.push({ name, expression: attr.value.expression })
+        } else if (attr.type === 'JSXSpreadAttribute') {
+          const obj = immutableSpreadObject(attr.argument)
+          if (!obj) continue
+          const seen = new Set()
+          for (const prop of obj.properties.toReversed()) {
+            if (prop.type === 'SpreadElement') break
+            if (prop.type !== 'Property' || prop.computed || prop.kind !== 'init') continue
+            const name = prop.key.name ?? prop.key.value
+            if (
+              typeof name !== 'string' ||
+              !/^on[A-Z]/.test(name) ||
+              seen.has(name) ||
+              eventAttrDefinitelyOverridden(opening, i, name)
+            )
+              continue
+            seen.add(name)
+            results.push({ name, expression: prop.value })
+          }
+        }
+      }
+      return results
+    }
+    const isFieldsetControl = (opening) =>
+      moleculeReactUiComponent(opening, 'Button') ||
+      (opening.name.type === 'JSXIdentifier' &&
+        ['button', 'input', 'select', 'textarea', 'fieldset'].includes(opening.name.name))
     const takesDisabled = (n) =>
       n.name.type !== 'JSXIdentifier' ||
       /^[A-Z]/.test(n.name.name) ||
@@ -1279,6 +1620,11 @@ export default {
             not(formula(attribute(p, 'disabled') ?? { type: 'Literal', value: false })),
           )
       }
+      if (moleculeReactUiComponent(n, 'Button'))
+        result = and(
+          result,
+          not(formula(attribute(n, 'loading') ?? { type: 'Literal', value: false })),
+        )
       for (let p = n.parent?.parent; p; p = p.parent)
         if (p.type === 'JSXElement' && p.openingElement.name.name === 'fieldset') {
           const legend = p.children.find(
@@ -1294,6 +1640,55 @@ export default {
               ),
             )
         }
+      if (isFieldsetControl(n)) {
+        for (let child = n.parent, p = child?.parent; p; child = p, p = p.parent) {
+          if (
+            p.type === 'JSXFragment' ||
+            p.type === 'ParenthesizedExpression' ||
+            p.type === 'TSAsExpression' ||
+            p.type === 'TSSatisfiesExpression' ||
+            p.type === 'TSNonNullExpression' ||
+            p.type === 'ArrayExpression'
+          )
+            continue
+          if (p.type === 'JSXExpressionContainer') {
+            if (p.parent?.type === 'JSXAttribute') break
+            continue
+          }
+          if (p.type === 'ConditionalExpression') {
+            if (child === p.test) break
+            continue
+          }
+          if (p.type === 'LogicalExpression') {
+            if (p.operator === '&&' && child !== p.right) break
+            continue
+          }
+          if (p.type === 'JSXElement') {
+            if (!p.children.includes(child)) break
+            if (moleculeReactUiComponent(p.openingElement, 'Form')) {
+              result = and(
+                result,
+                not(
+                  formula(
+                    attribute(p.openingElement, 'submitting') ?? { type: 'Literal', value: false },
+                  ),
+                ),
+              )
+              break
+            }
+            if (reactFragmentComponent(p.openingElement)) continue
+            const tag = p.openingElement.name
+            if (
+              tag.type === 'JSXIdentifier' &&
+              /^[a-z][a-z0-9]*$/.test(tag.name) &&
+              !['legend', 'template', 'form'].includes(tag.name)
+            )
+              continue
+            break
+          }
+          break
+        }
+      }
       return result
     }
     const submitters = (opening) => {
@@ -1369,21 +1764,19 @@ export default {
                   argumentsFor.set(variable(param), args[0])
               }
           }
-        for (const control of controls)
-          for (const attr of control.attributes) {
-            const native = control.name.type === 'JSXIdentifier' && /^[a-z]/.test(control.name.name)
-            if (!native && !attribute(control, 'disabled')) continue
-            if (
-              attr.type !== 'JSXAttribute' ||
-              !/^on[A-Z]/.test(attr.name.name) ||
-              (!ACTIVATION.test(attr.name.name) && !attribute(control, 'disabled')) ||
-              attribute(control, attr.name.name) !== attr.value?.expression
-            )
-              continue
+        for (const control of controls) {
+          const native = control.name.type === 'JSXIdentifier' && /^[a-z]/.test(control.name.name)
+          const moleculeButton = moleculeReactUiComponent(control, 'Button')
+          const hasDisabled = hasAttribute(control, 'disabled')
+          if (!native && !moleculeButton && !hasDisabled) continue
+          for (const { name: attrName, expression: attrExpression } of effectiveEventAttributes(
+            control,
+          )) {
+            if (!ACTIVATION.test(attrName) && !hasDisabled) continue
             const mount = mounted(control),
-              form = attr.name.name === 'onSubmit' && control.name.name === 'form'
+              form = attrName === 'onSubmit' && control.name.name === 'form'
             let availability = and(mount, enabled(control))
-            if (/^onKey/.test(attr.name.name) && attribute(control, 'role'))
+            if (/^onKey/.test(attrName) && attribute(control, 'role'))
               availability = and(availability, formula(attribute(control, 'role')))
             if (form) {
               const buttons = submitters(control)
@@ -1432,7 +1825,7 @@ export default {
                 ),
               )
             const dropped = []
-            for (const { fn, condition, guards, empty } of selection(attr.value.expression))
+            for (const { fn, condition, guards, empty } of selection(attrExpression))
               for (const path of empty
                 ? [{ condition: true, guards: [], prevented: false }]
                 : guardPaths(fn)) {
@@ -1462,7 +1855,7 @@ export default {
                     'FunctionExpression',
                   ].includes(change?.type) &&
                   !(change.type === 'Identifier' && change.name === 'undefined') &&
-                  attr.name.name === 'onClick' &&
+                  attrName === 'onClick' &&
                   !path.prevented
                 )
                   continue
@@ -1470,7 +1863,7 @@ export default {
                 if (
                   native &&
                   control.name.name === 'button' &&
-                  attr.name.name !== 'onClick' &&
+                  attrName !== 'onClick' &&
                   [
                     'Identifier',
                     'MemberExpression',
@@ -1483,7 +1876,7 @@ export default {
                   continue
                 if (
                   native &&
-                  attr.name.name === 'onClick' &&
+                  attrName === 'onClick' &&
                   !path.prevented &&
                   controls.some(
                     (candidate) =>
@@ -1544,6 +1937,7 @@ export default {
             })
             break
           }
+        }
       },
     }
   },

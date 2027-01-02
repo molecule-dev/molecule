@@ -4,21 +4,17 @@
  * Provides React implementations of the `@molecule/app-ui` component
  * interfaces using the UIClassMap abstraction from `@molecule/app-ui`.
  *
- * `Form` awaits `onFormSubmit(data, meta)` or `onSubmit` (including a `useForm().handleSubmit`
- * handler), disables its fieldset while pending, and renders rejected submissions as an
- * accessible error list. Auth `body`, HTTP `response.data`, `data.errors` and ordinary
- * errors are supported; entered values stay in place for retry. Handlers that catch their
- * own failure can pass `submitError={formState.submitError}`. Key the form by record when
- * switching records so an old pending submit cannot affect the new form.
- *
  * ### Compact React Prop Contracts
  *
  * React overrides framework-neutral `Children` slots from `@molecule/app-ui` to `ReactNode`
  * while preserving the shared field-event and submission contracts:
- * - **`Form` / `ReactFormProps`:** `children?: ReactNode`, `submitting?: boolean`, `submitError?: unknown`, `onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>` (`data` includes the clicked named submitter via `FormData(form, submitter)`, and `meta?.submitter` carries `{ name?, value? }`), plus native `onSubmit`/`onReset`/`action`/`method`/`noValidate`. For JS-validated forms (especially with per-field errors or multi-submit buttons like Save Draft / Publish), pass `<Form noValidate onFormSubmit={(data, meta) => ...}>` so native HTML constraint popups do not block JS validation. Omit `noValidate` and `onFormSubmit` on native `action`/`method` forms to preserve native browser validation and submission.
+ * - **`Form` / `ReactFormProps`:** `children?: ReactNode`, `submitting?: boolean`, `submitError?: unknown`, `onFormSubmit?: (data: Record<string, unknown>, meta?: FormSubmitMeta) => void | Promise<void>` (`data` includes the clicked named submitter via `FormData(form, submitter)`, and `meta?.submitter` carries `{ name?, value? }`), plus native `onSubmit`/`onReset`/`action`/`method`/`noValidate`. Awaits async handlers (including `useForm().handleSubmit`), disables its fieldset while pending, and renders rejected submissions (`body`, `response.data`, `data.errors`, or `Error`) as an accessible `role="alert"` list while keeping entered values in place for retry (pass `submitError={formState.submitError}` if catching manually; key by record when switching records). Use `<Form noValidate ...>` for JS-validated or multi-submit forms (Save Draft / Publish); omit `noValidate` and custom submit handlers on native `action`/`method` forms.
  * - **`LoadErrorBanner` / `LoadErrorBannerProps`:** `message: ReactNode`, `detail?: ReactNode`, `onRetry?: () => void | Promise<unknown>` (pass `query.refetch` directly, or pair with `<QueryContent query={query} error={(err, retry) => <LoadErrorBanner message={...} detail={err.message} onRetry={retry} />} />`; manages pending/disabled state automatically and prevents double-fire), `retryLabel?: ReactNode`, `retryMolId?: string` (default `'load-error-retry'`), `children?: ReactNode`, plus root `HTMLElementProps` (including `data-mol-id`).
  * - **`Pagination` / `PaginationProps`:** `page: number`, `totalPages: number`, `onChange: (page: number) => void`, `siblings?`, `boundaries?`, `showFirstLast?`, `showPrevNext?` (default `true`), `labels?` (`{ nav?, first?, previous?, next?, last?, goToPage?(page) }`), `disabled?`. Default accessible labels: nav `"Pagination"`, previous `"Go to previous page"`, next `"Go to next page"`, first `"Go to first page"`, last `"Go to last page"`, page `"Go to page {{page}}"` (`aria-current="page"` on active page). Compose with `useListRoute`: `<Pagination page={list.page} totalPages={Math.ceil(total / list.pageSize)} onChange={list.setPage} />` outside `items.length > 0` (gate on `totalPages > 1 || list.page > 1`) so empty page 2+ stays escapable; never wrap `<Pagination>` in another `<nav>`.
- * - **`InputProps`:** `type?`, `size?`, `align?` (`'left'` default), `label?`, `labelPosition?` (`'inside' | 'outside'`), `error?`, `hint?`, `leftElement?: ReactNode`, `rightElement?: ReactNode`, `clearable?`, `onClear?`, `clearLabel?`, `onChange?: EventHandler<KitFieldChangeEvent>` (`e.target.value: string`), `onValueChange?: (value: string) => void`.
+ * - **`Input` / `InputProps` (prop -> emitted DOM element):** `type?`, `size?`, `align?`, `label?`, `labelPosition?` (`'inside' | 'outside'`), `error?`, `hint?`, `leftElement?`, `rightElement?`, `clearable?`, `onClear?`, `clearLabel?`, `onChange?` (`e.target.value: string`), `onValueChange?`. `id` labels the native `<input>`, `automationId` emits `data-mol-id`, and `testId` emits `data-testid` directly on the native `<input>` (not its wrapper; `Card` and `Button` forward the same three props to their root element):
+ *   `<Input id="doc-title" label="Title" automationId="doc-title-field" testId="title-input" />`
+ *   emits `<label for="doc-title">Title</label>` + `<input id="doc-title" data-mol-id="doc-title-field" data-testid="title-input" />`.
+ *   For tag chips, `@molecule/app-tag-input-react`'s `<TagInput>` forwards `id` and `aria-*` to its native `<input type="text">` (use `useTagInput` for custom native `<input>` props).
  * - **`BadgeProps`:** `children?: ReactNode`, `color?: ColorVariant`, `variant?: 'solid' | 'outline' | 'subtle'`, `size?: Size`, `rounded?: boolean`.
  * - **`PageHeaderProps`:** `title?: string`, `description?: string` (`<p>`), `actions?: ReactNode`, `breadcrumbs?: Array<{ label: string; href?: string }>`, `children?: ReactNode`.
  *
@@ -110,7 +106,13 @@
  *       ) : null}
  *       <Form noValidate onFormSubmit={handleSubmit}>
  *         <FormField label="Title" required error={titleError}>
- *           <Input name="title" required />
+ *           <Input
+ *             id="doc-title"
+ *             name="title"
+ *             automationId="doc-title-field"
+ *             testId="title-input"
+ *             required
+ *           />
  *         </FormField>
  *         <Button type="submit" name="intent" value="draft" variant="outline">Save draft</Button>
  *         <Button type="submit" name="intent" value="publish">Publish</Button>

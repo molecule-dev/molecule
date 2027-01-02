@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { setPool, setStore } from '@molecule/api-database'
 import { createMigrator, createPool, createStore } from '@molecule/api-database-sqlite'
+import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { clearResourceAccessPolicies, registerResourceAccessPolicy } from '../authorizers/index.js'
+import { del } from '../handlers/del.js'
 import { createComment, deleteComment, updateComment } from '../service.js'
 
 describe('@molecule/api-resource-comment parent-resource moderation', () => {
@@ -70,5 +72,54 @@ describe('@molecule/api-resource-comment parent-resource moderation', () => {
     // Parent owner can moderate (delete) both guest and member comments.
     expect(await deleteComment(guestComment.id, 'author-1')).toBe(true)
     expect(await deleteComment(memberComment.id, 'author-1')).toBe(true)
+  })
+
+  it('documents moderator delete (204) vs edit (403) and portable del 404 collapse, matching runtime del handler', async () => {
+    const indexSrc = readFileSync(new URL('../index.ts', import.meta.url), 'utf8')
+    expect(indexSrc.includes('\u2014')).toBe(false)
+    expect(indexSrc).toMatch(/Parent moderator[\s\S]*403[\s\S]*204/i)
+    expect(indexSrc).toMatch(/bystander[\s\S]*403/i)
+
+    registerResourceAccessPolicy('ticket', ({ resourceId, action, viewerId }) => {
+      if (resourceId !== 'ticket-7') return false
+      if (action === 'moderate') return viewerId === 'owner-1'
+      return true
+    })
+
+    const comment = await createComment('ticket', 'ticket-7', 'author-2', {
+      body: 'Status note',
+    })
+
+    const invokeDel = async (commentId: string, userId?: string): Promise<number> => {
+      let statusCode = 200
+      const res = {
+        locals: userId ? { session: { userId } } : {},
+        status(code: number) {
+          statusCode = code
+          return res
+        },
+        json() {
+          return res
+        },
+        end() {
+          return res
+        },
+      }
+      await del(
+        {
+          params: { commentId },
+          query: {},
+          headers: {},
+          body: undefined,
+        } as unknown as MoleculeRequest,
+        res as unknown as MoleculeResponse,
+      )
+      return statusCode
+    }
+
+    // Portable del returns 401 signed out, collapses bystander refusal to 404, and returns 204 for moderator.
+    expect(await invokeDel(comment.id)).toBe(401)
+    expect(await invokeDel(comment.id, 'bystander-3')).toBe(404)
+    expect(await invokeDel(comment.id, 'owner-1')).toBe(204)
   })
 })

@@ -13,8 +13,8 @@
  *
  * @module
  */
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
-import { createElement } from 'react'
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { createElement, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { usePromise } from '@molecule/app-react'
@@ -22,6 +22,15 @@ import type { UIClassMap } from '@molecule/app-ui'
 import { setClassMap } from '@molecule/app-ui'
 
 import { Button } from '../components/Button.js'
+import { Form } from '../components/Form.js'
+
+vi.mock('@molecule/app-react', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useTranslation: () => ({
+    t: (_key: string, _values: unknown, opts?: { defaultValue?: string }) =>
+      opts?.defaultValue ?? _key,
+  }),
+}))
 
 /** A promise the test settles explicitly. */
 interface Deferred<T> {
@@ -175,6 +184,103 @@ describe('Button pending action', () => {
     retrying.resolve({ bookmarked: true })
     await waitFor(() => expect(control().disabled).toBe(false))
     expect(save).toHaveBeenLastCalledWith(true)
+
+    cleanup()
+
+    // Two-action Form disables both actions while either is saving, then re-enables cleanly.
+    const firstSave = deferred<void>()
+    const secondSave = deferred<void>()
+    const persist = vi
+      .fn<(mode: 'draft' | 'published') => Promise<void>>()
+      .mockImplementationOnce(() => firstSave.promise)
+      .mockImplementationOnce(() => secondSave.promise)
+
+    function TwoActionEditor() {
+      const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+      const saveAs = async (mode: 'draft' | 'published') => {
+        if (saving) return
+        setSaving(mode)
+        try {
+          await persist(mode)
+        } catch (_err) {
+          // Error is surfaced elsewhere; the control must still re-enable cleanly.
+        } finally {
+          setSaving(null)
+        }
+      }
+      return (
+        <Form submitting={saving !== null} onFormSubmit={() => saveAs('published')}>
+          <div className="actions">
+            <Button
+              type="button"
+              loading={saving === 'draft'}
+              disabled={saving === 'published'}
+              onClick={() => {
+                void saveAs('draft')
+              }}
+            >
+              Save Draft
+            </Button>
+            <Button
+              type="button"
+              loading={saving === 'published'}
+              disabled={saving === 'draft'}
+              onClick={() => {
+                void saveAs('published')
+              }}
+            >
+              Publish
+            </Button>
+          </div>
+        </Form>
+      )
+    }
+
+    const editorView = render(<TwoActionEditor />)
+    const draftBtn = editorView.getByRole('button', { name: 'Save Draft' }) as HTMLButtonElement
+    const publishBtn = editorView.getByRole('button', { name: 'Publish' }) as HTMLButtonElement
+    const fieldset = editorView.container.querySelector('fieldset') as HTMLFieldSetElement
+
+    fireEvent.click(draftBtn)
+    await waitFor(() => {
+      expect(draftBtn.disabled).toBe(true)
+      expect(draftBtn.getAttribute('aria-busy')).toBe('true')
+      expect(publishBtn.disabled).toBe(true)
+      expect(fieldset.disabled).toBe(true)
+    })
+
+    fireEvent.click(draftBtn)
+    fireEvent.click(publishBtn)
+    expect(persist).toHaveBeenCalledTimes(1)
+    expect(persist).toHaveBeenCalledWith('draft')
+
+    await act(async () => {
+      firstSave.reject(new Error('save failed'))
+    })
+    await waitFor(() => {
+      expect(draftBtn.disabled).toBe(false)
+      expect(publishBtn.disabled).toBe(false)
+      expect(fieldset.disabled).toBe(false)
+    })
+
+    fireEvent.click(publishBtn)
+    await waitFor(() => {
+      expect(publishBtn.disabled).toBe(true)
+      expect(publishBtn.getAttribute('aria-busy')).toBe('true')
+      expect(draftBtn.disabled).toBe(true)
+      expect(fieldset.disabled).toBe(true)
+    })
+    expect(persist).toHaveBeenCalledTimes(2)
+    expect(persist).toHaveBeenLastCalledWith('published')
+
+    await act(async () => {
+      secondSave.resolve()
+    })
+    await waitFor(() => {
+      expect(draftBtn.disabled).toBe(false)
+      expect(publishBtn.disabled).toBe(false)
+      expect(fieldset.disabled).toBe(false)
+    })
   })
 
   it('keeps a loading button busy when an explicit aria-busy is false', () => {

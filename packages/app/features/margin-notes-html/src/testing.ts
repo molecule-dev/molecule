@@ -1,105 +1,40 @@
 /**
- * Framework-free, dependency-free Playwright assertions for
+ * Framework-free, dependency-free Playwright verifiers for
  * `@molecule/app-margin-notes-html` using structural `MarginNotesPageLike`,
  * `MarginNotesLocatorLike`, and `MarginNotesTestInfoLike` interfaces.
  *
  * @example
  * ```typescript
- * import { expect, test } from '@playwright/test'
- * import { verifyMarginNotesDesktopPage } from '@molecule/app-margin-notes-html/testing'
- *
- * test('verifies annotated desktop page', async ({ page }, testInfo) => {
- *   await page.setViewportSize({ width: 1280, height: 900 })
- *   await page.goto('/posts/annotated/')
- *   await page.locator('[data-mn-root][data-mn-attached]').waitFor()
- *   const desktop = await verifyMarginNotesDesktopPage(page, {
- *     testInfo,
- *     assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
- *   })
- *   expect(desktop.geometry.typography.notesSmallerThanProse).toBe(true)
- *   expect(desktop.assets?.failedCount).toBe(0)
+ * import { test } from '@playwright/test'
+ * import { verifyMarginNotesDesktopPage, verifyMarginNotesPhonePage, verifyMarginNotesPlainPage } from '@molecule/app-margin-notes-html/testing'
+ * test('mn', async ({ page: dp, browser, baseURL }, testInfo) => {
+ *   const go = async (p: typeof dp) => { await p.goto('./posts/annotated/'); await p.locator('[data-mn-attached]').waitFor() }
+ *   await go(dp)
+ *   const d = await verifyMarginNotesDesktopPage(dp, { testInfo, scroll: true })
+ *   await dp.goto('./posts/plain/')
+ *   await verifyMarginNotesPlainPage(dp, { expectedProseFontSizePx: d.geometry.typography.proseFontSizePx })
+ *   const c = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+ *   try { const p = await c.newPage(); await go(p); await verifyMarginNotesPhonePage(p, { testInfo, panel: { requireTapKind: true } }) } finally { await c.close() }
  * })
  * ```
  *
  * @remarks
  * Behavioral Guarantees:
  *
- * - **Composed verifiers first:** `verifyMarginNotesDesktopPage`, `verifyMarginNotesPlainPage`, and `verifyMarginNotesPhonePage` return structured measurements and record `mol-check` annotations onto `testInfo` directly.
+ * - **Composed verifiers first:** `verifyMarginNotesDesktopPage`, `verifyMarginNotesPlainPage`, and `verifyMarginNotesPhonePage` return structured measurements, record `mol-check` annotations onto `testInfo`, and poll native CSS transitions without fixed sleeps.
  * - **Plain pages:** never wait for `[data-mn-attached]` on note-free pages; `verifyMarginNotesPlainPage` checks prose scale parity, zero gutter/bar/switches, and no `margin-notes.js`.
- * - **Relationships & scroll:** use `observeMarginNotesState`, `assertMarginNotesRelationships`, and `assertMarginNotesScrollBehavior` for multi-ID `data-mn-notes`, canonical relocation (`data-mn-where="panel"` vs `"gutter"`), and real desktop/phone scrolling.
  *
- * ### Composed Verifiers & Atomic Helpers
+ * ### Verifier Choice
  *
- * | Verifier | Checks run in one call | Key returned fields |
- * |---|---|---|
- * | `verifyMarginNotesDesktopPage(page, { testInfo, checkIds?, assets?, scroll? })` | Desktop geometry & typography, two-way hover/focus emphasis + tint, synchronized switches, `>= 44px` tap targets, links/assets/JSON | `geometry`, `hoverFocus`, `switches`, `tapTargets`, `assets`, `scroll`, `measurements` |
- * | `verifyMarginNotesPlainPage(page, { testInfo, checkIds?, expectedProseFontSizePx?, assets? })` | Centered `[data-mn-root]` without `[data-mn-attached]`, zero gutter/bar/switches, prose font-size parity, no `margin-notes.js` | `plain`, `proseScaleMatched`, `assets`, `measurements` |
- * | `verifyMarginNotesPhonePage(page, { testInfo, checkIds?, panel?: { requireTapKind: true }, assets?, scroll? })` | Touch bottom bar, `30vh` panel, tap reveal + 3 dismiss paths (`secondTap`, `escape`, `dismissButton`), switches, tap targets, assets | `panel`, `switches`, `tapTargets`, `assets`, `scroll`, `measurements` |
+ * | Verifier | Required page state | Key options | Returned measurements |
+ * |---|---|---|---|
+ * | `verifyMarginNotesDesktopPage` | `>= 768px`, annotated page, wait for `[data-mn-root][data-mn-attached]` | `testInfo`, `checkIds`, `geometry`, `scroll: true`, `assets` | `geometry`, `hoverFocus`, `switches`, `tapTargets`, `assets`, `scroll`, `measurements` |
+ * | `verifyMarginNotesPlainPage` | `>= 768px`, note-free page, do NOT wait for `[data-mn-attached]` | `testInfo`, `checkIds`, `expectedProseFontSizePx`, `assets` | `plain`, `proseScaleMatched`, `assets`, `measurements` |
+ * | `verifyMarginNotesPhonePage` | `< 768px`, touch context (`hasTouch: true, isMobile: true`), wait for `[data-mn-root][data-mn-attached]` | `testInfo`, `checkIds`, `panel: { requireTapKind: true }` (declared tap kind only), `scroll: true`, `assets` | `panel`, `switches`, `tapTargets`, `assets`, `scroll`, `measurements` |
  *
- * Atomic helpers (`assertMarginNotesDesktopGeometry`, `assertMarginNotesHoverFocus`,
- * `assertMarginNotesSwitches`, `assertMarginNotesSwitchToggle`,
- * `assertMarginNotesPhonePanel`, `assertMarginNotesTapTargets`,
- * `assertMarginNotesPlainDocument`, `assertMarginNotesLinksAndAssets`,
- * `assertMarginNotesScrollBehavior`) and formatters
- * (`formatMarginNotesMeasurement`, `recordMarginNotesMeasurement`,
- * `formatMarginNotesCheckLine`, `toMarginNotesAnnotation`) are also exported
- * for custom specs.
+ * ### Atomic Helpers & Formatters
  *
- * ### Multi-Viewport Desktop, Plain, and Phone Verification
- *
- * ```typescript
- * import { expect, test } from '@playwright/test'
- * import {
- *   verifyMarginNotesDesktopPage,
- *   verifyMarginNotesPhonePage,
- *   verifyMarginNotesPlainPage,
- * } from '@molecule/app-margin-notes-html/testing'
- *
- * test('verifies desktop, plain, and touch phone margin-notes behavior', async ({ browser }, testInfo) => {
- *   const desktopPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
- *   try {
- *     await desktopPage.goto('/posts/annotated/')
- *     await desktopPage.locator('[data-mn-root][data-mn-attached]').waitFor()
- *     const desktop = await verifyMarginNotesDesktopPage(desktopPage, {
- *       testInfo,
- *       assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
- *     })
- *     expect(desktop.hoverFocus?.cleanedUp).toBe(true)
- *     expect(desktop.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
- *
- *     await desktopPage.goto('/posts/plain/')
- *     const plain = await verifyMarginNotesPlainPage(desktopPage, {
- *       testInfo,
- *       expectedProseFontSizePx: desktop.geometry.typography.proseFontSizePx,
- *       assets: { requiredResources: ['margin-notes.css'], forbiddenResources: ['margin-notes.js'] },
- *     })
- *     expect(plain.plain.gutterCount).toBe(0)
- *     expect(plain.proseScaleMatched).toBe(true)
- *   } finally {
- *     await desktopPage.close()
- *   }
- *
- *   const phoneCtx = await browser.newContext({
- *     viewport: { width: 390, height: 844 },
- *     hasTouch: true,
- *     isMobile: true,
- *   })
- *   try {
- *     const phonePage = await phoneCtx.newPage()
- *     await phonePage.goto('/posts/annotated/')
- *     await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
- *     const phone = await verifyMarginNotesPhonePage(phonePage, {
- *       testInfo,
- *       panel: { requireTapKind: true },
- *       assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
- *     })
- *     expect(phone.panel.dismissVerified).toEqual({ secondTap: true, escape: true, dismissButton: true })
- *     expect(phone.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
- *   } finally {
- *     await phoneCtx.close()
- *   }
- * })
- * ```
+ * For specialized assertions use {@link assertMarginNotesDesktopGeometry}, {@link assertMarginNotesHoverFocus}, {@link assertMarginNotesSwitches}, {@link assertMarginNotesSwitchToggle}, {@link assertMarginNotesPhonePanel}, {@link assertMarginNotesTapTargets}, {@link assertMarginNotesPlainDocument}, {@link assertMarginNotesLinksAndAssets}, {@link observeMarginNotesState}, {@link assertMarginNotesRelationships}, {@link assertMarginNotesScrollBehavior}, {@link formatMarginNotesMeasurement}, {@link recordMarginNotesMeasurement}, {@link formatMarginNotesCheckLine}, and {@link toMarginNotesAnnotation}.
  *
  * ### Observation, Scroll & Measurement Examples
  *
@@ -120,15 +55,16 @@
  *   verifyMarginNotesPhonePage,
  * } from '@molecule/app-margin-notes-html/testing'
  *
- * test('observes relationships, scroll ownership, and structured measurements', async ({ browser }, testInfo) => {
+ * test('observes relationships, scroll ownership, and structured measurements', async ({ browser, baseURL }, testInfo) => {
  *   const phoneCtx = await browser.newContext({
+ *     ...(baseURL ? { baseURL } : {}),
  *     viewport: { width: 390, height: 844 },
  *     hasTouch: true,
  *     isMobile: true,
  *   })
  *   try {
  *     const page = await phoneCtx.newPage()
- *     await page.goto('/posts/annotated/', { waitUntil: 'load' })
+ *     await page.goto('./posts/annotated/', { waitUntil: 'load' })
  *     await page.locator('[data-mn-root][data-mn-attached]').waitFor()
  *
  *     const state = await observeMarginNotesState(page)
@@ -2203,6 +2139,7 @@ export async function assertMarginNotesPhonePanel(
 
       return {
         found: true as const,
+        initialScrollY: Math.round(window.scrollY || 0),
         viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
         hasNotes: root.hasAttribute('data-mn-has-notes'),
@@ -2444,8 +2381,13 @@ export async function assertMarginNotesPhonePanel(
         const barRect = bar?.getBoundingClientRect()
         const targetRect = targetEl?.getBoundingClientRect()
         const targetPinned = Boolean(targetEl && targetEl.hasAttribute('data-mn-pinned'))
+        const targetReachBottom = targetRect
+          ? targetRect.top + Math.min(targetRect.height, 80)
+          : null
         const pinnedTargetAboveBar =
-          targetPinned && barRect && targetRect ? targetRect.top < barRect.top - 2 : null
+          targetPinned && barRect && targetRect && targetReachBottom !== null
+            ? targetRect.top < barRect.top - 2 && targetReachBottom < barRect.top - 2
+            : null
         const allKinds = new Set(
           (r?.getAttribute('data-mn-kinds') ?? '').trim().split(/\s+/).filter(Boolean),
         )
@@ -2795,6 +2737,13 @@ export async function assertMarginNotesPhonePanel(
     dismissButtonDismissed = true
   } finally {
     await setTapSwitch(initial.barSwitchChecked, false)
+    if (typeof initial.initialScrollY === 'number') {
+      await page.evaluate((y: number) => {
+        window.scrollTo(0, y)
+        window.dispatchEvent(new Event('scroll'))
+      }, initial.initialScrollY)
+      await waitForAnimationFrames(page)
+    }
   }
 
   const result: MarginNotesPhonePanelResult = {
@@ -4121,7 +4070,7 @@ export async function assertMarginNotesScrollBehavior(
             desiredY = Math.max(minClearPrev, maxYBeforeNextHeading)
           }
         }
-        const targetY = Math.max(0, Math.min(desiredY, plan.maxReachableScrollY))
+        const targetY = Math.max(0, desiredY)
         const actualY = await scrollToY(targetY)
         if (actualY > maxScrollYPx) maxScrollYPx = actualY
 
@@ -4192,6 +4141,11 @@ export async function assertMarginNotesScrollBehavior(
             bottomSectionActivated,
             `Scrolling to bottom of phone page did not activate final section "${lastActive.rowId}" notes ${JSON.stringify(lastActive.activeOnNoteIds)} (got ${JSON.stringify(bottomSnap.panelNoteIds)})`,
           )
+          const bottomKey = bottomSnap.panelNoteIds.join(',')
+          if (prevPanelKey !== null && bottomKey !== prevPanelKey) {
+            sectionTransitionsVerified += 1
+          }
+          prevPanelKey = bottomKey
         }
 
         // Scroll back to top and confirm opening section re-activates cleanly.

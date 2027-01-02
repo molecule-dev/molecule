@@ -66,17 +66,16 @@
  *   not refresh a page already on screen. Use the resource mutation, or explicitly
  *   `set` its canonical response and `fetch` each affected query for a custom API.
  *   A page-local `onChanged` callback is unnecessary when the resource owns the write.
- * - `createQueryResource().list()` owns a collection of records addressed by their URL id.
- *   It keeps the first occurrence of each identity on fetched and explicitly set lists;
- *   equal labels on different records and rows without an id remain intact. Resource writes
- *   already refresh these lists: render the query directly after awaiting `create`, without
- *   appending its return value again. Ordinary queries and opaque `listPage()` envelopes
- *   preserve application-owned occurrence semantics. Query bonds apply `normalizeData`
- *   before publishing any fetched or explicitly set document.
- *   A list used as a filter catalogue must keep every returned choice reachable.
- *   Render its returned rows, or expose explicit pagination/More; silently slicing
- *   the first few rows hides valid filters as the catalogue grows. Server-requested
- *   limits and deliberately curated previews remain application choices.
+ * - **Paired `list()` vs `listPage()`:** separate the raw HTTP envelope from projected query data,
+ *   forward `params` once, isolate accounts via `principal: viewer`, keep per-query `error` states
+ *   independent, and keep next pages and filter choices reachable instead of silently slicing:
+ *   ```typescript
+ *   const params = { tag, limit: 20, offset }
+ *   const rows: QueryOptions<Item[]> = items.list(viewer, params) // Item[], not { data, total }
+ *   const page: QueryOptions<ItemPage> = items.listPage(viewer, params, readPage, '/items', removeFromPage)
+ *   ```
+ *   `list()` dedupes by ID (keeping equal labels on distinct IDs); writes refresh tracked lists,
+ *   so render the query directly after `create`. Query bonds apply `normalizeData` on publish.
  * - **Page data goes through a query, not a hand-written `useEffect` + `fetch`.** In React, use
  *   `useQuery` from `@molecule/app-query-react`: it keeps one request per key, stable across
  *   re-renders, and aborts it only when the key changes or the page unmounts. An effect that

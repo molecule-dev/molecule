@@ -1735,4 +1735,134 @@ describe('published summaries helper (M1)', () => {
       reason: 'offline-cache-miss',
     })
   })
+
+  it('matches documented publication state, attempt-model attribution, over-cap/invalid rejection, and cold/warm keyless revalidation', async () => {
+    const srcDir = join(dirname(__filename), '..')
+    const indexDoc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    expect(indexDoc).toContain("onCapFailure: 'throw'")
+    expect(indexDoc).toContain("onCapFailure: 'empty'")
+    expect(indexDoc).toContain('Testing State and Constraints')
+
+    const defaults = { format: 'tldr' as const, maxWords: 6, maxCharacters: 80, attempts: 2 }
+
+    // 1. Valid on retry publishes the winning attempt's model and persists only valid output.
+    let attempt = 0
+    const retryAi: AIProvider = {
+      name: 'pub-retry-ai',
+      async *chat() {
+        attempt += 1
+        if (attempt === 1) {
+          yield {
+            type: 'text' as const,
+            content: 'This first candidate has far too many words for our six word cap.',
+          }
+          yield {
+            type: 'done' as const,
+            usage: { inputTokens: 10, outputTokens: 12 },
+            provider: { model: 'attempt-1-overcap' },
+          }
+          return
+        }
+        yield { type: 'text' as const, content: 'Replicates logs across zones.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 10, outputTokens: 5 },
+          provider: { model: 'attempt-2-winner' },
+        }
+      },
+    }
+    const cacheFile = tempCacheFile()
+    const online = await createPublishedSummaries(
+      [
+        {
+          id: 'wal',
+          input: { text: 'Nodes replicate logs across availability zones.', focus: 'durability' },
+        },
+      ],
+      {
+        cacheFilePath: cacheFile,
+        summarizers: [createProvider({ aiProvider: retryAi })],
+        defaults,
+        prompt: 'pub-meta-v1',
+        requireMetadata: true,
+        onProviderError: 'throw',
+      },
+    )
+    expect(attempt).toBe(2)
+    expect(online.stats).toEqual({ total: 1, available: 1, unavailable: 0, cached: 0 })
+    expect(online.byId.wal).toMatchObject({
+      available: true,
+      cached: false,
+      summary: 'Replicates logs across zones.',
+      model: 'attempt-2-winner',
+      prompt: 'pub-meta-v1',
+    })
+
+    // 2. Warm + cold keyless revalidation with zero provider calls preserves historical prompt and does not throw under onProviderError: 'throw'.
+    const keyless = await createPublishedSummaries(
+      [
+        {
+          id: 'wal',
+          input: { text: 'Nodes replicate logs across availability zones.', focus: 'durability' },
+        },
+        {
+          id: 'cold',
+          input: { text: 'Unseen paragraph without cached summary.', focus: 'durability' },
+        },
+      ],
+      {
+        cacheFilePath: cacheFile,
+        summarizers: [],
+        defaults,
+        prompt: 'ignored-on-warm-hit',
+        requireMetadata: true,
+        onProviderError: 'throw',
+      },
+    )
+    expect(attempt).toBe(2)
+    expect(keyless.stats).toEqual({ total: 2, available: 1, unavailable: 1, cached: 1 })
+    expect(keyless.byId.wal).toMatchObject({
+      available: true,
+      cached: true,
+      model: 'attempt-2-winner',
+      prompt: 'pub-meta-v1',
+    })
+    expect(keyless.byId.cold).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'provider-missing',
+    })
+
+    // 3. Over-cap and empty/invalid provider outputs fail strict publication even when direct summarize returns over-cap.
+    const alwaysOverCap = makeAiProvider(
+      ['This output is always much longer than the strict six word ceiling.'],
+      'overcap-pub-v1',
+    )
+    const overCapPub = await createPublishedSummaries(
+      [{ id: 'long', input: { text: 'Long section.' } }],
+      {
+        cacheFilePath: tempCacheFile(),
+        summarizers: [createProvider({ aiProvider: alwaysOverCap.ai })],
+        defaults,
+        prompt: 'pub-meta-v1',
+        requireMetadata: true,
+      },
+    )
+    expect(overCapPub.byId.long).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'cap-exceeded',
+    })
+
+    await expect(
+      createPublishedSummaries([{ id: 'long', input: { text: 'Long section.' } }], {
+        cacheFilePath: tempCacheFile(),
+        summarizers: [createProvider({ aiProvider: alwaysOverCap.ai })],
+        defaults,
+        prompt: 'pub-meta-v1',
+        requireMetadata: true,
+        onProviderError: 'throw',
+      }),
+    ).rejects.toThrow(PublishedSummaryProviderError)
+  })
 })

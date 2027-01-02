@@ -1384,12 +1384,15 @@ describe('@molecule/api-static-site/annotated', () => {
       expect(moduleDoc, companion).toContain(companion)
     }
 
-    // Root index.ts must agree with annotated.ts: both summary and provenance use panel 'follow' (not 'tap'),
-    // and persistent storage is the primary production example while memory/fixture helpers are testing-only.
-    expect(indexSrc).toContain('kinds `summary` (`follow`) + `provenance` (`follow`)')
+    // Root index.ts must agree with annotated.ts: summary defaultOn: true + provenance defaultOn: false,
+    // both panel 'follow' (tap via presentation.kinds), while delegating full operational examples to ./annotated.
+    expect(indexSrc).toContain(
+      "`summary` (`defaultOn: true`) + `provenance` (`defaultOn: false`), both `panel: 'follow'`",
+    )
     expect(indexSrc).not.toContain('`provenance` (`tap`)')
-    expect(indexSrc).toContain('### Annotated Production Quick Start')
-    expect(indexSrc).toContain('### Annotated Testing Example')
+    expect(indexSrc).toContain('@molecule/api-static-site/annotated')
+    expect(indexSrc).not.toContain('### Annotated Production Quick Start')
+    expect(indexSrc).not.toContain('### Annotated Testing Example')
 
     const exampleMatches = [...moduleDoc.matchAll(/@example[\s\S]*?```typescript\n([\s\S]*?)```/g)]
     expect(exampleMatches).toHaveLength(1)
@@ -3671,5 +3674,522 @@ describe('@molecule/api-static-site/annotated', () => {
       cached: false,
       reason: 'offline-cache-miss',
     })
+  })
+
+  it('publishes accurate H2 defaults, frontMatter.transcripts rules, panel defaults, lifecycle sequence, and reader selection in JSDoc', () => {
+    const srcDir = join(dirname(__filename), '..')
+    const annotatedSrc = readFileSync(join(srcDir, 'annotated.ts'), 'utf8')
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+
+    expect(annotatedSrc).not.toContain('\u2014')
+    expect(indexSrc).not.toContain('\u2014')
+
+    const annotatedDoc = annotatedSrc.slice(0, annotatedSrc.indexOf('*/'))
+    const indexDoc = indexSrc.slice(0, indexSrc.indexOf('*/'))
+
+    // Must not contain the misleading shallowest-heading or alternate frontMatter.files claims.
+    expect(annotatedDoc).not.toContain("sets `headingLevel` to each post's shallowest heading")
+    expect(annotatedDoc).not.toContain('frontMatter.transcripts`/`files')
+
+    // Must state H2 default, generated-site 10-word / lead-off distinction, and explicit overrides.
+    expect(annotatedDoc).toContain('headingLevel: 2')
+    expect(annotatedDoc).toContain('minWords: 40')
+    expect(annotatedDoc).toContain('includeLead: true')
+    expect(annotatedDoc).toContain('minWords: 10')
+    expect(annotatedDoc).toContain('includeLead: false')
+    expect(annotatedDoc).toContain('sectionPolicy')
+    expect(annotatedDoc).toContain('frontMatter.transcripts')
+    expect(annotatedDoc).toContain('getDeclaredTranscripts')
+
+    // Must state summary on, provenance off, both follow by default, and tap via presentation.kinds.
+    expect(annotatedDoc).toContain('defaultOn: true')
+    expect(annotatedDoc).toContain('defaultOn: false')
+    expect(annotatedDoc).toContain("panel: 'follow'")
+    expect(annotatedDoc).toContain('presentation.kinds')
+    expect(annotatedDoc).toContain("panel: 'tap'")
+
+    // Must include unified lifecycle sequence and transcript reader selection.
+    expect(annotatedDoc).toContain('### Build Lifecycle and Artifacts')
+    expect(annotatedDoc).toContain('enrichPosts')
+    expect(annotatedDoc).toContain('extraFiles')
+    expect(annotatedDoc).toContain('switchesHtml')
+    expect(annotatedDoc).toContain('provenance.json')
+    expect(annotatedDoc).toContain('createReader(harnessReaders)')
+    expect(annotatedDoc).toContain('@molecule/api-agent-transcript-autodetect')
+
+    // Root index.ts stays concise and routes operational annotated detail to ./annotated.
+    expect(indexDoc).toContain('@molecule/api-static-site/annotated')
+    expect(indexDoc).toContain('createAnnotatedSiteHooks')
+    expect(indexDoc).toContain('resolveAnnotatedPageRender')
+    expect(indexDoc).toContain('presentation.kinds')
+    expect(indexDoc).not.toContain('### Annotated Testing Example')
+    expect(indexDoc).not.toContain('### Annotated Production Quick Start')
+  })
+
+  it('enforces H3-only vs explicit H3, headingless lead limits, transcript string/list/ignored files/invalid entries/containment, and resolver/reader overrides', async () => {
+    const { createReader, harnessReaders } =
+      await import('@molecule/api-agent-transcript-autodetect')
+
+    // 1. H3-only document falls into lead under default H2 policy; explicit headingLevel: 3 splits H3 sections.
+    const h3OnlyBlocks: AnnotatedMarkdownBlock[] = [
+      {
+        id: 'b-h3-1',
+        kind: 'heading',
+        depth: 3,
+        headingId: 'storage-nodes',
+        html: '<h3 id="storage-nodes">Storage Nodes</h3>',
+        text: 'Storage Nodes',
+        proseText: 'Storage Nodes',
+        pieces: [],
+      },
+      {
+        id: 'b-p-1',
+        kind: 'paragraph',
+        html: '<p>One two three four five six seven eight nine ten eleven twelve.</p>',
+        text: 'One two three four five six seven eight nine ten eleven twelve.',
+        proseText: 'One two three four five six seven eight nine ten eleven twelve.',
+        pieces: [],
+      },
+      {
+        id: 'b-h3-2',
+        kind: 'heading',
+        depth: 3,
+        headingId: 'quorum-reads',
+        html: '<h3 id="quorum-reads">Quorum Reads</h3>',
+        text: 'Quorum Reads',
+        proseText: 'Quorum Reads',
+        pieces: [],
+      },
+      {
+        id: 'b-p-2',
+        kind: 'paragraph',
+        html: '<p>Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu.</p>',
+        text: 'Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu.',
+        proseText: 'Alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu.',
+        pieces: [],
+      },
+    ]
+
+    const defaultGrouped = groupBlocksIntoSections(h3OnlyBlocks)
+    expect(defaultGrouped).toHaveLength(1)
+    expect(defaultGrouped[0]).toMatchObject({ id: 'lead', isLead: true, eligible: false })
+    expect(summarizeDocumentSections(defaultGrouped).headedSections).toBe(0)
+
+    const explicitH3 = groupBlocksIntoSections(h3OnlyBlocks, { headingLevel: 3, minWords: 10 })
+    expect(explicitH3.map((s) => ({ id: s.id, depth: s.depth, eligible: s.eligible }))).toEqual([
+      { id: 'storage-nodes', depth: 3, eligible: true },
+      { id: 'quorum-reads', depth: 3, eligible: true },
+    ])
+
+    // 2. Headingless lead limits: package default minWords: 40 & includeLead: true vs generated-site 10 / includeLead: false.
+    const words39 = Array.from({ length: 39 }, (_, i) => `word${i + 1}`).join(' ')
+    const words40 = `${words39} word40`
+    const lead39: AnnotatedMarkdownBlock[] = [
+      {
+        id: 'p0',
+        kind: 'paragraph',
+        html: `<p>${words39}</p>`,
+        text: words39,
+        proseText: words39,
+        pieces: [],
+      },
+    ]
+    const lead40: AnnotatedMarkdownBlock[] = [
+      {
+        id: 'p0',
+        kind: 'paragraph',
+        html: `<p>${words40}</p>`,
+        text: words40,
+        proseText: words40,
+        pieces: [],
+      },
+    ]
+    expect(DEFAULT_SECTION_POLICY.minWords).toBe(40)
+    expect(DEFAULT_SECTION_POLICY.includeLead).toBe(true)
+    expect(groupBlocksIntoSections(lead39)[0]).toMatchObject({
+      id: 'lead',
+      isLead: true,
+      wordCount: 39,
+      eligible: false,
+    })
+    expect(groupBlocksIntoSections(lead40)[0]).toMatchObject({
+      id: 'lead',
+      isLead: true,
+      wordCount: 40,
+      eligible: true,
+    })
+    expect(groupBlocksIntoSections(lead40, { minWords: 10, includeLead: false })[0]).toMatchObject({
+      id: 'lead',
+      isLead: true,
+      wordCount: 40,
+      eligible: false,
+    })
+
+    // 3. Default margin-note kinds vs explicit presentation.kinds with panel: 'tap'.
+    expect(DEFAULT_MARGIN_NOTE_KINDS).toEqual([
+      { id: 'summary', label: 'Summaries', barLabel: 'Summary', defaultOn: true, panel: 'follow' },
+      {
+        id: 'provenance',
+        label: 'Provenance',
+        barLabel: 'Origin',
+        defaultOn: false,
+        panel: 'follow',
+      },
+    ])
+    const provSession: AnnotatedTranscriptSession = {
+      format: 'codex',
+      model: 'author-model-v1',
+      turns: [
+        { role: 'user', text: 'Explain WAL replication across zones.', files: [] },
+        {
+          role: 'assistant',
+          model: 'author-model-v1',
+          text: 'Storage nodes replicate write-ahead logs across three zones for deterministic failover.',
+          files: [],
+        },
+      ],
+    }
+    const defaultPanelDoc = await prepareAnnotatedDocument({
+      markdown:
+        '## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover.',
+      sessions: [provSession],
+      cache: createMemorySummaryCache({ isolated: true }),
+      summarizers: [createFixtureSummarizer(['Concise WAL summary.'], { model: 'fix-v1' })],
+      sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160 },
+    })
+    expect(defaultPanelDoc.layout.html).toContain('data-mn-tap-kinds=""')
+    expect(defaultPanelDoc.layout.switchesHtml).toContain(
+      'aria-checked="true" data-mn-switch data-mn-kind="summary"',
+    )
+    expect(defaultPanelDoc.layout.switchesHtml).toContain(
+      'aria-checked="false" data-mn-switch data-mn-kind="provenance"',
+    )
+
+    const tapDoc = await prepareAnnotatedDocument({
+      markdown:
+        '## Architecture\n\nStorage nodes replicate write-ahead logs across three zones for deterministic failover.',
+      sessions: [provSession],
+      cache: createMemorySummaryCache({ isolated: true }),
+      summarizers: [createFixtureSummarizer(['Concise WAL summary.'], { model: 'fix-v1' })],
+      sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160 },
+      presentation: {
+        kinds: [
+          { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
+          { id: 'provenance', label: 'Provenance', defaultOn: false, panel: 'tap' },
+        ],
+      },
+    })
+    expect(tapDoc.layout.html).toContain('data-mn-tap-kinds="provenance"')
+
+    // 4. Transcript declaration rules: string, string[], ignored frontMatter.files, invalid entries, containment, and overrides.
+    const root = makeTempDir()
+    const outsideDir = makeTempDir()
+    const transcriptsDir = join(root, 'transcripts')
+    const nestedDir = join(transcriptsDir, 'nested')
+    mkdirSync(nestedDir, { recursive: true })
+    writeFileSync(
+      join(outsideDir, 'secret.md'),
+      '# Codex conversation\nModel: ext-m1\n\n## User\nSecret.\n\n## Assistant\nOutside prose.\n',
+    )
+    const codexText =
+      '# Codex conversation\nModel: codex-v1\n\n## User\nExplain storage replication.\n\n## Assistant\nStorage nodes replicate write-ahead logs across three independent availability zones.\n'
+    const genericChatText =
+      '## User\nExplain failover.\n\n## Assistant\nSecondary replicas promote automatically when leader leases expire cleanly.\n'
+    writeFileSync(join(transcriptsDir, 'single.md'), codexText)
+    writeFileSync(join(nestedDir, 'second.md'), codexText)
+    writeFileSync(join(transcriptsDir, 'plain-chat.md'), genericChatText)
+
+    const bodyForSingle =
+      '### Subheading Only\n\nStorage nodes replicate write-ahead logs across three independent availability zones with bounded recovery time.'
+    const bodyForList =
+      '## Standard Heading\n\nStorage nodes replicate write-ahead logs across three independent availability zones with bounded recovery time.'
+
+    const hooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cache: createMemorySummaryCache({ isolated: true }),
+      summarizers: [
+        createFixtureSummarizer(
+          [
+            'Replicates write-ahead logs across three zones cleanly.',
+            'Replicates WAL across zones.',
+          ],
+          { model: 'sum-v1' },
+        ),
+      ],
+      transcriptsDir: 'transcripts',
+      sectionPolicy: (post) =>
+        post.slug === 'h3-post'
+          ? { headingLevel: 3, minWords: 10, maxWords: 25, maxCharacters: 160 }
+          : { headingLevel: 2, minWords: 10, maxWords: 25, maxCharacters: 160 },
+    })
+
+    const site = resolveSiteConfig({ rootDir: root, title: 'Notes', loadDotEnv: false, env: {} })
+    const enriched = await hooks.enrichPosts!(
+      [
+        {
+          slug: 'h3-post',
+          title: 'H3 Post',
+          description: 'Uses H3 and string transcript.',
+          tags: [],
+          frontMatter: { transcripts: 'single.md' },
+          body: bodyForSingle,
+        },
+        {
+          slug: 'list-post',
+          title: 'List Post',
+          description: 'Uses list transcripts.',
+          tags: [],
+          frontMatter: { transcripts: ['single.md', 'nested/second.md'] },
+          body: bodyForList,
+        },
+        {
+          slug: 'files-ignored',
+          title: 'Unrelated Files Key',
+          description: 'frontMatter.files is ignored by default.',
+          tags: [],
+          frontMatter: { files: ['single.md'] },
+          body: bodyForList,
+        },
+      ],
+      site,
+    )
+
+    expect(enriched[0]!.annotated!.sections.map((s) => s.depth)).toEqual([3])
+    expect(enriched[0]!.annotated!.transcriptArtifacts.map((a) => a.fileName)).toEqual([
+      'single.md',
+    ])
+    expect(enriched[1]!.annotated!.sections.map((s) => s.depth)).toEqual([2])
+    expect(enriched[1]!.annotated!.transcriptArtifacts.map((a) => a.fileName)).toEqual([
+      'single.md',
+      'nested/second.md',
+    ])
+    expect(enriched[2]!.annotated!.transcriptArtifacts).toEqual([])
+
+    // Invalid frontMatter.transcripts entries throw loudly.
+    for (const badTranscripts of [42, [''], ['single.md', 99]]) {
+      await expect(
+        hooks.enrichPosts!(
+          [
+            {
+              slug: 'bad-fm',
+              title: 'Bad FM',
+              description: 'Invalid transcript entry.',
+              tags: [],
+              frontMatter: { transcripts: badTranscripts },
+              body: bodyForList,
+            },
+          ],
+          site,
+        ),
+      ).rejects.toThrow(/Invalid "transcripts/)
+    }
+
+    // Contained paths: escaping transcriptsDir or parent traversal in declared filename throws.
+    const escapingHooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cache: createMemorySummaryCache({ isolated: true }),
+      transcriptsDir: '../outside',
+    })
+    await expect(escapingHooks.enrichPosts!([], site)).rejects.toThrow(/escapes trusted root/)
+    await expect(
+      hooks.enrichPosts!(
+        [
+          {
+            slug: 'escape-file',
+            title: 'Escape File',
+            description: 'Parent traversal.',
+            tags: [],
+            frontMatter: { transcripts: ['../outside/secret.md'] },
+            body: bodyForList,
+          },
+        ],
+        site,
+      ),
+    ).rejects.toThrow()
+
+    // Explicit getDeclaredTranscripts resolver opts into custom frontMatter.files.
+    const customResolverHooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cache: createMemorySummaryCache({ isolated: true }),
+      summarizers: [],
+      transcriptsDir: 'transcripts',
+      getDeclaredTranscripts: (post) =>
+        Array.isArray(post.frontMatter?.files) ? (post.frontMatter.files as string[]) : [],
+    })
+    const withCustomResolver = await customResolverHooks.enrichPosts!(
+      [
+        {
+          slug: 'files-opted-in',
+          title: 'Opted In',
+          description: 'Custom resolver reads files.',
+          tags: [],
+          frontMatter: { files: ['single.md'] },
+          body: bodyForList,
+        },
+      ],
+      site,
+    )
+    expect(withCustomResolver[0]!.annotated!.transcriptArtifacts.map((a) => a.fileName)).toEqual([
+      'single.md',
+    ])
+
+    // Transcript reader selection: default autodetect accepts plain markdown-chat; createReader(harnessReaders) rejects it.
+    const defaultReaderHooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cache: createMemorySummaryCache({ isolated: true }),
+      summarizers: [],
+      transcriptsDir: 'transcripts',
+    })
+    const plainAccepted = await defaultReaderHooks.enrichPosts!(
+      [
+        {
+          slug: 'chat-default',
+          title: 'Chat Default',
+          description: 'Default autodetect reader.',
+          tags: [],
+          frontMatter: { transcripts: ['plain-chat.md'] },
+          body: '## Failover\n\nHuman prose only.',
+        },
+      ],
+      site,
+    )
+    expect(plainAccepted[0]!.annotated!.transcriptArtifacts[0]!.session.format).toBe(
+      'markdown-chat',
+    )
+
+    const harnessOnlyHooks = createAnnotatedSiteHooks<AnnotatablePost>({
+      cache: createMemorySummaryCache({ isolated: true }),
+      summarizers: [],
+      transcriptsDir: 'transcripts',
+      transcriptReader: createReader(harnessReaders),
+    })
+    await expect(
+      harnessOnlyHooks.enrichPosts!(
+        [
+          {
+            slug: 'chat-strict',
+            title: 'Chat Strict',
+            description: 'Harness-only reader rejects generic markdown chat.',
+            tags: [],
+            frontMatter: { transcripts: ['plain-chat.md'] },
+            body: '## Failover\n\nHuman prose only.',
+          },
+        ],
+        site,
+      ),
+    ).rejects.toThrow()
+  })
+
+  it('distinguishes always-present empty page.links.transcripts and separates provenance.json published spans from layout provenance notes', async () => {
+    const dir = makeTempDir()
+    const transcriptsDir = join(dir, 'transcripts')
+    mkdirSync(transcriptsDir, { recursive: true })
+    const aiBody =
+      'Storage nodes replicate write-ahead logs across three availability zones using deterministic quorum epochs so readers verify consistency.'
+    writeFileSync(
+      join(transcriptsDir, 'cold-miss.md'),
+      [
+        '# Codex conversation',
+        'Model: cold-miss-author-v1',
+        '',
+        '## User',
+        'Write the quorum replication paragraph.',
+        '',
+        '## Assistant',
+        aiBody,
+      ].join('\n'),
+    )
+
+    let homePageLinks: ReturnType<typeof resolveAnnotatedPageRender>['links'] | undefined
+    let noTranscriptPostLinks: ReturnType<typeof resolveAnnotatedPageRender>['links'] | undefined
+    let coldMissHasNotes = false
+    let coldMissSwitches = ''
+
+    const summary = await buildSite<AnnotatablePost>({
+      site: { rootDir: dir, title: 'Lifecycle Check', basePath: '/docs/', loadDotEnv: false },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        cache: createMemorySummaryCache({ isolated: true }),
+        summarizers: [],
+        transcriptsDir: 'transcripts',
+        sectionPolicy: { minWords: 10, maxWords: 20, maxCharacters: 140 },
+      }),
+      loadPosts: () => [
+        {
+          slug: 'no-transcripts',
+          title: 'Plain Post',
+          description: 'No transcripts.',
+          tags: [],
+          body: '## Plain\n\nShort human text.',
+        },
+        {
+          slug: 'ai-cold-miss',
+          title: 'AI Cold Miss',
+          description: 'AI spans with cold summary cache.',
+          tags: [],
+          frontMatter: { transcripts: ['cold-miss.md'] },
+          body: `## Architecture\n\n${aiBody}`,
+        },
+      ],
+      render: {
+        homePage: (s, _posts, _p, _t, _r, published) => {
+          const page = resolveAnnotatedPageRender({ site: s, published })
+          homePageLinks = page.links
+          return `<!doctype html><html><head>${page.headStyles}</head><body><h1>Home</h1>${page.bodyEndExtra}</body></html>`
+        },
+        postPage: (s, post, _n, routes, published) => {
+          const page = resolveAnnotatedPageRender({ site: s, post, routes, published })
+          if (post.slug === 'no-transcripts') {
+            noTranscriptPostLinks = page.links
+          } else {
+            coldMissHasNotes = page.hasNotes
+            coldMissSwitches = page.switchesHtml
+          }
+          return `<!doctype html><html><head>${page.headStyles}</head><body>${page.switchesHtml}${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+        },
+      },
+    })
+
+    // 1. On pages without emitted transcripts, page.links.transcripts is always [] (never undefined),
+    //    while omitted provenance/summaries links on non-post pages are undefined.
+    expect(homePageLinks).toBeDefined()
+    expect(homePageLinks!.provenance).toBeUndefined()
+    expect(homePageLinks!.summaries).toBeUndefined()
+    expect(Array.isArray(homePageLinks!.transcripts)).toBe(true)
+    expect(homePageLinks!.transcripts).toEqual([])
+
+    expect(noTranscriptPostLinks).toBeDefined()
+    expect(Array.isArray(noTranscriptPostLinks!.transcripts)).toBe(true)
+    expect(noTranscriptPostLinks!.transcripts).toEqual([])
+
+    // 2. On an AI-attributed cold miss, provenance.json serializes annotated.provenance (published spans,
+    //    no rendered margin notes or hasNotes), while the separate layout still renders provenance notes.
+    const provJson = JSON.parse(
+      readFileSync(join(summary.emitRoot, 'posts/ai-cold-miss/provenance.json'), 'utf8'),
+    ) as Record<string, unknown>
+    expect(Array.isArray(provJson.spans)).toBe(true)
+    expect(provJson.models).toEqual(['cold-miss-author-v1'])
+    expect('notes' in provJson).toBe(false)
+    expect('hasNotes' in provJson).toBe(false)
+    expect('switchesHtml' in provJson).toBe(false)
+    expect('layout' in provJson).toBe(false)
+
+    const summariesJson = JSON.parse(
+      readFileSync(join(summary.emitRoot, 'posts/ai-cold-miss/summaries.json'), 'utf8'),
+    ) as Array<{ available: boolean; reason?: string }>
+    expect(summariesJson).toEqual([
+      expect.objectContaining({ available: false, reason: 'provider-missing' }),
+    ])
+    expect(coldMissHasNotes).toBe(true)
+    expect(coldMissSwitches.length).toBeGreaterThan(0)
+    expect(existsSync(join(summary.emitRoot, 'margin-notes.js'))).toBe(true)
+
+    // 3. JSDoc must document always-present page.links.transcripts array and separate provenance.json spans from layout notes.
+    const annotatedSrc = readFileSync(join(dirname(__filename), '..', 'annotated.ts'), 'utf8')
+    const annotatedDoc = annotatedSrc.slice(0, annotatedSrc.indexOf('*/'))
+    expect(annotatedDoc).not.toContain('`provenance.json` keeps notes')
+    expect(annotatedDoc).not.toContain(
+      '`page.links.{provenance,summaries,transcripts}`) are base-prefixed and `undefined` when omitted',
+    )
+    expect(annotatedDoc).not.toContain(
+      'carries original AI-attributed spans and provenance margin notes',
+    )
+    expect(annotatedDoc).toMatch(/page\.links\.transcripts[\s\S]*\[\]/)
+    expect(annotatedDoc).toMatch(/provenance\.json[\s\S]*spans[\s\S]*layout/i)
   })
 })

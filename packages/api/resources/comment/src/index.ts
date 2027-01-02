@@ -32,12 +32,15 @@
  * @remarks
  * ### Behavioral Guarantees
  *
- * - **HTTP status precedence (`createCommentRouter`):**
- *   - `POST /:resourceType/:resourceId/comments`: `401` (unauthenticated when `allowGuestComments` is `false`) -> `400` (invalid `:resourceType` or unlisted in `allowedResourceTypes`, checked BEFORE access policy) -> `400` (body/guest `authorName` validation) -> `404` (denied/closed/unregistered parent access policy) -> `400` (invalid/cross-resource `parentId`) -> `201` with `Comment`.
- *   - `GET /:resourceType/:resourceId/comments` and `/count`: `400` (invalid/unlisted `allowedResourceTypes`, checked BEFORE access policy) -> `404` (denied/closed/unregistered parent access policy) -> `200`.
- *   - Single-comment routes (`/comments/:commentId` GET/PUT/DELETE/replies): `404` (missing comment, unlisted `allowedResourceTypes`, or denied/closed parent access), `401` signed out on PUT/DELETE, `403` non-author PUT (including parent moderator and guest comments) or non-author/non-moderator DELETE, `204` DELETE by author or parent moderator (`action: 'moderate'`), `200` GET/PUT/replies.
- * - **Express router options (`@molecule/api-resource-comment/express`):** `createCommentRouter(options?)` accepts `allowGuestComments` (default `false`), `allowedResourceTypes`, `resourceTypePattern` (default `/^[a-z][a-z0-9_-]{0,63}$/i`), `defaultLimit` (integer `1..100`, default `20`, throws `RangeError` otherwise), `requireAccessPolicy` (default `false`), `rateLimit` (default `true`, using `'comment:create'` on POST and `'comment:mutate'` on PUT/DELETE, or `false`/custom `RequestHandler`), and `createSchema`/`updateSchema` overrides (mandatory body, guest `authorName`, and UUID `parentId` invariants always run after custom parsing).
- * - **Guest policy, validation & limits (`COMMENT_LIMITS`):** `body` is trimmed `1..10_000` chars (`bodyMax`); guest `authorName` is required and trimmed `1..120` chars (`authorNameMax`) when `allowGuestComments: true`, and stripped for signed-in callers before validation; `maxDefaultLimit` is `100`. Direct `createComment(..., null, data)` enforces the same guest `authorName` rule; portable `requestHandlerMap.create` always requires auth (`401`) and portable `update`/`del` collapse unauthorized mutations to `404`.
+ * - **Express mutation matrix (`createCommentRouter`):**
+ *   - Unauthenticated: `PUT`/`DELETE` `401`; `POST` `401` unless `allowGuestComments: true`.
+ *   - Hidden draft / closed or denied parent / missing comment / unlisted `allowedResourceTypes` on single routes: `404` (`GET`/`POST`/`PUT`/`DELETE`, no draft oracle). Invalid/unlisted `:resourceType` on collection routes returns `400` before access policy.
+ *   - Comment author (visible parent): `PUT` `200`, `DELETE` `204`.
+ *   - Parent moderator (`registerResourceAccessPolicy` `action: 'moderate'`, e.g. article author under `registerArticleResourceAccess()`): `PUT` `403`, `DELETE` `204` (member and guest comments).
+ *   - Signed-in bystander (visible thread): `PUT` `403`, `DELETE` `403`.
+ *   - Guest comments (`userId: null`, `allowGuestComments: true`): `PUT` `403` for any signed-in user; `DELETE` `204` moderator, `403` bystander, `401` signed out.
+ * - **Express router options (`/express`):** `createCommentRouter(options?)` accepts `allowGuestComments` (`false`), `allowedResourceTypes`, `resourceTypePattern` (`/^[a-z][a-z0-9_-]{0,63}$/i`), `defaultLimit` (`1..100`, default `20`, else `RangeError`), `requireAccessPolicy` (`false`), `rateLimit` (`true`: `'comment:create'`/`'comment:mutate'`, `false`, or `RequestHandler`), and `createSchema`/`updateSchema` (body, guest `authorName`, and UUID `parentId` invariants still run).
+ * - **Guest policy, limits & portable handlers (`COMMENT_LIMITS`):** `body` trimmed `1..10_000` (`bodyMax`); guest `authorName` required `1..120` (`authorNameMax`) when enabled and stripped for signed-in callers; `maxDefaultLimit` `100`. Direct `createComment(..., null, data)` enforces guest `authorName`. Portable `requestHandlerMap.create` requires auth (`401`, no guests); portable `update`/`del` collapse bystander/unauthorized mutations to `404`, while portable `del` still permits a parent moderator (`204`).
  * - **Routes & envelopes:** `GET /:resourceType/:resourceId/comments`, `GET /comments/:commentId/replies`, `getCommentsByResource()`, and `getReplies()` return `PaginatedResult<Comment>` (`{ data: Comment[], total, limit, offset }`). `GET .../comments/count` returns `{ count: number }` including replies. `Comment` shape: `{ id, number?, resourceType, resourceId, userId, authorName?, author?, parentId, body, editedAt, createdAt, updatedAt }`.
  * - **Query params:** `?limit=` (default `20`, max `100` in router / `500` in portable handlers), `?offset=` (default `0`), `?order=asc|desc` (defaults to `'desc'` top-level and `'asc'` replies).
  * - **Parent access policies & canonical IDs:** `registerResourceAccessPolicy(resourceType, check, { resolveResourceId })`, `registerResourceIdResolver`, and `registerResourceTypeAlias` (for example `'articles' -> 'article'` and slug -> UUID) resolve canonical `(resourceType, resourceId)` ONCE per operation before auth and storage (preserving existing resolvers unless overridden or `{ resolveResourceId: null }`). Policies return `404` when denied (no draft-slug oracle). Zero registered policies default open unless `requireAccessPolicy: true`; once any policy is registered, unregistered types fail closed with `404` unless a `'*'` wildcard allows them. `createComment` runs resolution, policy, parent match, and insert atomically in a transaction when supported. Parent targets have no DB FK: validate existence in domain code if orphaned threads matter.
@@ -70,9 +73,12 @@
  * - [ ] Posting a comment on a commentable resource shows it in the thread
  *   immediately and it persists across a full reload.
  * - [ ] Replying to a comment renders the reply nested under its parent.
- * - [ ] The author can edit their own comment and the updated text persists;
- *   a DIFFERENT signed-in user gets no edit/delete controls on it and a
- *   direct attempt is denied.
+ * - [ ] The comment author can edit (200) and delete (204) their own comment;
+ *   a signed-in bystander (neither comment author nor parent moderator) gets
+ *   no edit/delete controls and receives 403 on direct PUT and DELETE.
+ *   When parent moderation is registered (such as an article author), that
+ *   parent moderator cannot edit (403) but can delete comments on their
+ *   resource (204).
  * - [ ] Deleting an own comment removes it per the app's policy (gone or
  *   tombstone) and stays removed after reload.
  * - [ ] A long thread paginates ("load more" fetches older comments) without

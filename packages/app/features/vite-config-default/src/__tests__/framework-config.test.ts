@@ -2,7 +2,7 @@
  * The framework-neutral config: an app on any UI framework gets the same config as a
  * React app, from an entry that never loads React's or Tailwind's Vite plugin.
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -433,5 +433,37 @@ describe('createFrameworkViteConfig', () => {
       name: branding.APP_NAME,
       display: 'standalone',
     })
+  })
+
+  it('documents dev (VITE_PORT / 3000) and preview (VITE_PREVIEW_PORT / 4173) defaults beside factory usage and applies distinct overrides', () => {
+    const indexSrc = readFileSync(new URL('../index.ts', import.meta.url), 'utf8')
+    const beforeRemarks = indexSrc.split('@remarks')[0] ?? ''
+    expect(beforeRemarks).not.toContain('\u2014')
+    expect(beforeRemarks).toContain('VITE_PORT')
+    expect(beforeRemarks).toContain('3000')
+    expect(beforeRemarks).toContain('VITE_PREVIEW_PORT')
+    expect(beforeRemarks).toContain('4173')
+    expect(beforeRemarks).toContain('@molecule/app-vite-config-default/framework')
+    expect(beforeRemarks).toMatch(/sandbox/i)
+
+    vi.stubEnv('VITE_PORT', '')
+    vi.stubEnv('VITE_PREVIEW_PORT', '')
+    try {
+      const defaults = createFrameworkViteConfig(branding, { plugins: [] })
+      expect(defaults.server?.port).toBe(3000)
+      expect(defaults.preview?.port).toBe(4173)
+
+      vi.stubEnv('VITE_PORT', '3110')
+      const devOnly = createFrameworkViteConfig(branding, { plugins: [] })
+      expect(devOnly.server?.port).toBe(3110)
+      expect(devOnly.preview?.port).toBe(4173)
+
+      vi.stubEnv('VITE_PREVIEW_PORT', '4280')
+      const both = createFrameworkViteConfig(branding, { plugins: [] })
+      expect(both.server?.port).toBe(3110)
+      expect(both.preview?.port).toBe(4280)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

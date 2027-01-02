@@ -5324,4 +5324,377 @@ describe('margin-notes-html real browser computed geometry', () => {
       }
     },
   )
+
+  it(
+    'W40-02: verifies the documented multi-viewport helper path over HTTP across native motion, reduced motion, stuck switches, long prior prose + short final row, both panel modes, separate plain page, 44px hit areas, failed assets, restoration, and caller checkIds',
+    { timeout: 60_000 },
+    async () => {
+      if (!browser) throw new Error('Chromium browser failed to launch')
+
+      const longLeadBlocks = Array.from({ length: 12 }, (_, idx) => ({
+        id: `long-${idx}`,
+        section: 'long-prior',
+        html:
+          idx === 0
+            ? '<h2>Long Prior Section</h2><p>Opening paragraph of a tall section with steady reading rhythm before a short closing section.</p>'
+            : `<p>Paragraph ${idx} continuing the long prior prose so desktop sticky travel and phone bottom-of-page transitions both run against real document height.</p>`,
+        noteIds: ['sum-long'],
+      }))
+
+      const shortFinalBlocks = [
+        {
+          id: 'final-h',
+          section: 'short-final',
+          html: '<h2>Short Final Section</h2>',
+          noteIds: ['sum-final'],
+        },
+        {
+          id: 'final-p',
+          section: 'short-final',
+          html: '<p>Concise closing paragraph carrying a provenance note right at the bottom of the document.</p>',
+          noteIds: ['sum-final', 'prov-final'],
+          marked: true,
+        },
+      ]
+
+      const sharedNotes = [
+        {
+          id: 'sum-long',
+          kind: 'summary',
+          label: 'TL;DR',
+          html: '<p>Tall section summary pinned across multi-paragraph prose.</p>',
+        },
+        {
+          id: 'sum-final',
+          kind: 'summary',
+          label: 'TL;DR',
+          html: '<p>Short final section summary.</p>',
+        },
+        {
+          id: 'prov-final',
+          kind: 'provenance',
+          label: 'Origin · model-v1',
+          html: '<p>Draft the concise closing paragraph.</p>',
+        },
+      ]
+
+      const renderDocPage = (opts: {
+        title: string
+        panelMode?: 'tap' | 'follow'
+        plain?: boolean
+        extraCss?: string
+        brokenAsset?: boolean
+        leakScriptOnPlain?: boolean
+      }): string => {
+        const layout = opts.plain
+          ? renderMarginNotes({
+              blocks: [
+                {
+                  id: 'plain-0',
+                  html: '<h2>Plain Reference</h2><p>Note-free document sharing identical prose typography scale with annotated pages.</p>',
+                },
+              ],
+              notes: [],
+              kinds: [],
+            })
+          : renderMarginNotes({
+              align: 'first-target',
+              blocks: [...longLeadBlocks, ...shortFinalBlocks],
+              notes: sharedNotes,
+              kinds: [
+                {
+                  id: 'summary',
+                  label: 'Summaries',
+                  barLabel: 'Summary',
+                  defaultOn: true,
+                  panel: 'follow',
+                },
+                {
+                  id: 'provenance',
+                  label: 'Provenance',
+                  barLabel: 'Origin',
+                  defaultOn: false,
+                  panel: opts.panelMode ?? 'tap',
+                },
+              ],
+              markLabel: 'Drafted with AI assistance',
+            })
+        const includeScript = (!opts.plain && layout.hasNotes) || Boolean(opts.leakScriptOnPlain)
+        return (
+          '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+          '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+          `<title>${escapeHtml(opts.title)}</title>` +
+          '<link rel="stylesheet" href="./margin-notes.css" />' +
+          (opts.brokenAsset ? '<link rel="stylesheet" href="./missing-theme.css" />' : '') +
+          '<style>' +
+          'body{margin:0;padding:24px;font-family:system-ui,sans-serif;}' +
+          'h2{margin:24px 0 12px;}p{margin:0 0 28px;}' +
+          `${opts.extraCss ?? ''}</style></head><body>` +
+          `<header style="margin-bottom:24px;"><nav aria-label="Primary"><a href="./plain.html">Plain</a></nav>${layout.switchesHtml}</header>` +
+          `<main>${layout.html}</main>` +
+          (includeScript ? '<script src="./margin-notes.js" defer></script>' : '') +
+          '</body></html>'
+        )
+      }
+
+      const routes: Record<string, { type: string; body: string }> = {
+        '/docs/margin-notes.css': { type: 'text/css; charset=utf-8', body: marginNotesCss },
+        '/docs/margin-notes.js': {
+          type: 'application/javascript; charset=utf-8',
+          body: marginNotesScript,
+        },
+        '/docs/annotated-tap.html': {
+          type: 'text/html; charset=utf-8',
+          body: renderDocPage({ title: 'Annotated Tap', panelMode: 'tap' }),
+        },
+        '/docs/annotated-follow.html': {
+          type: 'text/html; charset=utf-8',
+          body: renderDocPage({ title: 'Annotated Follow', panelMode: 'follow' }),
+        },
+        '/docs/plain.html': {
+          type: 'text/html; charset=utf-8',
+          body: renderDocPage({ title: 'Plain', plain: true }),
+        },
+        '/docs/stuck-switch.html': {
+          type: 'text/html; charset=utf-8',
+          body: renderDocPage({
+            title: 'Stuck Switch',
+            panelMode: 'tap',
+            extraCss: '[data-mn-knob]{transform:none!important;}',
+          }),
+        },
+        '/docs/small-hit.html': {
+          type: 'text/html; charset=utf-8',
+          body: renderDocPage({
+            title: 'Small Hit',
+            panelMode: 'tap',
+            extraCss: '[data-mn-switch]{min-height:28px!important;height:28px!important;}',
+          }),
+        },
+        '/docs/broken-asset.html': {
+          type: 'text/html; charset=utf-8',
+          body: renderDocPage({ title: 'Broken Asset', panelMode: 'tap', brokenAsset: true }),
+        },
+        '/docs/plain-leaked-js.html': {
+          type: 'text/html; charset=utf-8',
+          body: renderDocPage({
+            title: 'Plain Leaked JS',
+            plain: true,
+            leakScriptOnPlain: true,
+          }),
+        },
+      }
+
+      let server: Server | undefined
+      try {
+        server = createServer((req, res) => {
+          const urlPath = (req.url ?? '/').split('?')[0] ?? '/'
+          const hit = routes[urlPath]
+          if (!hit) {
+            res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+            res.end('Not found')
+            return
+          }
+          res.writeHead(200, { 'content-type': hit.type })
+          res.end(hit.body)
+        })
+        await new Promise<void>((resolveListen) => server!.listen(0, '127.0.0.1', resolveListen))
+        const addr = server.address()
+        const port = typeof addr === 'object' && addr ? addr.port : 0
+        const baseURL = `http://127.0.0.1:${port}/docs/`
+
+        // 1. Native motion: desktop + plain parity + touch phone (long prior prose + short final row)
+        //    with explicit caller checkIds surviving in testInfo.annotations and measurements.
+        const testInfo: MarginNotesTestInfoLike = { annotations: [] }
+        const desktopCtx = await browser.newContext({
+          baseURL,
+          viewport: { width: 1280, height: 900 },
+          reducedMotion: 'no-preference',
+        })
+        let desktopProsePx = 0
+        try {
+          const page = await desktopCtx.newPage()
+          await page.goto('./annotated-tap.html', { waitUntil: 'load' })
+          await page.locator('[data-mn-root][data-mn-attached]').waitFor()
+          const desktop = await verifyMarginNotesDesktopPage(page, {
+            testInfo,
+            emitStdout: false,
+            geometry: { minCheckedNoteCount: 2 },
+            scroll: { requireScrollable: true, requireStickyTravel: true },
+            assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
+            checkIds: {
+              geometry: 'CHECK 101',
+              hoverFocus: 'CHECK 102',
+              switches: 'CHECK 103',
+              tapTargets: 'CHECK 104',
+              assets: 'CHECK 105',
+              scroll: 'CHECK 106',
+            },
+          })
+          desktopProsePx = desktop.geometry.typography.proseFontSizePx
+          expect(desktop.hoverFocus?.cleanedUp).toBe(true)
+          expect(desktop.hoverFocus?.paintedStyles?.restoredToBaseline).toBe(true)
+          expect(desktop.switches?.results.every((r) => r.finalChecked === r.initialChecked)).toBe(
+            true,
+          )
+          expect(desktop.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
+          expect(desktop.assets?.failedCount).toBe(0)
+          expect(desktop.scroll?.restoredScrollY).toBe(0)
+          expect(desktop.measurements.map((m) => m.checkId)).toEqual([
+            'CHECK 101',
+            'CHECK 102',
+            'CHECK 103',
+            'CHECK 104',
+            'CHECK 105',
+            'CHECK 106',
+          ])
+
+          // Separate plain page: never wait for [data-mn-attached], matches desktop prose scale, no JS.
+          await page.goto('./plain.html', { waitUntil: 'load' })
+          const plain = await verifyMarginNotesPlainPage(page, {
+            testInfo,
+            emitStdout: false,
+            expectedProseFontSizePx: desktopProsePx,
+            assets: {
+              requiredResources: ['margin-notes.css'],
+              forbiddenResources: ['margin-notes.js'],
+            },
+            checkIds: { plain: 'CHECK 107', assets: 'CHECK 108' },
+          })
+          expect(plain.proseScaleMatched).toBe(true)
+          expect(plain.plain.gutterCount).toBe(0)
+          expect(plain.assets?.marginNotesJsLoaded).toBe(false)
+
+          // Negative controls on desktop: stuck switch, <44px hit target, 404 asset, plain leaked JS.
+          await page.goto('./stuck-switch.html', { waitUntil: 'load' })
+          await page.locator('[data-mn-root][data-mn-attached]').waitFor()
+          await expect(
+            assertMarginNotesSwitchToggle(page, 'provenance', { transitionTimeoutMs: 250 }),
+          ).rejects.toThrow(/Switch knob for kind "provenance" did not move/)
+
+          await page.goto('./small-hit.html', { waitUntil: 'load' })
+          await page.locator('[data-mn-root][data-mn-attached]').waitFor()
+          await expect(assertMarginNotesTapTargets(page)).rejects.toThrow(/minimum 44x44px/)
+
+          await page.goto('./broken-asset.html', { waitUntil: 'load' })
+          await page.locator('[data-mn-root][data-mn-attached]').waitFor()
+          await expect(assertMarginNotesLinksAndAssets(page)).rejects.toThrow(/404/)
+
+          await page.goto('./plain-leaked-js.html', { waitUntil: 'load' })
+          await expect(
+            verifyMarginNotesPlainPage(page, {
+              expectedProseFontSizePx: desktopProsePx,
+              assets: { forbiddenResources: ['margin-notes.js'] },
+            }),
+          ).rejects.toThrow(/margin-notes\.js/)
+        } finally {
+          await desktopCtx.close()
+        }
+
+        // 2. Touch phone with native motion: tap mode passes, long prior prose + short final row
+        //    activates bottom section, switches and scroll restore, and follow-only fails requireTapKind.
+        const phoneCtx = await browser.newContext({
+          baseURL,
+          viewport: { width: 390, height: 844 },
+          hasTouch: true,
+          isMobile: true,
+          reducedMotion: 'no-preference',
+        })
+        try {
+          const phonePage = await phoneCtx.newPage()
+          await phonePage.goto('./annotated-tap.html', { waitUntil: 'load' })
+          await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
+          const phone = await verifyMarginNotesPhonePage(phonePage, {
+            testInfo,
+            emitStdout: false,
+            panel: { requireTapKind: true },
+            scroll: { requireScrollable: true, requireSectionTransition: true },
+            assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
+            checkIds: {
+              panel: 'CHECK 109',
+              switches: 'CHECK 110',
+              tapTargets: 'CHECK 111',
+              assets: 'CHECK 112',
+              scroll: 'CHECK 113',
+            },
+          })
+          expect(phone.panel.verifiedTapKindId).toBe('provenance')
+          expect(phone.panel.dismissVerified).toEqual({
+            secondTap: true,
+            escape: true,
+            dismissButton: true,
+          })
+          expect(phone.scroll?.bottomSectionActivated).toBe(true)
+          expect(phone.scroll?.sectionTransitionsVerified).toBeGreaterThanOrEqual(1)
+          expect(phone.scroll?.restoredScrollY).toBe(0)
+          expect(phone.tapTargets?.minHeightPx).toBeGreaterThanOrEqual(44)
+          expect(phone.measurements.map((m) => m.checkId)).toEqual([
+            'CHECK 109',
+            'CHECK 110',
+            'CHECK 111',
+            'CHECK 112',
+            'CHECK 113',
+          ])
+          expect(testInfo.annotations).toHaveLength(13)
+          expect(testInfo.annotations.map((a) => a.description)).toEqual(
+            expect.arrayContaining([
+              expect.stringContaining('CHECK 101'),
+              expect.stringContaining('CHECK 107'),
+              expect.stringContaining('CHECK 109'),
+              expect.stringContaining('CHECK 113'),
+            ]),
+          )
+
+          // Both panel modes: follow-only fails requireTapKind: true and passes requireTapKind: false.
+          await phonePage.goto('./annotated-follow.html', { waitUntil: 'load' })
+          await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
+          await expect(
+            verifyMarginNotesPhonePage(phonePage, {
+              panel: { requireTapKind: true },
+              switches: false,
+              tapTargets: false,
+              assets: false,
+            }),
+          ).rejects.toThrow(/tap-kind/i)
+
+          const followPhone = await verifyMarginNotesPhonePage(phonePage, {
+            panel: { requireTapKind: false },
+            scroll: { requireScrollable: true, requireSectionTransition: true },
+            assets: { requiredResources: ['margin-notes.css', 'margin-notes.js'] },
+          })
+          expect(followPhone.panel.verifiedTapKindId).toBeNull()
+          expect(followPhone.scroll?.bottomSectionActivated).toBe(true)
+
+          // Phone <44px hit target negative control.
+          await phonePage.goto('./small-hit.html', { waitUntil: 'load' })
+          await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
+          await expect(assertMarginNotesTapTargets(phonePage)).rejects.toThrow(/minimum 44x44px/)
+        } finally {
+          await phoneCtx.close()
+        }
+
+        // 3. Reduced motion: real transitioning switches and phone panel settle cleanly without sleeps.
+        const reducedCtx = await browser.newContext({
+          baseURL,
+          viewport: { width: 1280, height: 900 },
+          reducedMotion: 'reduce',
+        })
+        try {
+          const reducedPage = await reducedCtx.newPage()
+          await reducedPage.goto('./annotated-tap.html', { waitUntil: 'load' })
+          await reducedPage.locator('[data-mn-root][data-mn-attached]').waitFor()
+          const reducedSwitches = await assertMarginNotesSwitches(reducedPage)
+          expect(reducedSwitches.results.every((r) => r.finalChecked === r.initialChecked)).toBe(
+            true,
+          )
+        } finally {
+          await reducedCtx.close()
+        }
+      } finally {
+        if (server) {
+          await new Promise<void>((resolveClose) => server!.close(() => resolveClose()))
+        }
+      }
+    },
+  )
 })

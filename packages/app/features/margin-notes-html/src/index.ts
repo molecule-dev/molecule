@@ -28,42 +28,56 @@
  * ```typescript
  * import { expect, test } from '@playwright/test'
  * import {
- *   assertMarginNotesRelationships,
- *   observeMarginNotesState,
  *   verifyMarginNotesDesktopPage,
  *   verifyMarginNotesPhonePage,
  *   verifyMarginNotesPlainPage,
  * } from '@molecule/app-margin-notes-html/testing'
  *
- * test('margin notes desktop, plain, and touch phone', async ({ browser }, testInfo) => {
- *   const desktopPage = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+ * test('margin notes desktop, plain, and touch phone', async ({ browser, baseURL }, testInfo) => {
+ *   const desktopCtx = await browser.newContext({
+ *     ...(baseURL ? { baseURL } : {}),
+ *     viewport: { width: 1280, height: 900 },
+ *   })
+ *   let prosePx = 0
  *   try {
- *     await desktopPage.goto('/posts/annotated/', { waitUntil: 'load' })
- *     await desktopPage.locator('[data-mn-root][data-mn-attached]').waitFor()
- *     const desktop = await verifyMarginNotesDesktopPage(desktopPage, {
+ *     const page = await desktopCtx.newPage()
+ *     await page.goto('./posts/annotated/', { waitUntil: 'load' })
+ *     await page.locator('[data-mn-root][data-mn-attached]').waitFor()
+ *     const desktop = await verifyMarginNotesDesktopPage(page, {
  *       testInfo,
  *       geometry: { minCheckedNoteCount: 1 },
  *       scroll: true,
  *       checkIds: { geometry: 'CHECK 1', hoverFocus: 'CHECK 2', scroll: 'CHECK 3' },
  *     })
- *     await assertMarginNotesRelationships(desktopPage, { expectPanelOpen: false, requireAllInGutter: true })
- *     await desktopPage.goto('/posts/plain/', { waitUntil: 'load' })
- *     const plain = await verifyMarginNotesPlainPage(desktopPage, {
+ *     prosePx = desktop.geometry.typography.proseFontSizePx
+ *     await page.goto('./posts/plain/', { waitUntil: 'load' })
+ *     const plain = await verifyMarginNotesPlainPage(page, {
  *       testInfo,
- *       expectedProseFontSizePx: desktop.geometry.typography.proseFontSizePx,
+ *       expectedProseFontSizePx: prosePx,
+ *       checkIds: { plain: 'CHECK 4' },
  *     })
  *     expect(plain.proseScaleMatched).toBe(true)
  *   } finally {
- *     await desktopPage.close()
+ *     await desktopCtx.close()
  *   }
  *
- *   const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+ *   const phoneCtx = await browser.newContext({
+ *     ...(baseURL ? { baseURL } : {}),
+ *     viewport: { width: 390, height: 844 },
+ *     hasTouch: true,
+ *     isMobile: true,
+ *   })
  *   try {
  *     const phonePage = await phoneCtx.newPage()
- *     await phonePage.goto('/posts/annotated/', { waitUntil: 'load' })
+ *     await phonePage.goto('./posts/annotated/', { waitUntil: 'load' })
  *     await phonePage.locator('[data-mn-root][data-mn-attached]').waitFor()
- *     const phone = await verifyMarginNotesPhonePage(phonePage, { testInfo, panel: { requireTapKind: true }, scroll: true })
- *     expect((await observeMarginNotesState(phonePage)).canonicalNoteCount).toBe(phone.panel.canonicalNoteCount)
+ *     const phone = await verifyMarginNotesPhonePage(phonePage, {
+ *       testInfo,
+ *       panel: { requireTapKind: true }, // set true only when a panel: 'tap' kind is declared
+ *       scroll: true,
+ *       checkIds: { panel: 'CHECK 5', scroll: 'CHECK 6' },
+ *     })
+ *     expect(phone.panel.dismissVerified).toEqual({ secondTap: true, escape: true, dismissButton: true })
  *   } finally {
  *     await phoneCtx.close()
  *   }
@@ -78,7 +92,21 @@
  * - **Phone active section:** picks bottom-of-page row, keeps a short headed section (`height <= band`) active until its prose ends or next heading hits `top + 1`, else first heading in `[top, min(top + 140, bottom)]`, then prose crossing `top`, then last passed anchor; use `getMarginNotesReadingLineTop()` + `scrollMarginNotesSectionIntoView()`.
  * - **Canonical relocation & hover/focus:** single `[data-mn-note]` nodes move between gutter (`data-mn-where="gutter"`) and `30vh` panel (`data-mn-where="panel"`); `data-mn-notes` is whitespace-separated; target owns `data-mn-emphasis`, note owns `data-mn-tint`.
  *
- * ### CSS Tokens & Verifiers
+ * ### Playwright Verifier Choice (`@molecule/app-margin-notes-html/testing`)
+ *
+ * | Verifier | Required page state | Key options | Returned measurements |
+ * |---|---|---|---|
+ * | `verifyMarginNotesDesktopPage` | `>= 768px`, annotated page, wait for `[data-mn-root][data-mn-attached]` | `testInfo`, `checkIds`, `geometry` (`minCheckedNoteCount`), `scroll: true`, `assets` | `geometry`, `hoverFocus`, `switches`, `tapTargets`, `assets`, `scroll`, `measurements` |
+ * | `verifyMarginNotesPlainPage` | `>= 768px`, note-free page, do NOT wait for `[data-mn-attached]` | `testInfo`, `checkIds`, `expectedProseFontSizePx`, `assets` | `plain`, `proseScaleMatched`, `assets`, `measurements` |
+ * | `verifyMarginNotesPhonePage` | `< 768px`, touch context (`hasTouch: true, isMobile: true`), wait for `[data-mn-root][data-mn-attached]` | `testInfo`, `checkIds`, `panel: { requireTapKind: true }` (declared tap kind only), `scroll: true`, `assets` | `panel`, `switches`, `tapTargets`, `assets`, `scroll`, `measurements` |
+ *
+ * Atomic helpers in `@molecule/app-margin-notes-html/testing`: `observeMarginNotesState`,
+ * `assertMarginNotesRelationships`, `assertMarginNotesScrollBehavior`,
+ * `assertMarginNotesDesktopGeometry`, `assertMarginNotesHoverFocus`,
+ * `assertMarginNotesSwitches`, `assertMarginNotesPhonePanel`, `assertMarginNotesTapTargets`,
+ * `assertMarginNotesPlainDocument`, `assertMarginNotesLinksAndAssets`.
+ *
+ * ### CSS Tokens
  *
  * | CSS var / contract | Default | Behavior |
  * |---|---|---|
@@ -87,7 +115,6 @@
  * | `--mn-note-scale` / `--mn-panel-scale` / `--mn-sticky-top` / `--mn-surface` | `0.75` / `0.8` / `1rem` / `Canvas` | Note scale, sticky reading line (`<= 45%`), phone bar surface |
  * | `--mn-accent-1`..`3` | `#2563eb`, `#b45309`, `#047857` | Dark OS (unless `[data-theme="light"]`/`.light`) or `[data-theme="dark"]`/`.dark` |
  * | `renderMarginNotes()` | `{ html, switchesHtml, hasNotes }` | `[data-mn-root]` + `[data-mn-block="<id>"]` (no wrapper `id`); plain pages omit gutter/bar |
- * | `/testing` verifiers | `testInfo`, `checkIds`, `minCheckedNoteCount`, `requireTapKind` | `verifyMarginNotesDesktopPage`, `verifyMarginNotesPlainPage`, `verifyMarginNotesPhonePage`, `observeMarginNotesState`, `assertMarginNotesRelationships`, `assertMarginNotesScrollBehavior` |
  *
  * ### Detailed Browser Behavior Contract
  *

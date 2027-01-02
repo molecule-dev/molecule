@@ -12,12 +12,14 @@
  *
  * | Area | Exact Exports / Contract |
  * | --- | --- |
- * | `/express` router | `@molecule/api-resource-article/express`: `createArticleRouter`, `CreateArticleRouterOptions` (`.follows()`, `.reactions()`, `metadataSchema`, `beforeSlugRoutes`, `enableFeed`/`enableFavorites` default `false`). |
+ * | `/express` router | `@molecule/api-resource-article/express`: `createArticleRouter`, `CreateArticleRouterOptions` (`.follows()`, `.reactions()`, `metadataSchema`, `createSchema`/`updateSchema`, `beforeSlugRoutes`, feed/favorites default `false`). |
  * | Root exports | `@molecule/api-resource-article`: `registerArticleResourceAccess`, `getArticleBySlug`, `allTags`, `createArticle`, `updateArticle`, `deleteArticle`, `listArticles`, `createArticleHandlers`, `ARTICLE_LIMITS`. |
- * | Envelopes | Lists/feed return `PaginatedArticles` (`{ data: Article[], total, limit, offset }`, `PaginatedResponse<Article>` shape). `GET /articles/tags` and `allTags()` return bare `TagCount[]` (not `{ data }`). |
- * | Defaults & access | `status` defaults `'published'`. Drafts are author-only (`404` non-author). HTTP `status=draft\|all` scopes to viewer's own articles (incl. own published on `all`; `401`/`403` cross-author; `listArticles()` never throws). Published edits/deletes: `403`. |
- * | `preserveSlug` | Router `PUT /articles/:slug` defaults `'published'` (keeps published slugs, re-slugs drafts). Direct `updateArticle()` re-slugs unless `preserveSlug` is `true` or `'published'`. Reserves `'feed'`, `'tags'`. |
- * | Limits & metadata | `ARTICLE_LIMITS`: `titleMax` `300`, `descriptionMax` `1_000`, `bodyMax` `200_000`, `tagMaxLength` `50`, `tagMaxCount` `20`, `metadataMaxBytes` `16_384` (see `Validation Limits`). Router omits `metadata` by default. |
+ * | Envelopes & search | Lists/feed: `PaginatedArticles` (`{ data, total, limit, offset }`, `PaginatedResponse<Article>`). `GET /articles/tags`, `allTags()`: bare `TagCount[]`. `?q=`: bonded `@molecule/api-search` (`ilike` fallback if unbonded/no-token). |
+ * | Auth & moderation | Default `'published'`; unauth writes/feed/`status=draft\|all`: `401`; drafts author-only (`404`). HTTP `status=draft\|all` scopes to viewer (`403` cross-author). Author moderates comments (`204` `DELETE`, `403` edit/bystander). |
+ * | `preserveSlug` | Router `PUT /articles/:slug` defaults `'published'` (keeps published slugs, re-slugs drafts). Direct `updateArticle()` re-slugs unless `true`/`'published'`. Reserves `'feed'`, `'tags'`. |
+ * | Limits & metadata | `ARTICLE_LIMITS` (`Validation Limits`). Default POST/PUT schemas omit `metadata` unless `metadataSchema` or full `createSchema`/`updateSchema` accepts it; narrow `unknown` (`typeof value === 'string'`) before JSX. |
+ *
+ * Direct `listArticles()` auth filtering never throws (empty drafts, published-only `all` fallback); `requireFavoritesStorage: true` throws `ArticleFeatureUnavailableError` when reactions storage is absent.
  *
  * **Custom envelopes (`createArticleHandlers`):** adapt wire shapes (`res.locals.session.userId`):
  *
@@ -44,7 +46,7 @@
  *
  * Mounted by `createArticleRouter(options?)` (`@molecule/api-resource-article/express`) and declared in `routes`:
  *
- * - `POST /articles` (auth): body `{ title, body, description?, tagList?, status?: 'draft' | 'published', metadata? }` (`metadata` requires `metadataSchema` on the router). Responds `201` with `Article`.
+ * - `POST /articles` (auth): body `{ title, body, description?, tagList?, status?: 'draft' | 'published', metadata? }` (default POST/PUT schemas omit `metadata` unless `metadataSchema` is set; full `createSchema`/`updateSchema` overrides take precedence). Responds `201` with `Article`.
  * - `GET /articles` (public; auth for `status=draft|all`): `?q=` (case-insensitive search on title, description, body, tags), `?tag=`, `?authorId=` (legacy `?author=`), `?favoritedBy=` (when enabled), `?status=draft|published|all` (default `published`; HTTP `status=draft` and `status=all` require auth `401`, forbid cross-author `authorId` `403`, and scope strictly to the viewer's own articles so `status=all` returns only the viewer's drafts and published articles, excluding other authors), `?limit=` (default `20`, max `100`), `?offset=` (default `0`). Returns `200` `{ data: Article[], total, limit, offset }`.
  * - `GET /articles/feed` (auth, opt-in via `enableFeed: true` or `createArticleRouter.follows()`): `?limit=`, `?offset=`. Returns `200` `{ data: Article[], total, limit, offset }`.
  * - `GET /articles/tags` (public, before `:slug`): optional `?limit=` (omitted -> `allTags()`, supplied -> `popularTags(limit)`). Returns `200` `Array<{ tag: string, count: number }>`.
@@ -53,22 +55,17 @@
  * - `DELETE /articles/:slug` (auth, author-only): returns `204` empty (`403` non-author published, `404` missing/draft).
  * - `POST` / `DELETE /articles/:slug/favorite` (auth, opt-in via `enableFavorites: true` or `createArticleRouter.reactions()`): idempotent toggle; returns `200` `Article`.
  *
- * `Article`: `{ id, slug, title, description, body, tagList, authorId, author?, status, publishedAt, metadata?, createdAt, updatedAt, favoritesCount, favorited }`.
+ * `Article`: `{ id, slug, title, description, body, tagList, authorId, author?, status, publishedAt, metadata?, createdAt, updatedAt, favoritesCount, favorited }` (`metadata` is `Record<string, unknown> | undefined`; narrow values with `typeof value === 'string'` before rendering in JSX).
  *
- * | Status | When returned |
- * | --- | --- |
- * | `400` | Validation failure on `POST`/`PUT` (`ARTICLE_LIMITS` / Zod, incl. `metadata`), or invalid `?status=` (not `'draft' \| 'published' \| 'all'`). |
- * | `401` | Unauthenticated `POST`/`PUT`/`DELETE`, `/articles/feed`, favorite toggle, or `GET /articles?status=draft\|all` (`listArticles()` never returns `401`/`403`). |
- * | `403` | Signed-in non-author `PUT`/`DELETE` on published article, or cross-author `GET /articles?status=draft\|all`. |
- * | `404` | Missing `:slug` or non-author `GET`/`PUT`/`DELETE`/favorite on a draft (no draft-slug oracle). |
- * | `503` | Enabled opt-in follow or reaction backing table absent (`article.error.featureUnavailable`). |
+ * | Caller / state | Article `PUT`/`DELETE` | Comment on article (`@molecule/api-resource-comment/express`) |
+ * | --- | --- | --- |
+ * | Unauthenticated | `401` (also feed, favorite, `status=draft\|all`) | `401` (`POST` unless `allowGuestComments: true`) |
+ * | Hidden draft / missing | `404` (`GET`/`PUT`/`DELETE`/favorite; no oracle) | `404` (`GET`/`POST`/`PUT`/`DELETE`; no draft oracle) |
+ * | Article author (parent moderator) | `200` `PUT` / `204` `DELETE` | `DELETE` any comment `204` (`action: 'moderate'`); `PUT` other's comment `403` |
+ * | Comment author (published) | `403` on article writes | `200` own `PUT` / `204` own `DELETE` |
+ * | Signed-in bystander (published) | `403` (also cross-author `status=draft\|all`) | `403` on both `PUT` and `DELETE` |
  *
- * ## Compact Contract
- *
- * - **`Article` fields:** `tagList: string[]` trimmed, exact-deduplicated, case-preserved in submission order (HTTP schemas reject blanks and cap `20` x `50`; direct service strips blanks without caps); `status: 'draft' | 'published'` (default `'published'`); `publishedAt: string | null` (`null` in draft); `author?: ArticleAuthor | null`; `favoritesCount: number`; `favorited: boolean` (`false` signed out).
- * - **`preserveSlug`:** `boolean | 'published'`. Router `PUT` defaults `'published'` (keeps published slugs stable, re-slugs drafts); direct `updateArticle()` re-slugs unless `true` or `'published'`.
- * - **Envelopes (`PaginatedArticles`):** `GET /articles`, `/articles/feed`, `listArticles()`, `getFeed()` return `{ data: Article[], total, limit, offset }` (default `20`, max `100`, newest first). `GET /articles/tags` returns bare `TagCount[]`.
- * - **Draft privacy & `status=all` viewer scope:** Drafts are author-only (`404` non-author single read/write/delete; excluded from tags/feed/favorites/comments). HTTP `status=draft` and `status=all` require auth (`401`/`403` cross-author) and scope strictly to the viewer's own articles (`status=all` returns only the viewer's drafts and own published articles). Published writes by non-authors return `403`.
+ * Other statuses: `400` on validation failures (`ARTICLE_LIMITS` / Zod / invalid `?status=`); `503` when an enabled follow or reaction table is absent (`article.error.featureUnavailable`).
  *
  * ## Validation Limits
  *
@@ -81,7 +78,7 @@
  * | `ARTICLE_LIMITS.bodyMax` | `200_000` | Trimmed string, min length `1`, max `200_000`. |
  * | `ARTICLE_LIMITS.tagMaxLength` | `50` | Each tag trimmed, min `1`, max `50`; case-preserved, exact-deduplicated. |
  * | `ARTICLE_LIMITS.tagMaxCount` | `20` | Max `20` tags on HTTP schemas (rejects blanks); direct service strips blanks without count/length caps. |
- * | `ARTICLE_LIMITS.metadataMaxBytes` | `16_384` | Plain JSON-compatible object, max `16_384` serialized UTF-8 bytes; omitted by router unless `metadataSchema` is configured. |
+ * | `ARTICLE_LIMITS.metadataMaxBytes` | `16_384` | Plain JSON-compatible object, max `16_384` serialized UTF-8 bytes; default router schemas omit `metadata` unless `metadataSchema` or a full `createSchema`/`updateSchema` accepts it. |
  *
  * Related validation exports: `MAX_ARTICLES_PAGE` (`100`; default `limit: 20`, `offset: 0`), `RESERVED_ARTICLE_SLUGS` (`'feed'`, `'tags'`), `articleStatusSchema` (`'draft' | 'published'`), and `articleStatusFilterSchema` (`'draft' | 'published' | 'all'`).
  *
@@ -92,15 +89,16 @@
  *
  * // Mounts POST/GET /articles, GET /articles/tags, and GET/PUT/DELETE /articles/:slug.
  * // Defaults: preserveSlug: 'published', rateLimit: true, registerAccessPolicy: true,
- * // metadata omitted unless metadataSchema is provided, feed/favorites opt-in.
+ * // default POST/PUT schemas omit metadata unless metadataSchema or createSchema/updateSchema accepts it, feed/favorites opt-in.
  * const router = createArticleRouter({ enableFeed: false, enableFavorites: false })
  * export default router
  * ```
  *
  * @example
  * ```typescript
- * // Optional metadata allowlist and custom static /articles/* route before :slug:
+ * // Optional metadata allowlist, narrowing unknown values for JSX, and static route before :slug:
  * import { z } from 'zod'
+ * import type { Article } from '@molecule/api-resource-article'
  * import { createArticleRouter } from '@molecule/api-resource-article/express'
  *
  * const router = createArticleRouter({
@@ -114,6 +112,10 @@
  *     r.get('/articles/featured', (_req, res) => res.json({ data: [] }))
  *   },
  * })
+ * export function readSubtitle(article: Article): string {
+ *   const value = article.metadata?.subtitle
+ *   return typeof value === 'string' ? value : ''
+ * }
  * export default router
  * ```
  *
@@ -129,31 +131,6 @@
  *   tagList: ['updates'],
  * })
  * await listArticles({ tag: 'updates', status: 'published', limit: 20 })
- * ```
- *
- * @example
- * ```typescript
- * // Configure a publishing API's envelopes without rewriting its operations:
- * import { createArticleHandlers } from '@molecule/api-resource-article'
- *
- * const publishing = createArticleHandlers({
- *   mapRequest: (req) => ({ body: req.body?.entry }),
- *   mapResponse: async (result) => {
- *     // Preserve validation, authorization, missing rows and empty deletes.
- *     if (result.statusCode >= 400 || result.statusCode === 204) return result
- *     // The app owns its projection. A list can batch-load author profiles here.
- *     return { ...result, body: { entry: result.body } }
- *   },
- * })
- * router.post('/entries', publishing.create) // authenticated session remains required
- * router.get('/entries/:slug', publishing.read)
- *
- * // mapRequest can also resolve an external filter name to a user id in req.query.
- * // If a lookup finds nothing, return { response: { statusCode, body } } with
- * // this API's empty-page response before querying. Never drop the filter.
- * // Keep extra domain validation in route middleware before these handlers.
- * // For a different domain model or custom workflow, call createArticle/listArticles
- * // from a local route instead. The default requestHandlerMap never adopts these mappings.
  * ```
  *
  * @example
@@ -185,18 +162,15 @@
  * | Browser / frontend HTTP calls | App-local generated client (`app/src/resources/articles.ts`) | Generated hooks/functions (`useArticles`, `useArticle`, `createArticle`, `updateArticle`, `deleteArticle`) created by `mlcl resources`; never import this `@molecule/api-*` package in browser code |
  *
  * Search indexing (`?q=` in `listArticles`) uses any bonded `@molecule/api-search`
- * provider automatically (with database `ilike` fallback when unbonded); there is
- * no separate `initializeSearch` function to call.
+ * provider automatically on create/update/delete and falls back to database `ilike`
+ * when unbonded or when `?q=` has no alphanumeric tokens; there is no `initializeSearch` function.
  *
  * ### Behavioral Guarantees
  *
- * - **Express router & options (`@molecule/api-resource-article/express`):** import `createArticleRouter` (and standalone `createArticleRouter.follows()`/`createArticleRouter.reactions()`) from `/express`. Options: `metadataSchema` (omits client `metadata` by default; enforces plain JSON + 16 KB UTF-8 cap when provided), `createSchema`/`updateSchema`, `preserveSlug` (`'published'`), `enableFeed` (`false`), `enableFavorites` (`false`), `enableFavoritesFilter` (defaults to `enableFavorites`), `rateLimit` (`true`), `registerAccessPolicy` (`true`), and `beforeSlugRoutes(router)` before `/articles/:slug`.
- * - **HTTP routes & query params:** `GET /articles` accepts `?q=` (case-insensitive search across title, description, body, tags), `?tag=` (exact case-preserved), `?authorId=` (legacy `?author=`), `?favoritedBy=` (when enabled), `?status=draft|published|all` (default `'published'`), `?limit=` (default `20`, max `100`), and `?offset=` (default `0`). `GET /articles/tags` is mounted before `:slug` and accepts optional `?limit=` (omitted returns `allTags()`, supplied caps via `popularTags(limit)`).
- * - **Exact response envelopes:** `GET /articles` and `GET /articles/feed` return `{ data: Article[], total, limit, offset }` newest first. `GET /articles/tags` returns a BARE JSON array `Array<{ tag: string, count: number }>` (not `{ data }`), excluding drafts. `POST /articles` returns `201` `Article`, `GET`/`PUT /articles/:slug` and favorite toggles return `200` `Article`, and `DELETE /articles/:slug` returns `204` empty.
- * - **Access policy, draft privacy & HTTP statuses:** writes, `GET /articles/feed`, and `GET /articles?status=draft|all` require `res.locals.session.userId` (`401` if absent); author is the session user. Drafts are author-only (`404` non-author single read/write/delete). HTTP `status=draft|all` scopes strictly to the viewer's own articles (`status=all` returns the viewer's drafts + published, excluding other authors; `403` cross-author, `400` invalid, `503` missing opt-in tables; direct `listArticles()` never throws). Router/handlers register access + slug resolution by default; service users call `registerArticleResourceAccess()`.
- * - **Slug identity & `preserveSlug`:** articles have immutable UUID `id`s and unique `slug`s from `uniqueArticleSlug(title, excludeId?)` (`RESERVED_ARTICLE_SLUGS` reserves `'feed'` and `'tags'`; empty fallback `'article'`). HTTP `PUT /articles/:slug` defaults `preserveSlug: 'published'` (keeps published slugs stable on title edits, re-slugs drafts); direct `updateArticle()` re-slugs unless `preserveSlug` is `true` or `'published'`.
- * - **Metadata restrictions & `ARTICLE_LIMITS`:** `createArticleRouter()` strips client `metadata` at the HTTP boundary unless `metadataSchema` is configured (enforcing plain JSON within `metadataMaxBytes: 16_384` UTF-8 bytes). Exact limits: `titleMax: 300`, `descriptionMax: 1_000`, `bodyMax: 200_000`, `tagMaxLength: 50`, `tagMaxCount: 20`, `metadataMaxBytes: 16_384`.
- * - **Tables, built-in tags & timestamps:** owns `articles` and `article_tags` (`article_tags.articleId` = `articles.id`, `ON DELETE CASCADE`, ordered by `position`; setup SQL in `src/__setup__/` replays automatically). Built-in tags mean blogs do not need `@molecule/api-resource-tag` unless cross-resource tagging is required; tags stay case-preserved and exact-deduplicated in submission order. `createArticle`/`updateArticle` stamp strictly increasing `createdAt`/`updatedAt`; optional follow/reaction tables activate automatically and fail fast via `verifyArticleFeatureAvailability()`.
+ * - **Express router & options (`/express`):** `createArticleRouter` (plus `.follows()`/`.reactions()`) omits `metadata` in default POST/PUT schemas (`201` create) unless `metadataSchema` is set (plain JSON + 16 KB cap), with full `createSchema`/`updateSchema` overrides taking precedence; also `preserveSlug` (`'published'`), `enableFeed`/`enableFavorites` (`false`; `503` if backing tables missing), `enableFavoritesFilter`, `rateLimit` (`true`), `registerAccessPolicy` (`true`), and `beforeSlugRoutes(router)`.
+ * - **Search, tags & envelopes:** `GET /articles` (`?q=`, `?tag=`, `?authorId=`, `?favoritedBy=`, `?status=draft|published|all`, `?limit=` default `20` max `100`, `?offset=0`) and `/articles/feed` return `PaginatedArticles` (`{ data, total, limit, offset }`, newest first). `GET /articles/tags` returns bare `TagCount[]` (never `{ data }`), excluding drafts. Built-in tags are case-preserved and exact-deduplicated so blogs do not need `@molecule/api-resource-tag`.
+ * - **Access, moderation & slugs:** Drafts are author-only (`404` non-author); HTTP `status=draft|all` requires auth (`401`/`403` cross-author) and scopes to viewer's own articles. `listArticles()` auth filtering never throws (empty drafts; published-only `all` fallback), while `requireFavoritesStorage: true` throws `ArticleFeatureUnavailableError` if reactions storage is absent. Author moderates comments (`DELETE` `204`, edit `403`; bystanders `403`). Router `PUT` keeps published slugs; direct `updateArticle()` re-slugs unless `preserveSlug` is `true` or `'published'`.
+ * - **Metadata, limits & storage:** `Article.metadata` is `Record<string, unknown> | undefined`; narrow values (`typeof value === 'string'`) before JSX. `ARTICLE_LIMITS` (`400` on invalid payload): `titleMax: 300`, `descriptionMax: 1_000`, `bodyMax: 200_000`, `tagMaxLength: 50`, `tagMaxCount: 20`, `metadataMaxBytes: 16_384`. Owns `articles` and `article_tags` (`article_tags.articleId` = `articles.id`, `ON DELETE CASCADE`, ordered by `position`); setup SQL in `src/__setup__/` replays automatically.
  *
  * ### Additional Usage Notes
  *
@@ -216,7 +190,8 @@
  *   brings it back; a signed-out visitor sees the count but no "favorited".
  * - [ ] The feed shows only articles by followed authors, and an empty feed
  *   shows a readable empty state.
- * - [ ] Only the author sees edit/delete; another user's direct attempt is refused.
+ * - [ ] Only the article author sees article edit/delete; another signed-in user's
+ *   direct attempt returns 403 on published articles and 404 on drafts.
  * - [ ] Deleting removes the article from every list after reload.
  */
 

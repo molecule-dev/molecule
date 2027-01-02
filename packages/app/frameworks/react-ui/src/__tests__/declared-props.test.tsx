@@ -260,6 +260,44 @@ describe('declared props reach the DOM', () => {
     render(<ui.Input ref={ref} label="Email" name="email" />)
     expect(ref.current).toBeInstanceOf(HTMLInputElement)
     expect(ref.current?.name).toBe('email')
+
+    cleanup()
+    const { container } = render(
+      <>
+        <ui.Input
+          id="doc-title"
+          label="Title"
+          labelPosition="outside"
+          automationId="doc-title-field"
+          testId="title-input"
+        />
+        <ui.Card id="summary-card" automationId="card-auto" testId="card-test">
+          Summary
+        </ui.Card>
+        <ui.Button id="save-btn" automationId="btn-auto" testId="btn-test">
+          Save
+        </ui.Button>
+      </>,
+    )
+
+    const input = container.querySelector('input') as HTMLInputElement
+    const label = container.querySelector('label') as HTMLLabelElement
+    expect(input).not.toBeNull()
+    expect(label?.getAttribute('for')).toBe('doc-title')
+    expect(input.id).toBe('doc-title')
+    expect(input.getAttribute('data-mol-id')).toBe('doc-title-field')
+    expect(input.getAttribute('data-testid')).toBe('title-input')
+    const inputWrapper = input.closest('div')
+    expect(inputWrapper?.getAttribute('data-mol-id')).toBeNull()
+    expect(inputWrapper?.getAttribute('data-testid')).toBeNull()
+
+    const card = document.getElementById('summary-card')
+    expect(card?.getAttribute('data-mol-id')).toBe('card-auto')
+    expect(card?.getAttribute('data-testid')).toBe('card-test')
+
+    const button = document.getElementById('save-btn')
+    expect(button?.getAttribute('data-mol-id')).toBe('btn-auto')
+    expect(button?.getAttribute('data-testid')).toBe('btn-test')
   })
 
   it('Dropdown leaves a cloned trigger its own test id, automation id and ref', () => {

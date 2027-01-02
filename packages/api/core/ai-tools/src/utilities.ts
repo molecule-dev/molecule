@@ -1970,18 +1970,15 @@ const BLOCKED_MOL_REDIRECT = /(?:<\s*\/etc\/mol)/i
  */
 export function checkBlockedCommand(command: string): string | null {
   // These blocks fire when the executor tries to DUMP the environment (usually to discover
-  // what managed services are configured). Don't just refuse — redirect: the values are
+  // what managed services are configured). Redirect instead of refusing alone: the values are
   // already in the process environment, so it never needs to print them.
-  // A blocked command runs NONE of its parts: X1 run m53 lost the `mkdir -p …`
-  // chained before a blocked env read and only found out from the retry.
+  // A blocked command runs NONE of its parts: a chained setup step (such as `mkdir -p ...`)
+  // before a blocked env read does not execute, so say so explicitly.
   const envDumpSteer =
-    ' Nothing in this command ran — none of its other parts either, so run those again ' +
-    'without the dump.' +
-    ' You do NOT need to dump it: call `get_ide_state` (it returns `envVarNames`, the complete ' +
-    'list of configured env var names) or read the configured variable list in project-context. ' +
-    'The values themselves are already in `process.env` — read them IN CODE via `process.env` / ' +
-    'your config loader. Printing them only leaks secrets into the transcript. To check whether ' +
-    'ONE variable is set without printing it: `test -n "$NAME" && echo "$NAME=set" || echo "$NAME=missing"`.'
+    ' Nothing in this command ran. Run the other parts again without the environment dump. ' +
+    'Use `get_ide_state` to list configured names. Read values in code through `process.env` ' +
+    'or your config loader. Never print secrets. To check whether ONE variable is set without ' +
+    'printing it: `if test -n "$NAME"; then echo set; else echo missing; fi`.'
   const statements = executedCommands(command)
   if (
     statements.some(

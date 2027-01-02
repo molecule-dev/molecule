@@ -2938,4 +2938,129 @@ describe('W38-06 deterministic phone active-section geometry', () => {
     new Function('document', marginNotesScript)(document)
     expect(panelVisible()).toEqual(['s1'])
   })
+
+  it('W40-02: activates a short final row after long prior prose on bottom scroll, restores prior row on upward scroll, and separates follow-only vs tap-reveal dismissal', async () => {
+    vi.unstubAllGlobals()
+    const box = (top: number, bottom: number): DOMRect =>
+      ({
+        top,
+        bottom,
+        left: 0,
+        right: 390,
+        width: 390,
+        height: bottom - top,
+      }) as DOMRect
+
+    const twoMode = renderMarginNotes({
+      align: 'first-target',
+      blocks: [
+        {
+          id: 'long-prior',
+          section: 'long-prior',
+          html: '<h2>Long Prior</h2><p>Tall prose block spanning well past one phone screen.</p>',
+          noteIds: ['sum-prior'],
+        },
+        {
+          id: 'short-final',
+          section: 'short-final',
+          html: '<h2>Short Final</h2><p>Closing paragraph with both follow-only and tap notes.</p>',
+          noteIds: ['sum-final', 'follow-off', 'tap-off'],
+          marked: true,
+        },
+      ],
+      notes: [
+        { id: 'sum-prior', kind: 'summary', label: 'TL;DR', html: '<p>Prior summary.</p>' },
+        { id: 'sum-final', kind: 'summary', label: 'TL;DR', html: '<p>Final summary.</p>' },
+        {
+          id: 'follow-off',
+          kind: 'extra-follow',
+          label: 'Follow Note',
+          html: '<p>Hidden follow-only note.</p>',
+        },
+        {
+          id: 'tap-off',
+          kind: 'provenance',
+          label: 'Origin',
+          html: '<p>Tap-reveal provenance note.</p>',
+        },
+      ],
+      kinds: [
+        { id: 'summary', label: 'Summaries', defaultOn: true, panel: 'follow' },
+        { id: 'extra-follow', label: 'Extra', defaultOn: false, panel: 'follow' },
+        { id: 'provenance', label: 'Provenance', defaultOn: false, panel: 'tap' },
+      ],
+    })
+
+    document.body.innerHTML = `<header>${twoMode.switchesHtml}</header><main>${twoMode.html}</main>`
+    vi.stubGlobal('innerHeight', 844)
+    setViewportWidth(390)
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: 1644,
+    })
+
+    const strip = $<HTMLElement>('[data-mn-switches="bar"]')
+    strip.getBoundingClientRect = () => box(792, 844)
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-mn-row]')]
+    const setScrollLayout = (y: number): void => {
+      vi.stubGlobal('scrollY', y)
+      const priorTop = 40 - y
+      const priorBottom = 1440 - y
+      const finalTop = 1480 - y
+      const finalBottom = 1570 - y
+      rows[0]!.getBoundingClientRect = () => box(priorTop, priorBottom)
+      rows[0]!.querySelector<HTMLElement>('[data-mn-prose]')!.getBoundingClientRect = () =>
+        box(priorTop, priorBottom)
+      rows[0]!.querySelector<HTMLElement>('h2')!.getBoundingClientRect = () =>
+        box(priorTop, priorTop + 36)
+      rows[1]!.getBoundingClientRect = () => box(finalTop, finalBottom)
+      rows[1]!.querySelector<HTMLElement>('[data-mn-prose]')!.getBoundingClientRect = () =>
+        box(finalTop, finalBottom)
+      rows[1]!.querySelector<HTMLElement>('h2')!.getBoundingClientRect = () =>
+        box(finalTop, finalTop + 36)
+    }
+
+    setScrollLayout(0)
+    const dispose = attachMarginNotes(document)
+    try {
+      expect(panelVisible()).toEqual(['sum-prior'])
+
+      // Scroll to bottom (scrollY = 800 -> 800 + 844 === 1644): short final row activates even
+      // though long-prior still occupies the upper viewport down to y = 640.
+      setScrollLayout(800)
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['sum-final'])
+
+      // Tapping short-final reveals ONLY tap-off (panel: 'tap'), NOT follow-off (panel: 'follow' OFF).
+      const target = $<HTMLElement>('[data-mn-block="short-final"]')
+      const dismissBtn = $<HTMLElement>('[data-mn-dismiss]')
+      target.click()
+      expect(target.hasAttribute('data-mn-pinned')).toBe(true)
+      expect(dismissBtn.hidden).toBe(false)
+      expect(panelVisible()).toEqual(['sum-final', 'tap-off'])
+      expect($<HTMLElement>('[data-mn-note="follow-off"]').getAttribute('data-mn-where')).toBe(
+        'gutter',
+      )
+
+      // Dismiss restores tap-off cleanly to gutter while keeping canonical note count = 1.
+      dismissBtn.click()
+      expect(target.hasAttribute('data-mn-pinned')).toBe(false)
+      expect(dismissBtn.hidden).toBe(true)
+      expect($<HTMLElement>('[data-mn-note="tap-off"]').getAttribute('data-mn-where')).toBe(
+        'gutter',
+      )
+      expect(document.querySelectorAll('[data-mn-note="tap-off"]')).toHaveLength(1)
+      expect(panelVisible()).toEqual(['sum-final'])
+
+      // Scrolling back up restores the long prior row cleanly.
+      setScrollLayout(200)
+      window.dispatchEvent(new Event('scroll'))
+      await flushFrames()
+      expect(panelVisible()).toEqual(['sum-prior'])
+    } finally {
+      dispose()
+      vi.unstubAllGlobals()
+    }
+  })
 })

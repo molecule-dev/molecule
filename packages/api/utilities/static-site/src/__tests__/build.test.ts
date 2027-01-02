@@ -1411,4 +1411,116 @@ describe('buildSite orchestration', () => {
       }),
     ).rejects.toThrow(/Broken local image.*missing-chart\.png/)
   })
+
+  it('documents build lifecycle order and enforces later-writer precedence on duplicate normalized output paths with mounted links', async () => {
+    const indexSrc = await readFile(new URL('../index.ts', import.meta.url), 'utf8')
+    const indexDoc = indexSrc.slice(0, indexSrc.indexOf('*/'))
+    expect(indexDoc).not.toContain('\u2014')
+    expect(indexDoc).toContain('enrichPosts')
+    expect(indexDoc).toContain('extraFiles')
+    expect(indexDoc).toContain('later writers win')
+    expect(indexDoc).toContain('published.href(')
+    expect(indexDoc).toContain('withBase(')
+
+    const root = await makeTempDir('mol-dup-order-')
+    const publicDir = join(root, 'public')
+    await mkdir(join(publicDir, 'assets'), { recursive: true })
+    await writeFile(join(publicDir, 'assets', 'public-only.css'), '/* publicDir */')
+
+    const observedOrder: string[] = []
+    let themeHrefInRender: string | undefined
+    let postRouteFromPublished: string | undefined
+    let postRouteFromWithBase: string | undefined
+
+    const composed = composeBuildSiteHooks(
+      defineSiteHooks({
+        enrichPosts: (posts) => {
+          observedOrder.push('enrich-1')
+          return posts
+        },
+        extraFiles: () => {
+          observedOrder.push('extra-1')
+          return {
+            'assets\\theme.css': '/* layer-1-backslash */',
+            '/assets/extra.txt': 'first',
+          }
+        },
+      }),
+      defineSiteHooks({
+        enrichPosts: (posts) => {
+          observedOrder.push('enrich-2')
+          return posts
+        },
+        extraFiles: () => {
+          observedOrder.push('extra-2')
+          return {
+            'assets/theme.css': '/* layer-2-winner */',
+            'assets/extra.txt': 'second-winner',
+          }
+        },
+      }),
+    )
+
+    const summary = await buildSite({
+      site: {
+        rootDir: root,
+        publicDir,
+        outDir: join(root, 'dist'),
+        siteUrl: 'https://handbook.example.org',
+        basePath: '/handbook/',
+        mountBasePath: true,
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: composed,
+      loadPosts: () => [
+        { slug: 'intro', title: 'Intro', description: 'Welcome.', tags: ['guide'] },
+      ],
+      render: {
+        homePage: (site, posts, _p, _t, routes, published) => {
+          observedOrder.push('render-home')
+          themeHrefInRender = published?.href('assets/theme.css')
+          postRouteFromPublished = published?.href(routes.postPath(posts[0]!.slug))
+          postRouteFromWithBase = withBase(routes.postPath(posts[0]!.slug), site.basePath)
+          return simpleHtml(
+            site.title,
+            `<a href="${postRouteFromWithBase}">Intro</a>`,
+            themeHrefInRender,
+          )
+        },
+        postPage: (site, post, _n, _r, published) =>
+          simpleHtml(post.title, `<h1>${post.title}</h1>`, published?.href('assets/theme.css')),
+      },
+    })
+
+    expect(observedOrder).toEqual(['enrich-1', 'enrich-2', 'extra-1', 'extra-2', 'render-home'])
+    expect(themeHrefInRender).toBe('/handbook/assets/theme.css')
+    expect(postRouteFromPublished).toBeUndefined()
+    expect(postRouteFromWithBase).toBe('/handbook/posts/intro/')
+    expect(await readFile(join(summary.emitRoot, 'assets', 'theme.css'), 'utf8')).toBe(
+      '/* layer-2-winner */',
+    )
+    expect(await readFile(join(summary.emitRoot, 'assets', 'extra.txt'), 'utf8')).toBe(
+      'second-winner',
+    )
+
+    // Cross-stage duplicate path (publicDir vs extraFiles) throws a staging collision error.
+    await expect(
+      buildSite({
+        site: {
+          rootDir: root,
+          publicDir,
+          outDir: join(root, 'dist-collision'),
+          siteUrl: 'https://handbook.example.org',
+          basePath: '/',
+          loadDotEnv: false,
+          env: {},
+        },
+        hooks: defineSiteHooks({
+          extraFiles: () => ({ 'assets/public-only.css': '/* colliding */' }),
+        }),
+        loadPosts: () => [],
+      }),
+    ).rejects.toThrow(/Duplicate static output path collision/)
+  })
 })

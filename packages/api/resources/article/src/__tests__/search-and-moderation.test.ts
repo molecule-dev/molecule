@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { setPool, setStore } from '@molecule/api-database'
 import { createMigrator, createPool, createStore } from '@molecule/api-database-sqlite'
-import { setProvider } from '@molecule/api-search'
+import { hasProvider, setProvider } from '@molecule/api-search'
 import { createProvider as createSqliteSearchProvider } from '@molecule/api-search-sqlite'
 
 import {
@@ -40,7 +40,6 @@ describe('@molecule/api-resource-article bonded search & comment moderation', ()
     pool = createPool({ path: dbPath })
     setPool(pool)
     setStore(createStore(pool))
-    setProvider(createSqliteSearchProvider())
   })
 
   afterEach(async () => {
@@ -50,7 +49,37 @@ describe('@molecule/api-resource-article bonded search & comment moderation', ()
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it('falls back to database ilike search when search is unbonded or query has no search tokens', async () => {
+    expect(hasProvider()).toBe(false)
+    const pub = await createArticle('author-1', {
+      title: 'Unbonded Search Guide',
+      description: 'Database fallback coverage',
+      body: 'Works without a search provider bond.',
+      tagList: ['fallback'],
+      status: 'published',
+    })
+    await createArticle('author-1', {
+      title: 'Hidden Unbonded Draft',
+      body: 'Draft matching Unbonded keyword.',
+      status: 'draft',
+    })
+
+    // Unbonded search still matches published articles and hides drafts from anonymous viewers.
+    const hits = await listArticles({ q: 'Unbonded' })
+    expect(hits.total).toBe(1)
+    expect(hits.data.map((a) => a.id)).toEqual([pub.id])
+
+    // Author requesting status='all' sees both matches through the same fallback.
+    const authorHits = await listArticles({ q: 'Unbonded', status: 'all', viewerId: 'author-1' })
+    expect(authorHits.total).toBe(2)
+
+    // No-token punctuation queries do not match everything via wildcard expansion.
+    expect((await listArticles({ q: '---' })).total).toBe(0)
+  })
+
   it('indexes articles into the bonded search provider on create, update, and delete', async () => {
+    setProvider(createSqliteSearchProvider())
+    expect(hasProvider()).toBe(true)
     const a1 = await createArticle('author-1', {
       title: 'SQLite Full-Text Search',
       description: 'Indexing notes',
@@ -174,5 +203,17 @@ describe('@molecule/api-resource-article bonded search & comment moderation', ()
     if (editedPublished.status !== 'ok') return
     expect(editedPublished.article.slug).toBe(originalSlug)
     expect(editedPublished.article.title).toBe('Updated Published Headline')
+  })
+
+  it('documents bonded search, unbonded/no-token fallback, and moderation role separation in src/index.ts', () => {
+    const indexSrc = readFileSync(new URL('../index.ts', import.meta.url), 'utf-8')
+    expect(indexSrc.includes('\u2014')).toBe(false)
+    const beforeRemarks = indexSrc.split('@remarks')[0] ?? ''
+    expect(beforeRemarks).toMatch(/@molecule\/api-search/i)
+    expect(beforeRemarks).toMatch(/ilike/i)
+    expect(beforeRemarks).toMatch(/no-token|symbol/i)
+    expect(beforeRemarks).toMatch(/bystander/i)
+    expect(beforeRemarks).toMatch(/204/)
+    expect(beforeRemarks).toMatch(/403/)
   })
 })

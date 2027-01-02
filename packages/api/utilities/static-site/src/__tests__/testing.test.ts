@@ -1017,4 +1017,158 @@ describe('@molecule/api-static-site/testing', () => {
       }),
     ).rejects.toThrow(/cold-keyless build must not create a summary cache file/i)
   })
+
+  it('documents and enforces plain/mixed page asset emission, switchesHtml separation, surviving provenance notes, and mounted links', async () => {
+    const srcDir = join(dirname(__filename), '..')
+    const annotatedDoc = readFileSync(join(srcDir, 'annotated.ts'), 'utf8')
+    const indexDoc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    expect(annotatedDoc).toContain('### Build Lifecycle and Artifacts')
+    expect(annotatedDoc).toContain('switchesHtml')
+    expect(annotatedDoc).toContain('provenance.json')
+    expect(indexDoc).toContain('assertAnnotatedSummaryCacheRoundtrip')
+
+    const mgr = createStaticSiteFixtureManager()
+    managers.push(mgr)
+    const aiParagraph =
+      'Replication workers flush write-ahead log segments across three zones before acknowledging durable commits to clients.'
+    const transcriptMd = [
+      '# Codex conversation',
+      'Model: prov-author-v2',
+      '',
+      '## User',
+      'Document how replication workers achieve durable commits.',
+      '',
+      '## Assistant',
+      aiParagraph,
+    ].join('\n')
+
+    // 1. Mixed site mounted at /docs/: one annotated post (keyless cold, summaries unavailable, provenance survives) + one plain post.
+    const mixedFixture = mgr.create(
+      {
+        'annotated-post.md': `---\ntitle: Annotated\ndate: 2026-04-01\ndescription: Has provenance.\ntags: [storage]\ntranscripts: [session.md]\n---\n\n## Durability\n\n${aiParagraph}\n`,
+        'plain-post.md':
+          '---\ntitle: Plain\ndate: 2026-04-02\ndescription: No notes.\ntags: [notes]\n---\n\n## Short\n\nBrief human note.\n',
+      },
+      { extraFiles: { 'transcripts/session.md': transcriptMd } },
+    )
+
+    const loadPosts = (postsDir: string): AnnotatablePost[] =>
+      readdirSync(postsDir)
+        .filter((f) => f.endsWith('.md'))
+        .sort()
+        .map((file) => {
+          const raw = readFileSync(join(postsDir, file), 'utf8')
+          const { meta, body } = parseFrontMatter(raw)
+          return {
+            slug: file.replace(/\.md$/, ''),
+            title: String(meta.title),
+            date: String(meta.date),
+            description: String(meta.description),
+            tags: Array.isArray(meta.tags) ? meta.tags.map(String) : [],
+            frontMatter: meta,
+            body,
+            rawMarkdown: raw,
+          }
+        })
+
+    const renderedPages = new Map<string, ReturnType<typeof resolveAnnotatedPageRender>>()
+    const mixedSummary = await engineBuildSite<AnnotatablePost>({
+      site: {
+        rootDir: mixedFixture.root,
+        postsDir: mixedFixture.postsDir,
+        publicDir: mixedFixture.publicDir,
+        outDir: join(mixedFixture.root, 'dist-mixed'),
+        siteUrl: 'https://docs.example.org',
+        basePath: '/docs/',
+        mountBasePath: true,
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        cache: createMemorySummaryCache({ isolated: true }),
+        summarizers: [],
+        sectionPolicy: { minWords: 10, maxWords: 25, maxCharacters: 160, includeLead: false },
+      }),
+      loadPosts: (s) => loadPosts(s.postsDir),
+      render: {
+        homePage: (s, ps, _p, _t, routes, pub) => {
+          const page = resolveAnnotatedPageRender({ site: s, published: pub })
+          const links = ps
+            .map(
+              (p) =>
+                `<a href="${escapeHtml(withBase(routes.postPath(p.slug), s.basePath))}">${escapeHtml(p.title)}</a>`,
+            )
+            .join('')
+          return `<!doctype html><html><head>${page.headStyles}</head><body>${links}${page.bodyEndExtra}</body></html>`
+        },
+        postPage: (s, post, _n, routes, pub) => {
+          const page = resolveAnnotatedPageRender({ site: s, post, routes, published: pub })
+          renderedPages.set(post.slug, page)
+          return `<!doctype html><html><head>${page.headStyles}</head><body>${page.switchesHtml}${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+        },
+      },
+    })
+
+    const annotatedPage = renderedPages.get('annotated-post')!
+    const plainPage = renderedPages.get('plain-post')!
+
+    // Summaries unavailable, yet provenance.json still carries notes -> hasNotes true, switchesHtml separate from bodyHtml, JS emitted.
+    const summariesJson = JSON.parse(
+      readFileSync(join(mixedSummary.emitRoot, 'posts/annotated-post/summaries.json'), 'utf8'),
+    ) as Array<{ available: boolean; reason?: string }>
+    expect(summariesJson).toHaveLength(1)
+    expect(summariesJson[0]).toMatchObject({ available: false, reason: 'provider-missing' })
+    expect(annotatedPage.hasNotes).toBe(true)
+    expect(annotatedPage.switchesHtml.length).toBeGreaterThan(0)
+    expect(annotatedPage.bodyHtml).not.toContain(annotatedPage.switchesHtml)
+    expect(annotatedPage.headStyles).toContain('/docs/margin-notes.css')
+    expect(annotatedPage.bodyEndExtra).toContain('/docs/margin-notes.js')
+    expect(annotatedPage.links.provenance?.href).toBe('/docs/posts/annotated-post/provenance.json')
+    expect(annotatedPage.links.summaries?.href).toBe('/docs/posts/annotated-post/summaries.json')
+    expect(annotatedPage.links.transcripts.map((t) => t.href)).toEqual([
+      '/docs/posts/annotated-post/transcripts/session.md',
+    ])
+
+    // Plain sibling receives common CSS but zero switchesHtml and zero margin-notes.js script tag.
+    expect(plainPage.hasNotes).toBe(false)
+    expect(plainPage.headStyles).toContain('/docs/margin-notes.css')
+    expect(plainPage.switchesHtml).toBe('')
+    expect(plainPage.bodyEndExtra).toBe('')
+
+    // 2. All-plain site emits margin-notes.css and omits margin-notes.js completely.
+    const plainOnlyFixture = mgr.create({
+      'only-plain.md':
+        '---\ntitle: Only Plain\ndate: 2026-04-03\ndescription: Plain.\ntags: [notes]\n---\n\n## Intro\n\nShort human prose.\n',
+    })
+    let seenJsHref: string | undefined = 'sentinel'
+    const plainSummary = await engineBuildSite<AnnotatablePost>({
+      site: {
+        rootDir: plainOnlyFixture.root,
+        postsDir: plainOnlyFixture.postsDir,
+        publicDir: plainOnlyFixture.publicDir,
+        outDir: join(plainOnlyFixture.root, 'dist-plain'),
+        siteUrl: 'https://docs.example.org',
+        basePath: '/docs/',
+        mountBasePath: true,
+        loadDotEnv: false,
+        env: {},
+      },
+      hooks: createAnnotatedSiteHooks<AnnotatablePost>({
+        cache: createMemorySummaryCache({ isolated: true }),
+        summarizers: [],
+        sectionPolicy: { minWords: 40 },
+      }),
+      loadPosts: (s) => loadPosts(s.postsDir),
+      render: {
+        postPage: (s, post, _n, routes, pub) => {
+          seenJsHref = pub?.href('margin-notes.js')
+          const page = resolveAnnotatedPageRender({ site: s, post, routes, published: pub })
+          return `<!doctype html><html><head>${page.headStyles}</head><body>${page.switchesHtml}${page.bodyHtml}${page.bodyEndExtra}</body></html>`
+        },
+      },
+    })
+    expect(seenJsHref).toBeUndefined()
+    expect(existsSync(join(plainSummary.emitRoot, 'margin-notes.css'))).toBe(true)
+    expect(existsSync(join(plainSummary.emitRoot, 'margin-notes.js'))).toBe(false)
+  })
 })

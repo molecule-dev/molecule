@@ -12,10 +12,11 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { commandWithPlan, createCommandPlan } from '../command-plan.js'
 import { suiteRunExitCode } from '../cut-run.js'
+import { buildTools } from '../tools.js'
 import {
   checkBlockedCommand,
   earlyReturnCause,
@@ -323,10 +324,84 @@ describe('checkBlockedCommand', () => {
     expect(checkBlockedCommand('cat -n /proc/self/environ')).not.toBeNull()
   })
 
-  it('says a blocked command ran none of its parts (X1 m53 lost a chained mkdir)', () => {
-    expect(checkBlockedCommand('mkdir -p /workspace/x && env | grep URL')).toMatch(
-      /Nothing in this command ran — none of its other parts either/,
-    )
+  it('says a blocked command ran none of its parts with clean copy, zero em-dashes, and zero execution', async () => {
+    const blockedCommands = [
+      'mkdir -p /workspace/x && env | grep URL',
+      'xxd < /proc/self/environ',
+      'sha256sum < /etc/mol/env',
+      'node -e "console.log(process.env)"',
+    ]
+    for (const cmd of blockedCommands) {
+      const msg = checkBlockedCommand(cmd)
+      expect(msg).not.toBeNull()
+      expect(msg).not.toContain('\u2014')
+      expect(msg).toContain(
+        'Nothing in this command ran. Run the other parts again without the environment dump. ' +
+          'Use `get_ide_state` to list configured names. Read values in code through `process.env` ' +
+          'or your config loader. Never print secrets.',
+      )
+      const suggested = /`((?:if )?test -n [^`]+)`/.exec(msg ?? '')?.[1]
+      expect(suggested).toBe('if test -n "$NAME"; then echo set; else echo missing; fi')
+      expect(checkBlockedCommand(suggested!.replaceAll('NAME', 'DATABASE_URL'))).toBeNull()
+    }
+
+    // Exercise the exact suggested presence check with a dummy value and an unset variable.
+    const steer = checkBlockedCommand('env | grep SECRET') ?? ''
+    const suggested = /`((?:if )?test -n [^`]+)`/.exec(steer)?.[1]
+    expect(suggested).toBeDefined()
+    const setOut = execFileSync('sh', ['-c', suggested!], {
+      env: { PATH: process.env.PATH, NAME: 'fixture_only' },
+      encoding: 'utf8',
+    })
+    expect(setOut).toBe('set\n')
+    expect(setOut).not.toContain('fixture_only')
+    const unsetOut = execFileSync('sh', ['-c', suggested!], {
+      env: { PATH: process.env.PATH },
+      encoding: 'utf8',
+    })
+    expect(unsetOut).toBe('missing\n')
+    const emptyOut = execFileSync('sh', ['-c', suggested!], {
+      env: { PATH: process.env.PATH, NAME: '' },
+      encoding: 'utf8',
+    })
+    expect(emptyOut).toBe('missing\n')
+    const namedCmd = suggested!.replaceAll('NAME', 'DATABASE_URL')
+    expect(checkBlockedCommand(namedCmd)).toBeNull()
+    const namedSetOut = execFileSync('sh', ['-c', namedCmd], {
+      env: { PATH: process.env.PATH, DATABASE_URL: 'fixture_db_secret' },
+      encoding: 'utf8',
+    })
+    expect(namedSetOut).toBe('set\n')
+    expect(namedSetOut).not.toContain('fixture_db_secret')
+
+    // Keep the checkBlockedCommand source comment generic without benchmark run identifiers.
+    const utilitiesSrc = readFileSync(new URL('../utilities.ts', import.meta.url), 'utf8')
+    const fnStart = utilitiesSrc.indexOf('export function checkBlockedCommand(')
+    const fnSlice = utilitiesSrc.slice(fnStart, fnStart + 1400)
+    expect(fnSlice).not.toMatch(/\bX1\s+run\s+m\d+\b/i)
+
+    const run = vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 }))
+    const execTool = buildTools(
+      {
+        projectRoot: '/workspace',
+        readFile: vi.fn(async () => ''),
+        writeFile: vi.fn(async () => undefined),
+        deleteFile: vi.fn(async () => undefined),
+        readDir: vi.fn(async () => []),
+        run,
+      },
+      { blockDangerousCommands: true },
+    ).find((t) => t.name === 'exec_command')!
+
+    for (const chain of [
+      'mkdir -p /workspace/x && env | grep URL',
+      'env | grep URL && mkdir -p /workspace/y',
+    ]) {
+      const result = (await execTool.execute({ command: chain })) as { error?: string }
+      expect(result.error).toContain('Nothing in this command ran.')
+      expect(result.error).not.toContain('\u2014')
+    }
+    expect(run).not.toHaveBeenCalled()
   })
 
   it('still blocks env when it dumps: bare, -0, piped, redirected, chained', () => {
@@ -345,11 +420,18 @@ describe('checkBlockedCommand', () => {
     expect(checkBlockedCommand('printenv')).toMatch(/dumping environment variables/)
   })
 
-  it('names a way to check one variable, and that way is allowed', () => {
+  it('names a way to check one variable, and that way is allowed without printing the value', () => {
     const steer = checkBlockedCommand('printenv | grep DEEPSEEK') ?? ''
-    const suggested = /`(test -n [^`]+)`/.exec(steer)?.[1]
+    const suggested = /`((?:if )?test -n [^`]+)`/.exec(steer)?.[1]
     expect(suggested).toBeDefined()
-    expect(checkBlockedCommand(suggested!.replace('NAME', 'DEEPSEEK_API_KEY'))).toBeNull()
+    const substituted = suggested!.replaceAll('NAME', 'DEEPSEEK_API_KEY')
+    expect(checkBlockedCommand(substituted)).toBeNull()
+    const out = execFileSync('sh', ['-c', substituted], {
+      env: { PATH: process.env.PATH, DEEPSEEK_API_KEY: 'fixture_key_sentinel' },
+      encoding: 'utf8',
+    })
+    expect(out).toBe('set\n')
+    expect(out).not.toContain('fixture_key_sentinel')
   })
 
   it('blocks env through sh -c wrapper', () => {

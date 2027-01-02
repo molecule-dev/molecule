@@ -2012,4 +2012,194 @@ describe('@molecule/app-margin-notes-html/testing structural helpers', () => {
       rmSync(tempDir, { recursive: true, force: true })
     }
   })
+
+  it('W40-02: enforces compact right-at-import verifier tables, single multi-viewport starter example, caller checkId survival, tap-mode enforcement, and failed-asset rejection', async () => {
+    const srcDir = join(dirname(__filename), '..')
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    const testingSrc = readFileSync(join(srcDir, 'testing.ts'), 'utf8')
+    expect(indexSrc).not.toContain('\u2014')
+    expect(testingSrc).not.toContain('\u2014')
+
+    const indexDoc = indexSrc.slice(0, indexSrc.indexOf('*/'))
+    const testingDoc = testingSrc.slice(0, testingSrc.indexOf('*/'))
+
+    // Both index.ts and testing.ts expose a compact verifier choice table naming required page state,
+    // options, and returned measurements.
+    for (const [label, doc] of [
+      ['index.ts', indexDoc],
+      ['testing.ts', testingDoc],
+    ] as const) {
+      expect(doc, `${label} required page state column`).toContain('Required page state')
+      expect(doc, `${label} desktop verifier row`).toContain('verifyMarginNotesDesktopPage')
+      expect(doc, `${label} plain verifier row`).toContain('verifyMarginNotesPlainPage')
+      expect(doc, `${label} phone verifier row`).toContain('verifyMarginNotesPhonePage')
+      expect(doc, `${label} relative annotated href`).toContain("'./posts/annotated/'")
+      expect(doc, `${label} relative plain href`).toContain("'./posts/plain/'")
+      expect(doc, `${label} baseURL forwarding`).toContain('baseURL')
+      expect(doc, `${label} expectedProseFontSizePx`).toContain('expectedProseFontSizePx')
+      expect(doc, `${label} requireTapKind`).toContain('requireTapKind: true')
+    }
+
+    // testing.ts replaces redundant long starter examples with one multi-viewport starter example
+    // while keeping short atomic helper links and the specialized Observation/Scroll section.
+    expect(testingDoc).not.toContain('### Multi-Viewport Desktop, Plain, and Phone Verification')
+    expect(testingDoc).toContain('### Observation, Scroll & Measurement Examples')
+    const testingExamples = [
+      ...testingDoc.matchAll(/@example[\s\S]*?```typescript\n([\s\S]*?)```/g),
+    ].map((m) =>
+      m[1]!
+        .split('\n')
+        .map((line) => line.replace(/^\s*\*\s?/, ''))
+        .join('\n')
+        .trim(),
+    )
+    expect(testingExamples).toHaveLength(1)
+    expect(testingExamples[0]).toContain('verifyMarginNotesDesktopPage')
+    expect(testingExamples[0]).toContain('verifyMarginNotesPlainPage')
+    expect(testingExamples[0]).toContain('verifyMarginNotesPhonePage')
+    expect(testingExamples[0]).toContain('scroll: true')
+    expect(testingExamples[0]).toContain('baseURL')
+
+    // Compile the starter multi-viewport example in testing.ts under strict TypeScript.
+    const tempDir = mkdtempSync(join(tmpdir(), 'mn-w40-testing-example-'))
+    try {
+      const testingTsPath = join(srcDir, 'testing.ts').replace(/\.ts$/, '.js')
+      const rewritten = testingExamples[0]!.replace(
+        "'@molecule/app-margin-notes-html/testing'",
+        JSON.stringify(testingTsPath),
+      )
+      const exampleFile = join(tempDir, 'starter-example.mts')
+      writeFileSync(exampleFile, `${rewritten}\nexport {}\n`, 'utf8')
+      const nodeModulesRoot = join(srcDir, '..', '..', '..', '..', '..', 'node_modules')
+      const program = ts.createProgram([exampleFile], {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        typeRoots: [join(nodeModulesRoot, '@types')],
+        baseUrl: nodeModulesRoot,
+        paths: { '@playwright/test': [join(nodeModulesRoot, '@playwright/test/index.d.ts')] },
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+      })
+      const diagnostics = ts
+        .getPreEmitDiagnostics(program)
+        .filter((d) => d.file?.fileName === exampleFile)
+      expect(diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual(
+        [],
+      )
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+
+    // Caller checkIds survive across phone and plain composed verifiers; failed tap expectations
+    // stay red while follow-only passes when requireTapKind is false; failed assets reject loudly.
+    const followOnlyPhonePage: MarginNotesPageLike = {
+      evaluate: async <R>(): Promise<R> =>
+        ({
+          found: true,
+          viewportWidth: 390,
+          viewportHeight: 844,
+          hasNotes: true,
+          attached: true,
+          barVisible: true,
+          barPosition: 'fixed',
+          barHeightPx: 54,
+          barBottomGapPx: 0,
+          barSpaceReservedPx: 70,
+          readingLineTopPx: 16,
+          sideHidden: true,
+          canonicalNoteCount: 2,
+          duplicateIds: [],
+          horizontalOverflowPx: 0,
+          proseFontSizePx: 18,
+          proseFontFamily: 'system-ui, sans-serif',
+          initialPanelOpenHeightPx: 96,
+          initialPanelNoteFontSizePx: 14.4,
+          initialPanelNoteFontFamily: 'system-ui, sans-serif',
+          chosenTapKind: null,
+          targetNoteId: null,
+          resolvedTargetSelector: null,
+          barSwitchChecked: false,
+        }) as R,
+      locator: () => makeStubLocator(),
+    }
+
+    await expect(
+      verifyMarginNotesPhonePage(followOnlyPhonePage, {
+        panel: { requireTapKind: true },
+        switches: false,
+        tapTargets: false,
+        assets: false,
+      }),
+    ).rejects.toThrow(/tap-kind/i)
+
+    const phoneInfo: MarginNotesTestInfoLike = { annotations: [] }
+    const followOnlyPass = await verifyMarginNotesPhonePage(followOnlyPhonePage, {
+      testInfo: phoneInfo,
+      emitStdout: false,
+      panel: { requireTapKind: false },
+      switches: false,
+      tapTargets: false,
+      assets: false,
+      checkIds: { phonePanel: 'CHECK 41 [chk-41414141]' },
+    })
+    expect(followOnlyPass.measurements.map((m) => m.checkId)).toEqual(['CHECK 41 [chk-41414141]'])
+    expect(phoneInfo.annotations).toHaveLength(1)
+    expect(phoneInfo.annotations[0]?.description).toContain('CHECK 41 [chk-41414141]')
+
+    const failedAssetPlainPage: MarginNotesPageLike = {
+      evaluate: async <R>(_fn: unknown, arg?: unknown): Promise<R> => {
+        const a = (arg ?? {}) as Record<string, unknown>
+        if ('checkAssets' in a) {
+          return {
+            pageUrl: 'http://127.0.0.1/posts/plain/',
+            hasRoot: true,
+            hasNotes: false,
+            attached: false,
+            measureDefined: true,
+            stylesheetCount: 1,
+            scriptCount: 1,
+            inlineScriptCount: 0,
+            checkedLinkCount: 1,
+            jsonLinkCount: 0,
+            fragmentLinkCount: 0,
+            hasMarginNotesCssRef: true,
+            hasMarginNotesJsRef: true,
+            resources: [
+              {
+                kind: 'stylesheet',
+                url: 'http://127.0.0.1/margin-notes.css',
+                status: 404,
+                contentType: 'text/plain',
+                byteLength: 0,
+              },
+            ],
+            failures: ['stylesheet http://127.0.0.1/margin-notes.css returned HTTP 404'],
+          } as R
+        }
+        return {
+          found: true,
+          viewportWidth: 1280,
+          hasNotes: false,
+          attached: false,
+          gutterCount: 0,
+          barCount: 0,
+          noteCount: 0,
+          switchCount: 0,
+          rootWidthPx: 576,
+          centeredOffsetPx: 0,
+          measure: '36rem',
+          proseFontSizePx: 20,
+          proseLineHeightPx: 32,
+          proseFontFamily: 'system-ui, sans-serif',
+          horizontalOverflowPx: 0,
+        } as R
+      },
+      locator: () => makeStubLocator(),
+    }
+    await expect(
+      verifyMarginNotesPlainPage(failedAssetPlainPage, { expectedProseFontSizePx: 20 }),
+    ).rejects.toThrow(/404|margin-notes\.js/i)
+  })
 })

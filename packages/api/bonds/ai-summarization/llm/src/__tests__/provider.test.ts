@@ -1223,4 +1223,164 @@ describe('ai-summarization-llm provider', () => {
     expect(resolved.llmConfig?.model).toBe('deep-chain-model-v1')
     expect(resolved.llmConfig?.aiProvider).toBe(ai)
   })
+
+  it('publishes consolidated transport, onCapFailure, attempt-model, and non-localized testing contract and matches captured requests', async () => {
+    const srcDir = join(dirname(__filename), '..')
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    const indexDoc = indexSrc.slice(0, indexSrc.indexOf('*/'))
+
+    expect(indexSrc).not.toContain('\u2014')
+    expect(indexDoc).toContain('### Transport and Cache Contract')
+    expect(indexDoc).toContain("onCapFailure: 'throw'")
+    expect(indexDoc).toContain("onCapFailure: 'empty'")
+    expect(indexDoc).toContain('withinCap: false')
+    expect(indexDoc).toContain('No usable candidate')
+    expect(indexDoc).toContain('Testing State and Constraints')
+
+    // 1. Captured provider request layout & valid-on-retry without matching localized retry strings.
+    const calls: ChatParams[] = []
+    const retryReplies = [
+      {
+        text: 'First attempt exceeds our five word ceiling by a wide margin today.',
+        model: 'attempt-1-model',
+      },
+      { text: 'Concise retry summary works.', model: 'attempt-2-model' },
+    ]
+    const retryAi: AIProvider = {
+      name: 'truth-table-ai',
+      async *chat(params) {
+        const idx = calls.length
+        calls.push({
+          ...params,
+          messages: params.messages.map((m) => ({ ...m })),
+        })
+        const step = retryReplies[Math.min(idx, retryReplies.length - 1)]!
+        yield { type: 'text' as const, content: step.text }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 10, outputTokens: 6 },
+          provider: { model: step.model },
+        }
+      },
+    }
+
+    const retried = await createProvider({ aiProvider: retryAi }).summarize({
+      text: 'SOURCE_TEXT_BODY: Storage nodes replicate logs.',
+      focus: 'FOCUS_ANGLE: durability',
+      format: 'tldr',
+      maxWords: 5,
+      maxCharacters: 60,
+      attempts: 3,
+    })
+    expect(calls).toHaveLength(2)
+    expect(calls[0]!.messages).toEqual([
+      { role: 'user', content: 'SOURCE_TEXT_BODY: Storage nodes replicate logs.' },
+    ])
+    expect(calls[0]!.system).toContain('FOCUS_ANGLE: durability')
+    expect(calls[0]!.system).not.toContain('SOURCE_TEXT_BODY')
+    expect(calls[1]!.system).toBe(calls[0]!.system)
+    expect(calls[1]!.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user'])
+    expect(retried).toMatchObject({
+      summary: 'Concise retry summary works.',
+      withinCap: true,
+      attempts: 2,
+      model: 'attempt-2-model',
+      prompt: calls[0]!.system,
+      constraints: { maxWords: 5, maxCharacters: 60, sentences: 1, maxAttempts: 3 },
+    })
+
+    // 2. Direct default onCapFailure: 'throw' returns closest complete over-cap candidate with withinCap: false and its OWN attempt model.
+    let overCapIdx = 0
+    const overCapAi: AIProvider = {
+      name: 'overcap-model-ai',
+      async *chat() {
+        overCapIdx += 1
+        if (overCapIdx === 1) {
+          yield { type: 'text' as const, content: 'One two three four five six.' }
+          yield {
+            type: 'done' as const,
+            usage: { inputTokens: 8, outputTokens: 6 },
+            provider: { model: 'winner-attempt-1' },
+          }
+          return
+        }
+        yield {
+          type: 'text' as const,
+          content: 'One two three four five six seven eight nine ten eleven.',
+        }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 8, outputTokens: 11 },
+          provider: { model: 'longer-attempt-2' },
+        }
+      },
+    }
+    const overCapRes = await createProvider({ aiProvider: overCapAi }).summarize({
+      text: 'Source prose for over-cap test.',
+      format: 'tldr',
+      maxWords: 4,
+      attempts: 2,
+    })
+    expect(overCapRes).toMatchObject({
+      summary: 'One two three four five six.',
+      withinCap: false,
+      attempts: 2,
+      model: 'winner-attempt-1',
+    })
+
+    // 3. Direct default onCapFailure: 'throw' throws when zero usable candidates exist (empty/fragment or validator rejects all).
+    const emptyAi = makeFakeAI(['   '], { inputTokens: 5, outputTokens: 1 }, { model: 'empty-m1' })
+    await expect(
+      createProvider({ aiProvider: emptyAi.ai }).summarize({
+        text: 'Source prose.',
+        format: 'tldr',
+        maxWords: 5,
+        attempts: 2,
+      }),
+    ).rejects.toThrow(Error)
+
+    const rejectedAi = makeFakeAI(
+      ['DRAFT placeholder.'],
+      { inputTokens: 5, outputTokens: 3 },
+      { model: 'rej-m1' },
+    )
+    await expect(
+      createProvider({ aiProvider: rejectedAi.ai }).summarize({
+        text: 'Source prose.',
+        format: 'tldr',
+        maxWords: 5,
+        attempts: 2,
+        validateSummary: (s) => !s.includes('DRAFT'),
+      }),
+    ).rejects.toThrow(Error)
+
+    // 4. onCapFailure: 'empty' returns empty unsuccessful result for over-cap and validator-rejected runs without throwing.
+    const emptyOnOverCap = await createProvider({ aiProvider: overCapAi }).summarize({
+      text: 'Source prose.',
+      format: 'tldr',
+      maxWords: 4,
+      attempts: 2,
+      onCapFailure: 'empty',
+    })
+    expect(emptyOnOverCap).toMatchObject({
+      summary: '',
+      withinCap: false,
+      attempts: 2,
+    })
+
+    const emptyOnValidator = await createProvider({ aiProvider: rejectedAi.ai }).summarize({
+      text: 'Source prose.',
+      format: 'tldr',
+      maxWords: 5,
+      attempts: 2,
+      onCapFailure: 'empty',
+      validateSummary: (s) => !s.includes('DRAFT'),
+    })
+    expect(emptyOnValidator).toMatchObject({
+      summary: '',
+      withinCap: false,
+      attempts: 2,
+      rejectionReason: 'invalid-output',
+    })
+  })
 })

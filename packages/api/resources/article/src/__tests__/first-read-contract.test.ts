@@ -36,7 +36,9 @@ import * as rootExports from '../index.js'
 import {
   allTags,
   ARTICLE_LIMITS,
+  ArticleFeatureUnavailableError,
   createArticle,
+  createArticleSchema,
   deleteArticle,
   getArticleBySlug,
   listArticles,
@@ -138,6 +140,10 @@ describe('first-read contract documentation and exports', () => {
     expect(beforeFirstH2).toContain('TagCount[]')
     expect(beforeFirstH2).toContain('preserveSlug')
     expect(beforeFirstH2).toMatch(/status=draft\\\|all.*viewer/i)
+    expect(beforeFirstH2).toMatch(/metadataSchema/i)
+    expect(beforeFirstH2).toContain("typeof value === 'string'")
+    expect(beforeFirstH2).toMatch(/@molecule\/api-search.*ilike/i)
+    expect(beforeFirstH2).toMatch(/moderate[\s\S]*204[\s\S]*403/i)
     expect(doc).toMatch(/status=all.*viewer/i)
 
     // Named validation section listing every real ARTICLE_LIMITS constant and exact value.
@@ -509,5 +515,186 @@ describe('documented HTTP and service response shapes, defaults, access, and lim
     const slug = (created.body as { slug: string }).slug
     expect((await getArticleBySlug(slug, 'alice'))?.slug).toBe(slug)
     expect((await deleteArticle(slug, 'alice')).status).toBe('ok')
+  })
+
+  it('omits client metadata by default and narrows schema-enabled metadata safely', async () => {
+    const { z } = await import('zod')
+
+    // Default router strips client-supplied metadata at the HTTP boundary.
+    const omitted = await call('/articles', 'POST', 'alice', {
+      title: 'Default No Metadata',
+      body: 'Body text',
+      metadata: { subtitle: 'Ignored without metadataSchema' },
+    })
+    expect(omitted.status).toBe(201)
+    expect((omitted.body as { metadata?: Record<string, unknown> }).metadata).toBeUndefined()
+
+    // Opt-in metadataSchema persists validated fields; consumers narrow unknown values before JSX.
+    const appWithMeta = express()
+    appWithMeta.use(express.json({ limit: '1mb' }))
+    appWithMeta.use((req, res, next) => {
+      const userId = req.header('X-Test-User')
+      if (userId) res.locals.session = { userId }
+      next()
+    })
+    appWithMeta.use(
+      createArticleRouter({
+        rateLimit: false,
+        metadataSchema: z.object({ subtitle: z.string().max(120).optional() }).strict(),
+      }),
+    )
+    const metaServer = appWithMeta.listen(0, '127.0.0.1')
+    await new Promise<void>((resolve, reject) => {
+      metaServer.once('listening', resolve)
+      metaServer.once('error', reject)
+    })
+    try {
+      const addr = metaServer.address()
+      if (!addr || typeof addr === 'string') throw new Error('Expected TCP address')
+      const base = `http://127.0.0.1:${addr.port}`
+
+      const invalid = await fetch(`${base}/articles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Test-User': 'alice' },
+        body: JSON.stringify({
+          title: 'Bad Metadata',
+          body: 'Body text',
+          metadata: { unexpected: true },
+        }),
+      })
+      expect(invalid.status).toBe(400)
+
+      const valid = await fetch(`${base}/articles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Test-User': 'alice' },
+        body: JSON.stringify({
+          title: 'Enabled Metadata',
+          body: 'Body text',
+          metadata: { subtitle: 'Short summary' },
+        }),
+      })
+      expect(valid.status).toBe(201)
+      const saved = (await valid.json()) as { metadata?: Record<string, unknown> }
+      const rawSubtitle = saved.metadata?.subtitle
+      const displaySubtitle = typeof rawSubtitle === 'string' ? rawSubtitle : ''
+      expect(displaySubtitle).toBe('Short summary')
+    } finally {
+      metaServer.closeAllConnections()
+      await new Promise<void>((resolve, reject) =>
+        metaServer.close((err) => (err ? reject(err) : resolve())),
+      )
+    }
+
+    // Strict TypeScript enforces narrowing Article.metadata values before treating them as string.
+    const rootImport = JSON.stringify(INDEX_PATH.replace(/\.ts$/, '.js'))
+    const unnarrowed = compileConsumer(`
+      import type { Article } from ${rootImport}
+      export function readSubtitle(article: Article): string {
+        return article.metadata?.subtitle ?? ''
+      }
+    `)
+    expect(unnarrowed.some((d) => d.code === 2322)).toBe(true)
+
+    const narrowed = compileConsumer(`
+      import type { Article, PaginatedArticles, TagCount } from ${rootImport}
+      export function summarize(article: Article, page: PaginatedArticles, tags: TagCount[]): string {
+        const value = article.metadata?.subtitle
+        const subtitle = typeof value === 'string' ? value : ''
+        return subtitle + ':' + String(page.total) + ':' + String(tags.length)
+      }
+    `)
+    expect(narrowed).toEqual([])
+  })
+
+  it('scopes listArticles non-throwing guarantee to auth filtering and documents createSchema/updateSchema metadata override', async () => {
+    const { z } = await import('zod')
+
+    // 1. Direct listArticles() auth filtering never throws:
+    //    - status='draft' without viewerId or cross-author returns empty page
+    //    - status='all' without viewerId or cross-author falls back to published-only
+    await createArticle('alice', {
+      title: 'Alice Public',
+      body: 'Public body',
+      status: 'published',
+    })
+    await createArticle('alice', { title: 'Alice Draft', body: 'Draft body', status: 'draft' })
+
+    expect(await listArticles({ status: 'draft' })).toMatchObject({ data: [], total: 0 })
+    expect(
+      await listArticles({ status: 'draft', authorId: 'alice', viewerId: 'bob' }),
+    ).toMatchObject({ data: [], total: 0 })
+
+    const anonAll = await listArticles({ status: 'all' })
+    expect(anonAll.total).toBe(1)
+    expect(anonAll.data.map((a) => a.status)).toEqual(['published'])
+
+    const crossAuthorAll = await listArticles({
+      status: 'all',
+      authorId: 'alice',
+      viewerId: 'bob',
+    })
+    expect(crossAuthorAll.total).toBe(1)
+    expect(crossAuthorAll.data.map((a) => a.status)).toEqual(['published'])
+
+    // 2. listArticles() DOES throw ArticleFeatureUnavailableError when requireFavoritesStorage: true
+    //    and the optional reactions table is absent.
+    await expect(
+      listArticles({ favoritedBy: 'u', requireFavoritesStorage: true }),
+    ).rejects.toBeInstanceOf(ArticleFeatureUnavailableError)
+
+    // 3. A router given a full createSchema accepting metadata persists metadata even without metadataSchema.
+    const appWithFullSchema = express()
+    appWithFullSchema.use(express.json({ limit: '1mb' }))
+    appWithFullSchema.use((req, res, next) => {
+      const userId = req.header('X-Test-User')
+      if (userId) res.locals.session = { userId }
+      next()
+    })
+    appWithFullSchema.use(
+      createArticleRouter({
+        rateLimit: false,
+        createSchema: createArticleSchema.extend({
+          metadata: z.object({ subtitle: z.string().max(120) }).optional(),
+        }),
+      }),
+    )
+    const fullSchemaServer = appWithFullSchema.listen(0, '127.0.0.1')
+    await new Promise<void>((resolve, reject) => {
+      fullSchemaServer.once('listening', resolve)
+      fullSchemaServer.once('error', reject)
+    })
+    try {
+      const addr = fullSchemaServer.address()
+      if (!addr || typeof addr === 'string') throw new Error('Expected TCP address')
+      const res = await fetch(`http://127.0.0.1:${addr.port}/articles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Test-User': 'alice' },
+        body: JSON.stringify({
+          title: 'Full Schema Metadata',
+          body: 'Body content',
+          metadata: { subtitle: 'Accepted via createSchema' },
+        }),
+      })
+      expect(res.status).toBe(201)
+      const created = (await res.json()) as { metadata?: Record<string, unknown> }
+      expect(created.metadata).toEqual({ subtitle: 'Accepted via createSchema' })
+    } finally {
+      fullSchemaServer.closeAllConnections()
+      await new Promise<void>((resolve, reject) =>
+        fullSchemaServer.close((err) => (err ? reject(err) : resolve())),
+      )
+    }
+
+    // 4. Module JSDoc must not overstate listArticles() as unconditionally non-throwing
+    //    or describe default metadata omission as an absolute router rule.
+    const raw = readFileSync(INDEX_PATH, 'utf8')
+    const doc = moduleDoc(raw)
+    expect(doc).not.toContain('`listArticles()` never throws')
+    expect(doc).not.toContain('Router omits `metadata` unless `metadataSchema` is set')
+    expect(doc).not.toContain('`metadata` requires `metadataSchema` on the router')
+    expect(doc).toMatch(/listArticles\(\).*auth.*never throws/i)
+    expect(doc).toMatch(/published-only/i)
+    expect(doc).toMatch(/ArticleFeatureUnavailableError/)
+    expect(doc).toMatch(/default[\s\S]*omit[\s\S]*metadata[\s\S]*createSchema/i)
   })
 })

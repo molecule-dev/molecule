@@ -86,5 +86,17 @@ describe('emitted forwardRef declaration concision and index contract notes', ()
     expect(guaranteesSection).toContain(
       '`PageHeader` `title` renders an `h1`; custom children without a title suppress the default heading',
     )
+
+    const firstRead = indexSrc.split('@remarks')[0] ?? ''
+    expect(firstRead).toMatch(/<Input[\s\S]*id=[\s\S]*automationId=[\s\S]*testId=/)
+    expect(firstRead).toMatch(/data-mol-id/)
+    expect(firstRead).toMatch(/data-testid/)
+    expect(firstRead).toContain('@molecule/app-tag-input-react')
+    expect(indexSrc).toContain(
+      '`EmptyState` forwards root `data-*`, `aria-*`, `id`, `role`, and ref (`automationId`/`testId` take precedence over raw `data-mol-id`/`data-testid`).',
+    )
+    const beforeExample = indexSrc.split('@example')[0] ?? ''
+    expect((beforeExample.match(/onFormSubmit/g) ?? []).length).toBe(1)
+    expect(beforeExample).toContain('meta?.submitter')
   })
 })

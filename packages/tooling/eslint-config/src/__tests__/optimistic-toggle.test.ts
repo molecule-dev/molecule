@@ -1327,4 +1327,806 @@ export function LikeButton({ post }) {
       ],
     })
   })
+  describe('recognizes proven @molecule/app-ui-react Button loading and Form submitting states while failing closed', () => {
+    const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } })
+    tester.run('no-dropped-action', moleculeLocalPlugin.rules!['no-dropped-action']!, {
+      valid: [
+        {
+          name: 'two-action fixture inside imported Form submitting={saving !== null} with conditional native layout',
+          filename: 'DocumentEditor.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function DocumentEditor({ showDraft, save }: { showDraft: boolean; save: (mode: 'draft' | 'published') => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const saveDraft = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save('draft') } finally { setSaving(null) }
+  }
+  const publish = async () => {
+    if (saving) return
+    setSaving('published')
+    try { await save('published') } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null} onFormSubmit={publish}>
+      <>
+        {showDraft ? (
+          <div className="actions">
+            <Button
+              type="button"
+              loading={saving === 'draft'}
+              disabled={saving === 'published'}
+              onClick={saveDraft}
+            >
+              Save Draft
+            </Button>
+          </div>
+        ) : null}
+      </>
+    </Form>
+  )
+}`,
+        },
+        {
+          name: 'aliased imports of Button and Form from @molecule/app-ui-react',
+          filename: 'AliasedEditor.tsx',
+          code: `import { useState } from 'react'
+import { Button as ActionButton, Form as EditorForm } from '@molecule/app-ui-react'
+export function AliasedEditor({ save }: { save: (mode: string) => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const saveDraft = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save('draft') } finally { setSaving(null) }
+  }
+  return (
+    <EditorForm submitting={saving !== null}>
+      <div>
+        <ActionButton
+          type="button"
+          loading={saving === 'draft'}
+          disabled={saving === 'published'}
+          onClick={saveDraft}
+        >
+          Save Draft
+        </ActionButton>
+      </div>
+    </EditorForm>
+  )
+}`,
+        },
+        {
+          name: 'namespace import of @molecule/app-ui-react',
+          filename: 'NamespaceEditor.tsx',
+          code: `import { useState } from 'react'
+import * as UI from '@molecule/app-ui-react'
+export function NamespaceEditor({ save }: { save: (mode: string) => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const saveDraft = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save('draft') } finally { setSaving(null) }
+  }
+  return (
+    <UI.Form submitting={saving !== null}>
+      <section>
+        <UI.Button
+          type="button"
+          loading={saving === 'draft'}
+          disabled={saving === 'published'}
+          onClick={saveDraft}
+        >
+          Save Draft
+        </UI.Button>
+      </section>
+    </UI.Form>
+  )
+}`,
+        },
+        {
+          name: 'loading-only matching boolean on imported @molecule/app-ui-react Button',
+          filename: 'LoadingOnlyButton.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function LoadingOnlyButton({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <Button type="button" loading={saving} onClick={run}>Save</Button>
+}`,
+        },
+        {
+          name: 'disabled-only matching boolean on imported @molecule/app-ui-react Button',
+          filename: 'DisabledOnlyButton.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function DisabledOnlyButton({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <Button type="button" disabled={saving} onClick={run}>Save</Button>
+}`,
+        },
+        {
+          name: 'native button inside imported Form submitting={saving !== null} through conditional layout',
+          filename: 'NativeInsideForm.tsx',
+          code: `import { Fragment, useState } from 'react'
+import { Form } from '@molecule/app-ui-react'
+export function NativeInsideForm({ ready, save }: { ready: boolean; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <Fragment>
+        {ready && (
+          <div>
+            <button type="button" onClick={run}>Save Draft</button>
+          </div>
+        )}
+      </Fragment>
+    </Form>
+  )
+}`,
+        },
+        {
+          name: 'truthy string-literal guard covered by Form submitting={saving !== null}',
+          filename: 'LiteralGuardInForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function LiteralGuardInForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving === 'draft') return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <Button type="button" onClick={run}>Save Draft</Button>
+    </Form>
+  )
+}`,
+        },
+        {
+          name: 'proven boolean state covers truthiness with strict equality to true',
+          filename: 'BooleanStrictTrueInForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function BooleanStrictTrueInForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return (
+    <Form submitting={saving === true}>
+      <Button type="button" onClick={run} loading={false}>Save</Button>
+    </Form>
+  )
+}`,
+        },
+        {
+          name: 'mixed union truthiness guard is covered by sound non-null submitting check',
+          filename: 'UnionTruthyCoveredByNonNull.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function UnionTruthyCoveredByNonNull({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<boolean | 'retry' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('retry')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <Button type="button" onClick={run} loading={false}>Save</Button>
+    </Form>
+  )
+}`,
+        },
+        {
+          name: 'strict true guard is covered by sound Boolean truthiness check',
+          filename: 'StrictTrueCoveredByBoolean.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function StrictTrueCoveredByBoolean({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<boolean | 'retry' | null>(null)
+  const run = async () => {
+    if (saving === true) return
+    setSaving(true)
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={Boolean(saving)}>
+      <Button type="button" onClick={run}>Save</Button>
+    </Form>
+  )
+}`,
+        },
+        {
+          name: 'handler before spread still gets credit for a guard placed after the spread',
+          filename: 'HandlerBeforeSpreadGuardAfter.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function HandlerBeforeSpreadGuardAfter({ extraProps, save }: { extraProps: Record<string, unknown>; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <Button type="button" onClick={run} {...extraProps} loading={saving}>Save</Button>
+}`,
+        },
+        {
+          name: 'handler before spread definitely replaced by a later explicit safe callback',
+          filename: 'HandlerDefinitelyReplacedExplicit.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function HandlerDefinitelyReplacedExplicit({ extraProps, save }: { extraProps: Record<string, unknown>; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  const safe = () => { void save() }
+  return <Button type="button" onClick={run} {...extraProps} onClick={safe}>Save</Button>
+}`,
+        },
+        {
+          name: 'lowercase namespace member expression preserves imported Form and Button',
+          filename: 'LowercaseNamespaceMember.tsx',
+          code: `import { useState } from 'react'
+import * as ui from '@molecule/app-ui-react'
+export function LowercaseNamespaceMember({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <ui.Form submitting={saving !== null}>
+      <ui.Button type="button" onClick={run}>Save Draft</ui.Button>
+    </ui.Form>
+  )
+}`,
+        },
+        {
+          name: 'renamed uppercase Fragment alias stays transparent inside imported Form',
+          filename: 'UppercaseFragmentAlias.tsx',
+          code: `import { Fragment as Group, useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function UppercaseFragmentAlias({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <Group>
+        <Button type="button" onClick={run}>Save Draft</Button>
+      </Group>
+    </Form>
+  )
+}`,
+        },
+      ],
+      invalid: [
+        {
+          name: 'genuinely exposed third state without Form submitting',
+          filename: 'ExposedThirdState.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function ExposedThirdState({ save }: { save: (mode: string) => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | 'archived' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save('draft') } finally { setSaving(null) }
+  }
+  return (
+    <Button
+      type="button"
+      loading={saving === 'draft'}
+      disabled={saving === 'published'}
+      onClick={run}
+    >
+      Save Draft
+    </Button>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'wrong variable on Button loading',
+          filename: 'WrongLoadingVar.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function WrongLoadingVar({ otherBusy, save }: { otherBusy: boolean; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <Button type="button" loading={otherBusy} onClick={run}>Save</Button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'wrong variable on Form submitting',
+          filename: 'WrongFormSubmitting.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function WrongFormSubmitting({ otherBusy, save }: { otherBusy: string | null; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={otherBusy !== null}>
+      <Button type="button" onClick={run}>Save Draft</Button>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'Form without explicit submitting does not infer internal pending for unrelated handler',
+          filename: 'FormNoSubmitting.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function FormNoSubmitting({ save, submitMain }: { save: () => Promise<void>; submitMain: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return (
+    <Form onFormSubmit={submitMain}>
+      <Button type="button" onClick={run}>Save Draft</Button>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'raw HTML button loading does not disable clicks',
+          filename: 'RawHtmlLoading.tsx',
+          code: `import { useState } from 'react'
+export function RawHtmlLoading({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <button type="button" loading={saving} onClick={run}>Save</button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'lookalike library Button loading is not trusted',
+          filename: 'LookalikeButton.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@acme/app-ui-react'
+export function LookalikeButton({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <Button type="button" disabled={false} loading={saving} onClick={run}>Save</Button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'lookalike library Form submitting is not trusted',
+          filename: 'LookalikeForm.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+import { Form } from '@molecule/app-ui-react-extra'
+export function LookalikeForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <Button type="button" onClick={run}>Save Draft</Button>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'shadowed Button binding fails closed',
+          filename: 'ShadowedButton.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function ShadowedButton({ Button: LocalButton, save }: { Button: (p: { type?: string; disabled?: boolean; loading?: boolean; onClick?: () => void; children?: unknown }) => unknown; save: () => Promise<void> }) {
+  const Button = LocalButton
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <Button type="button" disabled={false} loading={saving} onClick={run}>Save</Button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'shadowed namespace UI binding fails closed',
+          filename: 'ShadowedNamespace.tsx',
+          code: `import { useState } from 'react'
+import * as UI from '@molecule/app-ui-react'
+export function ShadowedNamespace({ UI, save }: { UI: { Form: (p: { submitting?: boolean; children?: unknown }) => unknown }; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <UI.Form submitting={saving !== null}>
+      <button type="button" onClick={run}>Save Draft</button>
+    </UI.Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'shadowed Form binding fails closed',
+          filename: 'ShadowedForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function ShadowedForm({ Form, save }: { Form: (p: { submitting?: boolean; children?: unknown }) => unknown; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <Button type="button" onClick={run}>Save Draft</Button>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'late spread override on Button loading fails closed',
+          filename: 'LateSpreadButton.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function LateSpreadButton({ extraProps, save }: { extraProps: Record<string, unknown>; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <Button type="button" loading={saving} {...extraProps} onClick={run}>Save</Button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'late spread override on Form submitting fails closed',
+          filename: 'LateSpreadForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function LateSpreadForm({ extraProps, save }: { extraProps: Record<string, unknown>; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null} {...extraProps}>
+      <Button type="button" onClick={run}>Save Draft</Button>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'first-legend exception inside Form fails closed',
+          filename: 'LegendInForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function LegendInForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <legend>
+        <Button type="button" onClick={run}>Legend Action</Button>
+      </legend>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'fragment-wrapped legend inside Form fails closed',
+          filename: 'FragmentLegendInForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function FragmentLegendInForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <>
+        <legend>
+          <Button type="button" onClick={run}>Fragment Legend Action</Button>
+        </legend>
+      </>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'portal inside Form fails closed',
+          filename: 'PortalInForm.tsx',
+          code: `import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Button, Form } from '@molecule/app-ui-react'
+export function PortalInForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      {createPortal(<Button type="button" onClick={run}>Portal Action</Button>, document.body)}
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'unknown custom wrapper inside Form fails closed',
+          filename: 'WrapperInForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function WrapperInForm({ Panel, save }: { Panel: (p: { children?: unknown }) => unknown; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <Panel>
+        <Button type="button" onClick={run}>Wrapped Action</Button>
+      </Panel>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'non-control inside Form fails closed',
+          filename: 'NonControlInForm.tsx',
+          code: `import { useState } from 'react'
+import { Form } from '@molecule/app-ui-react'
+export function NonControlInForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <div role="button" tabIndex={0} onClick={run}>Div Action</div>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'uncertain ancestry via extracted JSX variable fails closed',
+          filename: 'UncertainAncestryInForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function UncertainAncestryInForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  const action = <Button type="button" onClick={run}>Save Draft</Button>
+  return <Form submitting={saving !== null}>{action}</Form>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'strict equality to true does not cover a truthy non-boolean retry state on Form submitting',
+          filename: 'UnionStrictTrueInForm.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function UnionStrictTrueInForm({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<boolean | 'retry' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('retry')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving === true}>
+      <Button onClick={run} loading={false}>Save</Button>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'strict null comparison does not cover a falsy boolean value in a mixed union',
+          filename: 'UnionNullDoesNotCoverFalse.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function UnionNullDoesNotCoverFalse({ save }: { save: () => Promise<void> }) {
+  const [ready, setReady] = useState<boolean | 'retry' | null>(null)
+  const run = async () => {
+    if (!ready) return
+    setReady(false)
+    try { await save() } finally { setReady('retry') }
+  }
+  return <Button type="button" disabled={ready === null} onClick={run}>Save</Button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'strict false comparison does not cover null in a mixed union',
+          filename: 'UnionFalseDoesNotCoverNull.tsx',
+          code: `import { useState } from 'react'
+import { Button } from '@molecule/app-ui-react'
+export function UnionFalseDoesNotCoverNull({ save }: { save: () => Promise<void> }) {
+  const [ready, setReady] = useState<boolean | 'retry' | null>(null)
+  const run = async () => {
+    if (!ready) return
+    setReady(null)
+    try { await save() } finally { setReady('retry') }
+  }
+  return <Button type="button" disabled={ready === false} onClick={run}>Save</Button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'trailing spread overriding loading does not erase an earlier handler from analysis',
+          filename: 'TrailingSpreadAfterHandler.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function TrailingSpreadAfterHandler({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<boolean | 'retry' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('retry')
+    try { await save() } finally { setSaving(null) }
+  }
+  const props = { loading: false, submitting: false }
+  return (
+    <Form submitting={false}>
+      <Button onClick={run} loading={!!saving} {...props}>Save</Button>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'opaque trailing spread after handler and disabled fails closed on native button',
+          filename: 'OpaqueTrailingSpreadNative.tsx',
+          code: `import { useState } from 'react'
+export function OpaqueTrailingSpreadNative({ extraProps, save }: { extraProps: Record<string, unknown>; save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <button type="button" onClick={run} disabled={saving} {...extraProps}>Save</button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'lowercase Fragment alias does not make native legend transparent inside Form',
+          filename: 'LowercaseFragmentAliasLegend.tsx',
+          code: `import { Fragment as legend, useState } from 'react'
+import { Button, Form } from '@molecule/app-ui-react'
+export function LowercaseFragmentAliasLegend({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <Form submitting={saving !== null}>
+      <legend>
+        <Button type="button" onClick={run}>Legend Action</Button>
+      </legend>
+    </Form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'lowercase Form alias does not turn native form into imported Form',
+          filename: 'LowercaseFormAliasNative.tsx',
+          code: `import { useState } from 'react'
+import { Button, Form as form } from '@molecule/app-ui-react'
+export function LowercaseFormAliasNative({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState<'draft' | 'published' | null>(null)
+  const run = async () => {
+    if (saving) return
+    setSaving('draft')
+    try { await save() } finally { setSaving(null) }
+  }
+  return (
+    <form submitting={saving !== null}>
+      <Button type="button" onClick={run}>Save Draft</Button>
+    </form>
+  )
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+        {
+          name: 'lowercase Button alias does not turn native button loading into a disabled gate',
+          filename: 'LowercaseButtonAliasNative.tsx',
+          code: `import { useState } from 'react'
+import { Button as button } from '@molecule/app-ui-react'
+export function LowercaseButtonAliasNative({ save }: { save: () => Promise<void> }) {
+  const [saving, setSaving] = useState(false)
+  const run = async () => {
+    if (saving) return
+    setSaving(true)
+    try { await save() } finally { setSaving(false) }
+  }
+  return <button type="button" loading={saving} onClick={run}>Save</button>
+}`,
+          errors: [{ messageId: 'droppedAction' }],
+        },
+      ],
+    })
+  })
 })

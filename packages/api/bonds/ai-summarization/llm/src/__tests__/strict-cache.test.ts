@@ -2920,4 +2920,202 @@ describe('summarizeCachedStrict', () => {
       })
     }
   })
+
+  it('rejects direct over-cap withinCap: false output from cache admission and revalidates warm and cold keyless reads with zero calls', async () => {
+    const indexSrc = readFileSync(new URL('../index.ts', import.meta.url), 'utf8')
+    const indexDoc = indexSrc.slice(0, indexSrc.indexOf('*/'))
+    expect(indexDoc).toContain("onCapFailure: 'throw'")
+    expect(indexDoc).toContain('withinCap: false')
+    expect(indexDoc).toContain("onCapFailure: 'empty'")
+
+    // 1. Direct provider.summarize returns closest over-cap with withinCap: false, yet summarizeCachedStrict rejects & never caches it.
+    const overCapAi = makeAiProvider(
+      ['This complete sentence always exceeds the tiny four word cap.'],
+      'overcap-cache-v1',
+      'openai',
+    )
+    const overCapSummarizer = createProvider({
+      aiProvider: overCapAi.ai,
+      model: 'overcap-cache-v1',
+    })
+    const directRes = await overCapSummarizer.summarize({
+      text: 'Direct vs strict cache prose.',
+      format: 'tldr',
+      maxWords: 4,
+      attempts: 1,
+    })
+    expect(directRes.withinCap).toBe(false)
+    expect(directRes.summary.length).toBeGreaterThan(0)
+
+    const rejectFile = tempCacheFile()
+    const rejectCache = createFileSummaryCache(rejectFile)
+    const strictRejected = await summarizeCachedStrict(
+      { text: 'Direct vs strict cache prose.', format: 'tldr', maxWords: 4, attempts: 1 },
+      { cache: rejectCache, summarizer: overCapSummarizer, prompt: 'meta-v1', saveCache: true },
+    )
+    expect(strictRejected).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'cap-exceeded',
+    })
+    expect(Object.keys(rejectCache.entries())).toHaveLength(0)
+
+    // 2. Seed online, confirm options.prompt never enters messages/system, then verify warm + cold keyless revalidation with zero provider calls.
+    const capturedParams: Array<{ system?: string; messages: unknown[] }> = []
+    let onlineCalls = 0
+    const trackingAi: AIProvider = {
+      name: 'openai',
+      async *chat(params) {
+        onlineCalls += 1
+        capturedParams.push({ system: params.system, messages: [...params.messages] })
+        yield { type: 'text' as const, content: 'Flushes WAL across zones.' }
+        yield {
+          type: 'done' as const,
+          usage: { inputTokens: 10, outputTokens: 5 },
+          provider: { model: 'tracked-v1' },
+        }
+      },
+    }
+    const cacheFile = tempCacheFile()
+    const onlineCache = createFileSummaryCache(cacheFile)
+    const seeded = await summarizeCachedStrict(
+      {
+        text: 'Nodes flush WAL before quorum ack.',
+        focus: 'durability',
+        format: 'tldr',
+        maxWords: 10,
+      },
+      {
+        cache: onlineCache,
+        summarizer: createProvider({ aiProvider: trackingAi, model: 'tracked-v1' }),
+        prompt: 'PROVENANCE_ONLY_META_V1',
+        requireMetadata: true,
+        saveCache: true,
+      },
+    )
+    expect(onlineCalls).toBe(1)
+    expect(seeded).toMatchObject({
+      available: true,
+      cached: false,
+      model: 'tracked-v1',
+      prompt: 'PROVENANCE_ONLY_META_V1',
+    })
+    expect(capturedParams[0]!.system).toContain('durability')
+    expect(capturedParams[0]!.system).not.toContain('PROVENANCE_ONLY_META_V1')
+    expect(JSON.stringify(capturedParams[0]!.messages)).not.toContain('PROVENANCE_ONLY_META_V1')
+
+    // Warm keyless read revalidates caps/validator/metadata with 0 calls.
+    const warmKeyless = await summarizeCachedStrict(
+      {
+        text: 'Nodes flush WAL before quorum ack.',
+        focus: 'durability',
+        format: 'tldr',
+        maxWords: 10,
+      },
+      {
+        cache: createFileSummaryCache(cacheFile),
+        summarizers: [],
+        prompt: 'DIFFERENT_META_V2',
+        requireMetadata: true,
+      },
+    )
+    expect(onlineCalls).toBe(1)
+    expect(warmKeyless).toMatchObject({
+      available: true,
+      cached: true,
+      model: 'tracked-v1',
+      prompt: 'PROVENANCE_ONLY_META_V1',
+    })
+
+    // Warm keyless read rejects cached row when caller validateSummary fails (falls through to provider-missing with 0 calls, never serving rejected text).
+    const warmRejectedByValidator = await summarizeCachedStrict(
+      {
+        text: 'Nodes flush WAL before quorum ack.',
+        focus: 'durability',
+        format: 'tldr',
+        maxWords: 10,
+      },
+      {
+        cache: createFileSummaryCache(cacheFile),
+        summarizers: [],
+        validateSummary: (s) => !s.includes('WAL'),
+        requireMetadata: true,
+      },
+    )
+    expect(onlineCalls).toBe(1)
+    expect(warmRejectedByValidator).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'provider-missing',
+    })
+    expect('summary' in warmRejectedByValidator && warmRejectedByValidator.summary).toBeFalsy()
+
+    // Online call whose candidate fails validateSummary returns reason: 'invalid-output' and admits 0 entries to cache.
+    const invalidFreshCache = createFileSummaryCache(tempCacheFile())
+    const invalidFreshAi = makeAiProvider(['DRAFT forbidden marker.'], 'tracked-v1', 'openai')
+    const invalidFresh = await summarizeCachedStrict(
+      { text: 'Fresh invalid validation test.', format: 'tldr', maxWords: 10, attempts: 1 },
+      {
+        cache: invalidFreshCache,
+        summarizer: createProvider({ aiProvider: invalidFreshAi.ai, model: 'tracked-v1' }),
+        validateSummary: (s) => !s.includes('DRAFT'),
+        prompt: 'meta-v1',
+        requireMetadata: true,
+      },
+    )
+    expect(invalidFresh).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'invalid-output',
+    })
+    expect(Object.keys(invalidFreshCache.entries())).toHaveLength(0)
+
+    // Cold keyless read misses cleanly without creating an empty cache file or calling any provider.
+    const coldPath = tempCacheFile()
+    const coldKeyless = await summarizeCachedStrict(
+      { text: 'Never summarized prose.', format: 'tldr', maxWords: 10 },
+      { cacheFilePath: coldPath, summarizers: [], requireMetadata: true },
+    )
+    expect(onlineCalls).toBe(1)
+    expect(coldKeyless).toMatchObject({
+      available: false,
+      cached: false,
+      reason: 'provider-missing',
+    })
+    expect(existsSync(coldPath)).toBe(false)
+  })
+
+  it('documents and enforces that summaryContentKey excludes model and provider while summaryKey includes both', () => {
+    const shared = {
+      text: 'Replicas flush write-ahead logs across zones.',
+      focus: 'durability',
+      maxWords: 20,
+      maxCharacters: 140,
+      sentences: 1,
+      format: 'tldr' as const,
+      policyId: 'policy-v1',
+    }
+    const inputA = { ...shared, model: 'model-alpha', provider: 'provider-alpha' }
+    const inputB = { ...shared, model: 'model-beta', provider: 'provider-beta' }
+
+    // Runtime identity boundary: identical content/policy shares summaryContentKey across models/providers,
+    // while summaryKey distinguishes them.
+    expect(summaryContentKey(inputA)).toBe(summaryContentKey(inputB))
+    expect(summaryContentKey(inputA)).toBe(summaryContentKey(shared))
+    expect(summaryKey(inputA)).not.toBe(summaryKey(inputB))
+    expect(summaryKey(inputA)).not.toBe(summaryKey(shared))
+
+    // Module JSDoc Behavioral Guarantees must match the exact boundary without claiming both keys hash model/provider.
+    const indexSrc = readFileSync(new URL('../index.ts', import.meta.url), 'utf8')
+    const indexDoc = indexSrc.slice(0, indexSrc.indexOf('*/'))
+    expect(indexDoc).not.toContain('\u2014')
+    expect(indexDoc).not.toMatch(
+      /`summaryKey\(\)`\/`summaryContentKey\(\)` hash [^.\n]*`model`[^.\n]*`provider`/,
+    )
+    const identityLine = indexDoc
+      .split('\n')
+      .find((line) => line.includes('**Identity & wrappers:**'))
+    expect(identityLine).toBeDefined()
+    expect(identityLine).toMatch(/only `summaryKey\(\)` adds `model` and `provider`/i)
+  })
 })

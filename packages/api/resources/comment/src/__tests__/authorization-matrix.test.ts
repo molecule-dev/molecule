@@ -13,7 +13,7 @@
  * @module
  */
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import type http from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -245,5 +245,78 @@ describe('@molecule/api-resource-comment HTTP authorization matrix', () => {
       ).status,
     ).toBe(404)
     expect(await getCommentById(comment.id)).not.toBeNull()
+  })
+
+  it('documents the full Express mutation matrix and non-contradictory bystander vs moderator checklist in src/index.ts', () => {
+    const indexSrc = readFileSync(new URL('../index.ts', import.meta.url), 'utf8')
+    expect(indexSrc.includes('\u2014')).toBe(false)
+
+    // Matrix distinguishes every role and status once.
+    expect(indexSrc).toMatch(/Unauthenticated/i)
+    expect(indexSrc).toMatch(/Hidden draft|Closed parent/i)
+    expect(indexSrc).toMatch(/Comment author/i)
+    expect(indexSrc).toMatch(/Parent moderator/i)
+    expect(indexSrc).toMatch(/bystander/i)
+    expect(indexSrc).toMatch(/Guest/i)
+
+    // Checklist must not claim any different signed-in user is denied delete without distinguishing moderator vs bystander.
+    const e2eSection = indexSrc.split('@e2e')[1] ?? ''
+    expect(e2eSection).not.toMatch(/a DIFFERENT signed-in user gets no edit\/delete controls/i)
+    expect(e2eSection).toMatch(/bystander/i)
+    expect(e2eSection).toMatch(/moderator/i)
+    expect(e2eSection).toContain('204')
+    expect(e2eSection).toContain('403')
+  })
+
+  it('hides draft parent threads (404) for bystanders and unauthenticated callers while keeping visible published thread roles exact', async () => {
+    const parents = new Map<string, { ownerId: string; status: 'draft' | 'published' }>([
+      ['doc-draft', { ownerId: PARENT_OWNER, status: 'draft' }],
+      ['doc-live', { ownerId: PARENT_OWNER, status: 'published' }],
+    ])
+
+    registerResourceAccessPolicy('document', ({ resourceId, action, viewerId }) => {
+      const parent = parents.get(resourceId)
+      if (!parent) return false
+      if (action === 'create') return parent.status === 'published'
+      if (action === 'moderate') return Boolean(viewerId) && viewerId === parent.ownerId
+      return parent.status === 'published' || viewerId === parent.ownerId
+    })
+
+    const mounted = await mountRouter({ allowGuestComments: true, rateLimit: false })
+    cleanups.push(mounted.close)
+
+    // Hidden draft rejects reads and comment creation with 404 (no draft oracle).
+    expect((await mounted.call('/document/doc-draft/comments')).status).toBe(404)
+    expect((await mounted.call('/document/doc-draft/comments', 'GET', STRANGER)).status).toBe(404)
+    expect(
+      (
+        await mounted.call('/document/doc-draft/comments', 'POST', STRANGER, {
+          body: 'Probe draft',
+        })
+      ).status,
+    ).toBe(404)
+    expect(
+      (
+        await mounted.call('/document/doc-draft/comments', 'POST', PARENT_OWNER, {
+          body: 'Cannot comment on draft',
+        })
+      ).status,
+    ).toBe(404)
+
+    // Published parent enforces exact role separation across author, moderator, bystander, guest, and unauthenticated.
+    const live = await mounted.call('/document/doc-live/comments', 'POST', COMMENT_AUTHOR, {
+      body: 'Published thread comment',
+    })
+    expect(live.status).toBe(201)
+    const liveId = String(live.body?.id)
+
+    expect(
+      (await mounted.call(`/comments/${liveId}`, 'PUT', STRANGER, { body: 'No' })).status,
+    ).toBe(403)
+    expect((await mounted.call(`/comments/${liveId}`, 'DELETE', STRANGER)).status).toBe(403)
+    expect(
+      (await mounted.call(`/comments/${liveId}`, 'PUT', PARENT_OWNER, { body: 'No' })).status,
+    ).toBe(403)
+    expect((await mounted.call(`/comments/${liveId}`, 'DELETE', PARENT_OWNER)).status).toBe(204)
   })
 })

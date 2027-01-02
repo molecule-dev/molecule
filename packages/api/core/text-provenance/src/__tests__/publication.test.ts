@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import ts from 'typescript'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AgentSession } from '@molecule/api-agent-transcript'
 import { unbond } from '@molecule/api-bond'
@@ -859,5 +861,226 @@ describe('public provenance projection serializer (M2)', () => {
       .trim()
     expect(quickStart).toContain('createPublishedProvenance(')
     expect(quickStart.length).toBeLessThan(750)
+  })
+
+  it('compiles and runs the single documented return-type mapping example with distinct variable names and verifies human, AI, and auxiliary isolation', async () => {
+    const srcDir = join(__dirname, '..')
+    const indexSrc = readFileSync(join(srcDir, 'index.ts'), 'utf8')
+    const moduleDoc = indexSrc.slice(0, indexSrc.indexOf('*/'))
+
+    const exampleMatches = [...moduleDoc.matchAll(/@example[\s\S]*?```typescript\n([\s\S]*?)```/g)]
+    expect(exampleMatches).toHaveLength(1)
+    const rawExample = exampleMatches[0]![1]!
+      .split('\n')
+      .map((line) => line.replace(/^\s*\*\s?/, ''))
+      .join('\n')
+      .trim()
+
+    // Documented example uses distinct variable names and demonstrates all three return shapes.
+    expect(rawExample).toContain('attributeText(')
+    expect(rawExample).toContain('createAttributionProjection(')
+    expect(rawExample).toContain('createPublishedProvenance(')
+    expect(rawExample).toContain('.paragraphs[0]!.index')
+    expect(rawExample).toContain('.units[0]!.text')
+    expect(rawExample).toContain('.spans[0]!.text')
+    expect(rawExample).toContain('auxiliary')
+
+    // 1. Strict TypeScript compile check of the documented @example against local sources.
+    const tempDir = mkdtempSync(join(tmpdir(), 'mol-text-prov-doc-'))
+    try {
+      const indexTsPath = join(srcDir, 'index.ts')
+      const stubOverlapPath = join(tempDir, 'overlap-stub.ts')
+      writeFileSync(
+        stubOverlapPath,
+        [
+          `import type { TextProvenanceProvider } from ${JSON.stringify(indexTsPath.replace(/\.ts$/, '.js'))}`,
+          'export const provider: TextProvenanceProvider = {',
+          '  attribute: ({ paragraphs }) => ({',
+          '    paragraphs: paragraphs.map((p, index) => ({ index, origin: "human" as const, words: p.trim().split(/\\s+/).filter(Boolean).length, aiWords: 0 })),',
+          '    words: paragraphs.reduce((s, p) => s + p.trim().split(/\\s+/).filter(Boolean).length, 0),',
+          '    aiWords: 0,',
+          '    aiShare: 0,',
+          '    prompts: [],',
+          '  }),',
+          '}',
+        ].join('\n'),
+        'utf8',
+      )
+      const rewritten = rawExample
+        .replace(
+          "'@molecule/api-text-provenance'",
+          JSON.stringify(indexTsPath.replace(/\.ts$/, '.js')),
+        )
+        .replace(
+          "'@molecule/api-text-provenance-overlap'",
+          JSON.stringify(stubOverlapPath.replace(/\.ts$/, '.js')),
+        )
+      const exampleFile = join(tempDir, 'worked-example.mts')
+      writeFileSync(exampleFile, `${rewritten}\nexport {}\n`, 'utf8')
+
+      const nodeTypesRoot = join(srcDir, '..', '..', '..', '..', '..', 'node_modules', '@types')
+      const program = ts.createProgram([exampleFile], {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        typeRoots: [nodeTypesRoot],
+        types: ['node'],
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+      })
+      const diagnostics = ts
+        .getPreEmitDiagnostics(program)
+        .filter((d) => d.file?.fileName === exampleFile)
+      expect(diagnostics.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual(
+        [],
+      )
+
+      // 2. Transpile and execute the worked example against live package exports.
+      const provMod = await import('../index.js')
+      const stubOverlapProvider: TextProvenanceProvider = {
+        attribute: ({ paragraphs }) => ({
+          paragraphs: paragraphs.map((p, index) => ({
+            index,
+            origin: 'human',
+            words: p.trim().split(/\s+/).filter(Boolean).length,
+            aiWords: 0,
+          })),
+          words: paragraphs.reduce((s, p) => s + p.trim().split(/\s+/).filter(Boolean).length, 0),
+          aiWords: 0,
+          aiShare: 0,
+          prompts: [],
+        }),
+      }
+      const { outputText } = ts.transpileModule(rawExample, {
+        compilerOptions: {
+          target: ts.ScriptTarget.ES2022,
+          module: ts.ModuleKind.CommonJS,
+        },
+      })
+      const customRequire = (specifier: string): unknown => {
+        if (specifier === '@molecule/api-text-provenance') return provMod
+        if (specifier === '@molecule/api-text-provenance-overlap') {
+          return { provider: stubOverlapProvider }
+        }
+        throw new Error(`Unexpected import in worked example: ${specifier}`)
+      }
+      const runExample = new Function('require', 'exports', outputText) as (
+        req: (id: string) => unknown,
+        exportsObj: Record<string, unknown>,
+      ) => void
+      const logged: unknown[][] = []
+      const logSpy = vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
+        logged.push(args)
+      })
+      try {
+        runExample(customRequire, {})
+      } finally {
+        logSpy.mockRestore()
+      }
+      expect(logged).toHaveLength(1)
+      expect(logged[0]).toEqual([
+        'Human authored prose.',
+        'Human authored prose.',
+        'Human authored prose.',
+        1,
+      ])
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true })
+    }
+
+    // 3. Verify stable totals across human + AI-attributed + auxiliary units and key absence on published spans.
+    const mixedAttribution: Attribution = {
+      paragraphs: [
+        { index: 0, origin: 'human', words: 4, aiWords: 0 },
+        {
+          index: 1,
+          origin: 'ai',
+          words: 6,
+          aiWords: 6,
+          prompt: 'Write section body.',
+          model: 'author-m1',
+          source: { session: 0, turn: 2 },
+        },
+      ],
+      words: 10,
+      aiWords: 6,
+      aiShare: 0.6,
+      prompts: ['Write section body.'],
+    }
+    const paragraphs = ['Human opening four words.', 'Assistant drafted six word body here.']
+    const withoutAux = createPublishedProvenance({ paragraphs, attribution: mixedAttribution })
+    const withAux = withPublishedAuxiliary(withoutAux, [
+      {
+        id: 'sum-sec',
+        kind: 'summary',
+        sectionId: 'sec-1',
+        contentHash: 'sha-sec-1',
+        text: 'Auxiliary summary copy.',
+        model: 'aux-summary-model',
+        prompt: 'section-tldr-v1',
+        unitIndex: 1,
+      },
+      {
+        id: 'sum-missing',
+        kind: 'summary',
+        sectionId: 'sec-2',
+        available: false,
+        reason: 'provider-missing',
+      },
+    ])
+    expect(withAux.words).toBe(withoutAux.words)
+    expect(withAux.aiWords).toBe(withoutAux.aiWords)
+    expect(withAux.aiShare).toBe(withoutAux.aiShare)
+    expect(withAux.models).toEqual(['author-m1'])
+    expect(withAux.prompts).toEqual(['Write section body.'])
+    expect('units' in withAux).toBe(false)
+    expect('paragraphs' in withAux).toBe(false)
+    expect('source' in withAux.spans[1]!).toBe(false)
+    expect(projectAuxiliarySpans(withAux)).toHaveLength(1)
+  })
+
+  it('documents prompt and model as optional on PublishedProvenanceSpan, omitted on human spans, and required only on strict AI spans', () => {
+    const paragraphs = ['Human authored span.', 'AI span missing model.']
+    const partialAttribution: Attribution = {
+      paragraphs: [
+        { index: 0, origin: 'human', words: 3, aiWords: 0 },
+        { index: 1, origin: 'ai', words: 4, aiWords: 4, prompt: 'Draft AI span.' },
+      ],
+      words: 7,
+      aiWords: 4,
+      aiShare: 4 / 7,
+      prompts: ['Draft AI span.'],
+    }
+
+    // Human span in strict publication has neither prompt nor model.
+    const humanOnly = createPublishedProvenance({ paragraphs: [paragraphs[0]!], sessions: [] })
+    expect(humanOnly.spans[0]?.origin).toBe('human')
+    expect('prompt' in humanOnly.spans[0]!).toBe(false)
+    expect('model' in humanOnly.spans[0]!).toBe(false)
+
+    // Lenient AI span omits unresolved model while strict mode rejects it.
+    const lenient = createPublishedProvenance({
+      paragraphs,
+      attribution: partialAttribution,
+      mode: 'lenient',
+    })
+    expect('prompt' in lenient.spans[0]!).toBe(false)
+    expect('model' in lenient.spans[0]!).toBe(false)
+    expect(lenient.spans[1]?.origin).toBe('ai')
+    expect('model' in lenient.spans[1]!).toBe(false)
+    expect(() =>
+      createPublishedProvenance({ paragraphs, attribution: partialAttribution, mode: 'strict' }),
+    ).toThrow(ProvenancePublicationError)
+
+    // Return-Type Mapping table must spell prompt?/model? as optional on PublishedProvenanceSpan
+    // and explicitly narrow required prompt/model to StrictPublishedProvenanceSpan AI spans.
+    const indexSrc = readFileSync(join(__dirname, '..', 'index.ts'), 'utf8')
+    const tableRow = indexSrc.split('\n').find((line) => line.includes('PublishedProvenanceSpan'))
+    expect(tableRow).toBeDefined()
+    expect(tableRow).not.toContain('`aiWords`, `prompt`, `model`)')
+    expect(tableRow).toContain('`prompt?`, `model?`')
+    expect(tableRow).toMatch(/human/i)
+    expect(tableRow).toMatch(/StrictPublishedProvenanceSpan/i)
   })
 })
