@@ -1,5 +1,11 @@
 # @molecule/api-text-provenance
 
+## 1.2.1
+
+### Patch Changes
+
+- Use geometric phone active-section selection in margin-notes-html, emit named ForwardRefExoticComponent prop types in app-ui-react, permit empty object destructuring in Playwright fixtures in eslint-config, and tighten package documentation contracts.
+
 ## 1.2.0
 
 ### Minor Changes

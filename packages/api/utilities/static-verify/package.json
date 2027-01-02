@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-static-verify",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Static site output verification, safe public asset copying, atomic staging with rollback, and reusable publication assertions.",
   "homepage": "https://www.molecule.dev/packages/api-static-verify",
   "type": "module",

@@ -1,5 +1,13 @@
 # @molecule/api-database-motherduck
 
+## 1.1.6
+
+### Patch Changes
+
+- Fix cross-attempt summary model attribution and public error redaction, reserve complete document anchor namespaces, enforce atomic booking overlap and optimistic updates, normalize nested edit tool aliases, reject empty static verification outputs, and remove remaining documentation em-dashes.
+- Updated dependencies
+  - @molecule/api-database-duckdb@1.2.1
+
 ## 1.1.5
 
 ### Patch Changes

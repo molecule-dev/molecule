@@ -1,5 +1,12 @@
 # @molecule/app-ide-svelte
 
+## 2.6.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.12.4
+
 ## 2.6.5
 
 ### Patch Changes

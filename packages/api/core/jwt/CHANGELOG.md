@@ -1,5 +1,11 @@
 # @molecule/api-jwt
 
+## 1.1.1
+
+### Patch Changes
+
+- Report all independent class-name remedies in a single lint pass, normalize edit replacement arguments with conflict rejection, add configurable booking authorizers and atomic status transitions, and update package documentation.
+
 ## 1.1.0
 
 ### Minor Changes

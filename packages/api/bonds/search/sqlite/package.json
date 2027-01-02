@@ -37,8 +37,8 @@
     "@molecule/api-search": "^1.0.4"
   },
   "devDependencies": {
-    "@molecule/api-database": "1.4.0",
-    "@molecule/api-database-sqlite": "1.5.1",
+    "@molecule/api-database": "1.4.1",
+    "@molecule/api-database-sqlite": "1.5.2",
     "@molecule/api-search": "1.0.5",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

@@ -1,5 +1,11 @@
 # @molecule/app-query-angular
 
+## 1.7.1
+
+### Patch Changes
+
+- Clarify first-read query resource projections and Vite dev/preview port configuration contracts.
+
 ## 1.7.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-database-duckdb",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "DuckDB database provider for molecule.dev — embedded analytical SQL engine that queries Parquet, CSV and JSON files in-process",
   "type": "module",
   "main": "dist/index.js",
@@ -64,7 +64,7 @@
   },
   "devDependencies": {
     "@molecule/api-bond": "1.0.5",
-    "@molecule/api-database": "1.4.0",
+    "@molecule/api-database": "1.4.1",
     "@molecule/api-process-lifecycle": "1.2.1",
     "@molecule/api-process-lifecycle-express": "1.4.0",
     "@molecule/api-secrets": "1.0.2",

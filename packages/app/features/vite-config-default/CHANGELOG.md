@@ -1,5 +1,11 @@
 # @molecule/app-vite-config-default
 
+## 1.14.6
+
+### Patch Changes
+
+- Clarify first-read query resource projections and Vite dev/preview port configuration contracts.
+
 ## 1.14.5
 
 ### Patch Changes

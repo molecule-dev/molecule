@@ -1,5 +1,11 @@
 # @molecule/app-query-react
 
+## 1.11.1
+
+### Patch Changes
+
+- Clarify first-read query resource projections and Vite dev/preview port configuration contracts.
+
 ## 1.11.0
 
 ### Minor Changes

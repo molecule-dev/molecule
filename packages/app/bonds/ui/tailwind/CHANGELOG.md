@@ -1,5 +1,11 @@
 # @molecule/app-ui-tailwind
 
+## 1.9.3
+
+### Patch Changes
+
+- Report all independent class-name remedies in a single lint pass, normalize edit replacement arguments with conflict rejection, add configurable booking authorizers and atomic status transitions, and update package documentation.
+
 ## 1.9.2
 
 ### Patch Changes

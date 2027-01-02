@@ -13424,7 +13424,7 @@
       "group": "features",
       "source": "packages/app/features/ide-angular",
       "sourceSha256": "a5f314b786cdc8cb797eea26710947f0c1e804cbcb5d78701c42ff814b117a6e",
-      "version": "1.7.5",
+      "version": "1.7.6",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -13540,7 +13540,7 @@
       "group": "features",
       "source": "packages/app/features/ide-panel-logic",
       "sourceSha256": "a28e4b51cc0c40d201e8a69a250caa5f5074649a40a3fae4e80ea22d098a23e1",
-      "version": "1.12.3",
+      "version": "1.12.4",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/chat_history.dart",
@@ -13619,7 +13619,7 @@
       "group": "features",
       "source": "packages/app/features/ide-react",
       "sourceSha256": "bf8f4fefb5e78518f2855d34874364c1daa92f54e8ef3d6f75684554bb1a920e",
-      "version": "4.11.5",
+      "version": "4.11.6",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -13714,7 +13714,7 @@
       "group": "features",
       "source": "packages/app/features/ide-solid",
       "sourceSha256": "679365d7f2b5923bcf3efd32eee4ac25ff2fdd0a6c444c4dadc81ead22a682bb",
-      "version": "1.7.5",
+      "version": "1.7.6",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -13809,7 +13809,7 @@
       "group": "features",
       "source": "packages/app/features/ide-svelte",
       "sourceSha256": "ac6f0108c713f07160be2e53af48274bd2c3f398f247737f981ee0e80d45e036",
-      "version": "2.6.5",
+      "version": "2.6.6",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -13904,7 +13904,7 @@
       "group": "features",
       "source": "packages/app/features/ide-vue",
       "sourceSha256": "58d62e449335bb269348f1993085132fcc22ed4cf986d8604ffef0ee9c5db08b",
-      "version": "1.7.5",
+      "version": "1.7.6",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/ide_picker.dart",
@@ -19630,7 +19630,7 @@
       "group": "features",
       "source": "packages/app/features/margin-notes-html",
       "sourceSha256": "2e32453e3cb6e8881127d29398c9ff27da21aa6e10a08b7b19c10baa2a70c8e4",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "status": "verified",
       "browserEvidence": [
         {
@@ -19791,7 +19791,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/markdown/marked",
       "sourceSha256": "c8da2629d6f2adea539d42c80976af0016b6f84ab10483d14dfb480b2a91f872",
-      "version": "1.5.1",
+      "version": "1.6.0",
       "status": "verified",
       "browserEvidence": [
         {
@@ -23420,7 +23420,7 @@
       "group": "core",
       "source": "packages/app/core/query",
       "sourceSha256": "d94536377ac75bcd90899c636e2858c820638d408323408d07f55e9124c3da56",
-      "version": "1.6.0",
+      "version": "1.6.1",
       "status": "verified",
       "implementation": [
         "packages/molecule_providers/lib/src/query.dart",
@@ -23454,7 +23454,7 @@
       "group": "features",
       "source": "packages/app/features/query-angular",
       "sourceSha256": "8b8847275548fef6b88bf0feceb9e03a6b57f560af4effa1693e8a209e6240f9",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/query.dart",
@@ -23535,7 +23535,7 @@
       "group": "features",
       "source": "packages/app/features/query-react",
       "sourceSha256": "6ecdb5a9124e2e4ab8466ff96608ef531352489bc1978a14480319a04c8c87c5",
-      "version": "1.11.0",
+      "version": "1.11.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/query.dart",
@@ -23587,7 +23587,7 @@
       "group": "features",
       "source": "packages/app/features/query-solid",
       "sourceSha256": "33a6525b1f724956df692d76d651c79c31e94589cfe80346ead3198d49d21f22",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/query.dart",
@@ -23639,7 +23639,7 @@
       "group": "features",
       "source": "packages/app/features/query-svelte",
       "sourceSha256": "d061fe14c0fc91264f73c3ff04151c40ee8d97d68d939c1150db27c0e5e37eb3",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/query.dart",
@@ -23728,7 +23728,7 @@
       "group": "features",
       "source": "packages/app/features/query-vue",
       "sourceSha256": "27780c9750e5447b633659b9a0627754e4ab5cb96329b2b4bc7f1194db2cc858",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/query.dart",
@@ -25402,7 +25402,7 @@
       "group": "core",
       "source": "packages/app/core/routing",
       "sourceSha256": "45da8ed3cd058bba02d828842af3a72d92e14ebb41e7c943e4b82669370374a9",
-      "version": "1.5.4",
+      "version": "1.5.5",
       "status": "verified",
       "implementation": [
         "packages/molecule_providers/lib/src/presentation.dart",
@@ -31103,7 +31103,7 @@
       "group": "core",
       "source": "packages/app/core/ui",
       "sourceSha256": "d6ea84b9a62929e74d9233c6bd3fc0c9cd3a85da53edae45bb3d534704ea45f7",
-      "version": "1.26.3",
+      "version": "1.26.4",
       "status": "partial",
       "implementation": [
         "packages/molecule_ui/lib/src/transient.dart",
@@ -31295,7 +31295,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/angular-ui",
       "sourceSha256": "c268543bc1978cac7477bd946426fd13542382ab2c31db42824a50e46cf84927",
-      "version": "1.18.0",
+      "version": "1.18.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31437,7 +31437,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/react-ui",
       "sourceSha256": "43b252eb50de98803dc2be850782b4697ffc64764e2088c4c98516daa984b8fd",
-      "version": "4.20.3",
+      "version": "4.20.4",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31556,7 +31556,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/react-native-ui",
       "sourceSha256": "e7fd3deff23a81a041ca810ac8f88beb84c2e11ad669c37695bd655826394684",
-      "version": "2.8.5",
+      "version": "2.8.6",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31696,7 +31696,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/solid-ui",
       "sourceSha256": "407f31349a22d327a76cb832a9e4f9b188c3b30b4f9e874329e3a4ec757832f8",
-      "version": "1.17.0",
+      "version": "1.17.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31815,7 +31815,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/svelte-ui",
       "sourceSha256": "131ca9b1db4b6b616072e4f9579c69782013c9a089118c3ed1a488113c716f0c",
-      "version": "1.17.0",
+      "version": "1.17.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -31934,7 +31934,7 @@
       "group": "bonds",
       "source": "packages/app/bonds/ui/tailwind",
       "sourceSha256": "fc47296f18ee6657cf3af7f37ca55d86710b7482c448503f8abdb9c662f63be1",
-      "version": "1.9.2",
+      "version": "1.9.3",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/color_tokens.dart",
@@ -31989,7 +31989,7 @@
       "group": "frameworks",
       "source": "packages/app/frameworks/vue-ui",
       "sourceSha256": "39b736ac293c84faa033949902217fed1652eac73dc4890ee18cad397f196c54",
-      "version": "1.16.0",
+      "version": "1.16.1",
       "status": "partial",
       "implementation": [
         "packages/molecule_core/lib/src/ui_core.dart",
@@ -32642,7 +32642,7 @@
       "group": "features",
       "source": "packages/app/features/vite-config-default",
       "sourceSha256": "3258a2ecf282b7d684acb5ab7b014342f28b012473eb5067acf7585f443a9e7e",
-      "version": "1.14.5",
+      "version": "1.14.6",
       "status": "partial",
       "implementation": [
         "packages/molecule_providers/lib/src/web_build_config.dart",

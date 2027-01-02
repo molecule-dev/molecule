@@ -1,5 +1,12 @@
 # @molecule/app-ide-vue
 
+## 1.7.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @molecule/app-ide-panel-logic@1.12.4
+
 ## 1.7.5
 
 ### Patch Changes

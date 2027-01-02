@@ -1,5 +1,12 @@
 # @molecule/api-resource-comment
 
+## 1.8.7
+
+### Patch Changes
+
+- Fix cross-attempt summary model attribution and public error redaction, reserve complete document anchor namespaces, enforce atomic booking overlap and optimistic updates, normalize nested edit tool aliases, reject empty static verification outputs, and remove remaining documentation em-dashes.
+- Clarify comment router HTTP status precedence, enrich UIClassMap and DisplayBox JSDoc pointers, and remove em-dashes from mock-server package documentation.
+
 ## 1.8.6
 
 ### Patch Changes

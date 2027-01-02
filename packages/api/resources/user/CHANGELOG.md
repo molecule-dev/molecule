@@ -1,5 +1,11 @@
 # @molecule/api-resource-user
 
+## 1.15.10
+
+### Patch Changes
+
+- Report all independent class-name remedies in a single lint pass, normalize edit replacement arguments with conflict rejection, add configurable booking authorizers and atomic status transitions, and update package documentation.
+
 ## 1.15.9
 
 ### Patch Changes

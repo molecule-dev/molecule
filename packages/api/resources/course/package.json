@@ -36,7 +36,7 @@
     "directory": "packages/api/resources/course"
   },
   "devDependencies": {
-    "@molecule/api-database": "1.4.0",
+    "@molecule/api-database": "1.4.1",
     "@molecule/api-i18n": "1.0.7",
     "@molecule/api-locales-resource-course": "1.0.3",
     "@types/node": "26.6.5",

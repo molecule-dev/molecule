@@ -1,5 +1,15 @@
 # @molecule/api-ai-summarization
 
+## 1.7.0
+
+### Minor Changes
+
+- Give semantic headings sole ownership of HTML id anchors with duplicate-ID and composed verifyPublishedSite checks, validate summary metadata before cache admission, and remove the untyped index signature from StaticSitePost.
+
+### Patch Changes
+
+- Fix cross-attempt summary model attribution and public error redaction, reserve complete document anchor namespaces, enforce atomic booking overlap and optimistic updates, normalize nested edit tool aliases, reject empty static verification outputs, and remove remaining documentation em-dashes.
+
 ## 1.6.0
 
 ### Minor Changes

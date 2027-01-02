@@ -1,5 +1,12 @@
 # @molecule/api-database
 
+## 1.4.1
+
+### Patch Changes
+
+- Fix cross-attempt summary model attribution and public error redaction, reserve complete document anchor namespaces, enforce atomic booking overlap and optimistic updates, normalize nested edit tool aliases, reject empty static verification outputs, and remove remaining documentation em-dashes.
+- Report all independent class-name remedies in a single lint pass, normalize edit replacement arguments with conflict rejection, add configurable booking authorizers and atomic status transitions, and update package documentation.
+
 ## 1.4.0
 
 ### Minor Changes
